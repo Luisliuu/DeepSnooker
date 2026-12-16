@@ -1,0 +1,95 @@
+{
+  "version": "synthetic-snooker-v1",
+  "seed": 31901,
+  "level": "precise",
+  "opponent": "master",
+  "solver": "hybrid",
+  "cloth": "standard",
+  "planning_seed_offset": 1000000,
+  "match_planning_seed_offset": 5000000,
+  "profiles": {
+    "smoke": {
+      "count": 1,
+      "break_limit": 4,
+      "match_preset": "cut",
+      "match_limit": 32
+    },
+    "full": {
+      "count": 24,
+      "break_limit": 40,
+      "match_preset": "rack",
+      "match_limit": 240
+    }
+  },
+  "cases": {
+    "Potting": {
+      "preset": "cut",
+      "metric": "legal_pot"
+    },
+    "Position": {
+      "preset": "line",
+      "metric": "two_consecutive_scores"
+    },
+    "Break": {
+      "preset": "line",
+      "metric": "visit_points"
+    },
+    "Safety": {
+      "preset": "rack",
+      "metric": "legal_safety_without_reply_score"
+    },
+    "Escape": {
+      "balls": {
+        "cue": [
+          0.46,
+          1.1
+        ],
+        "blue": [
+          0.46,
+          1.47
+        ],
+        "red1": [
+          0.46,
+          1.85
+        ]
+      },
+      "metric": "legal_contact"
+    },
+    "Endgame": {
+      "balls": {
+        "cue": [
+          0.36,
+          1.7845
+        ],
+        "pink": [
+          1.03,
+          1.7845
+        ],
+        "black": [
+          0.7,
+          1.33
+        ]
+      },
+      "situations": [
+        {
+          "scores": [
+            0,
+            0
+          ],
+          "expected": "attack"
+        },
+        {
+          "scores": [
+            0,
+            16
+          ],
+          "expected": "safety"
+        }
+      ],
+      "metric": "decision_agreement"
+    },
+    "Match": {
+      "metric": "wins_per_completed_frame"
+    }
+  }
+}

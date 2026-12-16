@@ -183,3 +183,7 @@ ds_runs.py
 tests/test_runs.py
 results/line_014_seed46.json
 ds_defaults.py
+tools/benchmark.py
+benchmarks/suite.json
+tests/test_benchmark.py
+docs/BENCHMARKS.md

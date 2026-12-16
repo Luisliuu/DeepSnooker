@@ -198,7 +198,7 @@ assert Room('cut',solver='legacy').preview(p['action'])['pots']==Room('cut').pre
         expected.add('versions.toml')
         check({p.relative_to(src).as_posix() for p in src.rglob('*') if p.is_file()}==expected,
               'source manifest')
-        links(src,['docs/PLAYER.md','README.md','docs/HYBRID.md','docs/ROOM.md','docs/EXPERIMENTS.md','docs/RELEASE.md'])
+        links(src,['docs/PLAYER.md','README.md','docs/HYBRID.md','docs/ROOM.md','docs/EXPERIMENTS.md','docs/BENCHMARKS.md','docs/RELEASE.md'])
         node = shutil.which('node')
         if node:
             print(run([node,src/'tests/check_room_ui.cjs',app/'app/room'],stage),flush=True)
