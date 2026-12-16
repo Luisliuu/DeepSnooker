@@ -1,5 +1,7 @@
 # <img src="../preview/mark.svg" width="38" alt=""> DeepSnooker
 
+[Noncommercial source-available license](../LICENSE) · [Model terms](../DeepSnooker/weights/MODEL_LICENSE.md) · [Commercial licensing](../COMMERCIAL.md)
+
 **DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or study your own position play in slow motion. Keep the tip 6 mm left of centre and compare a gentle shot with a firm one. The cue ball follows a different curve each time. Even a ball rolling straight into a cushion can rebound at an angle. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
 
 [**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
@@ -146,4 +148,12 @@ Open the loopback address printed by the server. The default [3D page](http://12
 
 [Documentation](README.md) · [Architecture](ARCHITECTURE.md) · [Versions](../versions.toml) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Limitations](KNOWN_ISSUES.md)
 
-Finger contacts are approximate. Hand poses do not influence the impulse calculation. The project has no repository-wide open-source licence. The hand uses [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) under [CC0](../DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt). See the notices for [Three.js](../DeepSnookerStudio/studio/vendor/three.LICENSE.txt) and [mp4-muxer](../DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt).
+Finger contacts are approximate. Hand poses do not influence the impulse calculation.
+
+## Licensing
+
+Versions carrying this [license](../LICENSE) permit free noncommercial use, study and modification. You may share modified source or patches free of charge for noncommercial purposes. Credit DeepSnooker and Luisliuu, link to the official repository, keep the notices and license, and mark your changes as unofficial. Commercial use requires a [separate written agreement](../COMMERCIAL.md).
+
+Exclude binaries, portable packages and model weights from shared source. Official source ZIPs also contain weights. Direct users to [official releases](https://github.com/Luisliuu/DeepSnooker/releases) and [official weights](https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights). Earlier releases retain their existing terms.
+
+The hand uses [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) under [CC0](../DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt). See the notices for [Three.js](../DeepSnookerStudio/studio/vendor/three.LICENSE.txt), [mp4-muxer](../DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) and [other third-party components](../THIRD_PARTY_LICENSES.md).

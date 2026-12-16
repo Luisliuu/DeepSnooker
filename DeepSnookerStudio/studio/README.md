@@ -1,5 +1,8 @@
 # DeepSnooker Studio 0.5.1　|　三维教学球房
 
+随附本许可的便携包供非商业使用。请分享官方下载链接，勿转发便携包或模型权重。详见包内的 LICENSE、COMMERCIAL.md 和 app/weights/MODEL_LICENSE.md。
+官方下载 https://github.com/Luisliuu/DeepSnooker/releases
+
 ## 开机与保存
 
 Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小窗口，在地址栏确认本机端口。优先使用开启硬件加速且支持 WebGL 2 的新版 Chrome 或 Edge。无法显示时，把启动窗口里的整个地址复制到另一浏览器。安装包内带本地引擎、权重和渲染库，运行无需联网。关闭启动窗口会结束这张球桌。
