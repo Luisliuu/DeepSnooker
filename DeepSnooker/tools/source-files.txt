@@ -186,6 +186,8 @@ ds_defaults.py
 tools/benchmark.py
 benchmarks/suite.json
 tests/test_benchmark.py
+tests/test_architecture.py
+tools/compare_behavior.py
 docs/BENCHMARKS.md
 deepsnooker/__init__.py
 deepsnooker/ai/__init__.py
