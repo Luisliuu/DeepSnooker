@@ -34,6 +34,7 @@ try{
   const geometry=await fetch('/api/table');
   if(!geometry.ok)throw Error('球桌几何参数读取失败');
   window.RoomArt=Object.assign(makeStage(id('table'),await geometry.json(),await loadHand()),{contact,tipPoint,pockets:{LB:'左上袋',RB:'左下袋',LT:'右上袋',RT:'右下袋',LM:'上中袋',RM:'下中袋'}});
+  await script('/desk.js');
   await script('/room.js');
   await script('/director.js');
 }catch(e){

@@ -39,7 +39,7 @@ async function start(opts={}){
       return {status:url.includes('?since=')?204:200,ok:true,json:async()=>({state,last:null})};
     }});
   if(opts.legacy)vm.runInContext('Array.prototype.at=undefined',context);
-  for(const name of ['table.js','room.js'])vm.runInContext(read(name),context,{filename:name});
+  for(const name of ['table.js','desk.js','room.js'])vm.runInContext(read(name),context,{filename:name});
   await new Promise(resolve=>setImmediate(resolve));
   return {el,metrics,showLine:()=>vm.runInContext(`
     lastPlan={level:'precise',position_model:'position_v1',strategy:'attack',decisions:[],

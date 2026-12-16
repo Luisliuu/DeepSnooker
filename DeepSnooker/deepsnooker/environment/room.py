@@ -108,6 +108,9 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
                 p[ticks.index(exit_event['tick']):,2] = exit_event['height_m']
             paths[k] = np.round(p+[CX,CY,0],6).tolist()
         out.update(duration=duration,ticks=ticks,paths=paths,start=s['balls'])
+        # Include the speed in browser responses without changing recorded Python replays.
+        if frames in ('room','studio'):
+            out['initial_speed_m_s'] = round(math.hypot(*t.path[0,0,3:6]),6)
         if frames=='studio':
             # R*wy, -R*wx, R*wz in the solver. Preserve rotation even on a stationary centre.
             out['cue_velocity'] = np.round(t.path[ticks,0,3:6],6).tolist()

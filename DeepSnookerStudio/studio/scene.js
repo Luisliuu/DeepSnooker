@@ -5,7 +5,12 @@ import {build,texture,L,W,R,V} from './interior.js';
 
 const rad=Math.PI/180,clamp=T.MathUtils.clamp;
 const world=(p,y=R)=>V(p[1]-L,y+(p[2]||0),p[0]-W);
-const colors={cue:'#fff8e6',pink:'#ff87ad',blue:'#1261e9',red:'#e3101c',black:'#141514',yellow:'#ffd413',brown:'#9a451c',green:'#008647'};
+const colors={cue:'#fff8e6',pink:'#ff87ad',blue:'#1855be',red:'#e3101c',black:'#141514',yellow:'#ffd413',brown:'#9a451c',green:'#008647'};
+// Orbit distance is stored as the framing equivalent at 37 degrees.
+function showsHand(view){
+  if(view.camera==='orbit')return view.distance<1.25&&view.pitch<68;
+  return ['cue','close','bridge','side'].includes(view.camera)
+}
 const color=id=>colors[id.startsWith('red')?'red':id]||'#ffffff';
 const Y=V(0,1,0);
 export function positions(r,ms){
@@ -92,6 +97,10 @@ export function makeStage(canvas,spec,asset){
   }
   const ring=new T.Mesh(new T.RingGeometry(.031,.033,64),new T.MeshBasicMaterial({color:0xffdf98,side:T.DoubleSide}));
   ring.rotation.x=-Math.PI/2;scene.add(ring);
+  const stopRing=new T.Mesh(new T.RingGeometry(.025,.030,64),new T.MeshBasicMaterial({
+    color:0xfff8da,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false
+  }));
+  stopRing.rotation.x=-Math.PI/2;scene.add(stopRing);
   const shade=disk(0x0b1912);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
@@ -99,6 +108,10 @@ export function makeStage(canvas,spec,asset){
   let surfaceName='walnut',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
+    const stop=r?.paths.cue?.at(-1);
+    stopRing.visible=!!stop&&!live&&!r.scratch&&!r.off_table?.includes('cue')&&
+      !r.events.some(e=>e.ball==='cue'&&['pot','out'].includes(e.kind));
+    if(stopRing.visible)stopRing.position.copy(world(stop,.003));
     if(r!==paths){
       for(const obj of [...drawGroup.children]){
         obj.geometry.dispose();obj.material.dispose();drawGroup.remove(obj)
@@ -119,7 +132,7 @@ export function makeStage(canvas,spec,asset){
           const v=[],length=[];let total=0;
           for(let j=1;j<points.length;j++){
             const a=points[j-1],b=points[j],delta=b.clone().sub(a);
-            const side=delta.clone().cross(Y).normalize().multiplyScalar(k==='cue'?.0022:.00165);
+            const side=delta.clone().cross(Y).normalize().multiplyScalar(k==='cue'?.0032:.0026);
             const edge=delta.clone().cross(side).normalize().multiplyScalar(Math.max(a.y,b.y)>.004?.00165:.0006);
             const next=total+delta.length();
             for(const dir of [side,edge])for(const [p,sign] of [[a,1],[a,-1],[b,1],[a,-1],[b,-1],[b,1]]){
@@ -298,7 +311,8 @@ export function makeStage(canvas,spec,asset){
     const first=playing?.events.find(ev=>!ev.support&&['contact','rail','pot','out'].includes(ev.kind));
     const finish=playing&&time<Math.min(190,first?.ms??Infinity);
     cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
-    bridge.place(cue.visible&&options.hand,start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
+    const handView=motion?.from&&motion.t<.5?motion.from:options;
+    bridge.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
     if(cue.visible){
       const a=shot.azimuth_deg*rad,el=shot.elevation_deg*rad;
       const dir=V(Math.sin(a)*Math.cos(el),-Math.sin(el),Math.cos(a)*Math.cos(el));

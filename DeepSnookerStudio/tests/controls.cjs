@@ -32,6 +32,18 @@ async function run(){
     }
     await page.goto(url);
     await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
+    const desk=name=>click('[data-desk="'+name+'"]');
+    assert.equal(await query(()=>$('desk').dataset.view),'practice');
+    assert.ok(await query(()=>$('pace').textContent.includes(Math.hypot(...preview.cue_velocity[0]).toFixed(2)+' m/s')));
+    const initialVersion=await query(()=>state.version);
+    await desk('film');
+    await click('#angles button:nth-child(2)');
+    assert.equal(await query(()=>RoomArt.options.camera),'top');
+    await click('#overlays button:first-child');
+    assert.ok(await query(()=>RoomArt.options.dots&&$('dots').checked));
+    await click('#overlays button:first-child');
+    await desk('practice');
+    assert.equal(await query(()=>state.version),initialVersion);
     await click('[data-cam="cue"]');
     const angle=()=>query(()=>shot.azimuth_deg),start=await angle();
     const mouse=page.mouse;
@@ -66,7 +78,8 @@ async function run(){
     for(const [i,cam] of ['wide','top','close','follow','side','bridge','club'].entries()){
       await click('[data-cam="'+cam+'"]');
       const start=await readView(),button=i%2?'right':'left';
-      assert.ok(start.hand,cam+' must retain the bridge');
+      assert.equal(!!start.hand,['close','side','bridge'].includes(cam),cam);
+      assert.equal(await query(()=>RoomArt.options.hand),true,'camera must preserve hand preference');
       await mouse.move(475,320);await mouse.down({button});
       await mouse.move(479,320);
       const first=await readView();
@@ -88,6 +101,13 @@ async function run(){
     const blurred=await readView();
     await mouse.move(595,355);await mouse.up();
     assert.deepEqual(await readView(),blurred);
+    await click('[data-cam="cue"]');
+    assert.ok((await readView()).hand);
+    await click('#hand');
+    await click('[data-cam="wide"]');
+    await click('[data-cam="bridge"]');
+    assert.ok(!(await readView()).hand);
+    await click('#hand');
     for(const k of ['jump','masse']){
       await page.evaluate(k=>reset(k,'practice'),k);
       await ready(()=>!!limitNow()&&['jump','masse'].includes(state.preset)&&!!RoomArt.bridge);
@@ -114,6 +134,7 @@ async function run(){
     await click('[data-finish="graphite"]');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
+    await click('[data-cam="bridge"]');
     await query(()=>reset('rail','practice'));
     await ready(()=>state.preset==='rail'&&!!preview&&!!limitNow());
     assert.ok(await query(()=>RoomArt.bridge?.visible&&RoomArt.bridge.deck&&RoomArt.bridge.supported>=2));
@@ -127,6 +148,30 @@ async function run(){
     await query(()=>change(()=>shot.azimuth_deg=150));
     await ready(()=>limitNow()?.effective_deg===1.5);
     assert.equal(await query(()=>document.querySelector('#elevation').value),'1.5');
+    await query(()=>reset('line','match',null,'precise'));
+    const beforeTrial=await query(()=>JSON.stringify(state));
+    await desk('review');
+    await click('#inspect');
+    await ready(()=>!!document.querySelector('[data-route]'));
+    assert.equal(await query(()=>$('verdict').querySelectorAll('li').length),3);
+    await click('[data-route="0"]');
+    await ready(()=>!!preview&&preview.first==='red15');
+    assert.equal(await query(()=>JSON.stringify(state)),beforeTrial,'aiming must not commit a shot');
+    await click('#morePlan');
+    assert.ok(await query(()=>$('dialog').open&&$('content').textContent.includes('预计球路')));
+    await click('#close');
+    await click('#collapse');
+    assert.equal(await query(()=>$('desk').dataset.view),'play');
+    await query(()=>reset('rack','match',0,'standard'));
+    await click('#stop');
+    await desk('review');
+    assert.ok(await query(()=>cpuPaused&&!document.querySelector('[data-route]')));
+    await click('#stop');
+    await ready(()=>!!playing?.plan?.strategy);
+    assert.ok(await query(()=>$('verdict').textContent.includes('本杆决策')));
+    await click('#skip');
+    assert.ok(await query(()=>state.turn===1&&state.shots===1&&$('verdict').textContent.includes('上次 AI 决策')));
+    await query(()=>reset('rail','practice'));
     await page.goto(url+'/flat');
     await ready(()=>typeof state!=='undefined'&&state?.preset==='rail'&&!!limitNow());
     await click('#guide');
@@ -136,6 +181,16 @@ async function run(){
     assert.deepEqual(await query(()=>limitNow().ranges_deg),ranges);
     await click('#shoot');await ready(()=>!!playing||!!last);
     assert.equal(await query(()=>last.action.elevation_deg),18.3);
+    await click('#skip');
+    await query(()=>reset('cut','match',null,'master'));
+    await desk('review');
+    await click('#inspect');
+    await ready(()=>!!document.querySelector('[data-route]'));
+    await click('[data-route="0"]');
+    await ready(()=>!!preview&&$('pace').textContent.includes('m/s'));
+    assert.equal(await query(()=>state.shots),0);
+    await query(()=>reset('practice','practice'));
+    assert.ok(await query(()=>!document.querySelector('[data-route]')&&$('morePlan').hidden));
     assert.deepEqual(problems,[]);
     console.log('PASS: stable aim, fine drag, free hover, zoom, height, reset, 3D + 2D clearance and shot.')
   }finally{host.stdin.end();if(browser)await browser.close()}
