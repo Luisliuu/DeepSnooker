@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import traceback
+from ds_revision import revision
 from history_view import render
 from replay import write_replay
 
@@ -45,12 +46,6 @@ def run(cmd,cwd=ROOT,timeout=300,print_output=True,log=None):
     if cp.returncode:
         raise RuntimeError(f'命令退出码 {cp.returncode}，请检查上方信息或本次日志。')
     return cp.stdout.strip()
-
-def revision(where=ROOT):
-    if not (where/'.git').exists() or not shutil.which('git'):
-        return None
-    p=subprocess.run(['git','-C',str(where),'rev-parse','HEAD'],capture_output=True,text=True)
-    return p.stdout.strip() if p.returncode==0 else None
 
 def digest(path):
     with path.open('rb') as f:
@@ -162,19 +157,19 @@ def fetch_agent(folder):
     failures=[]
     for target,url in urls:
         try:
-            if target.exists():
-                if not revision(target) or run(['git','remote','get-url','origin'],cwd=target,print_output=False)!=url:
-                    raise RuntimeError('已有同名目录或来源不同。保留本地内容，未覆盖。')
-            else:
+            if not target.exists():
                 run(['git','clone','--depth','1','--no-recurse-submodules',url,target],
                     log=folder/(target.name+'.log'),timeout=900)
-            print(target.name,revision(target))
+            head = revision(target, independent=True)
+            if not head or run(['git','remote','get-url','origin'],cwd=target,print_output=False)!=url:
+                raise RuntimeError('已有同名目录或来源不同。保留本地内容，未覆盖。')
+            print(target.name,head)
         except (RuntimeError, subprocess.TimeoutExpired) as exc:
             failures.append(target.name+' '+str(exc))
     if failures: raise RuntimeError('；'.join(failures))
     run([CORE,ROOT/'preflight.py','--repo',AGENT,'--grasp',ROOT/'data/annotations/grasp'],
         log=folder/'inventory.json',print_output=False)
-    write_json(folder/'revisions.json',{t.name:revision(t) for t,_ in urls})
+    write_json(folder/'revisions.json',{t.name:revision(t, independent=True) for t,_ in urls})
     print('源码与提交号已保存。课程模型仅计算指纹。')
 
 def agent_env(folder):
