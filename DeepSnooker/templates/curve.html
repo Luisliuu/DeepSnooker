@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>母球偏移与弯曲 · DeepSnooker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3eb;color:#153b36;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,.inner{width:min(1080px,94%);margin:auto}
+header{background:#103b33;color:white;padding:36px 0 25px}
+header small{letter-spacing:2px;color:#9bd6c2}h1{margin:5px 0;font-size:clamp(23px,4vw,35px)}
+header p{color:#c0e0d6;margin:6px 0}h2{font-size:20px;margin:0}p{margin:8px 0}
+section{padding:22px 24px;background:white;border:1px solid #d4ddd6;border-radius:12px;margin:20px 0}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+label{font-size:14px;font-weight:600}select{font:inherit;padding:6px 8px;margin-left:6px;border-radius:6px;border:1px solid #a8bfb7;color:#153b36;background:#fbfcfa}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));margin:18px 0;gap:12px}
+.cards div{background:#edf5ef;padding:10px 14px;border-radius:7px;font-size:13px}
+strong{display:block;font-size:22px;line-height:1.5}
+.scroller{overflow-x:auto}svg{width:100%;min-width:605px;display:block;margin:6px 0}
+svg text{fill:#49665c;font-size:14px}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid #e0e9e4;padding:9px 13px}th{background:#eff4f1;font-weight:500;font-size:14px}
+td:first-child,th:first-child{text-align:left}i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.note,footer{color:#506d65;font-size:14px}.label{display:inline-block;color:#845218;background:#fbefd8;padding:3px 8px;font-size:13px;border-radius:4px}
+a{color:#126653;font-weight:600}footer{margin-bottom:25px}input{width:min(350px,60vw);vertical-align:middle;accent-color:#137458}
+@media(max-width:650px){section{padding:16px 12px}.cards{grid-template-columns:1fr 1fr}.cards div{padding:10px}strong{font-size:18px}}
+</style>
+<header><div class="inner">
+<small>DEEPSNOOKER　/　单红球实验</small>
+<h1>加塞后，母球从哪里开始偏？</h1>
+<p>先量出杆瞬间的方向，再看母球沿途弯回多少。碰球后另算红球相对连心线的偏转。</p>
+</div></header>
+<main>
+<section id="real" hidden>
+<div class="controls"><h2>01　ShootersPool 离线回放</h2><label>选择实测杆次<select id="shot"></select></label>
+<label><input type="checkbox" id="isolate" style="width:auto"> 只看弯曲量</label></div>
+<p class="note" id="meta"></p>
+<div class="cards" id="metrics"></div>
+<div class="scroller"><svg id="g" role="img" aria-label="母球实际路径、出杆方向延长线和瞄准线" viewBox="0 0 960 285"></svg></div>
+<p id="legend"></p>
+<p id="explain"></p>
+<p class="note" id="geometry"></p>
+<p class="note">实测曲线截到球球接触前一帧。出杆偏角以回放头中的方位为参照。红球偏转以首次接触的连心线为参照，不能直接和出杆偏角相加。</p>
+</section>
+<section>
+<div class="controls"><h2 id="simTitle">02　改变杆速后，轨迹怎样变化？</h2><span class="label">Pooltool 独立仿真</span></div>
+<p class="note">两球中心距 75 厘米。打点按球半径 R 的比例设定。三条曲线分别代表三档杆速，保持相同击点、仰角与球位。数值不代表游戏力度档位。</p>
+<div class="controls" style="margin:18px 0">
+<label>左右塞<select id="side"><option value=".25">左 0.25R</option><option value="0">无塞</option><option value="-.25">右 0.25R</option></select></label>
+<label>击点<select id="top"><option value="-.25">低 0.25R</option><option value="0">中</option><option value=".25">高 0.25R</option></select></label>
+<label>仰角<select id="tilt"><option value="5">5°</option><option value="1.643">1.643°</option><option value="0">0°</option></select></label>
+<label>参照线<select id="axis"><option value="2">出杆方向 · 弯曲量</option><option value="3">瞄准方向 · 净偏移</option></select></label>
+</div>
+<div class="scroller"><svg id="s" role="img" aria-label="三档杆速在相同前进距离处的横向偏移" viewBox="0 0 960 285"></svg></div>
+<div class="controls"><label>比较位置　<input id="station" type="range" min="5" max="65" step="1" value="60">　<output id="where"></output></label></div>
+<div class="scroller"><table>
+<thead><tr><th>杆速 m/s</th><th>母球初速 m/s</th><th>初始偏角</th><th>直线偏移 mm</th><th>弯曲量 mm</th><th>净偏移 mm</th><th>红球偏转</th></tr></thead>
+<tbody id="numbers"></tbody></table></div>
+<p class="note">横轴为沿瞄准线的距离，纵轴放大，向左为正。净偏移 = 直线偏移 + 弯曲量。滑块改变母球路径的读数位置，红球偏转始终在碰撞时测量。仿真使用每 20 毫秒的轨迹采样与碰前终点，按距离线性插值。</p>
+</section>
+<footer>数据下载　<a href="curve.csv">逐杆 CSV</a>　<a href="curve.json">坐标和参数 JSON</a></footer>
+</main>
+<script>
+const data={{data}}, $=id=>document.getElementById(id), colors=['#007969','#b65b1c','#5552a1']
+const fmt=(n,k=3)=> (Math.abs(n)<.5*10**(-k)?0:n).toFixed(k)
+function at(path,x,k){
+  const j=path.findIndex(a=>a[0]>=x)
+  if(j<0) throw Error('轨迹长度不足')
+  if(!j)return path[0][k]
+  const a=path[j-1],b=path[j]
+  return a[k]+(b[k]-a[k])*(x-a[0])/(b[0]-a[0])
+}
+function graph(id,series,end,marker){
+  const lo=Math.min(0,...series.map(s=>Math.min(...s.p.map(a=>a[s.k]))))
+  const hi=Math.max(0,...series.map(s=>Math.max(...s.p.map(a=>a[s.k]))))
+  const pad=Math.max(hi-lo < .01 ? .001 : .005,(hi-lo)*.09), min=lo-pad,max=hi+pad
+  const X=x=>78+852*x/end, Y=y=>229-200*(y-min)/(max-min)
+  let h='<text x="6" y="16">横移 / mm</text><text x="930" y="280" text-anchor="end">前进距离 / cm</text>'
+  for(let i=0;i<=4;i++){
+    let y=min+(max-min)*i/4, x=end*i/4
+    h+='<path d="M78 '+Y(y)+'H930 M'+X(x)+' 29V229" stroke="#e0eae4"/><text x="68" y="'+(Y(y)+5)+'" text-anchor="end">'+fmt(y,max-min<1?3:2)+'</text><text x="'+X(x)+'" y="252" text-anchor="middle">'+fmt(x/10,1)+'</text>'
+  }
+  h+='<path d="M78 '+Y(0)+'H930" stroke="#476258" stroke-dasharray="3 4"/>'
+  if(marker)h+='<path d="M'+X(marker)+' 29V229" stroke="#6f857e" stroke-dasharray="4 4"/>'
+  series.forEach(({p,k,c,dash})=>{
+    h+='<polyline points="'+p.map(a=>X(a[0])+','+Y(a[k])).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="2.8" stroke-dasharray="'+(dash?'7 4':'none')+'"/>'
+    if(marker)h+='<circle cx="'+X(marker)+'" cy="'+Y(at(p,marker,k))+'" r="5" fill="'+c+'" stroke="white"/>'
+  })
+  $(id).innerHTML=h
+}
+function game(){
+ const r=data.measured[+$('shot').value]
+ $('meta').textContent='母球初速 '+fmt(r.speed_m_s)+' m/s　·　仰角 '+fmt(r.elevation)+'°　·　碰撞帧 '+r.contact_tick+' ms　·　正值向左，负值向右'
+ $('metrics').innerHTML=[['出杆偏角',r.initial_deg,'°'],['碰前方向变化',r.turn_deg,'°'],['弯曲量',r.bend_mm,' mm'],['红球偏转',r.throw_deg,'°']].map(([a,b,c])=>'<div>'+a+'<strong>'+fmt(b)+c+'</strong></div>').join('')
+ const isolate=$('isolate').checked
+ graph('g',isolate?[{p:r.path,k:2,c:colors[0]}]:[{p:r.path,k:1,c:colors[1],dash:true},{p:r.path,k:3,c:colors[0]}],r.end_mm)
+ $('legend').innerHTML='<i style="background:#007969"></i>'+(isolate?'相对出杆方向延长线的弯曲量　 ··· 零线':'母球实测　 <span style="color:#a65d20">┄┄ 出杆方向延长线</span>　 ··· 原瞄准线')
+ $('explain').textContent='沿瞄准线前进 '+fmt(r.end_mm/10,2)+' 厘米，直线外推偏移 '+fmt(r.straight_mm)+' 毫米，实测净偏移 '+fmt(r.net_mm)+' 毫米。母球偏离首尾连线的最大横向距离为 '+fmt(r.max_chord_mm)+' 毫米。'
+ $('geometry').textContent=r.normal_shift_deg===null?'按初始方向直线外推无法命中红球。':'与沿初始方向直行相比，估算的碰撞连心线方向改变了 '+fmt(r.normal_shift_deg)+'°。'
+}
+function sim(){
+ const rows=data.simulated.filter(r=>r.top===+$('top').value&&r.left===+$('side').value&&r.elevation===+$('tilt').value)
+ const x=10*+$('station').value
+ $('where').textContent=fmt(x/10,0)+' 厘米'
+ graph('s',rows.map((r,i)=>({p:r.path,k:+$('axis').value,c:colors[i]})),Math.max(...rows.map(r=>r.end_mm)),x)
+ $('numbers').innerHTML=rows.map((r,i)=>'<tr><td><i style="background:'+colors[i]+'"></i>'+fmt(r.stick_m_s,1)+'</td><td>'+fmt(r.speed_m_s)+'</td><td>'+fmt(r.initial_deg)+'°</td>'+[1,2,3].map(k=>'<td>'+fmt(at(r.path,x,k),2)+'</td>').join('')+'<td>'+fmt(r.throw_deg)+'°</td></tr>').join('')
+}
+if(data.measured.length){
+ $('real').hidden=false
+ $('shot').innerHTML=data.measured.map((r,i)=>'<option value="'+i+'">第 '+(i+1)+' 杆 · 文件 '+r.file+' 第 '+r.index+' 杆</option>').join('')
+ $('shot').value=String(data.measured.findIndex(r=>r.end_mm===Math.max(...data.measured.map(a=>a.end_mm))))
+ $('isolate').onchange=$('shot').onchange=game; game()
+}else $('simTitle').textContent='改变杆速后，轨迹怎样变化？'
+for(const key of ['side','top','tilt','axis','station']) $(key).oninput=sim
+sim()
+</script>
+</html>

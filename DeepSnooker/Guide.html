@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeepSnooker · 本地项目指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f2;color:#173a36;font:16px/1.75 "Microsoft YaHei",sans-serif}main{max-width:1040px;margin:3% auto;padding:20px}header,section{padding:26px 4%;margin-bottom:18px;background:white;border-radius:14px}header{display:grid;grid-template-columns:1fr 40%;gap:28px;align-items:center;background:#113936;color:#f3f9f4;border-top:5px solid #c1a366}h1{font-size:40px;letter-spacing:-1px;margin:0}h2{margin:0 0 12px;font-size:22px}small{color:#b9ddcb;letter-spacing:2px}b{color:#116f55}a{color:#085f53;font-weight:600;text-underline-offset:4px}header a{color:#f9de9d}img{width:100%}table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:10px;border-bottom:1px solid #dfeae4}th{background:#eef6f1}td:first-child{font-weight:600;white-space:nowrap}code{font:15px Consolas,monospace;background:#edf5f1;padding:3px}aside{background:#fff7e5;border-left:4px solid #c1a366;padding:12px 18px;margin:14px 0}nav{display:flex;flex-wrap:wrap;gap:14px 26px}p{margin:10px 0}.muted{font-size:14px;color:#627972}@media(max-width:640px){header{display:block}img{margin-top:18px}main{padding:10px}td{padding:7px}h1{font-size:32px}td:first-child{white-space:normal}}
+</style></head><body><main>
+<header><div><small>LOCAL WORKSPACE　 /　 v0.12.0</small><h1>DeepSnooker</h1><p>双击 room.cmd 打开虚拟球房。在计分方式选择「人机对战 · 我先」或「人机对战 · AI 先」，可在工具里查看 AI 决策。</p><nav><a href="runs/index.html">查看实验与回放</a><a href="calibrate.html">标定一张截图</a></nav></div><div><img src="results/cut.svg" alt="三十度切球，白球经虚拟球心将红球打向中袋"><small>合成球形　/　30° 切球示例</small></div></header>
+<section><h2>虚拟球房</h2>
+<p>在球台上点击瞄准，拖动球摆位。打点盘支持 13 mm 范围内的左右塞和高低杆。用「工具」里的推荐一杆、自动连打和保存球形进行练习。便携版可直接双击 DeepSnooker.exe。</p>
+<nav><a href="README.md">项目说明</a><a href="docs/ROOM.md">球房与训练接口</a><a href="docs/RELEASE.md">打包说明</a></nav></section>
+<section><h2>Pooltool 选杆实验</h2><p>在 start.cmd 中选 P 计算四组球形，再输入 V 回放推荐杆与默认杆。首次使用需先准备独立物理环境。</p>
+<p><b>先看短直球。</b> 在回放页切换至默认杆，点击母球进袋事件，再切回推荐杆。杆速从 1.30 m/s 降至 0.50 m/s 后，红球进右中袋，母球留在台上。时间轴支持慢放，球位表给出各球终点。</p>
+<p><b>换成自己的球形。</b> 输入 C 打开标定页，加载有使用许可的全台俯视 PNG，按提示点选四角、中袋、母球和其他球心。选择应击球并导出 JSON。回到菜单输入 J，粘贴文件路径，完成后用 V 回放。</p>
+<p>四组预设合计 23 条路线，每条试 11 档杆速。独立复核使用同一批 64 组方向和杆速误差测试两种方案。</p>
+<table><tr><th>合成球形</th><th>推荐杆</th><th>默认杆通过次数</th><th>推荐杆通过次数</th></tr>
+<tr><td>短直球</td><td>红球 1 → 右中袋，0.50 m/s</td><td>6</td><td>63</td></tr>
+<tr><td>30° 切球</td><td>红球 1 → 右中袋，1.00 m/s</td><td>57</td><td>57</td></tr>
+<tr><td>长直球</td><td>红球 1 → 右上袋，0.80 m/s</td><td>42</td><td>42</td></tr>
+<tr><td>22 球阵</td><td>红球 11 → 左中袋，1.15 m/s</td><td>35</td><td>49</td></tr></table>
+<aside>本页数字来自 Pooltool 1.0.1 仿真。复核假设方向标准差 0.10°、相对杆速标准差 3%。实际游戏的力度映射、球心误差和物理参数仍待标定。</aside></section>
+<section><h2>从这里开始</h2><p>电脑上的主目录是项目文件夹中的 <b>DeepSnooker</b>。外层的 Start_DeepSnooker.cmd 与里面的 start.cmd 打开同一菜单。下载源码副本后，先在装有 Python 3.12 x64 的 Windows 上选 9 准备 NumPy。</p>
+<table><tr><th>按键</th><th>用途</th><th>输出或前提</th></tr>
+<tr><td>T</td><td>虚拟球房与 AI 练习</td><td>只需核心环境</td></tr>
+<tr><td>P · V</td><td>四组球形选杆、打开最近回放</td><td>需要独立物理环境，新副本先选 6</td></tr>
+<tr><td>C · J</td><td>人工标定、导入球形</td><td>无截图时可使用内置切球图</td></tr>
+<tr><td>1 · 2</td><td>环境检查、自动化测试</td><td>校验 NumPy 和依赖，运行几何及管理测试</td></tr>
+<tr><td>3 · 4</td><td>单独跑几何或图模型实验</td><td>SVG 轨迹示意、CSV、模型与采样结果</td></tr>
+<tr><td>5</td><td>完整离线回归</td><td>在 runs 下新建时间戳目录，核对 8 个基准文件</td></tr>
+<tr><td>6 · 8</td><td>联网安装并验证 Pooltool、重跑物理测试</td><td>需要 PyPI 及 Panda3D 包源可达。安装后测试三组球形</td></tr>
+<tr><td>7</td><td>获取交大课程项目和对应物理引擎</td><td>需要 Git 与 GitHub，不自动加载权重或运行对战</td></tr>
+<tr><td>9</td><td>准备核心依赖</td><td>优先使用本地 NumPy 安装包，缺少时访问 PyPI</td></tr>
+<tr><td>R · D · H</td><td>打开记录、数据、当前指南</td><td>输入 0 退出</td></tr></table>
+<p class="muted">实验记录保存在本机 runs 目录。新解压的源码副本首次运行实验后会生成索引。</p></section>
+<section><h2>实验与数据</h2><nav><a href="DeepSnooker_Phase0.html">首轮可行性报告</a><a href="docs/review/Review.html">研究综述与复现实验</a><a href="docs/review/sources.csv">证据索引</a><a href="docs/annotations.csv">录像标注模板</a><a href="docs/calibration.csv">校准模板</a></nav>
+<p>截图放入 <code>data/screenshots</code>，获许可的视频放入 <code>data/video</code>，人工复核结果放入 <code>data/annotations</code>。初次运行会创建这些目录。训练样本均为合成，现阶段不会自动识别截图或操作游戏。</p>
+<p class="muted">日常通过启动菜单运行，历史参照保留在 results 和 docs/review/results。私有数据、模型、运行日志、外部仓库和解释器不纳入 Git 快照，请另行备份个人数据。</p></section>
+<section><h2>下一阶段验收</h2><p><b>真实球位</b>　同视角拍摄直球、约 30° 切球和完整开球阵，保留原始分辨率并关闭瞄准线。用独立控制点核对误差，复核遮挡与粘连。</p><p><b>物理校准</b>　记录同一球形的击球前后截图、桌型、杆法和游戏版本，对比留出的实际落袋与母球终点。</p><p><b>职业学习</b>　先核准数据使用范围，再对连续整局做可标注性审计，区分击球意图与执行结果。</p></section></main></body></html>

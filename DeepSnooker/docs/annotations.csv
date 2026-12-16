@@ -1,0 +1,1 @@
+rights_ref,match_id,frame_id,shot_id,annotator,source_start_s,source_end_s,player_id,opponent_id,date,tournament,score_before,ball_on,balls_before_json,observed_first_hit,inferred_intent,intent_confidence,inferred_target,inferred_pocket,trajectories_ref,balls_after_json,potted_balls,points,foul,visibility,cutaway,unknown_reason,review_status,split

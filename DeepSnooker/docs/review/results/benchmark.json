@@ -1,0 +1,149 @@
+{
+  "domain": "SYNTHETIC DIRECT SHOTS ONLY. No humans or Pooltool.",
+  "unique_layouts": 2400,
+  "attempts": 2423,
+  "split": [
+    2000,
+    200,
+    200
+  ],
+  "numpy": "2.3.5",
+  "max_gradient_error": 1.3526388342732787e-11,
+  "test_red_on": 95,
+  "shortest_path": {
+    "ball": 118,
+    "pocket": 115,
+    "joint": 115,
+    "infeasible": 0,
+    "n": 200
+  },
+  "fits": [
+    {
+      "seed": 11,
+      "graph": false,
+      "best_epoch": 29,
+      "valid_loss": 0.6917229115035783,
+      "test_loss": 0.7717984299842509,
+      "heads": {
+        "ball": 169,
+        "pocket": 172,
+        "joint": 161,
+        "infeasible": 10,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 168,
+        "pocket": 173,
+        "joint": 164,
+        "infeasible": 0,
+        "n": 200
+      }
+    },
+    {
+      "seed": 11,
+      "graph": true,
+      "best_epoch": 24,
+      "valid_loss": 0.8509908158987666,
+      "test_loss": 0.9218967514885199,
+      "heads": {
+        "ball": 169,
+        "pocket": 172,
+        "joint": 161,
+        "infeasible": 13,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 169,
+        "pocket": 174,
+        "joint": 167,
+        "infeasible": 0,
+        "n": 200
+      }
+    },
+    {
+      "seed": 29,
+      "graph": false,
+      "best_epoch": 27,
+      "valid_loss": 0.6136994450706026,
+      "test_loss": 0.7705869777551969,
+      "heads": {
+        "ball": 176,
+        "pocket": 179,
+        "joint": 171,
+        "infeasible": 6,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 179,
+        "pocket": 179,
+        "joint": 175,
+        "infeasible": 0,
+        "n": 200
+      }
+    },
+    {
+      "seed": 29,
+      "graph": true,
+      "best_epoch": 30,
+      "valid_loss": 0.8647742981655786,
+      "test_loss": 1.022171716842177,
+      "heads": {
+        "ball": 160,
+        "pocket": 170,
+        "joint": 156,
+        "infeasible": 9,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 163,
+        "pocket": 171,
+        "joint": 161,
+        "infeasible": 0,
+        "n": 200
+      }
+    },
+    {
+      "seed": 47,
+      "graph": false,
+      "best_epoch": 28,
+      "valid_loss": 0.7240363878250564,
+      "test_loss": 0.8323314739150276,
+      "heads": {
+        "ball": 171,
+        "pocket": 173,
+        "joint": 165,
+        "infeasible": 7,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 174,
+        "pocket": 175,
+        "joint": 170,
+        "infeasible": 0,
+        "n": 200
+      }
+    },
+    {
+      "seed": 47,
+      "graph": true,
+      "best_epoch": 27,
+      "valid_loss": 0.8744382190936933,
+      "test_loss": 1.0783836996196552,
+      "heads": {
+        "ball": 156,
+        "pocket": 167,
+        "joint": 151,
+        "infeasible": 10,
+        "n": 200
+      },
+      "filtered": {
+        "ball": 160,
+        "pocket": 168,
+        "joint": 157,
+        "infeasible": 0,
+        "n": 200
+      }
+    }
+  ],
+  "dataset_digest": "e5ced252ebab46908ed19fd3a978d50cffa37f292d7f7c5999e20d420a2ecb43"
+}

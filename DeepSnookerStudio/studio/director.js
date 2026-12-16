@@ -1,0 +1,340 @@
+'use strict';
+(()=>{
+  const symbols={
+    box:'M3 7 12 2 21 7V17L12 22 3 17ZM3 7l9 5 9-5M12 12v10M7 5l9 5',
+    top:'M3 5h18v14H3z M12 5v14M7 5v14M7 9a3 3 0 0 0 0 6',
+    eye:'M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    focus:'M3 8V3H8M16 3h5v5M21 16v5h-5M8 21H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    side:'M2 17h20M15 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M22 8l-5 2',
+    club:'M3 19h18V5H3v14M3 5l5 4h8l5-4M8 9v6h8V9M3 19l5-4M21 19l-5-4',
+    bridge:'M3 15L9 10L12 13L18 7L21 10M2 19H22M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    track:'M2 8h7M3 12h4M1 16h8M22 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0',
+    bookmark:'M6 3H18V21L12 16 6 21ZM9 9H15M12 6V12',
+    recall:'M6 3H18V21L12 16 6 21ZM9 9l2 2 4-4',
+    clean:'M3 5h18v14H3zM7 16h4M16 8h2',
+    full:'M3 9V3H9M15 3h6v6M21 15v6h-6M9 21H3v-6',
+    video:'M3 6h12v12H3zM15 10l6-4v12l-6-4z',
+    mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0zM12 3v6M5 10h14',
+    start:'M5 5v14M19 5 9 12l10 7z',
+    prev:'M5 5v14M18 6l-6 6 6 6',
+    next:'M19 5v14M6 6l6 6-6 6',
+    contact:'M12 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M22 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 3V5M12 19v2',
+    aim:paths.aim,edit:'M6 2 3 5l3 3M3 5h9M2 12v9h9M18 22l3-3-3-3M21 19h-6M22 12V3h-6M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+    shoot:'M1 17 14 10M2 19l12-8M23 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
+  };
+  Object.assign(paths,symbols);
+  for(const b of document.querySelectorAll('[data-glyph]')){
+    b.insertAdjacentHTML('afterbegin',icon(b.dataset.glyph));
+    if(b.title)b.setAttribute('aria-label',b.title)
+  }
+  const opt=art.options;
+  const woods={walnut:'胡桃木 · 英式绿呢',mahogany:'红木 · 翡翠绿呢',graphite:'石墨灰 · 蓝绿台呢'};
+  try{
+    const stored=localStorage.getItem('ds-finish');
+    if(Object.hasOwn(woods,stored))opt.finish=stored
+  }catch{}
+  $('tableFinish').onclick=()=>{
+    $('tools').open=false;
+    show('球桌材质','<p>选择木料、袋口皮革和台呢配色。物理参数保留当前模拟设置。</p><div class="finishes">'+
+      Object.entries(woods).map(([id,name])=>'<button data-finish="'+id+'" aria-pressed="'+(id===opt.finish)+'"><span></span>'+name+'</button>').join('')+'</div>');
+    for(const item of $('content').querySelectorAll('[data-finish]'))item.onclick=()=>{
+      opt.finish=item.dataset.finish;
+      try{localStorage.setItem('ds-finish',opt.finish)}catch{}
+      $('dialog').close();repaint()
+    }
+  };
+  const cameras=Array.from(document.querySelectorAll('[data-cam]'));
+  const layers=['dots','trail','cueStick','stats','hand','guide','hold'];
+  let saved=null,capturing=false,navDrag=null,preventMenu=false,lastHeld=null,previousTime=-1;
+  let activeClip=null,painted=null;
+  const normalHint=$('viewHint').innerHTML;
+  let previousRig=false;
+  const cueRig=()=>opt.camera==='cue'&&!edit;
+  const resetRig=()=>Object.assign(opt,{cueHeight:14,cueDistance:.72});
+  const source=()=>playing||last;
+  function sync(){
+    if(previousRig!==cueRig()){
+      previousRig=cueRig();
+      $('viewHint').innerHTML=previousRig?'左拖瞄准 · Shift 精调 · 右拖升降 · 滚轮推拉 · 双击复位':normalHint;
+      table.style.cursor=previousRig?'ew-resize':'crosshair'
+    }
+    if(!previousRig){
+      const hand=opt.camera==='bridge'&&art.bridge;
+      if(hand)$('viewHint').textContent=(hand.deck?'库上手架':hand.height_mm>65?'高架手架':'开放式手架')+
+        ' · 杆头至手架 '+hand.axial_mm+' mm · '+(hand.fallback?'建议加用架杆器':hand.supported+' 指支撑');
+      else if($('viewHint').innerHTML!==normalHint)$('viewHint').innerHTML=normalHint
+    }
+    for(const b of cameras){
+      const active=opt.camera===b.dataset.cam;
+      b.classList.toggle('active',active);b.setAttribute('aria-pressed',active)
+    }
+    $('cameraRecall').disabled=!saved;
+    for(const k of layers.slice(0,5))$(k).checked=opt[k];
+    if(!state)return;
+    $('az').disabled=blocked();$('az').value=shot.azimuth_deg;fill($('az'));
+    $('context').hidden=!!playing;
+    const clip=source();
+    for(const k of ['impact','previous','next','startFrame'])$(k).disabled=!clip||busy||(!playing&&computerTurn())||auto;
+    if(clip!==activeClip){
+      activeClip=clip;
+      $('ticks').innerHTML=(clip?.events||[]).filter(e=>!e.support).map(e=>
+        '<i style="left:'+100*e.ms/Math.max(1,clip.duration)+'%;background:'+({contact:'#e8b276',pot:'#82c9a0',rail:'#8ea6bf'}[e.kind]||'#dfc4a2')+'"></i>').join('');
+      if(clip)$('timeline').max=clip.duration;
+    }
+    document.body.classList.toggle('clip',!!clip&&!playing&&!computerTurn());
+    if(!playing&&clip){$('timeline').value=0;fill($('timeline'))}
+  }
+  const basePaint=art.paint;
+  art.paint=input=>{
+    if(capturing)return;
+    if(input.playing){
+      const contact=input.playing.events.find(e=>e.kind==='contact'&&!e.support);
+      if(previousTime>input.time||painted!==input.playing)lastHeld=null;
+      if($('hold').checked&&contact&&input.time>=contact.ms&&lastHeld!==input.playing&&!paused){
+        lastHeld=input.playing;elapsed=input.time=contact.ms;paused=true;buttons()
+      }
+      if(paused&&input.playing===painted&&input.time===previousTime&&
+         table.width===Math.round(table.clientWidth*Math.min(devicePixelRatio,2))&&
+         table.height===Math.round(table.clientHeight*Math.min(devicePixelRatio,2)))return;
+      previousTime=input.time;painted=input.playing
+    }else{painted=null;previousTime=-1;lastHeld=null}
+    basePaint(input);sync()
+  };
+  function repaint(){painted=null;draw();sync()}
+  function camera(name){
+    if(name==='cue'&&opt.camera==='cue')resetRig();
+    if(name==='cue'&&edit&&!blocked())toggleEdit(false);
+    cancelInput();opt.camera=name;
+    if(name==='orbit')Object.assign(opt,{lens:37,targetY:.016});
+    if(name==='wide')Object.assign(opt,{azimuth:-21,pitch:37,distance:4.25,target:[.889,1.7845]});
+    repaint()
+  }
+  cameras.forEach(b=>b.onclick=()=>camera(b.dataset.cam));
+  function cameraSettings(){
+    const {camera,azimuth,pitch,distance,target,lens,targetY,cueDistance,cueHeight}=opt;
+    return {camera,azimuth,pitch,distance,target:[...target],lens,targetY,cueDistance,cueHeight}
+  }
+  try{
+    const item=JSON.parse(localStorage.getItem('deep-studio-camera-1'));
+    if(item&&Array.isArray(item.target)&&item.target.length===2&&[item.pitch,item.azimuth,item.distance,...item.target].every(Number.isFinite))saved={lens:37,targetY:.016,...item}
+  }catch{}
+  $('cameraSave').onclick=()=>{
+    saved=cameraSettings();
+    try{localStorage.setItem('deep-studio-camera-1',JSON.stringify(saved))}catch{}
+    sync();toast('机位已保存 · 可在导出时用作起始镜头')
+  };
+  $('cameraRecall').onclick=()=>{if(saved){Object.assign(opt,{lens:37,targetY:.016},saved);repaint()}};
+  $('az').oninput=()=>change(()=>shot.azimuth_deg=+$('az').value);
+  function clean(value){document.body.classList.toggle('clean',value);requestAnimationFrame(repaint)}
+  $('clean').onclick=()=>clean(true);$('restore').onclick=()=>clean(false);
+  $('full').onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+    catch{toast('此浏览器未允许全屏，可按 F11')}
+  };
+  for(const k of layers.slice(0,5))$(k).onchange=()=>{opt[k]=$(k).checked;repaint()};
+  function setFocus(point){
+    art.orbit();opt.target=[clamp(point[0],0,1.778),clamp(point[1],0,3.569)];
+    opt.distance=clamp(opt.distance,.4,1.26)
+  }
+  const stay=e=>{e.preventDefault();e.stopImmediatePropagation()};
+  const here=()=>[...opt.target];
+  const touches=new Map();
+  function pinch(){
+    const [a,b]=Array.from(touches.values());
+    return a&&b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):0
+  }
+  // One captured gesture has one owner. A pointer location is projected on
+  // the cloth only for a click. Orbit never feeds its projection back into aim.
+  let tapTimer=0;
+  function cancelInput(){
+    clearTimeout(tapTimer);navDrag=null;touches.clear();drag=null;hover=null
+  }
+  function anchor(d){
+    return Object.assign(d,{angle:opt.azimuth,elevation:opt.pitch,dist:opt.distance,target:here(),pinch:pinch()})
+  }
+  function release(e){
+    touches.delete(e.pointerId);
+    const d=navDrag;
+    if(!d)return;
+    if(touches.size&&e.pointerType==='touch'){
+      const [id,p]=touches.entries().next().value;
+      navDrag=anchor({id,...p,rig:d.rig,aim:false,active:true,height:opt.cueHeight});
+      if(d.rig)navDrag.dist=opt.cueDistance
+    }else if(d.id===e.pointerId)navDrag=null
+  }
+  table.addEventListener('pointerdown',e=>{
+    if(capturing||!state||e.button>2)return;
+    clearTimeout(tapTimer);
+    if(e.pointerType==='touch')touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(touches.size>2){stay(e);touches.delete(e.pointerId);return}
+    const primary=e.button===0&&touches.size<2&&!blocked()&&!document.body.classList.contains('clean');
+    if(!cueRig()&&primary&&!e.shiftKey&&!needsRuling()){
+      const id=nearest(art.coords(e));
+      if((edit&&(id||placement))||(handActive()&&id==='cue'))return
+    }
+    stay(e);table.setPointerCapture(e.pointerId);drag=null;hover=null;preventMenu=false;
+    const d=navDrag={id:e.pointerId,x:e.clientX,y:e.clientY,pinch:pinch()};
+    if(cueRig()){
+      Object.assign(d,{rig:true,aim:primary,angle:shot.azimuth_deg,height:opt.cueHeight,dist:opt.cueDistance,fine:e.shiftKey});
+    }else{
+      d.pan=e.shiftKey||e.button===1;
+      d.tap=primary&&!d.pan&&!edit&&!needsRuling();
+      if(touches.size===2){art.orbit();anchor(d);d.active=true;repaint()}
+    }
+  },true);
+  table.addEventListener('pointermove',e=>{
+    if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!navDrag){if(cueRig())stay(e);return}
+    stay(e);
+    const d=navDrag,dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(d.id!==e.pointerId&&!(touches.size===2&&touches.has(e.pointerId)))return;
+    if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
+    if(d.rig){
+      if(touches.size===2){opt.cueDistance=clamp(d.dist*d.pinch/pinch(),.29,1.45);repaint();return}
+      if(d.aim){
+        if(!d.active&&Math.abs(dx)<3)return;
+        d.active=true;
+        change(()=>shot.azimuth_deg=d.angle-dx*(d.fine?.004:.042))
+      }else{opt.cueHeight=clamp(d.height-dy*.12,5,62);repaint()}
+      return
+    }
+    if(!d.active&&Math.hypot(dx,dy)<3)return;
+    if(!d.active){art.orbit();anchor(d);d.active=true;preventMenu=true}
+    if(touches.size===2)opt.distance=clamp(d.dist*d.pinch/pinch(),.17,Math.max(12,d.dist));
+    else if(d.pan){
+      const a=d.angle*Math.PI/180,k=.66919*d.dist/table.clientHeight,h=dy*Math.sin(d.elevation*Math.PI/180);
+      opt.target=[d.target[0]+(dx*Math.sin(a)-h*Math.cos(a))*k,d.target[1]-(dx*Math.cos(a)+h*Math.sin(a))*k]
+        .map((v,i)=>clamp(v,Math.min(-.6,d.target[i]),Math.max([2.378,4.169][i],d.target[i])))
+    }else{
+      opt.azimuth=d.angle-dx*.21;opt.pitch=clamp(d.elevation+dy*.18,Math.min(1,d.elevation),89.999)
+    }
+    repaint()
+  },true);
+  table.addEventListener('pointerup',e=>{
+    const d=navDrag;
+    if(d){
+      stay(e);
+      if(d.tap&&!d.active&&d.id===e.pointerId&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<3){
+        const p=art.coords(e),id=nearest(p),version=state.version;
+        if(inside(p)&&id!=='cue'){
+          unlock();
+          tapTimer=setTimeout(()=>{
+            if(!blocked()&&!edit&&!cueRig()&&!needsRuling()&&state.version===version)aim(id?state.balls[id]:p)
+          },235)
+        }
+      }
+    }
+    release(e)
+  },true);
+  table.addEventListener('pointercancel',e=>{if(navDrag)stay(e);release(e)},true);
+  table.addEventListener('lostpointercapture',e=>{if(touches.has(e.pointerId)||navDrag?.id===e.pointerId)release(e)});
+  window.addEventListener('blur',cancelInput);
+  table.addEventListener('contextmenu',e=>{if(cueRig()||preventMenu)stay(e);preventMenu=false},true);
+  table.addEventListener('wheel',e=>{
+    stay(e);if(navDrag||capturing)return;
+    if(cueRig()){
+      opt.cueDistance=clamp(opt.cueDistance*Math.exp(clamp(e.deltaY,-200,200)*.0014),.29,1.45);
+      repaint();return
+    }
+    art.orbit();const p=art.coords(e),d=opt.distance;
+    opt.distance=clamp(d*Math.exp(clamp(e.deltaY,-200,200)*.00125),.17,Math.max(12,d));
+    const f=Math.max(0,1-opt.distance/d);
+    if(p[0]>=0&&p[0]<=1.778&&p[1]>=0&&p[1]<=3.569)opt.target=opt.target.map((v,i)=>v+(p[i]-v)*f);
+    repaint()
+  },{passive:false});
+  table.addEventListener('dblclick',e=>{
+    if(cueRig()){stay(e);resetRig();repaint();return}
+    if(!state||edit||drag?.moved)return;
+    clearTimeout(tapTimer);setFocus(art.coords(e));repaint()
+  });
+  function seek(ms,play=false){
+    if(!source()||auto||busy||(!playing&&computerTurn()))return;
+    if(!playing)playback(last,true);
+    elapsed=clamp(ms,0,playing.duration);
+    paused=!play;lastHeld=play&&elapsed===0?null:playing;buttons();repaint()
+  }
+  function eventJump(dir){
+    const r=source();if(!r)return;
+    const t=playing?elapsed:dir<0?r.duration:0;
+    const events=r.events.filter(e=>!e.support);
+    const e=dir===0?events.find(e=>e.kind==='contact'):dir<0?
+      events.reverse().find(e=>e.ms<t-.5):events.find(e=>e.ms>t+.5);
+    if(!e){toast('没有对应的碰撞或落袋事件');return}
+    seek(e.ms)
+  }
+  $('startFrame').onclick=()=>seek(0);
+  $('impact').onclick=()=>eventJump(0);
+  $('next').onclick=()=>eventJump(1);$('previous').onclick=()=>eventJump(-1);
+  $('timeline').oninput=()=>seek(+$('timeline').value);
+  window.addEventListener('keydown',e=>{
+    if($('dialog').open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input[type=number],select,textarea'))return;
+    if(e.code==='KeyH'||(e.code==='Escape'&&document.body.classList.contains('clean'))){stay(e);clean(!document.body.classList.contains('clean'));return}
+    if(e.code==='KeyF')$('full').click();
+    if(/^[1-8]$/.test(e.key))camera(cameras[+e.key-1].dataset.cam);
+    if(['[',']'].includes(e.key))eventJump(e.key==='['?-1:1);
+    if(e.key===','||e.key==='.')seek(Math.max(0,elapsed)+(e.key===','?-1:1)*1000/60)
+  },true);
+  const normalEdit=$('edit').onclick;
+  $('edit').onclick=()=>{if(cueRig())camera('top');normalEdit()};
+  const originalHelp=$('help').onclick,originalAPI=$('api').onclick;
+  $('help').onclick=()=>{
+    originalHelp();
+    const el=$('content');el.innerHTML=el.innerHTML.replace('点击台面或空白处拖动调整方向。','单击台面调整方向。').replace('自由击球时可直接拖动球摆位。双人计分请先切换到摆球。','先切换到摆球，再拖动球摆位。').replace('上方 0°，向右 90°。','俯视机位下向下 0°、向右 90°。').replace('金线是首段飞行，圆圈标出落台点。','使用侧视、跟随和慢放观察真实高度。');
+    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准，Shift 加左拖精调，右拖升降，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键或右键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p>')
+  };
+  $('api').onclick=()=>{
+    originalAPI();
+    $('content').insertAdjacentHTML('afterbegin','<p>使用 POST /api/director 控制三维机位，发送当前球局版本号。切换镜头不改变球位。下面是与网页同步的指令示例。</p><pre>'+JSON.stringify({version:state.version,camera:'side',speed:.25,dots:true,trail:true,hold:true},null,2)+'</pre>')
+  };
+  let revision=0,fetching=false;
+  async function receive(){
+    if(!state||busy||!online||fetching||capturing||navDrag||$('dialog').open)return;
+    fetching=true;
+    try{
+      const item=await api('director?since='+revision);
+      const version=playing?.state?.version??state.version;
+      if(!item||capturing||busy||navDrag||$('dialog').open)return;
+      if(item.version>version){
+        // A newer backend shot with a camera command may replace a paused clip.
+        if(playing&&!auto&&!computerTurn())finish();
+        await poll();return
+      }
+      revision=item.revision;
+      if(item.version<version)return;
+      const v=item.settings;
+      if(v.finish)opt.finish=v.finish;
+      if(v.camera)camera(v.camera);
+      if(v.focus==='table')camera('wide');
+      if(v.focus==='cue')setFocus(state.balls.cue);
+      if(v.focus==='contact'){
+        const clip=source(),event=clip?.events.find(e=>e.kind==='contact');
+        if(event&&clip.paths.cue)setFocus(clip.paths.cue[clip.ticks.indexOf(event.ms)])
+      }
+      const keys=['azimuth','pitch','distance','target'];
+      if(keys.some(k=>k in v)){
+        art.orbit();for(const k of keys)if(k in v)opt[k]=v[k]
+      }
+      for(const k of layers)if(k in v){
+        $(k).checked=v[k];
+        if(k==='guide'){if(!playing)plan()}
+        else if(k!=='hold')opt[k]=v[k]
+      }
+      if('speed' in v)$('speed').value=String(v.speed);
+      if('clean' in v)clean(v.clean);
+      if('seek_ms' in v||'play' in v)seek(v.seek_ms??(playing?elapsed:0),v.play===true);
+      repaint()
+    }catch(e){console.warn(e.message)}
+    finally{fetching=false}
+  }
+  setInterval(receive,330);
+  $('export').onclick=async()=>{
+    if(!state||busy||capturing)return;
+    try{
+      const {publish}=await import('./capture.js');
+      publish({art,renderer:basePaint,trial:(action=shot)=>api('preview',{action}),show,toast,$,preview,last,playing,shot,state,elapsed,saved,cameraSettings,
+        freeze(v){capturing=v;if(v){if(playing)paused=true;stopAuto();clearTimeout(cpuTimer)}
+          else{repaint();scheduleCPU()}}})
+    }catch(e){toast(e.message)}
+  };
+  sync()
+})();

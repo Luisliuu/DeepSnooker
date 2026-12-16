@@ -1,0 +1,1468 @@
+{
+  "version": "0.12.0",
+  "training": {
+    "seed": 50217,
+    "widths": [
+      49,
+      96,
+      64,
+      7
+    ],
+    "epoch": 8,
+    "visits": {
+      "train": 4800,
+      "validation": 600,
+      "test": 600
+    },
+    "pot_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d",
+    "weights_sha256": "5446a0e193f7c54a095e71cf6835a1c573f8b64135e03bfef797070145367452",
+    "train": {
+      "rows": 24022,
+      "complete": 23842,
+      "brier": 0.0943163132560713,
+      "rmse": 6.503590928051594,
+      "constant_rmse": 7.761329818864956,
+      "mean_points": 9.94824259709756,
+      "predicted_points": 9.843985493846654
+    },
+    "validation": {
+      "rows": 2928,
+      "complete": 2928,
+      "brier": 0.09324435032514558,
+      "rmse": 6.609581438776007,
+      "constant_rmse": 7.788919123018543,
+      "mean_points": 9.824795081967213,
+      "predicted_points": 9.722823760473496
+    },
+    "test": {
+      "rows": 2958,
+      "complete": 2943,
+      "brier": 0.10169799199498425,
+      "rmse": 6.768839073609187,
+      "constant_rmse": 7.7045648323535,
+      "mean_points": 9.742439687393816,
+      "predicted_points": 9.842595817142612
+    }
+  },
+  "one_visit_line": {
+    "master": {
+      "first_seed": 31901,
+      "noise": 0.55,
+      "level": "master",
+      "position_disabled": false,
+      "frames": false,
+      "scores": [
+        54,
+        110,
+        18,
+        37,
+        60,
+        90,
+        36,
+        99,
+        23,
+        84,
+        98,
+        8,
+        5,
+        26,
+        29,
+        30,
+        72,
+        5,
+        5,
+        32,
+        12,
+        17,
+        60,
+        85
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 110,
+      "mean": 45.62,
+      "fifties": 10,
+      "centuries": 1
+    },
+    "no_position": {
+      "first_seed": 31901,
+      "noise": 0.55,
+      "level": "century",
+      "position_disabled": true,
+      "frames": false,
+      "scores": [
+        58,
+        104,
+        85,
+        93,
+        74,
+        88,
+        23,
+        85,
+        91,
+        89,
+        109,
+        80,
+        90,
+        44,
+        101,
+        42,
+        27,
+        75,
+        8,
+        94,
+        27,
+        75,
+        101,
+        8
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 109,
+      "mean": 69.62,
+      "fifties": 17,
+      "centuries": 4
+    },
+    "century": {
+      "first_seed": 31901,
+      "noise": 0.55,
+      "level": "century",
+      "position_disabled": false,
+      "frames": false,
+      "scores": [
+        91,
+        96,
+        71,
+        105,
+        75,
+        79,
+        22,
+        87,
+        84,
+        67,
+        102,
+        66,
+        91,
+        88,
+        59,
+        22,
+        104,
+        102,
+        115,
+        1,
+        16,
+        82,
+        87,
+        81
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 115,
+      "mean": 74.71,
+      "fifties": 20,
+      "centuries": 5
+    },
+    "precise_control": {
+      "first_seed": 31901,
+      "noise": 0.25,
+      "level": "century",
+      "position_disabled": false,
+      "frames": false,
+      "scores": [
+        114,
+        108,
+        89,
+        105,
+        86,
+        120,
+        122,
+        106,
+        123,
+        121,
+        118,
+        70,
+        114,
+        118,
+        73,
+        119,
+        106,
+        118,
+        120,
+        76,
+        122,
+        84,
+        122,
+        114
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 123,
+      "mean": 107.0,
+      "fifties": 24,
+      "centuries": 18
+    },
+    "master_control": {
+      "first_seed": 32531,
+      "noise": 0.25,
+      "level": "master",
+      "position_disabled": false,
+      "frames": false,
+      "scores": [
+        88,
+        18,
+        50,
+        47,
+        114,
+        116,
+        122,
+        94,
+        69,
+        36,
+        120,
+        57,
+        76,
+        115,
+        109,
+        24,
+        107,
+        106,
+        50,
+        12,
+        94,
+        118,
+        84,
+        16
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 122,
+      "mean": 76.75,
+      "fifties": 18,
+      "centuries": 9
+    },
+    "precise": {
+      "first_seed": 32531,
+      "noise": 0.25,
+      "level": "precise",
+      "position_disabled": false,
+      "frames": false,
+      "scores": [
+        120,
+        121,
+        122,
+        97,
+        98,
+        122,
+        120,
+        119,
+        88,
+        120,
+        101,
+        116,
+        123,
+        102,
+        111,
+        123,
+        121,
+        75,
+        121,
+        117,
+        118,
+        101,
+        91,
+        102
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 123,
+      "mean": 110.38,
+      "fifties": 24,
+      "centuries": 19
+    },
+    "precise_frames": {
+      "first_seed": 32531,
+      "noise": 0.25,
+      "level": "precise",
+      "position_disabled": false,
+      "frames": true,
+      "scores": [
+        119,
+        126,
+        106,
+        60,
+        116,
+        117,
+        120,
+        119,
+        123,
+        122,
+        111,
+        114,
+        121,
+        119,
+        116,
+        103,
+        120,
+        122,
+        123,
+        86,
+        121,
+        107,
+        107,
+        119
+      ],
+      "attempts": 24,
+      "failed": 0,
+      "high": 126,
+      "mean": 113.21,
+      "fifties": 24,
+      "centuries": 22
+    }
+  },
+  "standard_rack": [
+    {
+      "config": {
+        "preset": "rack",
+        "players": [
+          "century",
+          "master"
+        ],
+        "limit": 240,
+        "levels": {
+          "century": [
+            0.55,
+            11,
+            48
+          ],
+          "master": [
+            0.55,
+            9,
+            26
+          ]
+        },
+        "pairs": 10,
+        "seed": 41801,
+        "position_sha256": "5446a0e193f7c54a095e71cf6835a1c573f8b64135e03bfef797070145367452",
+        "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d"
+      },
+      "totals": {
+        "completed": 20,
+        "truncated": 0,
+        "century": {
+          "wins": 13,
+          "opened_wins": 7,
+          "score": 1414,
+          "high_break": 82,
+          "shots": 650,
+          "points": 1390,
+          "fouls": 5,
+          "centuries": 0
+        },
+        "master": {
+          "wins": 7,
+          "opened_wins": 4,
+          "score": 927,
+          "high_break": 66,
+          "shots": 523,
+          "points": 902,
+          "fouls": 6,
+          "centuries": 0
+        }
+      },
+      "games": [
+        {
+          "seed": 41801,
+          "planning_seed": 5041801,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 56,
+            "master": 28
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 27,
+              "points": 56,
+              "fouls": 0,
+              "high_break": 25
+            },
+            "master": {
+              "shots": 20,
+              "points": 28,
+              "fouls": 0,
+              "high_break": 8
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41801,
+          "planning_seed": 5041801,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 48,
+            "century": 67
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 25,
+              "points": 37,
+              "fouls": 0,
+              "high_break": 17
+            },
+            "century": {
+              "shots": 34,
+              "points": 67,
+              "fouls": 2,
+              "high_break": 16
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41802,
+          "planning_seed": 5041802,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 95,
+            "master": 11
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 40,
+              "points": 91,
+              "fouls": 0,
+              "high_break": 41
+            },
+            "master": {
+              "shots": 20,
+              "points": 11,
+              "fouls": 1,
+              "high_break": 8
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41802,
+          "planning_seed": 5041802,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 39,
+            "century": 83
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 19,
+              "points": 39,
+              "fouls": 0,
+              "high_break": 23
+            },
+            "century": {
+              "shots": 32,
+              "points": 83,
+              "fouls": 0,
+              "high_break": 44
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41803,
+          "planning_seed": 5041803,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 94,
+            "master": 26
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 43,
+              "points": 94,
+              "fouls": 0,
+              "high_break": 57
+            },
+            "master": {
+              "shots": 23,
+              "points": 26,
+              "fouls": 0,
+              "high_break": 8
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41803,
+          "planning_seed": 5041803,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 7,
+            "century": 120
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 9,
+              "points": 7,
+              "fouls": 0,
+              "high_break": 7
+            },
+            "century": {
+              "shots": 39,
+              "points": 120,
+              "fouls": 0,
+              "high_break": 67
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41804,
+          "planning_seed": 5041804,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 99,
+            "master": 27
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 43,
+              "points": 99,
+              "fouls": 1,
+              "high_break": 54
+            },
+            "master": {
+              "shots": 23,
+              "points": 23,
+              "fouls": 0,
+              "high_break": 14
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41804,
+          "planning_seed": 5041804,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 70,
+            "century": 35
+          },
+          "winner": "master",
+          "stats": {
+            "master": {
+              "shots": 29,
+              "points": 70,
+              "fouls": 0,
+              "high_break": 28
+            },
+            "century": {
+              "shots": 19,
+              "points": 35,
+              "fouls": 0,
+              "high_break": 20
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41805,
+          "planning_seed": 5041805,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 50,
+            "master": 80
+          },
+          "winner": "master",
+          "stats": {
+            "century": {
+              "shots": 29,
+              "points": 46,
+              "fouls": 0,
+              "high_break": 24
+            },
+            "master": {
+              "shots": 38,
+              "points": 80,
+              "fouls": 1,
+              "high_break": 39
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41805,
+          "planning_seed": 5041805,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 24,
+            "century": 104
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 22,
+              "points": 24,
+              "fouls": 1,
+              "high_break": 15
+            },
+            "century": {
+              "shots": 39,
+              "points": 100,
+              "fouls": 0,
+              "high_break": 67
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41806,
+          "planning_seed": 5041806,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 108,
+            "master": 15
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 43,
+              "points": 108,
+              "fouls": 0,
+              "high_break": 52
+            },
+            "master": {
+              "shots": 17,
+              "points": 15,
+              "fouls": 0,
+              "high_break": 8
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41806,
+          "planning_seed": 5041806,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 37,
+            "century": 68
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 34,
+              "points": 37,
+              "fouls": 0,
+              "high_break": 24
+            },
+            "century": {
+              "shots": 43,
+              "points": 68,
+              "fouls": 0,
+              "high_break": 19
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41807,
+          "planning_seed": 5041807,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 31,
+            "master": 76
+          },
+          "winner": "master",
+          "stats": {
+            "century": {
+              "shots": 27,
+              "points": 31,
+              "fouls": 1,
+              "high_break": 22
+            },
+            "master": {
+              "shots": 37,
+              "points": 70,
+              "fouls": 0,
+              "high_break": 48
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41807,
+          "planning_seed": 5041807,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 43,
+            "century": 82
+          },
+          "winner": "century",
+          "stats": {
+            "master": {
+              "shots": 28,
+              "points": 39,
+              "fouls": 0,
+              "high_break": 23
+            },
+            "century": {
+              "shots": 39,
+              "points": 82,
+              "fouls": 1,
+              "high_break": 38
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41808,
+          "planning_seed": 5041808,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 108,
+            "master": 15
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 33,
+              "points": 108,
+              "fouls": 0,
+              "high_break": 82
+            },
+            "master": {
+              "shots": 11,
+              "points": 15,
+              "fouls": 0,
+              "high_break": 13
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41808,
+          "planning_seed": 5041808,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 84,
+            "century": 33
+          },
+          "winner": "master",
+          "stats": {
+            "master": {
+              "shots": 33,
+              "points": 84,
+              "fouls": 0,
+              "high_break": 66
+            },
+            "century": {
+              "shots": 20,
+              "points": 33,
+              "fouls": 0,
+              "high_break": 16
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41809,
+          "planning_seed": 5041809,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 31,
+            "master": 102
+          },
+          "winner": "master",
+          "stats": {
+            "century": {
+              "shots": 19,
+              "points": 23,
+              "fouls": 0,
+              "high_break": 14
+            },
+            "master": {
+              "shots": 39,
+              "points": 102,
+              "fouls": 2,
+              "high_break": 60
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41809,
+          "planning_seed": 5041809,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 72,
+            "century": 44
+          },
+          "winner": "master",
+          "stats": {
+            "master": {
+              "shots": 30,
+              "points": 72,
+              "fouls": 1,
+              "high_break": 46
+            },
+            "century": {
+              "shots": 25,
+              "points": 40,
+              "fouls": 0,
+              "high_break": 14
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41810,
+          "planning_seed": 5041810,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 76,
+            "master": 39
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 32,
+              "points": 76,
+              "fouls": 0,
+              "high_break": 54
+            },
+            "master": {
+              "shots": 25,
+              "points": 39,
+              "fouls": 0,
+              "high_break": 30
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 41810,
+          "planning_seed": 5041810,
+          "first": "master",
+          "done": true,
+          "score": {
+            "master": 84,
+            "century": 30
+          },
+          "winner": "master",
+          "stats": {
+            "master": {
+              "shots": 41,
+              "points": 84,
+              "fouls": 0,
+              "high_break": 19
+            },
+            "century": {
+              "shots": 24,
+              "points": 30,
+              "fouls": 0,
+              "high_break": 16
+            }
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "config": {
+        "preset": "rack",
+        "players": [
+          "precise",
+          "century"
+        ],
+        "limit": 240,
+        "levels": {
+          "precise": [
+            0.25,
+            11,
+            48
+          ],
+          "century": [
+            0.55,
+            11,
+            48
+          ]
+        },
+        "pairs": 10,
+        "seed": 42311,
+        "position_sha256": "5446a0e193f7c54a095e71cf6835a1c573f8b64135e03bfef797070145367452",
+        "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d"
+      },
+      "totals": {
+        "completed": 20,
+        "truncated": 0,
+        "precise": {
+          "wins": 17,
+          "opened_wins": 10,
+          "score": 1882,
+          "high_break": 113,
+          "shots": 666,
+          "points": 1882,
+          "fouls": 1,
+          "centuries": 2
+        },
+        "century": {
+          "wins": 3,
+          "opened_wins": 3,
+          "score": 625,
+          "high_break": 94,
+          "shots": 339,
+          "points": 621,
+          "fouls": 0,
+          "centuries": 0
+        }
+      },
+      "games": [
+        {
+          "seed": 42311,
+          "planning_seed": 5042311,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 45,
+            "precise": 82
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 20,
+              "points": 45,
+              "fouls": 0,
+              "high_break": 45
+            },
+            "precise": {
+              "shots": 30,
+              "points": 82,
+              "fouls": 0,
+              "high_break": 41
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42311,
+          "planning_seed": 5042311,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 114,
+            "century": 19
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 34,
+              "points": 114,
+              "fouls": 0,
+              "high_break": 70
+            },
+            "century": {
+              "shots": 9,
+              "points": 19,
+              "fouls": 0,
+              "high_break": 16
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42312,
+          "planning_seed": 5042312,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 51,
+            "precise": 82
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 21,
+              "points": 47,
+              "fouls": 0,
+              "high_break": 39
+            },
+            "precise": {
+              "shots": 31,
+              "points": 82,
+              "fouls": 1,
+              "high_break": 45
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42312,
+          "planning_seed": 5042312,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 87,
+            "century": 24
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 41,
+              "points": 87,
+              "fouls": 0,
+              "high_break": 48
+            },
+            "century": {
+              "shots": 24,
+              "points": 24,
+              "fouls": 0,
+              "high_break": 13
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42313,
+          "planning_seed": 5042313,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 43,
+            "precise": 83
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 18,
+              "points": 43,
+              "fouls": 0,
+              "high_break": 43
+            },
+            "precise": {
+              "shots": 26,
+              "points": 83,
+              "fouls": 0,
+              "high_break": 72
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42313,
+          "planning_seed": 5042313,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 107,
+            "century": 23
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 32,
+              "points": 107,
+              "fouls": 0,
+              "high_break": 83
+            },
+            "century": {
+              "shots": 9,
+              "points": 23,
+              "fouls": 0,
+              "high_break": 23
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42314,
+          "planning_seed": 5042314,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 58,
+            "precise": 57
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 27,
+              "points": 58,
+              "fouls": 0,
+              "high_break": 16
+            },
+            "precise": {
+              "shots": 29,
+              "points": 57,
+              "fouls": 0,
+              "high_break": 45
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42314,
+          "planning_seed": 5042314,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 112,
+            "century": 1
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 37,
+              "points": 112,
+              "fouls": 0,
+              "high_break": 76
+            },
+            "century": {
+              "shots": 6,
+              "points": 1,
+              "fouls": 0,
+              "high_break": 1
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42315,
+          "planning_seed": 5042315,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 100,
+            "precise": 30
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 40,
+              "points": 100,
+              "fouls": 0,
+              "high_break": 94
+            },
+            "precise": {
+              "shots": 21,
+              "points": 30,
+              "fouls": 0,
+              "high_break": 22
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42315,
+          "planning_seed": 5042315,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 75,
+            "century": 46
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 25,
+              "points": 75,
+              "fouls": 0,
+              "high_break": 47
+            },
+            "century": {
+              "shots": 19,
+              "points": 46,
+              "fouls": 0,
+              "high_break": 35
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42316,
+          "planning_seed": 5042316,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 3,
+            "precise": 128
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 11,
+              "points": 3,
+              "fouls": 0,
+              "high_break": 3
+            },
+            "precise": {
+              "shots": 43,
+              "points": 128,
+              "fouls": 0,
+              "high_break": 62
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42316,
+          "planning_seed": 5042316,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 89,
+            "century": 36
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 39,
+              "points": 89,
+              "fouls": 0,
+              "high_break": 70
+            },
+            "century": {
+              "shots": 26,
+              "points": 36,
+              "fouls": 0,
+              "high_break": 24
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42317,
+          "planning_seed": 5042317,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 91,
+            "precise": 18
+          },
+          "winner": "century",
+          "stats": {
+            "century": {
+              "shots": 42,
+              "points": 91,
+              "fouls": 0,
+              "high_break": 59
+            },
+            "precise": {
+              "shots": 17,
+              "points": 18,
+              "fouls": 0,
+              "high_break": 12
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42317,
+          "planning_seed": 5042317,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 110,
+            "century": 15
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 37,
+              "points": 110,
+              "fouls": 0,
+              "high_break": 91
+            },
+            "century": {
+              "shots": 12,
+              "points": 15,
+              "fouls": 0,
+              "high_break": 8
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42318,
+          "planning_seed": 5042318,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 0,
+            "precise": 132
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 5,
+              "points": 0,
+              "fouls": 0,
+              "high_break": 0
+            },
+            "precise": {
+              "shots": 39,
+              "points": 132,
+              "fouls": 0,
+              "high_break": 78
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42318,
+          "planning_seed": 5042318,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 113,
+            "century": 21
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 39,
+              "points": 113,
+              "fouls": 0,
+              "high_break": 63
+            },
+            "century": {
+              "shots": 16,
+              "points": 21,
+              "fouls": 0,
+              "high_break": 14
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42319,
+          "planning_seed": 5042319,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 0,
+            "precise": 129
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 2,
+              "points": 0,
+              "fouls": 0,
+              "high_break": 0
+            },
+            "precise": {
+              "shots": 36,
+              "points": 129,
+              "fouls": 0,
+              "high_break": 113
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42319,
+          "planning_seed": 5042319,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 116,
+            "century": 11
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 38,
+              "points": 116,
+              "fouls": 0,
+              "high_break": 110
+            },
+            "century": {
+              "shots": 9,
+              "points": 11,
+              "fouls": 0,
+              "high_break": 6
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42320,
+          "planning_seed": 5042320,
+          "first": "century",
+          "done": true,
+          "score": {
+            "century": 38,
+            "precise": 92
+          },
+          "winner": "precise",
+          "stats": {
+            "century": {
+              "shots": 15,
+              "points": 38,
+              "fouls": 0,
+              "high_break": 30
+            },
+            "precise": {
+              "shots": 29,
+              "points": 92,
+              "fouls": 0,
+              "high_break": 48
+            }
+          },
+          "error": null
+        },
+        {
+          "seed": 42320,
+          "planning_seed": 5042320,
+          "first": "precise",
+          "done": true,
+          "score": {
+            "precise": 126,
+            "century": 0
+          },
+          "winner": "precise",
+          "stats": {
+            "precise": {
+              "shots": 43,
+              "points": 126,
+              "fouls": 0,
+              "high_break": 94
+            },
+            "century": {
+              "shots": 8,
+              "points": 0,
+              "fouls": 0,
+              "high_break": 0
+            }
+          },
+          "error": null
+        }
+      ]
+    }
+  ]
+}

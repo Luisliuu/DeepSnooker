@@ -1,0 +1,8 @@
+Open Palm Hand, Mint
+https://mint.gg/free-3d-models/open-palm-hand
+CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Source file, including the diffuse, ORM and normal maps, is unchanged.
+SHA256 90240dbb2bdbcb09e37c214631667fc9b48adb38a4a85492ee2d4d76932ac0f9
+DeepSnooker Studio mirrors and scales the mesh, binds a left bridge rig,
+solves finger flexion, projects local contacts and adds a tailored cuff at run time.
+This is a realistic mesh. No claim of photogrammetry or biometric provenance.

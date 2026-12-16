@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两杆互测 · DeepSnooker</title>
+<style>
+:root{font:16px/1.7 "Segoe UI","Microsoft YaHei",sans-serif;color:#18302b;background:#f5f6ef}
+body{max-width:970px;margin:0 auto;padding:32px 18px 62px}h1,h2,h3{line-height:1.35;margin:0 0 12px}
+h1{font-size:clamp(26px,4vw,40px)}h2{margin:36px 0 12px;font-size:23px}h3{font-size:18px}
+p{margin:8px 0 14px}article,.box{background:white;border:1px solid #dce5df;border-radius:12px;
+padding:20px;margin:16px 0;overflow:auto}header{background:#113f36;border-radius:14px;padding:26px;color:white}
+header small{color:#b8e7d8;letter-spacing:.1em}header p{margin-bottom:0;color:#e7f7f2}
+a,b{color:#006551}article b{display:inline-block}a{text-underline-offset:4px}
+svg{display:block;width:100%;min-width:530px}svg text{font:14px "Segoe UI","Microsoft YaHei",sans-serif;fill:#425d54}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+th,td{padding:8px 11px;border-bottom:1px solid #e2ebe5;text-align:right}th{background:#ecf5ef}
+th:first-child,td:first-child{text-align:left}.note{border-left:4px solid #bb712f;padding-left:14px;color:#674421}
+@media print{article,.box{break-inside:avoid}body{padding:0}header,header p,header small{color:#18302b}}
+</style></head>
+<body>
+<header><small>DEEPSNOOKER　/　离线自由训练　·　v6</small>
+<h1>换一个起点，母球会停在哪里？</h1>
+<p>同一杆法，两处球位。用一杆标定，再从另一杆的起点推算完整的平面运动。两杆均只留母球，近乎垂直撞击两端短库。</p></header>
+<h2>整杆预测　·　位置误差随时间的变化</h2>
+<p>纵轴为预测与实测球心的距离，单位为毫米。横轴为出杆后的时间。虚线标出实测碰库时刻。两个方向共用相同的误差刻度。</p>
+<!--PREDICTIONS-->
+<p class="note">两份回放均参与过模型探索。每次预测只用一杆拟合参数，另一杆只提供初始球位。两次互测无法衡量新杆法的准确度。碰库、弹跳和极慢速方向漂移仍采用近似处理。</p>
+<h2>局部核对　·　滑动何时结束？</h2>
+<p>每段在最后一次短跳后取十个区间估算接触点滑速，用第一杆初段的减速度计算剩余滑动时间。转动比为沿减速方向的 R 倍角加速度与平动减速度之比的绝对值，理想实心球为 2.5。</p>
+<div class="box"><table><thead><tr><th>杆 · 阶段</th><th>初次腾空峰值 mm</th><th>减速度 m/s²</th><th>转动比</th><th>预计转滚 ms</th><th>实测帧</th></tr></thead>
+<tbody><!--PHASES--></tbody></table></div>
+<h2>局部核对　·　低速和停球</h2>
+<p>从 50 mm/s 到 7 mm/s，比较匀减速和变减速两种模型的速率均方根误差，单位为 mm/s。进入末段后另取两个速度作为起点，连续递推并与实测位移比较。</p>
+<div class="box"><table><thead><tr><th>杆</th><th>低速帧</th><th>末段帧</th><th>匀减速误差</th><th>变减速误差</th><th>递推样本</th><th>最大位移误差 mm</th></tr></thead>
+<tbody><!--TAILS--></tbody></table></div>
+<p>每帧按 1 ms 换算。局部核对使用各杆分段观测值，整杆预测中途不读取球位。末段只移动约 0.31 mm，误差受回放浮点精度限制。</p>
+<p><!--BUILD-->字段检索只核对名称和数值是否存在，无法确定实际调用分支。</p>
+<a href="dynamics.json">查看参数与所有数值</a>　<a href="../../docs/PHYSICS.md">查看推导和证据范围</a>
+</body></html>

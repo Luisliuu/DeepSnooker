@@ -1,0 +1,1742 @@
+{
+  "version": "0.11.0",
+  "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d",
+  "training": {
+    "seed": 87301,
+    "epoch": 32,
+    "widths": [
+      19,
+      96,
+      64,
+      13
+    ],
+    "train": {
+      "rows": 12800,
+      "paired": 12800,
+      "failed": 0,
+      "brier": 0.08614611496192497,
+      "default_rate": 0.36546875,
+      "policy_rate": 0.50953125,
+      "improvement": 0.1440625,
+      "improvement_se": 0.00423920730810304,
+      "gains": 2527,
+      "losses": 683
+    },
+    "validation": {
+      "rows": 1280,
+      "paired": 1280,
+      "failed": 0,
+      "brier": 0.09159148744110593,
+      "default_rate": 0.38125,
+      "policy_rate": 0.50546875,
+      "improvement": 0.12421875,
+      "improvement_se": 0.013738658736061784,
+      "gains": 244,
+      "losses": 85
+    },
+    "test": {
+      "rows": 1280,
+      "paired": 1280,
+      "failed": 0,
+      "brier": 0.0915600100120197,
+      "default_rate": 0.37578125,
+      "policy_rate": 0.49296875,
+      "improvement": 0.1171875,
+      "improvement_se": 0.01317563417128108,
+      "gains": 226,
+      "losses": 76
+    }
+  },
+  "paired_shots": {
+    "seed": 92821,
+    "rows": 10000,
+    "failed": 0,
+    "paired": 10000,
+    "default_rate": 0.3667,
+    "policy_rate": 0.4819,
+    "improvement": 0.1152,
+    "gains": 1626,
+    "losses": 474,
+    "both": 3193,
+    "neither": 4707,
+    "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d"
+  },
+  "arena": {
+    "completed": 60,
+    "truncated": 0,
+    "master": {
+      "wins": 51,
+      "opened_wins": 24,
+      "score": 4447,
+      "high_break": 73,
+      "shots": 2445,
+      "points": 4317,
+      "fouls": 18,
+      "second_wins": 27,
+      "average_score": 74.117,
+      "foul_pct": 0.736,
+      "highest_single_break_game": [
+        [
+          77325,
+          "master"
+        ],
+        [
+          77337,
+          "master"
+        ]
+      ],
+      "highest_frame_score": 124,
+      "choices": {
+        "safety": 833,
+        "attack": 1467,
+        "attack_scored": 1211,
+        "claim": 48,
+        "escape": 145,
+        "play_again": 4
+      },
+      "scoring_visits": 323,
+      "mean_scoring_break": 13.365,
+      "breaks_30_plus": 28,
+      "breaks_50_plus": 8
+    },
+    "expert": {
+      "wins": 9,
+      "opened_wins": 3,
+      "score": 2420,
+      "high_break": 52,
+      "shots": 1946,
+      "points": 2334,
+      "fouls": 26,
+      "second_wins": 6,
+      "average_score": 40.333,
+      "foul_pct": 1.336,
+      "highest_single_break_game": [
+        [
+          77337,
+          "expert"
+        ]
+      ],
+      "highest_frame_score": 114,
+      "choices": {
+        "safety": 1001,
+        "attack": 861,
+        "attack_scored": 697,
+        "escape": 84,
+        "claim": 8,
+        "play_again": 2
+      },
+      "scoring_visits": 271,
+      "mean_scoring_break": 8.613,
+      "breaks_30_plus": 7,
+      "breaks_50_plus": 1
+    },
+    "pairs_by_master_wins": {
+      "1": 7,
+      "2": 22,
+      "0": 1
+    },
+    "master_win_rate": 0.85,
+    "bootstrap_95_by_pair": [
+      0.75,
+      0.9333333333333333
+    ]
+  },
+  "batches": [
+    {
+      "config": {
+        "preset": "rack",
+        "players": [
+          "master",
+          "expert"
+        ],
+        "limit": 240,
+        "levels": {
+          "master": [
+            0.55,
+            9,
+            26
+          ],
+          "expert": [
+            0.55,
+            9,
+            26
+          ]
+        },
+        "pairs": 10,
+        "seed": 64013,
+        "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d"
+      },
+      "totals": {
+        "completed": 20,
+        "truncated": 0,
+        "master": {
+          "wins": 18,
+          "opened_wins": 8,
+          "score": 1582,
+          "high_break": 46,
+          "shots": 867,
+          "points": 1534,
+          "fouls": 6
+        },
+        "expert": {
+          "wins": 2,
+          "opened_wins": 0,
+          "score": 677,
+          "high_break": 30,
+          "shots": 631,
+          "points": 648,
+          "fouls": 10
+        }
+      }
+    },
+    {
+      "config": {
+        "preset": "rack",
+        "players": [
+          "master",
+          "expert"
+        ],
+        "limit": 240,
+        "levels": {
+          "master": [
+            0.55,
+            9,
+            26
+          ],
+          "expert": [
+            0.55,
+            9,
+            26
+          ]
+        },
+        "pairs": 20,
+        "seed": 77321,
+        "weights_sha256": "9b7538a6ab58c532ff8c752718b8be7d67590a61997bb22c4a7cda4c3e47304d"
+      },
+      "totals": {
+        "completed": 40,
+        "truncated": 0,
+        "master": {
+          "wins": 33,
+          "opened_wins": 16,
+          "score": 2865,
+          "high_break": 73,
+          "shots": 1578,
+          "points": 2783,
+          "fouls": 12
+        },
+        "expert": {
+          "wins": 7,
+          "opened_wins": 3,
+          "score": 1743,
+          "high_break": 52,
+          "shots": 1315,
+          "points": 1686,
+          "fouls": 16
+        }
+      }
+    }
+  ],
+  "games": [
+    {
+      "seed": 64013,
+      "planning_seed": 5064013,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 38,
+        "master": 78
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 28,
+          "points": 38,
+          "fouls": 1,
+          "high_break": 21
+        },
+        "master": {
+          "shots": 36,
+          "points": 73,
+          "fouls": 0,
+          "high_break": 16
+        }
+      }
+    },
+    {
+      "seed": 64013,
+      "planning_seed": 5064013,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 51,
+        "expert": 70
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 29,
+          "points": 39,
+          "fouls": 1,
+          "high_break": 23
+        },
+        "expert": {
+          "shots": 37,
+          "points": 65,
+          "fouls": 3,
+          "high_break": 18
+        }
+      }
+    },
+    {
+      "seed": 64014,
+      "planning_seed": 5064014,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 45,
+        "master": 55
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 29,
+          "points": 45,
+          "fouls": 0,
+          "high_break": 13
+        },
+        "master": {
+          "shots": 30,
+          "points": 55,
+          "fouls": 0,
+          "high_break": 38
+        }
+      }
+    },
+    {
+      "seed": 64014,
+      "planning_seed": 5064014,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 73,
+        "expert": 32
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 34,
+          "points": 73,
+          "fouls": 0,
+          "high_break": 35
+        },
+        "expert": {
+          "shots": 21,
+          "points": 32,
+          "fouls": 0,
+          "high_break": 16
+        }
+      }
+    },
+    {
+      "seed": 64015,
+      "planning_seed": 5064015,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 35,
+        "master": 86
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 26,
+          "points": 35,
+          "fouls": 0,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 39,
+          "points": 86,
+          "fouls": 0,
+          "high_break": 23
+        }
+      }
+    },
+    {
+      "seed": 64015,
+      "planning_seed": 5064015,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 56,
+        "expert": 28
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 37,
+          "points": 56,
+          "fouls": 0,
+          "high_break": 26
+        },
+        "expert": {
+          "shots": 30,
+          "points": 28,
+          "fouls": 0,
+          "high_break": 16
+        }
+      }
+    },
+    {
+      "seed": 64016,
+      "planning_seed": 5064016,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 22,
+        "master": 94
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 31,
+          "points": 22,
+          "fouls": 0,
+          "high_break": 22
+        },
+        "master": {
+          "shots": 51,
+          "points": 94,
+          "fouls": 0,
+          "high_break": 29
+        }
+      }
+    },
+    {
+      "seed": 64016,
+      "planning_seed": 5064016,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 68,
+        "expert": 30
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 35,
+          "points": 68,
+          "fouls": 0,
+          "high_break": 34
+        },
+        "expert": {
+          "shots": 25,
+          "points": 30,
+          "fouls": 0,
+          "high_break": 9
+        }
+      }
+    },
+    {
+      "seed": 64017,
+      "planning_seed": 5064017,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 12,
+        "master": 107
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 21,
+          "points": 8,
+          "fouls": 0,
+          "high_break": 5
+        },
+        "master": {
+          "shots": 44,
+          "points": 107,
+          "fouls": 1,
+          "high_break": 24
+        }
+      }
+    },
+    {
+      "seed": 64017,
+      "planning_seed": 5064017,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 101,
+        "expert": 13
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 45,
+          "points": 93,
+          "fouls": 0,
+          "high_break": 39
+        },
+        "expert": {
+          "shots": 22,
+          "points": 13,
+          "fouls": 2,
+          "high_break": 7
+        }
+      }
+    },
+    {
+      "seed": 64018,
+      "planning_seed": 5064018,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 17,
+        "master": 94
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 38,
+          "points": 17,
+          "fouls": 0,
+          "high_break": 8
+        },
+        "master": {
+          "shots": 57,
+          "points": 94,
+          "fouls": 0,
+          "high_break": 39
+        }
+      }
+    },
+    {
+      "seed": 64018,
+      "planning_seed": 5064018,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 98,
+        "expert": 18
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 42,
+          "points": 98,
+          "fouls": 0,
+          "high_break": 46
+        },
+        "expert": {
+          "shots": 19,
+          "points": 18,
+          "fouls": 0,
+          "high_break": 7
+        }
+      }
+    },
+    {
+      "seed": 64019,
+      "planning_seed": 5064019,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 43,
+        "master": 78
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 58,
+          "points": 39,
+          "fouls": 2,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 69,
+          "points": 67,
+          "fouls": 1,
+          "high_break": 28
+        }
+      }
+    },
+    {
+      "seed": 64019,
+      "planning_seed": 5064019,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 88,
+        "expert": 39
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 42,
+          "points": 88,
+          "fouls": 0,
+          "high_break": 24
+        },
+        "expert": {
+          "shots": 31,
+          "points": 39,
+          "fouls": 0,
+          "high_break": 22
+        }
+      }
+    },
+    {
+      "seed": 64020,
+      "planning_seed": 5064020,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 21,
+        "master": 103
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 31,
+          "points": 9,
+          "fouls": 0,
+          "high_break": 8
+        },
+        "master": {
+          "shots": 57,
+          "points": 103,
+          "fouls": 2,
+          "high_break": 32
+        }
+      }
+    },
+    {
+      "seed": 64020,
+      "planning_seed": 5064020,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 35,
+        "expert": 84
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 36,
+          "points": 30,
+          "fouls": 0,
+          "high_break": 10
+        },
+        "expert": {
+          "shots": 51,
+          "points": 84,
+          "fouls": 1,
+          "high_break": 25
+        }
+      }
+    },
+    {
+      "seed": 64021,
+      "planning_seed": 5064021,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 47,
+        "master": 73
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 35,
+          "points": 47,
+          "fouls": 0,
+          "high_break": 30
+        },
+        "master": {
+          "shots": 40,
+          "points": 73,
+          "fouls": 0,
+          "high_break": 23
+        }
+      }
+    },
+    {
+      "seed": 64021,
+      "planning_seed": 5064021,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 77,
+        "expert": 34
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 48,
+          "points": 77,
+          "fouls": 1,
+          "high_break": 15
+        },
+        "expert": {
+          "shots": 32,
+          "points": 30,
+          "fouls": 0,
+          "high_break": 14
+        }
+      }
+    },
+    {
+      "seed": 64022,
+      "planning_seed": 5064022,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 33,
+        "master": 60
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 50,
+          "points": 33,
+          "fouls": 1,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 56,
+          "points": 53,
+          "fouls": 0,
+          "high_break": 20
+        }
+      }
+    },
+    {
+      "seed": 64022,
+      "planning_seed": 5064022,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 107,
+        "expert": 16
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 40,
+          "points": 107,
+          "fouls": 0,
+          "high_break": 36
+        },
+        "expert": {
+          "shots": 16,
+          "points": 16,
+          "fouls": 0,
+          "high_break": 8
+        }
+      }
+    },
+    {
+      "seed": 77321,
+      "planning_seed": 5077321,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 20,
+        "master": 99
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 27,
+          "points": 20,
+          "fouls": 0,
+          "high_break": 8
+        },
+        "master": {
+          "shots": 48,
+          "points": 99,
+          "fouls": 0,
+          "high_break": 61
+        }
+      }
+    },
+    {
+      "seed": 77321,
+      "planning_seed": 5077321,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 52,
+        "expert": 64
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 28,
+          "points": 52,
+          "fouls": 0,
+          "high_break": 13
+        },
+        "expert": {
+          "shots": 27,
+          "points": 64,
+          "fouls": 0,
+          "high_break": 33
+        }
+      }
+    },
+    {
+      "seed": 77322,
+      "planning_seed": 5077322,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 52,
+        "master": 60
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 31,
+          "points": 52,
+          "fouls": 0,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 33,
+          "points": 60,
+          "fouls": 0,
+          "high_break": 19
+        }
+      }
+    },
+    {
+      "seed": 77322,
+      "planning_seed": 5077322,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 81,
+        "expert": 29
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 36,
+          "points": 81,
+          "fouls": 1,
+          "high_break": 37
+        },
+        "expert": {
+          "shots": 20,
+          "points": 22,
+          "fouls": 0,
+          "high_break": 8
+        }
+      }
+    },
+    {
+      "seed": 77323,
+      "planning_seed": 5077323,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 74,
+        "master": 26
+      },
+      "winner": "expert",
+      "stats": {
+        "expert": {
+          "shots": 38,
+          "points": 74,
+          "fouls": 0,
+          "high_break": 28
+        },
+        "master": {
+          "shots": 22,
+          "points": 26,
+          "fouls": 0,
+          "high_break": 14
+        }
+      }
+    },
+    {
+      "seed": 77323,
+      "planning_seed": 5077323,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 69,
+        "expert": 44
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 41,
+          "points": 69,
+          "fouls": 0,
+          "high_break": 41
+        },
+        "expert": {
+          "shots": 34,
+          "points": 44,
+          "fouls": 0,
+          "high_break": 35
+        }
+      }
+    },
+    {
+      "seed": 77324,
+      "planning_seed": 5077324,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 55,
+        "master": 67
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 30,
+          "points": 48,
+          "fouls": 0,
+          "high_break": 15
+        },
+        "master": {
+          "shots": 33,
+          "points": 67,
+          "fouls": 1,
+          "high_break": 24
+        }
+      }
+    },
+    {
+      "seed": 77324,
+      "planning_seed": 5077324,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 67,
+        "expert": 47
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 32,
+          "points": 67,
+          "fouls": 0,
+          "high_break": 24
+        },
+        "expert": {
+          "shots": 30,
+          "points": 47,
+          "fouls": 0,
+          "high_break": 20
+        }
+      }
+    },
+    {
+      "seed": 77325,
+      "planning_seed": 5077325,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 31,
+        "master": 74
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 24,
+          "points": 31,
+          "fouls": 1,
+          "high_break": 9
+        },
+        "master": {
+          "shots": 33,
+          "points": 70,
+          "fouls": 0,
+          "high_break": 28
+        }
+      }
+    },
+    {
+      "seed": 77325,
+      "planning_seed": 5077325,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 123,
+        "expert": 5
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 44,
+          "points": 123,
+          "fouls": 1,
+          "high_break": 73
+        },
+        "expert": {
+          "shots": 12,
+          "points": 1,
+          "fouls": 0,
+          "high_break": 1
+        }
+      }
+    },
+    {
+      "seed": 77326,
+      "planning_seed": 5077326,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 59,
+        "master": 60
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 44,
+          "points": 59,
+          "fouls": 0,
+          "high_break": 31
+        },
+        "master": {
+          "shots": 42,
+          "points": 60,
+          "fouls": 0,
+          "high_break": 18
+        }
+      }
+    },
+    {
+      "seed": 77326,
+      "planning_seed": 5077326,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 67,
+        "expert": 44
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 35,
+          "points": 63,
+          "fouls": 0,
+          "high_break": 23
+        },
+        "expert": {
+          "shots": 32,
+          "points": 44,
+          "fouls": 1,
+          "high_break": 22
+        }
+      }
+    },
+    {
+      "seed": 77327,
+      "planning_seed": 5077327,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 32,
+        "master": 63
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 42,
+          "points": 32,
+          "fouls": 1,
+          "high_break": 23
+        },
+        "master": {
+          "shots": 47,
+          "points": 57,
+          "fouls": 0,
+          "high_break": 21
+        }
+      }
+    },
+    {
+      "seed": 77327,
+      "planning_seed": 5077327,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 79,
+        "expert": 38
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 33,
+          "points": 79,
+          "fouls": 0,
+          "high_break": 31
+        },
+        "expert": {
+          "shots": 22,
+          "points": 38,
+          "fouls": 0,
+          "high_break": 14
+        }
+      }
+    },
+    {
+      "seed": 77328,
+      "planning_seed": 5077328,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 49,
+        "master": 79
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 44,
+          "points": 45,
+          "fouls": 3,
+          "high_break": 28
+        },
+        "master": {
+          "shots": 50,
+          "points": 61,
+          "fouls": 1,
+          "high_break": 29
+        }
+      }
+    },
+    {
+      "seed": 77328,
+      "planning_seed": 5077328,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 69,
+        "expert": 57
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 36,
+          "points": 65,
+          "fouls": 0,
+          "high_break": 25
+        },
+        "expert": {
+          "shots": 36,
+          "points": 57,
+          "fouls": 1,
+          "high_break": 15
+        }
+      }
+    },
+    {
+      "seed": 77329,
+      "planning_seed": 5077329,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 73,
+        "master": 34
+      },
+      "winner": "expert",
+      "stats": {
+        "expert": {
+          "shots": 51,
+          "points": 69,
+          "fouls": 0,
+          "high_break": 24
+        },
+        "master": {
+          "shots": 41,
+          "points": 34,
+          "fouls": 1,
+          "high_break": 24
+        }
+      }
+    },
+    {
+      "seed": 77329,
+      "planning_seed": 5077329,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 39,
+        "expert": 78
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 29,
+          "points": 35,
+          "fouls": 0,
+          "high_break": 23
+        },
+        "expert": {
+          "shots": 42,
+          "points": 78,
+          "fouls": 1,
+          "high_break": 37
+        }
+      }
+    },
+    {
+      "seed": 77330,
+      "planning_seed": 5077330,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 40,
+        "master": 85
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 27,
+          "points": 40,
+          "fouls": 0,
+          "high_break": 22
+        },
+        "master": {
+          "shots": 36,
+          "points": 85,
+          "fouls": 0,
+          "high_break": 31
+        }
+      }
+    },
+    {
+      "seed": 77330,
+      "planning_seed": 5077330,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 9,
+        "expert": 114
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 20,
+          "points": 9,
+          "fouls": 0,
+          "high_break": 9
+        },
+        "expert": {
+          "shots": 46,
+          "points": 114,
+          "fouls": 0,
+          "high_break": 47
+        }
+      }
+    },
+    {
+      "seed": 77331,
+      "planning_seed": 5077331,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 55,
+        "master": 73
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 35,
+          "points": 51,
+          "fouls": 1,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 36,
+          "points": 69,
+          "fouls": 1,
+          "high_break": 18
+        }
+      }
+    },
+    {
+      "seed": 77331,
+      "planning_seed": 5077331,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 55,
+        "expert": 38
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 36,
+          "points": 55,
+          "fouls": 0,
+          "high_break": 39
+        },
+        "expert": {
+          "shots": 30,
+          "points": 38,
+          "fouls": 0,
+          "high_break": 16
+        }
+      }
+    },
+    {
+      "seed": 77332,
+      "planning_seed": 5077332,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 30,
+        "master": 98
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 24,
+          "points": 30,
+          "fouls": 0,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 39,
+          "points": 98,
+          "fouls": 0,
+          "high_break": 60
+        }
+      }
+    },
+    {
+      "seed": 77332,
+      "planning_seed": 5077332,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 99,
+        "expert": 31
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 39,
+          "points": 99,
+          "fouls": 0,
+          "high_break": 45
+        },
+        "expert": {
+          "shots": 20,
+          "points": 31,
+          "fouls": 0,
+          "high_break": 16
+        }
+      }
+    },
+    {
+      "seed": 77333,
+      "planning_seed": 5077333,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 31,
+        "master": 84
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 33,
+          "points": 31,
+          "fouls": 0,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 47,
+          "points": 84,
+          "fouls": 0,
+          "high_break": 23
+        }
+      }
+    },
+    {
+      "seed": 77333,
+      "planning_seed": 5077333,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 66,
+        "expert": 37
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 42,
+          "points": 66,
+          "fouls": 0,
+          "high_break": 35
+        },
+        "expert": {
+          "shots": 35,
+          "points": 37,
+          "fouls": 0,
+          "high_break": 15
+        }
+      }
+    },
+    {
+      "seed": 77334,
+      "planning_seed": 5077334,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 45,
+        "master": 71
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 47,
+          "points": 38,
+          "fouls": 1,
+          "high_break": 9
+        },
+        "master": {
+          "shots": 51,
+          "points": 65,
+          "fouls": 1,
+          "high_break": 24
+        }
+      }
+    },
+    {
+      "seed": 77334,
+      "planning_seed": 5077334,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 80,
+        "expert": 35
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 41,
+          "points": 74,
+          "fouls": 0,
+          "high_break": 24
+        },
+        "expert": {
+          "shots": 32,
+          "points": 35,
+          "fouls": 1,
+          "high_break": 17
+        }
+      }
+    },
+    {
+      "seed": 77335,
+      "planning_seed": 5077335,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 27,
+        "master": 85
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 28,
+          "points": 27,
+          "fouls": 0,
+          "high_break": 8
+        },
+        "master": {
+          "shots": 41,
+          "points": 85,
+          "fouls": 0,
+          "high_break": 68
+        }
+      }
+    },
+    {
+      "seed": 77335,
+      "planning_seed": 5077335,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 115,
+        "expert": 5
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 46,
+          "points": 115,
+          "fouls": 1,
+          "high_break": 60
+        },
+        "expert": {
+          "shots": 15,
+          "points": 1,
+          "fouls": 0,
+          "high_break": 1
+        }
+      }
+    },
+    {
+      "seed": 77336,
+      "planning_seed": 5077336,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 42,
+        "master": 73
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 39,
+          "points": 42,
+          "fouls": 0,
+          "high_break": 16
+        },
+        "master": {
+          "shots": 47,
+          "points": 73,
+          "fouls": 0,
+          "high_break": 61
+        }
+      }
+    },
+    {
+      "seed": 77336,
+      "planning_seed": 5077336,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 78,
+        "expert": 44
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 55,
+          "points": 74,
+          "fouls": 1,
+          "high_break": 68
+        },
+        "expert": {
+          "shots": 50,
+          "points": 40,
+          "fouls": 1,
+          "high_break": 12
+        }
+      }
+    },
+    {
+      "seed": 77337,
+      "planning_seed": 5077337,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 71,
+        "master": 42
+      },
+      "winner": "expert",
+      "stats": {
+        "expert": {
+          "shots": 55,
+          "points": 71,
+          "fouls": 0,
+          "high_break": 52
+        },
+        "master": {
+          "shots": 51,
+          "points": 42,
+          "fouls": 0,
+          "high_break": 15
+        }
+      }
+    },
+    {
+      "seed": 77337,
+      "planning_seed": 5077337,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 80,
+        "expert": 47
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 37,
+          "points": 80,
+          "fouls": 2,
+          "high_break": 73
+        },
+        "expert": {
+          "shots": 26,
+          "points": 39,
+          "fouls": 0,
+          "high_break": 14
+        }
+      }
+    },
+    {
+      "seed": 77338,
+      "planning_seed": 5077338,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 37,
+        "master": 77
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 25,
+          "points": 37,
+          "fouls": 0,
+          "high_break": 15
+        },
+        "master": {
+          "shots": 35,
+          "points": 77,
+          "fouls": 0,
+          "high_break": 27
+        }
+      }
+    },
+    {
+      "seed": 77338,
+      "planning_seed": 5077338,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 76,
+        "expert": 46
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 54,
+          "points": 67,
+          "fouls": 1,
+          "high_break": 21
+        },
+        "expert": {
+          "shots": 49,
+          "points": 42,
+          "fouls": 2,
+          "high_break": 11
+        }
+      }
+    },
+    {
+      "seed": 77339,
+      "planning_seed": 5077339,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 0,
+        "master": 124
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 26,
+          "points": 0,
+          "fouls": 0,
+          "high_break": 0
+        },
+        "master": {
+          "shots": 59,
+          "points": 124,
+          "fouls": 0,
+          "high_break": 40
+        }
+      }
+    },
+    {
+      "seed": 77339,
+      "planning_seed": 5077339,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 41,
+        "expert": 49
+      },
+      "winner": "expert",
+      "stats": {
+        "master": {
+          "shots": 28,
+          "points": 41,
+          "fouls": 0,
+          "high_break": 20
+        },
+        "expert": {
+          "shots": 30,
+          "points": 49,
+          "fouls": 0,
+          "high_break": 20
+        }
+      }
+    },
+    {
+      "seed": 77340,
+      "planning_seed": 5077340,
+      "first": "expert",
+      "done": true,
+      "score": {
+        "expert": 29,
+        "master": 77
+      },
+      "winner": "master",
+      "stats": {
+        "expert": {
+          "shots": 32,
+          "points": 29,
+          "fouls": 1,
+          "high_break": 9
+        },
+        "master": {
+          "shots": 43,
+          "points": 71,
+          "fouls": 0,
+          "high_break": 23
+        }
+      }
+    },
+    {
+      "seed": 77340,
+      "planning_seed": 5077340,
+      "first": "master",
+      "done": true,
+      "score": {
+        "master": 69,
+        "expert": 39
+      },
+      "winner": "master",
+      "stats": {
+        "master": {
+          "shots": 32,
+          "points": 62,
+          "fouls": 0,
+          "high_break": 48
+        },
+        "expert": {
+          "shots": 25,
+          "points": 39,
+          "fouls": 1,
+          "high_break": 9
+        }
+      }
+    }
+  ]
+}

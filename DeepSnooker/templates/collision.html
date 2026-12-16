@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单红球碰撞实验 · DeepSnooker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#153831;font:15px/1.65 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1110px,94%);margin:auto}header{background:#103a31;color:#f6f5ee;padding:36px 0 28px}
+header small{letter-spacing:2px;color:#a4dcca}h1{margin:4px 0 12px;font-size:clamp(26px,4vw,39px)}
+h2{font-size:21px;margin:28px 0 5px}p{margin:6px 0 14px}a{color:#096c59;font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}footer{padding:26px 0;color:#48655c}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:20px}
+.metrics div{border-top:1px solid #518678;padding-top:10px;color:#b7d9d1}
+strong{display:block;font-size:26px;font-weight:600;color:white}em{font-style:normal;color:#e9cb86}
+.scroller{overflow:auto;border-radius:8px;background:white;border:1px solid #d5dfd8}
+.grid,summary{display:grid;grid-template-columns:1.25fr 1fr 1fr 1.1fr 1.2fr 1.2fr 1fr 1fr;align-items:center;text-align:right;min-width:890px;gap:10px;padding:10px 15px;border-bottom:1px solid #e5ebe7}
+summary{cursor:pointer}summary:hover,summary:focus-visible,details[open] summary{background:#e8f3ed}
+.grid,.grid span:first-child{font-size:13px;background:#edf1ec;font-weight:600}
+.grid span:first-child,summary b{text-align:left}summary b:before{content:"＋ ";color:#56746c}details[open] b:before{content:"− "}
+.validation b{color:#ad412f}.note{padding:14px 24px;background:#f4f8f6;min-width:890px}
+table{border-collapse:collapse;text-align:right;width:100%;min-width:510px}td,th{padding:10px 15px;border-bottom:1px solid #e3ebe6}
+td:first-child,th:first-child{text-align:left}th{background:#edf1ec}tr:nth-child(2){font-weight:bold;color:#08725c}
+.formula{background:#e4eee6;padding:16px 20px;border-left:4px solid #367c6c;margin:16px 0}
+</style>
+<header><div><small>DEEPSNOOKER　 /　离线自由训练　·　V6</small>
+<h1>单红球碰撞后，两球怎样分速？</h1>
+<p>排除文件间重叠的 {{overlap}} 条记录后，保留 {{total}} 杆，按 {{unique}} 条不同轨迹评分。
+<em>{{title}}共 {{count}} 条。</em></p>
+<p>下方四项按碰前 16 帧估算入射状态。表观 e 包含台呢作用。</p>
+<div class="metrics"><div>全部轨迹的表观 e 中位数<strong>{{e}}</strong></div>
+<div>{{title}}红球速度 RMS 误差<strong>{{red}} mm/s</strong></div>
+<div>{{title}}母球速度 RMS 误差<strong>{{cue}} mm/s</strong></div>
+<div>{{title}}最大偏转角误差<strong>{{angle}}°</strong></div></div></div></header>
+<main><nav><a href="collision.csv">逐杆 CSV ↓</a><a href="collision.json">完整数据 JSON ↓</a></nav>
+{{direct}}
+{{spin}}
+<h2>第一次接触</h2><p>用事件帧定位碰撞。用此前 16 帧估计入射状态，按碰后第一个完整毫秒的位移评分。点开任意一行可核对旋转、传速与母球跳起情况。</p>
+<div class="scroller"><div class="grid"><span>杆号与分组</span><span>切角</span><span>入速 m/s</span><span>限制项</span><span>预测偏转</span><span>实测偏转</span><span>红球误差</span><span>母球误差</span></div>{{shots}}</div>
+<p>末两列是平面速度矢量误差，单位为 mm/s。偏转指红球出射方向相对两球连心线的有符号角度。轨迹完全相同的复测只计一次。</p>
+<h2>哪些项会影响红球横向速度？</h2>
+<p>下表给出横向速度的均方根误差，单位为 mm/s。改变一项时，其他参数保持不变。数值越小，越接近这批回放。</p>
+<div class="scroller"><table>{{comparison}}</table></div>
+<div class="formula">红球获得约 0.975 倍的法向入速。接触面传速大小取 μvₙ 和滑速的 1/7 中较小的一个，再分配到横向和竖向。
+求方向时横向滑速为 vₜ + Rω_z。计算 μ 时仅缩放平动项，采用 0.95 vₜ + Rω_z。当前模型把摩擦基准值乘以 1.0425。</div>
+<footer>局部检验使用实测碰前旋转和碰撞所在毫秒，可包含碰库产生的侧旋。出杆预测单独评分。当前未标定鼠标击点和力度到初始速度的映射。回放坐标存在量化误差。</footer>
+</main></html>

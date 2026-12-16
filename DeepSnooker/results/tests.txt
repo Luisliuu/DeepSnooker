@@ -1,0 +1,21 @@
+test_boundary (test_geometry.Geometry.test_boundary) ... ok
+test_cue_blocked (test_geometry.Geometry.test_cue_blocked) ... ok
+test_cut (test_geometry.Geometry.test_cut) ... ok
+test_distance (test_geometry.Geometry.test_distance) ... ok
+test_elastic (test_geometry.Geometry.test_elastic) ... ok
+test_margin (test_geometry.Geometry.test_margin) ... ok
+test_miss (test_geometry.Geometry.test_miss) ... ok
+test_noise_free (test_geometry.Geometry.test_noise_free) ... ok
+test_object_blocked (test_geometry.Geometry.test_object_blocked) ... ok
+test_on (test_geometry.Geometry.test_on) ... ok
+test_overlap (test_geometry.Geometry.test_overlap) ... ok
+test_relabel (test_geometry.Geometry.test_relabel) ... ok
+test_reversed (test_geometry.Geometry.test_reversed) ... ok
+test_slow (test_geometry.Geometry.test_slow) ... ok
+test_straight (test_geometry.Geometry.test_straight) ... ok
+test_tangent (test_geometry.Geometry.test_tangent) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.001s
+
+OK

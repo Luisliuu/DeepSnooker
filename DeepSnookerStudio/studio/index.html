@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSnooker Studio · 三维教学球房</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/studio.css">
+<script type="module" src="/main.js"></script>
+</head><body>
+<header>
+  <button id="home" class="brand" title="返回球桌"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><circle cx="19" cy="17" r="13" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.6" d="M2 34 18 18"/><circle cx="22" cy="14" r="4" fill="currentColor"/></svg>DeepSnooker <span>STUDIO</span></button>
+  <div class="layouts">
+  <div class="choose"><select id="preset" aria-label="选择球形"><option value="practice">自由练习</option><option value="line">红球排阵</option><option value="rack">标准球局</option><option value="freeball">自由球练习</option><option value="pack">炸球练习</option><option value="rail">贴库练习</option><option value="bridge">越球架杆</option><option value="cut">中袋练习</option><option value="draw">低杆练习</option><option value="spin">加塞练习</option><option value="masse">扎杆练习</option><option value="jump">跳球练习</option><option value="solo">只留母球</option><option value="custom" hidden>自定义球形</option></select><i data-icon="chevron"></i></div>
+  <div class="choose"><select id="mode" aria-label="计分方式"><option value="practice">自由击球</option><option value="match">双人计分</option><option value="human">人机对战 · 我先</option><option value="computer">人机对战 · AI 先</option></select><i data-icon="chevron"></i></div>
+  <div class="choose" id="levelBox" hidden><select id="level" aria-label="AI 水平"><option value="club">入门</option><option value="standard" selected>标准</option><option value="expert">高手</option><option value="master">大师</option><option value="century">连杆</option><option value="precise">精控连杆</option></select><i data-icon="chevron"></i></div>
+ </div>
+  <span class="grow"></span><span id="status" role="status">连接中</span>
+  <nav>
+  <button id="stop" hidden data-icon="pause">停止连打</button>
+  <button id="history" data-icon="history" title="击球记录"><span>击球记录</span></button>
+  <details id="tools">
+   <summary>工具<i data-icon="chevron"></i></summary>
+   <div class="menu">
+    <button id="suggest" data-icon="aim" title="AI 建议">推荐一杆</button>
+    <button id="analysis" data-icon="history" hidden>AI 决策</button>
+    <button id="auto" data-icon="play">自动连打</button>
+    <hr>
+    <button id="upload" data-icon="open">导入球形</button>
+    <button id="save" data-icon="save">保存球形</button>
+    <hr>
+    <button id="tableFinish" data-icon="sliders">球桌材质</button>
+    <button id="settings" data-icon="sliders">模拟设置</button>
+    <button id="api" data-icon="code">训练接口</button>
+    <button id="help" data-icon="help">操作指南</button>
+    <a href="/flat">切到 2D 球房</a>
+   </div>
+  </details>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+  <button class="icon" id="audio" title="击球音效" data-icon="sound"></button>
+ </nav>
+  <button id="export" class="accent" data-glyph="video">导出</button>
+</header>
+<main>
+ <section class="viewer">
+  <div id="stage">
+   <canvas id="table" tabindex="0" aria-label="三维球桌，单击瞄准，拖球摆位，右键拖动环绕"></canvas>
+   <div class="cameraRail float" id="cameraRail">
+    <button data-cam="wide" data-glyph="box" class="active" title="全景 1">全景</button>
+    <button data-cam="top" data-glyph="top" title="俯视 2">俯视</button>
+    <button data-cam="cue" data-glyph="eye" title="杆后 3">杆后</button>
+    <button data-cam="close" data-glyph="focus" title="特写 4">特写</button>
+    <button data-cam="side" data-glyph="side" title="侧视 5">侧视</button>
+    <button data-cam="follow" data-glyph="track" title="跟随母球 6">跟随</button>
+    <button data-cam="bridge" data-glyph="bridge" title="手架特写 7">手架</button>
+    <button data-cam="club" data-glyph="club" title="球房 8">球房</button>
+   </div>
+   <div class="viewtools float">
+    <button class="sq" id="cameraSave" title="保存当前机位" data-glyph="bookmark"></button>
+    <button class="sq" id="cameraRecall" title="调回已保存的机位" data-glyph="recall"></button>
+    <button class="sq" id="clean" title="隐藏面板 H" data-glyph="clean"></button>
+    <button class="sq" id="full" title="全屏 F" data-glyph="full"></button>
+   </div>
+   <div id="ruling" role="region" aria-label="裁判与选项" aria-live="polite" hidden></div>
+   <div id="hint" role="status" hidden></div>
+   <div id="context" class="float"></div>
+   <div id="problem" role="alert">
+    <strong id="problemTitle">正在准备三维球房</strong>
+    <p id="problemDetail">首次打开需要编译材质。</p>
+    <button id="retry" type="button" hidden>重新加载</button>
+    <a href="/flat">打开原版 2D 球房</a>
+   </div>
+   <div id="viewHint"><i data-glyph="mouse"></i>单击瞄准 · 拖动环绕<span>·</span>滚轮缩放<span>·</span>Shift 拖动平移<span>·</span>双击聚焦</div>
+   <div class="float layers">
+    <label class="check"><input id="guide" type="checkbox" checked>预测线</label>
+    <label class="check"><input id="trail" type="checkbox" checked>尾迹</label>
+    <label class="check"><input id="dots" type="checkbox">旋转点</label>
+    <label class="check" title="回放和视频显示母球时间、速度、转速和离台高度"><input id="stats" type="checkbox">数据</label>
+    <label class="check"><input id="cueStick" type="checkbox" checked>球杆</label>
+    <label class="check" title="显示手架，按 7 切换到手架特写"><input id="hand" type="checkbox" checked>手架</label>
+   </div>
+   <button id="restore" class="float" title="显示操作面板 H">退出净屏</button>
+  </div>
+  <section class="transport">
+    <div class="controls">
+      <button class="sq" id="startFrame" data-glyph="start" title="回到起点"></button>
+      <button id="replay" class="sq" data-icon="play" title="回放上一杆"></button>
+      <button id="skip" class="sq" data-icon="skip" title="跳至落点" hidden></button>
+      <span id="note">单击瞄准，拖动环绕，切到摆球后移动球</span>
+      <span id="time" hidden></span>
+      <span class="grow"></span>
+      <button id="previous" title="上一事件 [" class="sq" data-glyph="prev"></button>
+      <button id="impact" data-glyph="contact" title="跳到首碰时刻">首碰</button>
+      <button id="next" title="下一事件 ]" class="sq" data-glyph="next"></button>
+      <label class="check"><input id="hold" type="checkbox">首碰暂停</label>
+      <select id="speed" title="回放速度" aria-label="回放速度"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    </div>
+    <div id="strip"><div id="ticks"></div><input type="range" aria-label="回放进度" id="timeline" min="0" max="1" value="0" hidden></div>
+  </section>
+ </section>
+ <aside>
+  <div class="switch"><button id="aim" class="chosen" data-glyph="aim">瞄准</button><button id="edit" data-glyph="edit">摆球</button></div>
+  <div class="row heading"><h2>击球参数</h2><span class="grow"></span><button id="neutral" class="link">重置</button></div>
+  <div class="shot">
+    <div class="row"><label for="drive">力度</label><span class="grow"></span><input class="num" type="number" id="drive" min=".05" max="8" step=".001" value="1.178"><em>q</em></div>
+    <input type="range" id="power" min=".05" max="8" value="1.178" step=".001" aria-label="力度滑杆">
+    <div class="row"><label for="angle">方向</label><span class="grow"></span>
+      <button id="minus" title="减少 0.1°">−</button><input class="num" type="number" step=".01" id="angle" value="68.88"><em>°</em><button id="plus" title="增加 0.1°">+</button>
+    </div>
+    <input type="range" id="az" min="0" max="360" value="0" step=".01" aria-label="方向滑杆">
+    <div class="row"><label for="pitch">仰角</label><span class="grow"></span><small id="railLimit" hidden aria-live="polite"></small><input class="num" type="number" min="0" max="85" step=".1" id="elevation" value="1.5" aria-label="仰角"><em>°</em></div>
+    <input type="range" id="pitch" min="0" max="85" step=".1" value="1.5" aria-label="仰角滑杆">
+  </div>
+  <div class="spin">
+    <div class="row heading"><h2>母球打点</h2><span class="grow"></span><small id="squirt"></small><button id="center" class="link">回中</button></div>
+    <canvas id="tip" width="400" height="400" aria-label="拖动调节打点，双击回中"></canvas>
+    <div class="offsets">
+     <label>左右<input type="number" id="side" value="0" step=".01" min="-13" max="13"><em>mm</em></label>
+     <label>高低<input type="number" id="up" value="0" step=".01" min="-13" max="13"><em>mm</em></label>
+    </div>
+  </div>
+  <div class="foot">
+    <button class="accent" id="shoot" data-glyph="shoot">击球 <kbd>空格</kbd></button>
+    <button id="conditions" class="link" title="模拟设置"><span id="clothLabel">标准台呢</span> · <span id="noiseLabel">精确出杆</span></button>
+  </div>
+ </aside>
+</main>
+<footer>
+ <div class="stats">
+    <div><small id="label1">总得分</small><b id="score1">0</b></div>
+    <div><small id="label2">当前单杆</small><b id="score2">0</b></div>
+    <div><small id="label3">最高单杆</small><b id="score3">0</b></div>
+    <div><small>击球次数</small><b id="count">0</b></div>
+    <div id="on"></div>
+   </div><span class="grow"></span>
+ <button class="sq" id="undo" data-icon="undo" title="撤销 Ctrl + Z"></button>
+ <button class="sq" id="redo" data-icon="redo" title="重做 Ctrl + Y"></button>
+ <button id="restart" data-icon="refresh" title="重摆">重摆</button>
+</footer>
+<dialog id="dialog"><div class="modalTitle"><h2 id="title"></h2><span class="grow"></span><button class="sq" id="close" data-icon="close" title="关闭"></button></div><div id="content"></div></dialog>
+<div id="toast" hidden role="alert"></div>
+</body></html>

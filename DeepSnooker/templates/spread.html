@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSnooker · 走位分布</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f3ec;color:#132f30;font:15px/1.6 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1340px;margin:auto;padding:32px 4%}header,.row,.filters,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccd5ca;padding-bottom:18px}h1{font-size:30px;margin:0;letter-spacing:.03em}
+small,.muted,footer{color:#526965;font-size:13px}strong{letter-spacing:.15em;font:700 12px/1.5 Arial;color:#237668}
+button,select{font:inherit;cursor:pointer;border:1px solid #bdcdc5;border-radius:7px;background:white;padding:6px 14px;color:inherit}
+button[aria-pressed=true]{background:#11483e;color:white;border-color:#11483e}
+button:hover,select:hover{border-color:#23826b}
+.filters{margin:17px 0}.filters div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:16px}
+article,aside{border-radius:15px;padding:21px}
+article{background:#102f30;color:#f6f8ee;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+article small{color:#bbd5cc}article select,article button{color:#142e30;font-size:13px;padding:4px 10px}
+canvas{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+.legend{font-size:13px;justify-content:flex-start;gap:10px 20px;color:#e4ede6}
+.dot:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--color)}
+aside{background:white;border:1px solid #dce2da;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+h2{font-size:16px;margin:0}.primary{color:#08634e;font:bold 42px/1.24 Arial}
+output{font-weight:700}input{width:100%;accent-color:#0b644e;cursor:pointer}hr{border:none;border-top:1px solid #e0e4dd;width:100%;margin:0}
+#reset{padding:2px 9px;font-size:13px}
+.stat{display:grid;grid-template-columns:1fr auto;gap:9px;font-size:14px}.stat b{text-align:right}
+footer{margin-top:18px}#quality{margin:10px 0;color:#804715;font-weight:600}
+@media(max-width:910px){.layout{grid-template-columns:1fr}main{padding:18px}article,aside{padding:15px}}
+</style></head>
+<body><main>
+<header><div><strong>DEEPSNOOKER　/　SHOT LAB</strong><h1>出杆与走位分布</h1></div>
+<div><label for="case">球形　</label><select id="case"></select></div></header>
+<div class="filters"><div><span>出杆波动　</span><button data-p="1">减半</button><button data-p="0">基准</button><button data-p="2">加倍</button></div><span id="noise" class="muted"></span></div>
+<section class="layout">
+<article>
+<div class="row"><b id="title"></b><div class="row"><button id="zoom">放大走位区</button><select id="layer" aria-label="停点图层"><option value="all">母球全部停点</option><option value="ok">仅攻球成功后</option><option value="target">目标球留台停点</option></select></div></div>
+<canvas width="2000" height="1040" id="map" aria-label="点选球台改变走位区中心，也可以聚焦后使用方向键" tabindex="0"></canvas>
+<div class="legend" id="legend"><span class="dot" style="--color:#fffcdd">成功后母球</span><span class="dot" style="--color:#ff9878">其他母球</span><span class="dot" style="--color:#82e0ff">目标球</span><span class="dot" style="--color:#ffda6a">走位区</span></div>
+<small id="shot"></small>
+</article>
+<aside>
+<div><h2>攻球成功且母球进入走位区</h2><div class="primary" id="joint"></div><small id="count"></small></div>
+<hr>
+<div><div class="row"><label for="radius">走位区半径　<output id="size"></output></label><button id="reset">重置</button></div>
+<input type="range" min="2" max="40" value="10" step="1" id="radius">
+<small id="center"></small><br><small>点击球台移动圆心，方向键微调 1 cm。</small></div>
+<hr>
+<div class="stat"><span>目标球进指定袋</span><b id="pot"></b><span>母球落袋</span><b id="scratch"></b><span>攻球成功</span><b id="pass"></b><span>成功后进入走位区</span><b id="given"></b></div>
+<hr>
+<div><div class="row"><h2>成功后母球的 80% 半径</h2><b id="spread"></b></div><small>按成功样本的坐标中位点计算，独立于自选走位区。</small></div>
+</aside></section>
+<footer><div id="quality"></div>
+<div>虚线为无扰动轨迹，大球表示起始球位，散点仅画留台球。走位区默认取无扰动的母球停点，若母球未留台则取基准档成功样本的坐标中位点，仍为空时取台心。</div>
+<div>攻球成功要求先碰目标球、进指定袋且母球留台。打红球时允许多进红球，其他误进算失败。此处只筛选进攻结果。误差档位用于比较同一杆的容错性，尚未用真人数据标定。台呢参考实台测量，碰库和袋口沿用实验模型。</div>
+</footer></main>
+<script>
+'use strict'
+const data=/*DATA*/, [W,L]=data.table
+const $=id=>document.getElementById(id), put=(id,value)=>{$(id).textContent=value}
+const map=$('map'), ctx=map.getContext('2d')
+let zoom=false, scale, origin
+const X=y=>map.width/2+(y-origin[1])*scale, Y=x=>map.height/2+(x-origin[0])*scale
+const percent=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
+const cm=m=>(m*100).toFixed(1)+' cm'
+const buttons=[...document.querySelectorAll('[data-p]')]
+let level=0, center
+const group=()=>data.cases[+$('case').value], current=()=>group().profiles[level]
+function reset(){
+  zoom=false
+  const b=group().profiles[0]
+  center=b.nominal.xy_m?.cue || b.summary.cue_on_success.median_m || [W/2,L/2]
+  $('radius').value=10
+  update()
+}
+function circle([x,y],r,fill,edge){
+  ctx.beginPath();ctx.arc(X(y),Y(x),r*scale,0,2*Math.PI)
+  if(fill){ctx.fillStyle=fill;ctx.fill()}
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke()}
+}
+function table(t,radius){
+  const layer=$('layer').value, target=t.route.target
+  origin=zoom?center:[W/2,L/2]
+  scale=zoom?map.height/Math.max(.32,2.8*radius):map.width/(L+.23)
+  put('zoom',zoom?'返回全台':'放大走位区')
+  ctx.clearRect(0,0,map.width,map.height)
+  ctx.fillStyle='#b79059';ctx.fillRect(X(0)-31,Y(0)-31,L*scale+62,W*scale+62)
+  ctx.fillStyle='#105040';ctx.fillRect(X(0)-26,Y(0)-26,L*scale+52,W*scale+52)
+  ctx.fillStyle='#0b7258';ctx.fillRect(X(0),Y(0),L*scale,W*scale)
+  ctx.lineWidth=2;ctx.strokeStyle='#ffffff48'
+  ctx.beginPath();ctx.moveTo(X(.737),Y(0));ctx.lineTo(X(.737),Y(W));ctx.stroke()
+  ctx.beginPath();ctx.arc(X(.737),Y(W/2),.292*scale,Math.PI/2,Math.PI*1.5);ctx.stroke()
+  for(const x of [0,W])for(const y of [0,L/2,L])circle([x,y],.053,'#0a2325','#ceae72')
+  for(const [key,path] of Object.entries(t.nominal.path_m||{})){
+    ctx.beginPath();ctx.setLineDash([12,11]);ctx.strokeStyle=key==='cue'?'#ffffffa0':'#80e6ffbf';ctx.lineWidth=3
+    path.forEach(([x,y],i)=>i?ctx.lineTo(X(y),Y(x)):ctx.moveTo(X(y),Y(x)));ctx.stroke()
+  }
+  ctx.setLineDash([])
+  const colors={blue:'#2068d0',green:'#124936',black:'#101212',brown:'#9e5030',pink:'#f694be',yellow:'#f6cf30'}
+  for(const [k,p] of Object.entries(t.scene.balls))
+    circle(p,.02625,k==='cue'?'#fdf9e9':colors[k]||'#d94b49',k===target?'#96f3ff':'#10262680')
+  circle(center,radius,'#ffdc6a22','#ffda6a')
+  for(const row of t.trials){
+    const point=row.xy_m?.[layer==='target'?target:'cue']
+    if(point && (layer!=='ok'||row.success))
+      circle(point,zoom ? .002 : .006,layer==='target'?'#82e0ffbb':row.success?'#fffcdda0':'#ff9878b0')
+  }
+  circle(center,zoom ? .0025 : .008,'#ffda6a','#243f32')
+  const dots=$('legend').children
+  dots[0].hidden=layer==='target';dots[1].hidden=layer!=='all';dots[2].hidden=layer!=='target'
+}
+function update(){
+  const t=current(),s=t.summary,p=t.player,a=t.nominal.stroke,r=+$('radius').value/100
+  for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.p===level))
+  const hits=t.trials.filter(v=>v.success&&Math.hypot(v.xy_m.cue[0]-center[0],v.xy_m.cue[1]-center[1])<=r).length
+  const pocket={LM:'左中袋',RM:'右中袋',LT:'左上袋',RT:'右上袋',LB:'左下袋',RB:'右下袋'}
+  put('title',t.route.target+'　→　'+pocket[t.route.pocket]+'　·　'+s.total+' 杆')
+  put('noise','标准差　方向 '+p.aim_deg.toFixed(2)+'°　力度 '+(p.relative_drive*100).toFixed(1)+'%　左右 / 高低各 '+p.left_mm+' mm　仰角 '+p.elevation_deg+'°')
+  put('shot','力度 q '+a.drive+'　方位 '+a.azimuth_deg.toFixed(2)+'°　左塞 '+a.left_mm+' mm　高杆 '+a.up_mm+' mm　仰角 '+a.elevation_deg+'°　滚动减速度 '+t.cloth.roll_m_s2+' m/s²')
+  put('joint',percent(hits,s.completed));put('count',hits+' / '+s.completed+' 杆完成模拟　·　'+(s.total-s.completed)+' 杆未计入')
+  put('size',Math.round(r*100)+' cm');put('center','圆心　X '+center[0].toFixed(3)+' m　Y '+center[1].toFixed(3)+' m')
+  put('pot',percent(s.intended_pots,s.completed));put('scratch',percent(s.scratches,s.completed))
+  put('pass',percent(s.successes,s.completed));put('given',percent(hits,s.successes))
+  put('spread',s.successes?cm(s.cue_on_success.r80_mm/1000):'—')
+  put('quality',s.total===s.completed?'':('仅统计已完成的模拟。未计入的原因和杆数为 '+Object.entries(s.incomplete).map(([k,n])=>k+' × '+n).join('，')))
+  table(t,r)
+}
+function setCenter(x,y){
+  center=[Math.max(0,Math.min(W,x)),Math.max(0,Math.min(L,y))]
+  update()
+}
+map.onclick=e=>{
+  const b=map.getBoundingClientRect()
+  setCenter(origin[0]+((e.clientY-b.top)/b.height-.5)*map.height/scale,origin[1]+((e.clientX-b.left)/b.width-.5)*map.width/scale)
+}
+map.onkeydown=e=>{
+  const d={ArrowUp:[-.01,0],ArrowDown:[.01,0],ArrowLeft:[0,-.01],ArrowRight:[0,.01]}[e.key]
+  if(d){e.preventDefault();setCenter(center[0]+d[0],center[1]+d[1])}
+}
+data.cases.forEach((c,i)=>$('case').add(new Option(c.name,i)))
+for(const b of buttons)b.onclick=()=>{level=+b.dataset.p;update()}
+$('zoom').onclick=()=>{zoom=!zoom;update()}
+$('case').onchange=reset;$('radius').oninput=update;$('layer').onchange=update;$('reset').onclick=reset
+reset()
+</script></body></html>

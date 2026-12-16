@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSnooker · 球位标定</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f2f4ef;color:#193e36;margin:0;font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:1480px;margin:auto;padding:22px 3%}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}h1{margin:0;font-size:24px}h2{font-size:17px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+section,aside{background:white;border-radius:14px;border:1px solid #dbe3dc;padding:18px}
+button,select,.file{cursor:pointer;background:white;border:1px solid #c6d1cc;color:#173e34;border-radius:7px;font:inherit;padding:7px 12px}
+.primary,.file{background:#155443;color:white;border-color:#155443}
+button:disabled{opacity:.45;cursor:default}
+button:hover,select:hover,.file:hover{border-color:#639e80}
+input[type=file]{width:1px;height:1px;opacity:0;position:absolute}
+.file:focus-within{outline:3px solid #cdaa56}
+canvas{display:block;max-width:100%;height:auto}
+#photo{width:100%;cursor:crosshair;margin:16px 0;touch-action:manipulation}
+#lens{width:128px;background:#f1f4ef;border-radius:8px}
+#step{font-weight:bold;font-size:17px}
+#feedback{color:#a34220;min-height:1.5em;margin:4px 0}
+#checks{background:#edf4ef;padding:9px;border-radius:6px;margin:12px 0}
+#items{max-height:235px;overflow:auto;margin:10px 0}
+#items div{display:flex;justify-content:space-between;border-bottom:1px solid #e0eae5;font-variant-numeric:tabular-nums}
+#save{width:100%;margin-top:14px}
+#marker{min-width:110px}
+small,p{color:#536e63;font-size:14px}
+a{color:#136548}
+@media(max-width:900px){.layout{grid-template-columns:1fr}#lens{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>DeepSnooker · 球位标定</h1>
+<nav><button id="demo">试用合成示例</button><label class="file">打开本地 PNG<input type="file" accept="image/png" id="file"></label></nav>
+</header>
+<div class="layout">
+<section>
+<div class="line"><span id="step" role="status"></span><button id="undo">撤销上一个点</button></div>
+<canvas id="photo" aria-label="点选四角、两个中袋和球心"></canvas>
+<div id="feedback" role="alert"></div>
+<small id="source"></small>
+<p>面向黑球端辨认左右。角点取两条库边内沿延长线的交点，中袋取库边内沿的缺口中点。示例的黑球端在右侧，屏幕上方是左库。</p>
+<p>四角决定坐标变换，两个中袋单独检验误差。斜视画面中球心高度会造成额外偏差，请优先使用正俯视的全台图。</p>
+</section>
+<aside>
+<div class="line"><h2>局面信息</h2><canvas id="lens" width="256" height="256" aria-label="光标放大镜"></canvas></div>
+<div id="checks"></div>
+<label class="line">应击球<select id="on"></select></label>
+<label class="line" style="margin-top:12px">标记球心<select id="marker"></select></label>
+<div id="items"></div>
+<button id="save" class="primary">导出球形 JSON</button>
+<p>保存后在启动菜单输入 J，粘贴 JSON 路径即可选杆。截图在本机处理，导出文件只含坐标与标定记录。</p>
+<a href="Guide.html">返回项目指南</a>
+</aside>
+</div>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+const photo=get("photo"), ctx=photo.getContext("2d");
+const W=1.778,L=3.569,R=.02625;
+const refs=[[0,0],[W,0],[W,L],[0,L],[0,L/2],[W,L/2]];
+const instructions=["开球端左角","开球端右角","黑球端右角","黑球端左角","左中袋","右中袋"];
+const labels={cue:"母球",red:"红球",color:"任选彩球",yellow:"黄球",green:"绿球",brown:"棕球",blue:"蓝球",pink:"粉球",black:"黑球"};
+for(const [id,name] of Object.entries(labels)){
+    if(id!=="cue")get("on").add(new Option(name,id));
+    if(id!=="color")get("marker").add(new Option(name,id));
+}
+let image, points=[], project=null, source="", demo=false;
+
+// Solve the eight equations of a plane homography with partial pivoting.
+function homography(corners){
+    const matrix=[];
+    for(let i=0;i<4;i++){
+        const [u,v]=corners[i], [x,y]=refs[i];
+        const [p,q]=corners[(i+1)%4], [a,b]=corners[(i+2)%4];
+        if((p-u)*(b-q)-(q-v)*(a-p)>=-1)throw Error("请检查角点次序与左右方向，四角应围成凸四边形。");
+        matrix.push([u,v,1,0,0,0,-x*u,-x*v,x],[0,0,0,u,v,1,-y*u,-y*v,y]);
+    }
+    for(let k=0;k<8;k++){
+        let pivot=k;
+        for(let i=k+1;i<8;i++)if(Math.abs(matrix[i][k])>Math.abs(matrix[pivot][k]))pivot=i;
+        [matrix[k],matrix[pivot]]=[matrix[pivot],matrix[k]];
+        const d=matrix[k][k];
+        if(Math.abs(d)<1e-10)throw Error("角点过近，无法标定。");
+        matrix[k]=matrix[k].map(v=>v/d);
+        for(let i=0;i<8;i++){
+            if(i===k)continue;
+            const f=matrix[i][k];
+            matrix[i]=matrix[i].map((v,j)=>v-f*matrix[k][j]);
+        }
+    }
+    const h=matrix.map(r=>r[8]);
+    return ([u,v])=>{
+        const w=h[6]*u+h[7]*v+1;
+        const xy=[(h[0]*u+h[1]*v+h[2])/w,(h[3]*u+h[4]*v+h[5])/w];
+        if(!xy.every(Number.isFinite))throw Error("标定区域无效。");
+        return xy;
+    };
+}
+function load(img,name,isDemo){
+    image=img;source=name;demo=isDemo;
+    photo.width=img.width;photo.height=img.height;
+    points=[];project=null;get("marker").value="cue";get("on").value="red";
+    get("source").textContent=name+"　"+img.width+" × "+img.height+" px";
+    get("lens").getContext("2d").clearRect(0,0,256,256);
+    get("feedback").textContent="";refresh();
+}
+function example(){
+    const board=document.createElement("canvas");
+    board.width=1600;board.height=880;
+    const c=board.getContext("2d");
+    c.fillStyle="#4d3625";c.fillRect(0,0,1600,880);
+    c.fillStyle="#0a7651";c.fillRect(86,84,1428,712);
+    c.lineWidth=2;c.strokeStyle="#dbe8bd";c.strokeRect(86,84,1428,712);
+    const dot=(x,y,r,color)=>{
+        c.beginPath();c.arc(86+y*1428/L,84+x*712/W,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+    };
+    for(const [i,[x,y]] of refs.entries()){
+        dot(x,y,24,"#102924");dot(x,y,3,"#ffdf8b");
+        c.fillStyle="#ffdf8b";c.textAlign="center";c.font="bold 29px sans-serif";
+        c.fillText(i+1,86+y*1428/L,x===0?44:856);
+    }
+    dot(.275980947161671,1.4095,10.5,"#fffef2");dot(.978,L/2,10.5,"#fc3232");
+    c.fillStyle="#ffffff9c";c.font="25px sans-serif";c.fillText("黑球端 →",1360,450);
+    load(board,"合成切球 · 先点 1 至 6 的金色圆心，再点母球和红球",true);
+}
+function nameOf(id){return id.startsWith("red")?"红球 "+id.slice(3):labels[id]}
+function scene(){
+    const balls={}, pixels={}, errors=[];
+    points.forEach(({id,pixel},i)=>{
+        if(i===4||i===5){
+            const [x,y]=project(pixel);
+            errors.push(1000*Math.hypot(x-refs[i][0],y-refs[i][1]));
+        }
+        if(id){balls[id]=project(pixel);pixels[id]=pixel}
+    });
+    return {on:get("on").value,balls,calibration:{synthetic:demo,size_px:[photo.width,photo.height],
+        references_px:points.slice(0,6).map(p=>p.pixel),balls_px:pixels,midpoint_errors_mm:errors}};
+}
+function refresh(){
+    ctx.drawImage(image,0,0);
+    const size=Math.max(6,photo.width/120);
+    ctx.lineWidth=size/5;ctx.font="bold "+(size*1.45)+"px sans-serif";
+    points.forEach(({id,pixel:[u,v]},i)=>{
+        ctx.strokeStyle=ctx.fillStyle="#ffe19a";
+        ctx.beginPath();ctx.arc(u,v,size,0,Math.PI*2);ctx.stroke();
+        ctx.fillText(id?nameOf(id):String(i+1),u+size*1.3,v-size);
+    });
+    const n=points.length;
+    get("step").textContent=n<6?"点击"+instructions[n]+"　"+(n+1)+" / 6":"点击"+labels[get("marker").value]+"的球心";
+    get("undo").disabled=n===0;get("marker").disabled=n<6;
+    const data=scene();
+    const errors=data.calibration.midpoint_errors_mm;
+    get("checks").textContent=errors.length?"中袋留出误差　"+errors.map(e=>e.toFixed(2)+" mm").join(" / "):"请先依次点击四角和中袋。";
+    const items=get("items");items.replaceChildren();
+    for(const [id,xy] of Object.entries(data.balls)){
+        const row=document.createElement("div"),value=document.createElement("span");
+        row.textContent=nameOf(id);value.textContent=xy.map(x=>x.toFixed(4)).join(", ")+" m";
+        row.append(value);items.append(row);
+    }
+    const validTarget=Object.keys(data.balls).some(id=>data.on==="red"?id.startsWith("red"):
+        data.on==="color"?id!=="cue"&&!id.startsWith("red"):id===data.on);
+    get("save").disabled=!data.balls.cue||!validTarget;
+    if(n>=6&&get("save").disabled)get("feedback").textContent="请标记母球及至少一颗应击球。";
+}
+function position(event){
+    const rect=photo.getBoundingClientRect();
+    return [(event.clientX-rect.left)*photo.width/rect.width,(event.clientY-rect.top)*photo.height/rect.height];
+}
+photo.onpointermove=event=>{
+    const [u,v]=position(event);
+    const c=get("lens").getContext("2d");
+    c.clearRect(0,0,256,256);c.drawImage(image,u-32,v-32,64,64,0,0,256,256);
+    c.fillStyle="#f3c466";c.fillRect(127,0,2,256);c.fillRect(0,127,256,2);
+};
+photo.onclick=event=>{
+    const pixel=position(event),n=points.length;
+    get("feedback").textContent="";
+    try{
+        let id=null;
+        if(n===3)project=homography([...points.map(p=>p.pixel),pixel]);
+        if(n===4||n===5){
+            const [x,y]=project(pixel);
+            if(Math.hypot(x-refs[n][0],y-refs[n][1])>.15)throw Error("中袋偏差超过 150 mm，请核对左右方向或撤销角点。");
+        }
+        if(n>=6){
+            const [x,y]=project(pixel),balls=scene().balls;
+            if(x<R||x>W-R||y<R||y>L-R)throw Error("球心在可摆球区域外。");
+            id=get("marker").value;
+            if(id==="red"){
+                const index=1+Object.keys(balls).filter(k=>k.startsWith("red")).length;
+                if(index>15)throw Error("红球已标满 15 颗。");
+                id="red"+index;
+            }
+            if(balls[id])throw Error("这颗球已标记，请切换球色或撤销。");
+            for(const [other,[a,b]] of Object.entries(balls)){
+                if(Math.hypot(x-a,y-b)<2*R-1e-10)throw Error("与"+nameOf(other)+"重叠，请复核球心。");
+            }
+            if(id==="cue")get("marker").value="red";
+        }
+        points.push({pixel,id});refresh();
+    }catch(err){get("feedback").textContent=err.message}
+};
+get("undo").onclick=()=>{
+    const removed=points.pop();
+    if(points.length<4)project=null;
+    if(removed.id)get("marker").value=removed.id.startsWith("red")?"red":removed.id;
+    get("feedback").textContent="";refresh();
+};
+get("on").onchange=get("marker").onchange=()=>{get("feedback").textContent="";refresh()};
+get("demo").onclick=example;
+get("file").onchange=async event=>{
+    const file=event.target.files[0];
+    if(!file)return;
+    event.target.value="";
+    try{
+        const bitmap=await createImageBitmap(file);
+        load(bitmap,file.name,false);
+    }catch{get("feedback").textContent="无法打开图像，请使用完整的 PNG 截图。"}
+};
+get("save").onclick=()=>{
+    const data=scene();
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    link.download=demo?"synthetic-cut.json":"snooker-scene.json";link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+example();
+</script>
+</body>
+</html>

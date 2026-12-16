@@ -1,0 +1,9 @@
+Subject: Reproducibility of the GraspSnooker strategy predictor (IJCAI 2019)
+
+Dear GraspSnooker authors,
+
+I am studying player-specific snooker decisions for a non-commercial research project. Could you share the strategy prediction code, feature definitions and split protocol, or point me to an approved way to request them? Derived, anonymized table coordinates and shot labels would suffice if broadcast video cannot be redistributed.
+
+In particular, how were safety shots, missed attempts and ambiguous target pockets treated? Were matches separated across splits? Could you clarify the denominators and averaging method for the three accuracy measures in Section 3.2, including any exclusions or repeated runs? I would also appreciate the permitted uses, citation requirements and conditions for publishing aggregate results.
+
+Thank you for your time.

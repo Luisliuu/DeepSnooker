@@ -1,0 +1,337 @@
+import {porcelain,reflectionField,makeCue} from './materials.js';
+import * as T from './vendor/three.js';
+import {openBridge} from './hand.js';
+import {build,texture,L,W,R,V} from './interior.js';
+
+const rad=Math.PI/180,clamp=T.MathUtils.clamp;
+const world=(p,y=R)=>V(p[1]-L,y+(p[2]||0),p[0]-W);
+const colors={cue:'#fff8e6',pink:'#ff87ad',blue:'#1261e9',red:'#e3101c',black:'#141514',yellow:'#ffd413',brown:'#9a451c',green:'#008647'};
+const color=id=>colors[id.startsWith('red')?'red':id]||'#ffffff';
+const Y=V(0,1,0);
+export function positions(r,ms){
+  let l=0,h=r.ticks.length-1;
+  while(h-l>1){const m=(h+l)>>1;if(r.ticks[m]<=ms)l=m;else h=m}
+  const f=clamp((ms-r.ticks[l])/(r.ticks[h]-r.ticks[l]||1),0,1),b={...r.start};
+  for(const [k,a] of Object.entries(r.paths))b[k]=a[l].map((v,i)=>v+(a[h][i]-v)*f);
+  for(const e of r.events)if(e.ms<=ms&&(e.kind==='pot'||e.kind==='out'))delete b[e.ball];
+  return {b,l,f}
+}
+const rotations=new WeakMap();
+function orientation(r,k,i,f){
+  const a=r.omega?.[k];if(!a)return new T.Quaternion();
+  if(!rotations.has(r))rotations.set(r,{});
+  const cache=rotations.get(r);
+  if(!cache[k]){
+    const seq=[new T.Quaternion()],steps=[];
+    for(let j=1;j<r.ticks.length;j++){
+      const v=a[j-1],axis=V(v[1],v[2],v[0]),angle=axis.length()*(r.ticks[j]-r.ticks[j-1])/1000;
+      axis.normalize();steps.push({axis,angle});
+      seq.push(new T.Quaternion().setFromAxisAngle(axis,angle).multiply(seq[j-1]).normalize())
+    }
+    cache[k]={seq,steps}
+  }
+  const {seq,steps}=cache[k],step=steps[i];
+  return step?new T.Quaternion().setFromAxisAngle(step.axis,step.angle*f).multiply(seq[i]):seq[i]
+}
+// Draw the readout in the WebGL frame. PNG and MP4 see exactly the same numbers.
+function readout(renderer){
+  const hud=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
+  const map=texture(1440,168,()=>{}),c=map.image.getContext('2d');
+  const strip=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false}));
+  hud.add(strip);
+  return (clip,time,pose,w,h,film)=>{
+    const p=pose.b.cue;
+    if(!p)return;
+    // Report the most recent physics sample. Never blend pre/post-impact velocities.
+    const i=pose.l+Number(pose.f>=1);
+    const v=clip.cue_velocity?.[i],omega=clip.omega?.cue?.[i]||[0,0,0];
+    if(!v)return;
+    const fields=[['时间', (time*.001).toFixed(3),'s'],['母球速度',Math.hypot(...v).toFixed(2),'m/s'],
+      ['总转速',(Math.hypot(...omega)/(2*Math.PI)).toFixed(1),'转/秒'],['离台高度',Math.max(0,(p[2]||0)*1000).toFixed(1),'mm']];
+    c.clearRect(0,0,1440,168);c.fillStyle='rgba(12,22,21,.84)';
+    c.beginPath();c.roundRect(0,0,1440,168,21);c.fill();
+    fields.forEach(([name,value,unit],i)=>{
+      const x=44+352*i;
+      c.fillStyle='#e5c28d';c.font='32px "Microsoft YaHei", sans-serif';c.fillText(name,x,56);
+      c.fillStyle='#ffffff';c.font='bold 56px Consolas, monospace';c.fillText(value,x,128);
+      const width=c.measureText(value).width;
+      c.fillStyle='#dadfda';c.font='32px "Microsoft YaHei", sans-serif';c.fillText(unit,x+width+17,126)
+    });
+    map.needsUpdate=true;
+    const width=Math.min(.93,Math.max(.4,525/(w/(film?1:devicePixelRatio))));
+    const height=width*168/1440*w/h;
+    strip.scale.set(width*2,height*2,1);
+    strip.position.set(-.934+width,-1+height+(film?.105:Math.min(.56,142/renderer.domElement.clientHeight)),-1);
+    renderer.autoClear=false;renderer.render(hud,lens);renderer.autoClear=true
+  }
+}
+export function makeStage(canvas,spec,asset){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.003,28),ray=new T.Raycaster();
+  scene.background=new T.Color(0x222521);scene.fog=new T.FogExp2(0x171613,.041);
+  scene.add(new T.HemisphereLight(0xfff1db,0x90827a,1.48));
+  const key=new T.DirectionalLight(0xfff3df,2.02);key.position.set(-1.4,5.7,1.5);scene.add(key);
+  const rim=new T.DirectionalLight(0xffddaa,.78);rim.position.set(1,2,-4);scene.add(rim);
+  build(scene,spec);
+  const field=reflectionField(renderer,scene);
+  const showData=readout(renderer);
+  const cue=makeCue(field);scene.add(cue);
+  const bridge=openBridge(scene,spec,asset);
+  // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
+  const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
+  const sphere=new T.SphereGeometry(R,80,56),mat={},objects={},shadows={};
+  const foot=texture(128,128,c=>{
+    const g=c.createRadialGradient(64,64,0,64,64,64);
+    for(const [s,v] of [[0,.98],[.25,.85],[.47,.44],[.71,.098],[1,0]])g.addColorStop(s,'rgba(0,0,0,'+v+')');
+    c.fillStyle=g;c.fillRect(0,0,128,128)
+  });
+  const flat=new T.PlaneGeometry(1,1);flat.rotateX(-Math.PI/2);
+  function disk(rgb){
+    const o=new T.Mesh(flat,new T.MeshBasicMaterial({color:rgb,map:foot,transparent:true,depthWrite:false}));
+    scene.add(o);return o
+  }
+  const ring=new T.Mesh(new T.RingGeometry(.031,.033,64),new T.MeshBasicMaterial({color:0xffdf98,side:T.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;scene.add(ring);
+  const shade=disk(0x0b1912);
+  const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
+  D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
+  const options={finish:'walnut',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:true,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  let surfaceName='walnut',last={},size=null,view=null,paths=null,motion=null;
+  const drawGroup=new T.Group();scene.add(drawGroup);
+  function updateGuide(r,live,ms){
+    if(r!==paths){
+      for(const obj of [...drawGroup.children]){
+        obj.geometry.dispose();obj.material.dispose();drawGroup.remove(obj)
+      }
+      paths=r;
+      if(r){
+        for(const [k,a] of Object.entries(r.paths)){
+          const end=r.events.find(e=>e.ball===k&&['pot','out'].includes(e.kind))?.ms??Infinity;
+          const tint=k==='cue'?0xfff6d7:0xffcc72;
+          const points=[],times=[];
+          for(let i=0;i<a.length;i++){
+            if(r.ticks[i]>end)break;
+            const p=world(a[i],.0026);
+            if(points.length&&p.distanceToSquared(points.at(-1))<.00000005)continue;
+            points.push(p);times.push(r.ticks[i])
+          }
+          if(points.length<2)continue;
+          const v=[],length=[];let total=0;
+          for(let j=1;j<points.length;j++){
+            const a=points[j-1],b=points[j],delta=b.clone().sub(a);
+            const side=delta.clone().cross(Y).normalize().multiplyScalar(k==='cue'?.0022:.00165);
+            const edge=delta.clone().cross(side).normalize().multiplyScalar(Math.max(a.y,b.y)>.004?.00165:.0006);
+            const next=total+delta.length();
+            for(const dir of [side,edge])for(const [p,sign] of [[a,1],[a,-1],[b,1],[a,-1],[b,-1],[b,1]]){
+              v.push(...p.clone().addScaledVector(dir,sign).toArray());length.push(p===a?total:next)
+            }
+            total=next
+          }
+          const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('arc',new T.Float32BufferAttribute(length,1));
+          const line=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+            uniforms:{tint:{value:new T.Color(tint)},live:{value:0}},
+            vertexShader:'attribute float arc; varying float dist; void main(){dist=arc; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+            fragmentShader:'varying float dist; uniform vec3 tint; uniform float live; void main(){if(live<.5 && fract(dist/.046)>.64)discard;gl_FragColor=vec4(tint,.78);\n#include <colorspace_fragment>\n}'}));
+          line.userData.times=times;drawGroup.add(line)
+        }
+      }
+    }
+    for(const line of drawGroup.children){
+      const times=line.userData.times;line.material.uniforms.live.value=live?1:0;
+      let n=times.length-1;
+      if(live)while(n>0&&times[n]>ms)n--;
+      line.geometry.setDrawRange(0,12*n)
+    }
+  }
+  function camera(b,shot){
+    const {camera:type}=options;
+    const a=shot.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
+    const origin=world(b.cue||last.balls.cue),centre=world(options.target,options.targetY);
+    const c=cam.aspect,wide=type==='wide',top=type==='top';
+    cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
+    if(type==='club'){
+      centre.set(0,-.033,0);
+      const distance=Math.max(4.36,6.96/c);
+      cam.position.copy(centre).addScaledVector(V(-.382,.214,.899),distance);
+      // The wide lens may be behind the near wall on narrow screens.
+      // Clip foreground architecture while keeping all table corners in frame.
+      cam.near=Math.max(.003,distance-2.55);cam.far=distance+18
+    }else if(type==='bridge'){
+      const side=dir.clone().cross(Y);
+      centre.copy(origin).addScaledVector(dir,-.129).addScaledVector(side,-.026);
+      centre.y+=.010+Math.min(.047,.099*Math.tan(shot.elevation_deg*rad));
+      if(bridge.guide){
+        const guide=V(...bridge.guide.anchor);
+        centre.copy(origin).lerp(guide,.75).addScaledVector(side,.022);
+        centre.y=Math.max(.033,centre.y-.013)
+      }
+      const zoom=Math.max(1,1.65/c);
+      cam.position.copy(centre).addScaledVector(side,.41*zoom).addScaledVector(dir,.239*zoom);
+      cam.position.y+=.337*zoom;cam.fov=32
+    }else if(type==='cue'||type==='follow'||type==='side'||type==='close'){
+      if(type==='cue'){
+        const tilt=Math.min(79,options.cueHeight+Math.max(0,shot.elevation_deg-5))*rad;
+        const distance=options.cueDistance*Math.cos(tilt);
+        const look=distance*Math.min(.66,.134/Math.tan(tilt));
+        centre.copy(origin).addScaledVector(dir,look);
+        cam.position.copy(origin).addScaledVector(dir,-distance);
+        cam.position.y+=distance*Math.tan(tilt);
+        const offset=clamp((shot.elevation_deg-65)/13,0,1)*.12;
+        cam.position.addScaledVector(dir.clone().cross(Y),offset);cam.fov=31
+      }else if(type==='follow'){
+        centre.copy(origin);cam.position.copy(origin).addScaledVector(dir,-.86);cam.position.y+=.77;cam.fov=46
+      }else if(type==='side'){
+        const jump=shot.elevation_deg>32;
+        centre.copy(origin).addScaledVector(dir,jump?.43:.315);
+        if(jump)centre.y+=.037;
+        cam.position.copy(centre).addScaledVector(dir.clone().cross(Y),Math.max(1.04,(jump?2.04:1.6)/c));
+        cam.position.y+=.13;cam.fov=30
+      }else{
+        centre.copy(origin).addScaledVector(dir,.066);cam.position.copy(centre).addScaledVector(dir,-.31).addScaledVector(dir.clone().cross(Y),.4);cam.position.y+=.17;cam.fov=26
+      }
+    }else{
+      const yaw=(top?0:options.azimuth)*rad,el=(top?89.999:options.pitch)*rad;
+      const axis=V(Math.sin(yaw)*Math.cos(el),Math.sin(el),Math.cos(yaw)*Math.cos(el));
+      // Distance stores the equivalent framing at 37 degrees. Preserve the
+      // original lens and focus plane when orbiting away from a preset.
+      let dist=options.distance;
+      if(type==='orbit'){
+        const lens=options.lens;
+        cam.fov=lens===6?37-31*T.MathUtils.smoothstep(options.pitch,43,89.999):lens;
+        dist*=Math.tan(18.5*rad)/Math.tan(cam.fov*.5*rad)
+      }
+      if(wide||top){
+        const up=V(-Math.sin(yaw)*Math.sin(el),Math.cos(el),-Math.cos(yaw)*Math.sin(el));
+        const right=V(Math.cos(yaw),0,-Math.sin(yaw));
+        const half=Math.tan(37*rad/2);
+        dist=0;
+        for(const x of [-L-.16,L+.16])for(const z of [-W-.16,W+.16]){
+          const v=V(x,0,z);
+          dist=Math.max(dist,v.dot(axis)+Math.max(Math.abs(v.dot(right))/(c*.91),Math.abs(v.dot(up))/.86)/half)
+        }
+        if(top){
+          cam.fov=6;dist*=half/Math.tan(3*rad);cam.far=dist+15
+        }
+        centre.set(0,0,0);
+        if(!top){centre.addScaledVector(up,-.14);centre.addScaledVector(right,-.14)}
+      }
+      cam.position.copy(centre).addScaledVector(axis,dist);
+      cam.near=Math.max(.003,dist-2.59);
+      if(top)cam.near=dist-.48
+    }
+    if(!top&&type!=='club')cam.far=Math.max(30,cam.position.distanceTo(centre)+16);
+    if(type==='cue')cam.near=.05;
+    scene.fog.density=.041*T.MathUtils.smoothstep(cam.fov,6,26);
+    scene.userData.fixture.visible=cam.position.y<1.28;
+    cam.lookAt(centre);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    view={centre,dist:cam.position.distanceTo(centre),fov:cam.fov,eye:cam.position.clone()}
+  }
+  function composition(b,shot){
+    // Interpolate orbit angle and visible width so an overhead cut never dives through the slate.
+    function pose(){
+      const d=cam.position.clone().sub(view.centre);
+      return {centre:view.centre,fov:cam.fov,width:view.dist*Math.tan(cam.fov*rad/2),
+        pitch:Math.asin(clamp(d.y/view.dist,-1,1)),yaw:Math.atan2(d.x,d.z)}
+    }
+    if(!motion?.from){
+      camera(b,shot);
+      if(motion){cam.zoom=1+.22*motion.t;cam.updateProjectionMatrix()}
+      return
+    }
+    const original={...options};
+    Object.assign(options,motion.from);camera(b,shot);
+    const a=pose();
+    Object.assign(options,original);camera(b,shot);
+    const z=pose(),t=motion.t,lerp=(u,v)=>u+(v-u)*t;
+    const diff=z.yaw-a.yaw,yaw=a.yaw+Math.atan2(Math.sin(diff),Math.cos(diff))*t;
+    const pitch=lerp(a.pitch,z.pitch);
+    cam.fov=lerp(a.fov,z.fov);
+    const dist=lerp(a.width,z.width)/Math.tan(cam.fov*rad/2),centre=a.centre.clone().lerp(z.centre,t);
+    cam.position.copy(centre).addScaledVector(V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),dist);
+    cam.near=Math.max(.003,dist-2.59);cam.far=dist+24;
+    scene.fog.density=.041*clamp((9-dist)/3,0,1);
+    scene.userData.fixture.visible=cam.position.y<1.28;
+    cam.lookAt(centre);cam.updateProjectionMatrix();cam.updateMatrixWorld();view={centre,dist}
+  }
+  function paint(input=last){
+    if(!input.balls)return;
+    last=input;
+    if(options.finish!==surfaceName){
+      surfaceName=options.finish;scene.userData.finish(surfaceName);field.refresh()
+    }
+    const w=size?.[0]||Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2));
+    const h=size?.[1]||Math.round(canvas.clientHeight*Math.min(devicePixelRatio,2));
+    if(w<1||h<1)return;
+    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    cam.aspect=w/h;
+    const {shot,preview,playing,time,ghost,pull,hideCue,highlight,inHand}=input;
+    const pose=playing?positions(playing,time):null;
+    const b={...(pose?.b||input.balls)};
+    if(ghost)b[ghost.id]=ghost.p;
+    D.visible=!!inHand;
+    for(const id in objects)objects[id].visible=shadows[id].visible=false;
+    for(const [id,p] of Object.entries(b)){
+      if(!objects[id]){
+        const k=id.startsWith('red')?'red':id;
+        mat[k]??=porcelain(color(id),field);
+        objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=disk(0x05160f)
+      }
+      const ball=objects[id],shadow=shadows[id],h=p[2]||0;
+      ball.visible=true;ball.position.copy(world(p));ball.quaternion.identity();
+      if(id==='cue'){
+        ball.material.uniforms.spots.value=options.dots?1:0;
+        if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
+        ball.quaternion.multiply(markings)
+      }
+      shadow.visible=h>-.004;shadow.position.copy(world(p,.0005-h));
+      const s=.105+Math.min(.12,Math.max(h,0)*1.1);
+      shadow.scale.set(s,1,s);shadow.material.opacity=.93/(1+19*Math.max(0,h))
+    }
+    field.update(objects);
+    const marked=ghost?.id||highlight||input.obstruction;
+    ring.visible=!!(b[marked]&&!playing);
+    if(ring.visible){ring.position.copy(world(b[marked],.001));ring.material.color.set(!ghost||ghost.valid?0xffe3a6:0xff5231)}
+
+    // Keep the bridge planted briefly after impact. Stop before the first
+    // interaction, so a returning ball never crosses a stationary cue.
+    const start=playing?playing.start:b;
+    const first=playing?.events.find(ev=>!ev.support&&['contact','rail','pot','out'].includes(ev.kind));
+    const finish=playing&&time<Math.min(190,first?.ms??Infinity);
+    cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
+    bridge.place(cue.visible&&options.hand,start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
+    if(cue.visible){
+      const a=shot.azimuth_deg*rad,el=shot.elevation_deg*rad;
+      const dir=V(Math.sin(a)*Math.cos(el),-Math.sin(el),Math.cos(a)*Math.cos(el));
+      const left=V(Math.cos(a),0,-Math.sin(a)),up=dir.clone().cross(left);
+      const x=shot.left_mm*.001,y=shot.up_mm*.001;
+      // Keep a short elevated stroke inside its guide during video preparation.
+      const stroke=clamp(((bridge.status?.axial_mm??193)-26)/110,0,1);
+      const gap=finish?.094*T.MathUtils.smoothstep(time,0,190):.014+Math.min(pull||0,(pull||0)*stroke)*.001;
+      cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
+      cue.quaternion.setFromUnitVectors(Y,dir);
+      shade.position.copy(cue.position).addScaledVector(dir,-.64);shade.position.y=.0006;
+      shade.scale.set(.073,1,1.75*Math.cos(el));shade.rotation.y=a;shade.material.opacity=.24*Math.max(0,1-el*3)
+    }
+
+    composition(playing&&options.camera!=='follow'?playing.start:b,shot);
+    updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
+    renderer.render(scene,cam);
+    if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)
+  }
+  function coords(e){
+    const rect=canvas.getBoundingClientRect();
+    ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},cam);
+    const p=ray.ray.intersectPlane(new T.Plane(Y,-R),new T.Vector3());
+    return p?[p.z+W,p.x+L]:[-20,-20]
+  }
+  function orbit(){
+    if(options.camera==='orbit'||!view)return;
+    const diff=cam.position.clone().sub(view.centre);
+    options.camera='orbit';options.azimuth=Math.atan2(diff.x,diff.z)/rad;
+    options.pitch=clamp(Math.atan2(diff.y,Math.hypot(diff.x,diff.z))/rad,.001,89.999);
+    options.lens=cam.fov;options.targetY=view.centre.y;
+    options.distance=view.dist*Math.tan(cam.fov*.5*rad)/Math.tan(18.5*rad);
+    options.target=[view.centre.z+W,view.centre.x+L]
+  }
+  return {canvasReady:true,canvas,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
+}

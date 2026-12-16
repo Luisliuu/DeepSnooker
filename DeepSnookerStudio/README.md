@@ -1,0 +1,39 @@
+# DeepSnooker Studio　0.4.0
+
+独立的斯诺克教学视频制作项目。双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。
+
+## 试拍一杆
+
+选择「越球架杆」并按 7。把高低打点从 −4 mm 移至 +7 mm，观察蓝球上方的杆身间隙和右侧可用仰角。按 8 从较低的球房机位检查背景与桌身。再试「贴库练习」「跳球练习」和「扎杆练习」。瞄准时同时打开「球杆」和「手架」即可看到支撑姿态。除杆后外，单击台面瞄准，按住左键或右键拖动环绕，Shift 拖动平移。先切到「摆球」再移动球。
+
+## 结构和依赖
+
+- studio/scene.js、materials.js、interior.js 负责机位、球体和房间。桌面尺寸、库边截面及袋口由引擎的 /api/table 提供。
+- studio/finishes.js 生成木纹、漆层和表面配色，工具菜单内可切换三组外观。纹理由程序离线生成，项目没有打包网页照片。
+- studio/rig.js 根据实际杆轴、库边、袋口和各球位置选择手架距离与腕姿，求解各指的屈伸和张角。studio/hand.js 把左手绑定到掌骨根节点和 15 段指骨，更新蒙皮、指甲、袖口和接触阴影。
+- 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
+- studio/director.js、capture.js 处理教学图层、交互与视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
+- studio/Launcher.cs、host.py 和 pack.py 属于 Studio。版本由 pack.py 维护。程序包包含一份匹配的物理引擎与 2D 球房，运行时不要求安装开发环境。
+- 开发时使用同级目录 DeepSnooker 的引擎、共享控件和权重。可通过 DEEPSNOOKER_ROOT 指定其他兼容源码目录。当前对应核心版本 0.14.0。物理改动集中在核心目录，Studio 只显示已校验的杆姿。独立发布前重新验证两者。
+- 保留旧 DeepSnooker/studio.cmd 和 Python 模块导入入口，旧发布包不受影响。
+
+## 开发与发布
+
+在项目根目录执行。便携构建依赖核心项目预置的 CPython、NumPy wheel 和 Windows .NET Framework 编译器。输出目录须为新版本目录。
+
+    .\check.cmd
+    node tests\rig.mjs
+    node tests\controls.cjs
+    .\build.cmd
+
+check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼测试建议使用 Node.js 22 或以上版本。浏览器测试另需Chrome 与 playwright-core，可用 PLAYWRIGHT_CORE 指定模块路径。测试自动创建并关闭独立的本地球局。build.cmd 运行启动器自检、打包环境测试和 ZIP 完整性检查。可指定 --out 另存测试版本。
+
+共享引擎测试在 DeepSnooker 目录运行 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests 。物理限制会改变旧版的走位和 AI 选择。旧记录请保留当时的版本信息。
+
+## 限制
+
+视觉采用实时渲染。球房反射来自台面中央的静态采样，近球反射为近似计算。贴库校验覆盖当前建模的库边和袋口，采用锥形球杆的保守包络。碰球后轨迹由引擎生成。后方障碍球使用有限长度的锥形杆扫掠检测。手架采用固定骨长、关节限位和离散候选搜索。掌部与指腹接触为视觉近似。极端球形可能需要辅助支撑，仍保留左手并在机位 7 提示。关节限位未按个人活动度标定，手部不参与冲量计算。后端击球可行性由球杆与球桌、其他球的几何关系决定。
+
+## 造型参考
+
+[世界斯诺克巡回赛的手部特写](https://www.wst.tv/news/2024/october/29/guess-the-hands/)和 [Sporza 的俯视手架照片](https://sporza.be/nl/2023/04/18/wat-doe-je-met-de-nachtmerrie-van-elke-snookerspeler-een-kapot-laken~1681820534042/)用于对照虎口、指根与手腕的相对位置。[GCL 的袋口维修图](https://gclbilliards.com/enlarge-to-template-size-snooker-table-pockets-on-riley-aristocrat-in-derby/)和[球桌侧面照片](https://www.ricardo.ch/de/a/8ft-riley-aristocrat-snooker-table-1284817878/)用于对照木库、皮革、网套和球道的层次。球房几何、衣料和木纹均在代码中构造，未做单台实物的尺寸反求。

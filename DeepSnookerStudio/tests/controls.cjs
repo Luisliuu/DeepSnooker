@@ -1,0 +1,143 @@
+// Development-only. Each run owns a temporary server and a fresh browser context.
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process'),path=require('node:path'),fs=require('node:fs');
+const readline=require('node:readline');
+const root=path.resolve(__dirname,'..');
+const core=process.env.DEEPSNOOKER_ROOT||path.resolve(root,'../DeepSnooker');
+const cached=path.join(core,'.cache','studio-pw','package');
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||(fs.existsSync(cached)?cached:'playwright-core'));
+
+async function run(){
+  const host=spawn(process.env.STUDIO_PYTHON||path.join(core,'.venv','Scripts','python.exe'),
+    ['-B','-X','utf8','-u','-m','studio.host'],{cwd:root,windowsHide:true,stdio:['pipe','pipe','inherit']});
+  let browser;
+  try{
+    const port=await new Promise((yes,no)=>{
+      host.once('error',no);host.once('exit',()=>no(Error('Server failed to start')));
+      readline.createInterface({input:host.stdout}).once('line',line=>yes(Number(line)))
+    });
+    const url='http://127.0.0.1:'+port;
+    browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+    const page=await browser.newPage({viewport:{width:1366,height:768}});
+    const problems=[];
+    page.on('pageerror',e=>problems.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Shader'))problems.push(m.text())});
+    const query=f=>page.evaluate(f),click=s=>page.evaluate(sel=>document.querySelector(sel).click(),s);
+    async function ready(test){
+      for(let n=0;n<240;n++){
+        if(await query(test))return;
+        await page.waitForTimeout(170)
+      }
+      throw Error(test.toString()+'  '+problems.join(' '))
+    }
+    await page.goto(url);
+    await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
+    await click('[data-cam="cue"]');
+    const angle=()=>query(()=>shot.azimuth_deg),start=await angle();
+    const mouse=page.mouse;
+    await mouse.move(360,377);await mouse.move(610,141);await mouse.click(577,354);
+    assert.equal(await angle(),start);
+    await mouse.move(440,333);await mouse.down();await mouse.move(540,465,{steps:5});await mouse.up();
+    assert.ok(Math.abs(await angle()-start+4.2)<1e-6);
+    await page.keyboard.down('Shift');await mouse.down();await mouse.move(640,380);await mouse.up();await page.keyboard.up('Shift');
+    const fine=await angle();assert.ok(Math.abs(fine-start+4.6)<1e-6);
+    await mouse.move(725,410);await mouse.wheel(0,-130);await mouse.down({button:'right'});await mouse.move(830,350);await mouse.up({button:'right'});
+    await ready(()=>RoomArt.options.cueDistance<.72&&RoomArt.options.cueHeight>14);
+    assert.equal(await angle(),fine);
+    assert.equal(await query(()=>RoomArt.options.camera),'cue');
+    await mouse.dblclick(411,342);assert.equal(await angle(),fine);
+    assert.equal(await query(()=>RoomArt.options.cueHeight),14);
+    await query(()=>reset('bridge','practice'));
+    await ready(()=>state.preset==='bridge'&&!!preview&&!!limitNow());
+    await click('[data-cam="bridge"]');
+    const ranges=await query(()=>limitNow().ranges_deg);
+    assert.deepEqual(ranges,[[18.3,85]]);
+    assert.equal(await query(()=>RoomArt.current.obstruction),'blue');
+    assert.equal(await query(()=>RoomArt.bridge?.visible),true);
+    const pose=await query(()=>RoomArt.bridge);
+    await click('#hand');assert.equal(await query(()=>RoomArt.bridge),null);
+    await click('#hand');assert.deepEqual(await query(()=>RoomArt.bridge),pose);
+    assert.ok(pose.supported>=2&&!pose.fallback);
+    const readView=()=>query(()=>{const {centre,dist,eye,fov}=RoomArt.view;return {
+      centre:centre.toArray(),eye:eye.toArray(),dist,fov,angle:shot.azimuth_deg,mode:RoomArt.options.camera,
+      yaw:RoomArt.options.azimuth,hand:RoomArt.bridge?.visible
+    }});
+    const norm=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+    for(const [i,cam] of ['wide','top','close','follow','side','bridge','club'].entries()){
+      await click('[data-cam="'+cam+'"]');
+      const start=await readView(),button=i%2?'right':'left';
+      assert.ok(start.hand,cam+' must retain the bridge');
+      await mouse.move(475,320);await mouse.down({button});
+      await mouse.move(479,320);
+      const first=await readView();
+      assert.equal(first.mode,'orbit',cam);
+      assert.ok(norm(first.centre,start.centre)<1e-6&&Math.abs(first.dist-start.dist)<1e-6,cam+' focus or lens jumped');
+      assert.ok(norm(first.eye,start.eye)<start.dist*.016,cam+' eye discontinuity');
+      await mouse.move(560,298);
+      const turn=await readView();
+      assert.ok(Math.abs(turn.yaw-first.yaw+81*.21)<1e-5);
+      await mouse.move(475,320);await mouse.up({button});
+      await mouse.move(610,358);
+      const final=await readView();
+      assert.ok(norm(final.eye,start.eye)<1e-5&&Math.abs(final.fov-start.fov)<1e-5,cam+' failed round-trip');
+      assert.equal(final.angle,start.angle)
+    }
+    await click('[data-cam="top"]');
+    await mouse.move(475,320);await mouse.down();await mouse.move(488,320);
+    await query(()=>window.dispatchEvent(new Event('blur')));
+    const blurred=await readView();
+    await mouse.move(595,355);await mouse.up();
+    assert.deepEqual(await readView(),blurred);
+    for(const k of ['jump','masse']){
+      await page.evaluate(k=>reset(k,'practice'),k);
+      await ready(()=>!!limitNow()&&['jump','masse'].includes(state.preset)&&!!RoomArt.bridge);
+      assert.equal(await query(()=>state.preset),k);
+      const p=await query(()=>RoomArt.bridge);
+      assert.ok(p.visible&&p.supported>=2&&p.axial_mm<100&&!p.fallback,k)
+    }
+    await query(()=>reset('bridge','practice'));
+    await ready(()=>state.preset==='bridge'&&!!limitNow());
+    await click('#center');
+    await ready(()=>limitNow()?.effective_deg===16.2);
+    await click('[data-cam="club"]');
+    assert.equal(await query(()=>RoomArt.options.camera),'club');
+    // A camera outside the room must still see the baize.
+    assert.ok(await query(()=>{
+      const dst=document.createElement('canvas');dst.width=48;dst.height=32;
+      const ctx=dst.getContext('2d');ctx.drawImage(RoomArt.canvas,0,0,48,32);
+      const data=ctx.getImageData(0,0,48,32).data;let cloth=0;
+      for(let i=0;i<data.length;i+=4)if(data[i+1]>65&&data[i+1]>1.65*data[i])cloth++;
+      return cloth>65
+    }), 'Club camera must see the table');
+    const initial=await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]);
+    await click('#tableFinish');
+    await click('[data-finish="graphite"]');
+    assert.equal(await query(()=>RoomArt.options.finish),'graphite');
+    assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
+    await query(()=>reset('rail','practice'));
+    await ready(()=>state.preset==='rail'&&!!preview&&!!limitNow());
+    assert.ok(await query(()=>RoomArt.bridge?.visible&&RoomArt.bridge.deck&&RoomArt.bridge.supported>=2));
+    assert.equal(await query(()=>preview.action.elevation_deg),29.9);
+    assert.equal(await query(()=>RoomArt.current.shot.elevation_deg),29.9);
+    await click('#guide');await click('#center');
+    await ready(()=>limitNow()?.effective_deg===23.4);
+    await query(()=>change(()=>shot.azimuth_deg=180));
+    await ready(()=>limitNow()?.effective_deg===4.2);
+    assert.equal(await query(()=>limitNow().ball),'red1');
+    await query(()=>change(()=>shot.azimuth_deg=150));
+    await ready(()=>limitNow()?.effective_deg===1.5);
+    assert.equal(await query(()=>document.querySelector('#elevation').value),'1.5');
+    await page.goto(url+'/flat');
+    await ready(()=>typeof state!=='undefined'&&state?.preset==='rail'&&!!limitNow());
+    await click('#guide');
+    assert.equal(await query(()=>limitNow().effective_deg),29.9);
+    await query(()=>reset('bridge','practice'));
+    await ready(()=>state.preset==='bridge'&&!!limitNow());
+    assert.deepEqual(await query(()=>limitNow().ranges_deg),ranges);
+    await click('#shoot');await ready(()=>!!playing||!!last);
+    assert.equal(await query(()=>last.action.elevation_deg),18.3);
+    assert.deepEqual(problems,[]);
+    console.log('PASS: stable aim, fine drag, free hover, zoom, height, reset, 3D + 2D clearance and shot.')
+  }finally{host.stdin.end();if(browser)await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

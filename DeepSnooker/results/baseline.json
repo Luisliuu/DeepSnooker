@@ -1,0 +1,152 @@
+{
+  "straight": {
+    "all_candidates": [
+      {
+        "target": "red1",
+        "pocket": "RM",
+        "ghost_m": [
+          1.3255000000000001,
+          1.7845
+        ],
+        "azimuth_deg": 0.0,
+        "cut_deg": 0.0,
+        "clearance_mm": null,
+        "cost": 0.95
+      },
+      {
+        "target": "red1",
+        "pocket": "RB",
+        "ghost_m": [
+          1.366516941588163,
+          1.835728794339808
+        ],
+        "azimuth_deg": 4.953962403615728,
+        "cut_deg": 82.31980982548312,
+        "clearance_mm": null,
+        "cost": 18.1229407132457
+      },
+      {
+        "target": "red1",
+        "pocket": "RT",
+        "ghost_m": [
+          1.366516941588163,
+          1.733271205660192
+        ],
+        "azimuth_deg": 355.0460375963843,
+        "cut_deg": 82.31980982548312,
+        "clearance_mm": null,
+        "cost": 18.1229407132457
+      }
+    ],
+    "tested_pocket": "RM",
+    "initial_cue_ball_mps": 0.8,
+    "ideal_two_ball_only": {
+      "impact_m": [
+        1.3255000000000001,
+        1.7845
+      ],
+      "cue": {
+        "xy": [
+          1.3255000000000001,
+          1.7845
+        ],
+        "event": "rest"
+      },
+      "target": {
+        "xy": [
+          1.75175,
+          1.7845
+        ],
+        "event": "boundary"
+      }
+    }
+  },
+  "long": {
+    "all_candidates": [
+      {
+        "target": "red1",
+        "pocket": "RT",
+        "ghost_m": [
+          1.069125451860486,
+          2.860125451860486
+        ],
+        "azimuth_deg": 45.0,
+        "cut_deg": 0.0,
+        "clearance_mm": null,
+        "cost": 2.1999999999999997
+      }
+    ],
+    "tested_pocket": "RT",
+    "initial_cue_ball_mps": 0.8,
+    "ideal_two_ball_only": {
+      "impact_m": [
+        1.0691254518604862,
+        2.860125451860486
+      ],
+      "cue": {
+        "xy": [
+          1.0691254518604862,
+          2.860125451860486
+        ],
+        "event": "rest"
+      },
+      "target": {
+        "xy": [
+          1.4794438034990123,
+          3.2704438034990146
+        ],
+        "event": "rest"
+      }
+    }
+  },
+  "cut": {
+    "all_candidates": [
+      {
+        "target": "red1",
+        "pocket": "RM",
+        "ghost_m": [
+          0.9255,
+          1.7845
+        ],
+        "azimuth_deg": 29.999999999999996,
+        "cut_deg": 29.999999999999993,
+        "clearance_mm": null,
+        "cost": 1.78978583448784
+      },
+      {
+        "target": "red1",
+        "pocket": "RT",
+        "ghost_m": [
+          0.9565234088140049,
+          1.7365937787857397
+        ],
+        "azimuth_deg": 25.670654087240628,
+        "cut_deg": 40.182421120835926,
+        "clearance_mm": null,
+        "cost": 3.548046170878953
+      }
+    ],
+    "tested_pocket": "RM",
+    "initial_cue_ball_mps": 0.8,
+    "ideal_two_ball_only": {
+      "impact_m": [
+        0.9255,
+        1.7845
+      ],
+      "cue": {
+        "xy": [
+          0.9255,
+          2.0414444444444446
+        ],
+        "event": "rest"
+      },
+      "target": {
+        "xy": [
+          1.7488333333333337,
+          1.7845
+        ],
+        "event": "rest"
+      }
+    }
+  }
+}

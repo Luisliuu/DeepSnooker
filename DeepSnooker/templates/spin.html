@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单红球旋转试算 · DeepSnooker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#153831;font:15px/1.7 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1100px,94%);margin:auto}header{background:#103a31;color:#f6f5ee;padding:32px 0 22px}
+header small{color:#e9cb86;letter-spacing:1px}h1{font-size:clamp(24px,4vw,36px);margin:6px 0 10px}
+nav{display:flex;flex-wrap:wrap;gap:18px;margin:20px 0}a{color:#106855;font-weight:bold}
+h2{font-size:21px;margin:22px 0 8px}section>div{overflow:auto;border:1px solid #cfded7;border-radius:9px}
+table{background:white;border-collapse:collapse;width:100%;min-width:850px;text-align:right}
+th,td{padding:7px 14px;white-space:nowrap}tr>:first-child{text-align:left}thead,tbody tr:nth-child(n+4):nth-child(-n+6){background:#eaf2ef}
+tbody tr:hover{background:#f9e9c6}td:nth-child(6),td:nth-child(8){font-weight:600;color:#136155}
+aside{background:#e4eee6;padding:15px 20px;border-left:4px solid #367c6c}footer{padding:25px 0}
+</style>
+<header><div><small>DEEPSNOOKER　 /　独立数值试验　·　无游戏实测数据</small>
+<h1>同一球位，换力度和击点会怎样？</h1>
+<p>Pooltool 生成碰撞前的平动和旋转。两套碰撞公式接收相同入射状态，分别给出红球相对连心线的偏转。两列之间的差异只表示模型差异。</p></div></header>
+<main><nav><a href="#v12">1.2 m/s</a><a href="#v20">2.0 m/s</a><a href="#v30">3.0 m/s</a>
+<a href="spin.csv">逐杆 CSV ↓</a><a href="spin.json">参数与结果 JSON ↓</a></nav>
+<aside>两球相距 212 mm，水平出杆，瞄准方向固定。高低击点偏离球心 0.40 R，左右击点偏离 0.32 R，R 为球半径。加塞会改变实际切角。各速度和折算转速均以 m/s 表示。<br>
+母球转滚估计指滑动结束时沿连心线的速度，正值跟进，负值回拉。未计跳动、二次接触或碰库。低杆分支为外推。</aside>
+{{blocks}}
+<footer>实际计算条件见 JSON。每杆只取首次球球碰撞。侧旋为带符号的 Rω_z，正负号按世界坐标定义。此页不参与离线游戏回放的精度评分。</footer></main></html>

@@ -1,0 +1,77 @@
+"""Offline Windows x64 build. Reuse the existing pinned runtime and launcher sources."""
+from pathlib import Path
+import argparse
+import os
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+HERE=Path(__file__).resolve().parent
+if __package__:
+    from .core_path import CORE as ROOT
+else:
+    from core_path import CORE as ROOT
+sys.path.insert(0,str(ROOT/'tools'))
+import release as base
+
+VERSION='0.4.0'
+NAME='DeepSnookerStudio'
+DEFAULT=HERE.parents[1]/'releases'/('Studio-'+VERSION)
+
+
+def assemble(dst,work):
+    app=dst/'app'
+    for stem in base.APP:
+        base.copy(ROOT/(stem+'.py'),app/(stem+'.py'))
+    for name in base.WEB:
+        base.copy(ROOT/'room'/name,app/'room'/name)
+    for name in ['pot_v1.npz','position_v1.npz']:
+        base.copy(ROOT/'weights'/name,app/'weights'/name)
+    for name in ['__init__.py','core_path.py','serve.py','index.html','studio.css','main.js','director.js','interior.js','finishes.js','hand.js','rig.js','vendor/open-palm.glb','vendor/open-palm.LICENSE.txt',
+                 'scene.js','materials.js','capture.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
+                 'vendor/merge.js','vendor/mp4.js','vendor/three.LICENSE.txt','vendor/mp4.LICENSE.txt']:
+        base.copy(HERE/name,app/'studio'/name)
+    for vendor in ('three','mp4','open-palm'):
+        base.copy(HERE/'vendor'/(vendor+'.LICENSE.txt'),dst/'licenses'/(vendor+'.txt'))
+    base.copy(HERE/'host.py',app/'host.py')
+    (dst/'README.txt').write_text((HERE/'README.md').read_text(encoding='utf8'),encoding='utf-8-sig')
+    (dst/'demo.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\nruntime\\python.exe -I -B -X utf8 app\\studio\\demo.py %*\r\nif errorlevel 1 pause\r\n')
+    base.copy(HERE.parent/'CHANGELOG.md',dst/'CHANGELOG.md')
+    base.copy(HERE/'LESSONS.md',dst/'LESSONS.md')
+    base.build_runtime(ROOT/'.runtime',dst/'runtime',ROOT/'.wheels'/base.WHEEL)
+    with (dst/'licenses/NOTICE.txt').open('a',encoding='utf8') as file:
+        file.write('Studio '+VERSION+' includes Three.js 0.166.1 with two helpers and mp4-muxer 5.2.2 (MIT). Open Palm Hand by Mint (CC0), see open-palm.txt.\n')
+    launcher=(HERE/'Launcher.cs').read_text(encoding='utf8').replace('@VERSION@',VERSION)
+    (work/'Studio.cs').write_text(launcher,encoding='utf8')
+    base.icon(work/'studio.ico')
+    compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    subprocess.run([str(compiler),'/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
+                    '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/win32icon:studio.ico',
+                    '/out:'+NAME+'.exe','Studio.cs'],cwd=work,check=True)
+    executable=dst/(NAME+'.exe')
+    base.copy(work/executable.name,executable)
+    subprocess.run([str(executable),'--check'],check=True,timeout=55,cwd=dst)
+    subprocess.run([str(dst/'runtime/python.exe'),'-I','-B','-X','utf8','-m','studio.check'],
+                   check=True,timeout=120,cwd=dst)
+
+
+def build(out):
+    folder=out/NAME
+    archive=out/(NAME+'-'+VERSION+'-win-x64.zip')
+    if folder.exists() or archive.exists():
+        raise FileExistsError('Choose a new --out directory to keep previous builds intact.')
+    out.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=out) as temp:
+        work=Path(temp)
+        assemble(work/NAME,work)
+        base.archive(work/NAME,work/archive.name)
+        (work/NAME).rename(folder)
+        (work/archive.name).rename(archive)
+    (out/'SHA256SUMS.txt').write_text(base.sha(archive)+'  '+archive.name+'\n',encoding='utf8')
+    print(folder,archive,base.sha(archive),sep='\n')
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--out',type=Path,default=DEFAULT)
+    build(p.parse_args().out.resolve())

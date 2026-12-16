@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSnooker · 自由训练实测</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#123934;background:#f3f4ed;font:15px/1.7 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;padding:28px 22px 60px;margin:auto}
+header,.controls,.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #bdcbc1;padding-bottom:14px}
+header strong{font:700 25px Georgia,serif} a{color:#126959}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.03em;margin:23px 0 12px}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:6px 0} small,.note{font-size:14px;color:#506862}
+.grid{display:grid;grid-template-columns:2.5fr 1fr;gap:15px;margin:22px 0 16px}
+section,aside{min-width:0;background:white;border:1px solid #dae1d9;border-radius:14px;padding:18px}
+canvas{display:block;width:100%;border-radius:8px;height:auto}
+.controls{margin-top:10px;justify-content:flex-start}
+button,select{font:inherit;background:white;color:#104f46;border:1px solid #b2c6c1;border-radius:6px;padding:6px 11px;cursor:pointer}
+button:first-child,button:hover{background:#134f45;color:white}
+input{width:100%;accent-color:#176454;margin:15px 0 0}
+output{margin-left:auto;font:15px Consolas,monospace}
+aside b{display:block;font:600 28px/1.5 Georgia,serif;letter-spacing:-.02em}
+aside p{padding-bottom:10px;border-bottom:1px solid #e5ebe6;margin-bottom:10px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;margin-bottom:12px}
+td,th{text-align:right;border-bottom:1px solid #dfe6dd;padding:10px 12px}
+th{background:#edf3ef;font-weight:500}th:first-child,td:first-child{text-align:left}
+#check{border-left:4px solid #c68839;padding:7px 13px;background:#fbf7ee;margin:14px 0}
+details{margin:16px 0}summary{cursor:pointer;font-weight:600}
+@media(max-width:820px){.grid{grid-template-columns:1fr}section,aside{padding:12px}main{padding:18px 12px}output{width:100%}}
+</style></head>
+<body><main>
+<header><strong>DeepSnooker</strong><span>离线实验　/　自由训练　/　单母球</span>
+<a href="measurements.json">测量数据 JSON</a></header>
+<div class="top"><h1>母球两次碰库后的走位</h1><label>切换样本　<select id="choice"></select></label></div>
+<div class="note">数据来自本地导出的 ShootersPool 单杆回放。橙色圆点标出碰库位置，白球沿实测路径移动。时间从母球开始运动算起。</div>
+<div class="grid">
+<section>
+<canvas id="cloth" width="1500" height="770" aria-label="全台轨迹图，右边为开球端"></canvas>
+<input type="range" id="time" min="0" value="0" step="1" aria-label="轨迹时间，毫秒">
+<div class="controls"><button id="play">播放</button><button id="hit1">第一库</button><button id="hit2">第二库</button>
+<button id="end">停点</button><output id="readout"></output></div>
+<p class="note">下图为平面速度随时间的变化。橙线对应碰库，深色竖线跟随时间滑块。</p>
+<canvas id="speed" width="1500" height="250" aria-label="平面速度曲线"></canvas>
+</section>
+<aside><h2>本杆测量</h2>
+<p>初始平面速度 · m/s<b id="v"></b></p>
+<p>初段减速度 · m/s²<b id="slide"></b></p>
+<p>两库间滚动减速度 · m/s²<b id="roll"></b></p>
+<p>滚动半径估计 · mm<b id="radius"></b></p>
+<a id="csv">本杆逐帧数据 CSV</a>
+<p class="note" id="count"></p></aside></div>
+<section><h2>逐杆对照</h2>
+<div class="scroll"><table><thead><tr><th>样本</th><th>第一库时间</th><th>第二库时间</th><th>第一库速度比</th><th>第二库速度比</th><th>滚动减速度 ① / ② / ③</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">速度比为短库法线方向出射速率除以入射速率。三段滚动减速度分别取自首次碰库前、两库之间、第二次碰库后，单位为 m/s²。</p>
+<div id="check"></div>
+<details open><summary>如何理解这些数值</summary>
+<p>按每条记录 1 ms 换算时间。球台为 3.569 m × 1.778 m，长轴向左指向黑球端。CSV 同时保留台心坐标和 DeepSnooker 的平移坐标。图中通常每 10 ms 取一点，另保留两次碰库与最后一帧。</p>
+<p>使用二次曲线拟合各段位置，剔除碰库过渡和低速末段。以两库间的线速度除以角速度估计滚动半径。测量结果只适用于这些球形、台呢和入射角，不能直接指定为引擎内部参数。</p>
+<p>第一库复核将首杆碰库前的位移曲线平移到另一杆起点。仅对初速向量一致且所需距离更短的样本计算。它只核对时间和空间读数，无法检验不同杆法下的预测能力。</p>
+</details></section>
+</main><script>
+const data=/*EXPERIMENT*/;
+const $=id=>document.getElementById(id), choice=$('choice'), range=$('time');
+const fix=(x,n=3)=>Number(x).toFixed(n);
+let shot,trace,frame=0;
+for(const [i,s] of data.shots.entries()){
+ const label='第 '+(i+1)+' 杆';
+ choice.add(new Option(label,i));
+ const row=$('rows').insertRow();
+ for(const value of [label,...s.rebounds.map(x=>fix(x.tick/1000)+' s'),...s.rebounds.map(x=>fix(x.ratio,4)),s.roll.map(x=>fix(x.decel_m_s2,5)).join(' / ')]){
+  row.insertCell().textContent=value;
+ }
+ const chk=s.first_contact_check;
+ if(chk){
+  const p=document.createElement('p');
+  p.textContent=label+'首次碰库复核　按第一杆位移推算约 '+Math.round(chk.predicted_ms)+' ms，回放事件位于第 '+chk.observed_tick+' 个采样点。';
+  $('check').append(p);
+ }
+}
+$('check').hidden=!$('check').childElementCount;
+function line(ctx,points,color,width){
+ ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);
+ ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+}
+function disc(ctx,[x,y],r,color){
+ ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+}
+function paint(){
+ const t=+range.value,max=+range.max;
+ let k=0;while(k<trace.length-1&&trace[k+1][0]<=t)k++;
+ const a=trace[k],b=trace[k+1]||a;
+ const curr=a.map((v,i)=>v+(b[i]-v)*(t-a[0])/(b[0]-a[0]||1));
+ const xy=p=>[750-(p[2]-1784.5)*.4,385-(p[1]-889)*.4];
+ const c=$('cloth').getContext('2d');
+ c.fillStyle='#153936';c.fillRect(0,0,1500,770);
+ c.fillStyle='#14694e';c.fillRect(36.2,29.4,1427.6,711.2);
+ const baulk=1463.8-.4*737;
+ line(c,[[baulk,30],[baulk,740]],'#8eb69d',1.5);
+ c.beginPath();c.arc(baulk,385,116.8,-Math.PI/2,Math.PI/2);c.stroke();
+ for(const x of [36,750,1464])for(const y of [29,741])disc(c,[x,y],21,'#061d1c');
+ line(c,trace.map(xy),'#92c8ad',3);
+ line(c,[...trace.slice(0,k+1),curr].map(xy),'#fff7cb',5);
+ for(const event of shot.rebounds)disc(c,xy(trace.find(p=>p[0]===event.tick)),9,'#ff9f43');
+ disc(c,xy(trace[0]),6,'#e4f9bf');disc(c,xy(trace.at(-1)),7,'#c4e0ff');
+ disc(c,xy(curr),13,'#082a25');disc(c,xy(curr),10.5,'#fffef1');
+ const s=$('speed').getContext('2d'),sx=u=>65+1410*u/max;
+ s.clearRect(0,0,1500,250);s.fillStyle='#506862';s.font='24px sans-serif';
+ const cap=Math.ceil(Math.max(...trace.map(p=>p[3])));
+ const sy=v=>208-182*v/cap;
+ for(let j=0;j<=cap;j++){
+  line(s,[[64,sy(j)],[1475,sy(j)]],'#dce7df',2);s.fillText(j,22,sy(j)+7);
+ }
+ for(let j=0;j*1000<=max;j+=2)s.fillText(j+'s',sx(j*1000)-12,241);
+ for(const event of shot.rebounds)line(s,[[sx(event.tick),20],[sx(event.tick),208]],'#d57c22',3);
+ line(s,trace.map(p=>[sx(p[0]),sy(p[3])]),'#157456',5);
+ line(s,[[sx(t),14],[sx(t),208]],'#132f34',3);
+ $('readout').textContent=fix(t/1000)+' s　'+fix(curr[3])+' m/s';
+}
+function stop(){cancelAnimationFrame(frame);frame=0;$('play').textContent='播放'}
+function seek(t){stop();range.value=t;paint()}
+function select(){
+ shot=data.shots[choice.selectedIndex];trace=data.plots[choice.selectedIndex];
+ range.max=shot.records;
+ $('v').textContent=fix(shot.initial_planar_m_s);
+ $('slide').textContent=fix(shot.slide.decel_m_s2);
+ $('roll').textContent=fix(shot.roll[1].decel_m_s2,5);
+ $('radius').textContent=fix(shot.rolling_radius_m*1000,4);
+ $('csv').href=shot.csv;$('count').textContent=shot.records.toLocaleString()+' 条运动记录，另含初始帧';
+ seek(0);
+}
+choice.onchange=select;range.oninput=()=>seek(range.value);
+$('hit1').onclick=()=>seek(shot.rebounds[0].tick);$('hit2').onclick=()=>seek(shot.rebounds[1].tick);
+$('end').onclick=()=>seek(shot.records);
+$('play').onclick=()=>{
+ if(frame){stop();return}
+ if(+range.value>=shot.records)range.value=0;
+ const start=performance.now()-Number(range.value);$('play').textContent='暂停';
+ function update(now){
+  range.value=Math.min(shot.records,Math.round(now-start));paint();
+  if(+range.value>=shot.records)stop();else frame=requestAnimationFrame(update);
+ }
+ frame=requestAnimationFrame(update);
+};
+select();
+</script></body></html>

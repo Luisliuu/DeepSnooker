@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSnooker · 击球回放</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4ef;color:#193633;font:15px/1.65 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:0 auto;padding:24px 4vw 60px}
+header,.bar,.controls,nav,.switch,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+header{border-bottom:1px solid #ccd5ce;padding-bottom:16px}
+header strong{font:700 25px Georgia;color:#14483a;letter-spacing:-.6px}
+small,.muted,summary{color:#526860;font-size:14px}
+h1{font-size:26px;margin:20px 0 14px}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:6px 0}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #d1d9d3;border-radius:7px;padding:7px 14px;cursor:pointer}
+button[aria-pressed=true],#play{background:#164f41;color:#fff;border-color:#164f41}
+button:hover,select:hover{border-color:#327666}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #cea753}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+section,aside,details{background:#fff;border:1px solid #dbe2dc;border-radius:14px;padding:20px;min-width:0}
+canvas{display:block;width:100%;height:auto}
+.controls{flex-wrap:nowrap;margin-top:16px;white-space:nowrap}
+.controls button,.controls select{flex-shrink:0}
+#play{min-width:84px}
+input{width:100%;min-width:0;accent-color:#17604e;cursor:pointer}
+output{white-space:nowrap;font:14px Consolas,monospace}
+.legend{justify-content:space-between;font-size:13px;color:#5f716b;margin-top:10px}
+.switch{gap:6px}
+.switch button{font-size:14px}
+.switch[hidden],*[hidden]{display:none!important}
+#result{color:#145a44;font-size:21px;font-weight:700}
+#result.warn{color:#ab4626}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px;margin:14px 0}
+dt{color:#60746e}
+dd{text-align:right;font-weight:600;margin:0}
+#verify{border-radius:8px;background:#eef5ee;padding:10px 14px;font-size:14px;margin:12px 0}
+#events{max-height:195px;overflow:auto}
+#events button{display:flex;width:100%;gap:14px;font-size:14px;text-align:left;border:none;border-bottom:1px solid #edf1ed;border-radius:0;padding:7px 4px}
+#events button:hover,#events .active{background:#eff5f1;color:#126447}
+time{font:14px/1.65 Consolas,monospace;color:#5a7068}
+details{margin-top:16px;padding:14px 20px;overflow:auto}
+summary{cursor:pointer;font-weight:700;color:#193633;font-size:15px}
+table{border-collapse:collapse;width:100%;margin:10px 0;white-space:nowrap}
+td,th{padding:6px 12px;text-align:right;border-bottom:1px solid #e4e9e4;font-size:14px}
+td:first-child,th:first-child{text-align:left}
+@media(max-width:950px){.layout{grid-template-columns:1fr}main{max-width:840px}}
+@media(max-width:600px){main{padding:14px}header{gap:6px}section,aside{padding:12px}.controls{gap:6px;flex-wrap:wrap}.controls input{flex:1 1 100%;order:-1}output{margin-right:auto}button,select{padding:6px 9px}h1{font-size:22px}.bar{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>DeepSnooker</strong><nav id="scenes" aria-label="选择球形"></nav></header>
+<div class="bar"><h1 id="title">击球回放</h1>
+<div class="switch" id="modes"><button id="selected">推荐杆</button><button id="baseline">默认杆 · 1.30 m/s</button></div></div>
+<div class="layout">
+<section>
+<canvas id="table" width="1800" height="960" aria-label="斯诺克俯视球桌，浅色虚线为母球轨迹，金色实线为目标球轨迹"></canvas>
+<div class="legend"><span>开球端 ←　浅色虚线为母球轨迹</span><span>金色实线为目标球轨迹　→ 黑球端</span></div>
+<div class="controls">
+<button id="play">播放</button>
+<input type="range" min="0" max="1" value="0" step=".001" id="seek" aria-label="回放时间">
+<output id="clock"></output>
+<select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<button id="end">终点</button>
+</div>
+</section>
+<aside>
+<h2 id="heading">仿真结果</h2>
+<div id="result" role="status"></div>
+<dl id="fields"></dl>
+<div id="verify"></div>
+<h2>击球事件</h2><div id="events"></div>
+</aside>
+</div>
+<details><summary>球位与终态 · 米</summary>
+<p class="muted">从开球端面向黑球端，x 向右、y 向前。画面中 x 向下、y 向右。球杆方位角从 +x 向 +y 增大。</p>
+<table><thead><tr><th>球</th><th>初始 x</th><th>初始 y</th><th>最终 x</th><th>最终 y</th><th>状态</th></tr></thead><tbody id="coords"></tbody></table></details>
+<details id="options"><summary id="search"></summary>
+<p class="muted">按球心连线生成直攻方向，逐档试杆，检查首碰、目标袋、母球落袋、飞出台面及误进异色球。对通过的参数组合施加 ±0.10° 和 ±5% 杆速的四组扰动，优先选通过次数多的方案，同分时依次优先几何代价较低、杆速较小的方案。</p>
+<table><thead><tr><th>目标</th><th>袋口</th><th>方位角</th><th>切角</th><th>净空 mm</th></tr></thead><tbody id="routes"></tbody></table></details>
+<p class="muted" id="note"></p>
+</main>
+<script>
+const scenes = /*SCENES*/;
+const get=id=>document.getElementById(id);
+const colors={cue:"#fffef1",red:"#e52828",blue:"#287ae0",green:"#0c7636",yellow:"#ffda21",brown:"#92502e",pink:"#ff91b7",black:"#191923"};
+const names={straight:"短直球",long:"长直球",cut:"30° 切球",grid:"22 球阵",cue:"母球",red:"红球",color:"彩球",yellow:"黄球",green:"绿球",blue:"蓝球",brown:"棕球",pink:"粉球",black:"黑球"};
+const pockets={LB:"左下袋",LM:"左中袋",LT:"左上袋",RB:"右下袋",RM:"右中袋",RT:"右上袋"};
+const label=id=>id?.startsWith("red") ? "红球 "+id.slice(3) : names[id]||id||"无";
+const ctx=get("table").getContext("2d");
+const scale=466, left=68, topEdge=66, width=3.569*scale, height=1.778*scale, radius=.02625*scale;
+let current, shot, clock=0, duration=0, frame=0, previous=0;
+function point(x,y){return [left+y*scale,topEdge+x*scale]}
+function box(x,y,w,h,r,fill){
+    ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();
+}
+function circle(x,y,r,fill){
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+}
+function table(){
+    ctx.clearRect(0,0,1800,960);
+    const wood=ctx.createLinearGradient(0,0,0,960);
+    ["#623b28","#3c251e","#794b31","#34241b"].forEach((c,i)=>wood.addColorStop(i/3,c));
+    box(6,5,1788,950,58,wood);
+    box(21,20,1758,920,46,"#aa8854");
+    box(24,23,1752,914,44,"#163c32");
+    box(38,36,1724,888,42,"#216a4e");
+    const felt=ctx.createRadialGradient(885,400,0,890,480,970);
+    felt.addColorStop(0,"#15835b");felt.addColorStop(1,"#095940");
+    box(left,topEdge,width,height,0,felt);
+    ctx.lineWidth=2.3;ctx.strokeStyle="#d8ead178";
+    const baulk=left+.737*scale;
+    ctx.beginPath();ctx.moveTo(baulk,topEdge);ctx.lineTo(baulk,topEdge+height);
+    ctx.moveTo(baulk,480+.292*scale);ctx.arc(baulk,480,.292*scale,Math.PI/2,1.5*Math.PI);ctx.stroke();
+    for(const y of [.737,1.7845,2.67675,3.245])circle(...point(.889,y),3.5,"#dae7cfa6");
+    for(const x of [0,1.778]){
+        for(const y of [0,1.7845,3.569]){
+            const [a,b]=point(x,y);
+            const px=a+(y===0?-10:y===3.569?10:0),py=b+(x===0?-12:12);
+            circle(px,py,34,"#bfa16c");circle(px,py,29,"#282921");circle(px,py,24,"#081411");
+        }
+    }
+}
+function drawBall(key,x,y){
+    const [a,b]=point(x,y);
+    const color=colors[key.replace(/[0-9]/g,"")];
+    circle(a+3,b+4,radius+1,"#06291c75");
+    const g=ctx.createRadialGradient(a-4,b-5,1,a,b,radius);
+    g.addColorStop(0,"#fff");g.addColorStop(.25,color);g.addColorStop(.68,color);g.addColorStop(1,"#152423");
+    circle(a,b,radius,g);
+}
+function showTime(t){
+    clock=Math.min(duration,Math.max(0,t));
+    get("seek").value=clock;
+    get("clock").textContent=clock.toFixed(2)+" / "+duration.toFixed(2)+" s";
+    table();
+    if(!shot){
+        for(const [key,pos] of Object.entries(current.scene.balls))drawBall(key,...pos);
+        return;
+    }
+    const balls=[];
+    for(const [key,path] of Object.entries(shot.paths)){
+        const cue=key==="cue",target=key===shot.route?.target;
+        const removal=shot.events.find(e=>["ball_pocket","ball_off_table"].includes(e.kind)&&e.ids[0]===key);
+        if(path.length>2){
+            ctx.beginPath();
+            for(const [,x,y,s] of path){
+                if(s===4||s===6)break;
+                ctx.lineTo(...point(x,y));
+            }
+            ctx.setLineDash(cue?[13,10]:[]);
+            ctx.strokeStyle=cue?"#eaf5ec":target?"#ffdb7b":"#b0dbce9b";
+            ctx.lineWidth=cue||target?4:2;ctx.stroke();ctx.setLineDash([]);
+            const last=path.at(-1);
+            if(last[3]===0){
+                ctx.beginPath();ctx.arc(...point(last[1],last[2]),radius,0,Math.PI*2);ctx.stroke();
+            }
+        }
+        if(removal && clock>=removal.t)continue;
+        const next=path.findIndex(p=>p[0]>clock);
+        const a=next<0 ? path.at(-1) : path[next-1];
+        const b=next<0||path[next][3]>=4 ? a : path[next];
+        const f=b[0]===a[0]?0:(clock-a[0])/(b[0]-a[0]);
+        balls.push([key,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]);
+    }
+    for(const ball of balls)drawBall(...ball);
+    const buttons=Array.from(get("events").children);
+    const recent=buttons.filter(b=>Number(b.dataset.time)<=clock).at(-1);
+    for(const button of buttons)button.classList.toggle("active",button===recent);
+}
+function pause(){
+    cancelAnimationFrame(frame);frame=0;get("play").textContent=clock>=duration?"重播":"播放";
+}
+function tick(now){
+    showTime(clock+(now-previous)*Number(get("rate").value)/1000);previous=now;
+    if(clock>=duration)pause();
+    else frame=requestAnimationFrame(tick);
+}
+get("play").onclick=()=>{
+    if(frame){pause();return}
+    if(clock>=duration)showTime(0);
+    previous=performance.now();get("play").textContent="暂停";frame=requestAnimationFrame(tick);
+};
+get("seek").oninput=event=>{showTime(Number(event.target.value));pause()};
+get("end").onclick=()=>{showTime(duration);pause()};
+function add(parent,tag,text){
+    const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+}
+function row(table,values){
+    const tr=add(get(table),"tr","");
+    for(const value of values)add(tr,"td",value);
+}
+function eventButton(t,text){
+    const button=add(get("events"),"button","");
+    button.dataset.time=t;add(button,"time",t.toFixed(3)+"s");add(button,"span",text);
+    button.onclick=()=>{showTime(t);pause()};
+}
+function setShot(mode){
+    shot=current[mode];duration=shot?.duration||0;
+    get("seek").max=duration;
+    for(const id of ["play","end","seek","rate"])get(id).disabled=!shot;
+    for(const id of ["selected","baseline"])get(id).setAttribute("aria-pressed",String(id===mode));
+    for(const id of ["coords","fields","events","verify","routes"])get(id).replaceChildren();
+    const route=shot?.route, result=shot?.outcome;
+    const title=current.source==="example"?names[current.name]:current.name;
+    get("title").textContent=title+" · "+(route?label(route.target)+" → "+pockets[route.pocket]:shot?"自由出杆":"无直攻候选");
+    get("heading").textContent="仿真结果　/　应击"+label(current.scene.on);
+    const pots=Object.entries(result?.pots||{}).map(([k,p])=>label(k)+" 进"+pockets[p]);
+    let summary=pots.join("，")||"无进球";
+    if(result?.off_table.length)summary+="，有球离台";
+    if(result?.scratch)summary="母球落袋";
+    if(!current.manual&&!current.selected)summary="未找到通过筛选的直攻方案";
+    get("result").textContent=summary;
+    get("result").className=result?.success?"":"warn";
+    const field=(k,v)=>{add(get("fields"),"dt",k);add(get("fields"),"dd",v)};
+    if(shot){
+        field("方位角",shot.angle.toFixed(3)+"°");
+        field("杆速",shot.stroke.speed.toFixed(2)+" m/s");
+        field("首碰",label(result.first));
+        if(shot.stroke.elevation||shot.stroke.left||shot.stroke.top){
+            field("仰角",shot.stroke.elevation+"°");
+            field("左偏 / 上偏",shot.stroke.left+" / "+shot.stroke.top);
+        }
+        const cue=shot.final.cue;
+        field("母球终点",cue.status===0?cue.xyz_m.slice(0,2).map(n=>n.toFixed(3)).join(", ")+" m":cue.status===4?"落袋":"离台");
+        for(const e of shot.events){
+            const [a,b]=e.ids;
+            if(e.kind==="stick_ball")eventButton(e.t,"出杆");
+            if(e.kind==="ball_ball")eventButton(e.t,label(a)+" 碰 "+label(b));
+            if(e.kind.includes("cushion"))eventButton(e.t,label(a)+" 碰库");
+            if(e.kind==="ball_pocket")eventButton(e.t,label(a)+" 进"+pockets[result.pots[a]]);
+            if(e.kind==="ball_off_table")eventButton(e.t,label(a)+" 离台");
+        }
+        eventButton(duration,"本杆结束");
+    }
+    const check=current.check;
+    get("verify").hidden=!check;
+    if(check){
+        const hits=mode==="selected"?check.successes:check.baseline_successes;
+        add(get("verify"),"strong","独立扰动复核　"+hits+" / "+check.count);
+        add(get("verify"),"p","方向标准差 "+check.angle_sd_deg+"°，杆速标准差 "+(100*check.relative_speed_sd)+"%。仅代表本组仿真。");
+    }
+    for(const [key,start] of Object.entries(current.scene.balls)){
+        const last=shot?.final[key];
+        const end=last?.status===0?last.xyz_m.slice(0,2).map(v=>v.toFixed(4)):["—","—"];
+        const status=last?({0:"留台",4:pockets[result.pots[key]],6:"离台"})[last.status]:"初始";
+        row("coords",[label(key),...start.map(v=>v.toFixed(4)),...end,status]);
+    }
+    get("options").hidden=current.manual;
+    get("search").textContent=current.routes.length+" 条候选路线　·　"+current.trials+" 组参数中 "+current.successes+" 组通过";
+    for(const r of current.routes)row("routes",[label(r.target),pockets[r.pocket],r.azimuth_deg.toFixed(3)+"°",r.cut_deg.toFixed(1)+"°",r.clearance_mm?.toFixed(1)??"—"]);
+    const calibration=current.scene.calibration;
+    const source=current.source==="example"||calibration?.synthetic?"合成示例":calibration?"人工标定":"自定义球位";
+    const errors=calibration?.midpoint_errors_mm;
+    const accuracy=Array.isArray(errors)&&errors.every(Number.isFinite)?" · 中袋留出误差 "+errors.map(e=>e.toFixed(2)).join(" / ")+" mm":"";
+    get("note").textContent=source+accuracy+" · Pooltool "+current.version+" · 3.569 × 1.778 m · 球径 52.5 mm · 轨迹采样间隔 20 ms。仅检查本杆直接进攻，尚未校准 ShootersPool。";
+    showTime(0);pause();
+}
+function choose(scene){
+    current=scene;
+    Array.from(get("scenes").children).forEach((button,i)=>button.setAttribute("aria-pressed",String(scenes[i]===scene)));
+    get("modes").hidden=!scene.selected;
+    setShot(scene.selected?"selected":"baseline");
+}
+for(const scene of scenes){
+    const name=scene.source==="example"?names[scene.name]:scene.name;
+    add(get("scenes"),"button",name).onclick=()=>choose(scene);
+}
+get("selected").onclick=()=>setShot("selected");
+get("baseline").onclick=()=>setShot("baseline");
+choose(scenes[0]);
+</script>
+</body>
+</html>

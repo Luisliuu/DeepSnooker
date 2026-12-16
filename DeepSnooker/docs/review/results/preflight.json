@@ -1,0 +1,47 @@
+{
+  "python": "3.12.14",
+  "sources": {
+    "AI3603": {
+      "agents/greedy_agent.py": null,
+      "agents/basic_agent.py": null,
+      "agents/basic_agent_pro.py": null,
+      "simulation_engine.py": null,
+      "poolenv.py": null,
+      "evaluate.py": null,
+      "requirements.txt": null,
+      "pooltool/__init__.py": null
+    },
+    "Grasp_local_contract": {
+      "README.md": null,
+      "splits.json": null,
+      "features.json": null,
+      "labels.jsonl": null
+    }
+  },
+  "distributions": {
+    "numpy": "2.3.5",
+    "torch": null,
+    "torch-geometric": null,
+    "pooltool-billiards": null,
+    "panda3d": null,
+    "bayesian-optimization": null
+  },
+  "missing": [
+    "AI3603/agents/greedy_agent.py",
+    "AI3603/agents/basic_agent.py",
+    "AI3603/agents/basic_agent_pro.py",
+    "AI3603/simulation_engine.py",
+    "AI3603/poolenv.py",
+    "AI3603/evaluate.py",
+    "AI3603/requirements.txt",
+    "AI3603/pooltool/__init__.py",
+    "AI3603/models/*.pth",
+    "Grasp_local_contract/README.md",
+    "Grasp_local_contract/splits.json",
+    "Grasp_local_contract/features.json",
+    "Grasp_local_contract/labels.jsonl"
+  ],
+  "current_python_sees_pooltool": false,
+  "local_package_can_shadow_pip": false,
+  "note": "File presence only. Grasp_local_contract is a proposed exchange format. No external run."
+}

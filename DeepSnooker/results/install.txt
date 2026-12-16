@@ -1,0 +1,10 @@
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+WARN Retry attempt #0. Sleeping 1.5980481s before the next attempt
+WARN Retry attempt #1. Sleeping 3.2258073s before the next attempt
+WARN Retry attempt #2. Sleeping 3.6459661s before the next attempt
+error: Request failed after 3 retries in 8.5s
+  Caused by: Failed to fetch: `https://archive.panda3d.org/simple/pooltool-billiards/`
+  Caused by: error sending request for url (https://archive.panda3d.org/simple/pooltool-billiards/)
+  Caused by: client error (Connect)
+  Caused by: dns error
+  Caused by: 不知道这样的主机。 (os error 11001)
