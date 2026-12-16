@@ -17,7 +17,7 @@ async function run(){
       readline.createInterface({input:host.stdout}).once('line',line=>yes(Number(line)))
     });
     const url='http://127.0.0.1:'+port;
-    browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+    browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     const page=await browser.newPage({viewport:{width:1366,height:768}});
     const problems=[];
     page.on('pageerror',e=>problems.push(e.message));
@@ -53,12 +53,32 @@ async function run(){
     assert.ok(Math.abs(await angle()-start+4.2)<1e-6);
     await page.keyboard.down('Shift');await mouse.down();await mouse.move(640,380);await mouse.up();await page.keyboard.up('Shift');
     const fine=await angle();assert.ok(Math.abs(fine-start+4.6)<1e-6);
-    await mouse.move(725,410);await mouse.wheel(0,-130);await mouse.down({button:'right'});await mouse.move(830,350);await mouse.up({button:'right'});
-    await ready(()=>RoomArt.options.cueDistance<.72&&RoomArt.options.cueHeight>14);
+    const height=()=>query(()=>RoomArt.options.cueHeight);
+    assert.equal(await height(),14,'horizontal and fine drags should keep the camera height');
+    await mouse.move(725,410);await mouse.wheel(0,-130);
+    await ready(()=>RoomArt.options.cueDistance<.72);
+    const zoomed=await query(()=>RoomArt.options.cueDistance);
+    // Start vertically, then move mostly sideways. The drag must stay on height.
+    await mouse.down();await mouse.move(727,397);await mouse.move(830,350);await mouse.up();
+    assert.ok(Math.abs(await height()-21.2)<1e-6,'vertical left drag should raise the camera');
+    assert.equal(await angle(),fine);
+    assert.equal(await query(()=>RoomArt.options.cueDistance),zoomed);
+    await mouse.down();await mouse.move(830,380);await mouse.up();
+    assert.ok(Math.abs(await height()-17.6)<1e-6,'downward left drag should lower the camera');
+    await mouse.down({button:'right'});await mouse.move(775,295);await mouse.up({button:'right'});
+    assert.ok(Math.abs(await height()-17.6)<1e-6,'right drag must not operate the camera');
     assert.equal(await angle(),fine);
     assert.equal(await query(()=>RoomArt.options.camera),'cue');
     await mouse.dblclick(411,342);assert.equal(await angle(),fine);
-    assert.equal(await query(()=>RoomArt.options.cueHeight),14);
+    assert.equal(await height(),14);
+    await mouse.move(540,370);await mouse.down();await mouse.move(548,370);
+    await mouse.move(570,275);await mouse.up();
+    assert.ok(Math.abs(await angle()-fine+1.26)<1e-6,'horizontal lock was lost');
+    assert.equal(await height(),14);
+    await mouse.down();await mouse.move(570,248);await query(()=>window.dispatchEvent(new Event('blur')));
+    const stopped=await height();await mouse.move(570,346);await mouse.up();
+    assert.equal(await height(),stopped,'height should stop on blur');
+    assert.equal(await query(()=>state.version),initialVersion);
     await query(()=>reset('bridge','practice'));
     await ready(()=>state.preset==='bridge'&&!!preview&&!!limitNow());
     await click('[data-cam="bridge"]');
@@ -75,12 +95,12 @@ async function run(){
       yaw:RoomArt.options.azimuth,hand:RoomArt.bridge?.visible
     }});
     const norm=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
-    for(const [i,cam] of ['wide','top','close','follow','side','bridge','club'].entries()){
+    for(const cam of ['wide','top','close','follow','side','bridge','club']){
       await click('[data-cam="'+cam+'"]');
-      const start=await readView(),button=i%2?'right':'left';
+      const start=await readView();
       assert.equal(!!start.hand,['close','side','bridge'].includes(cam),cam);
       assert.equal(await query(()=>RoomArt.options.hand),true,'camera must preserve hand preference');
-      await mouse.move(475,320);await mouse.down({button});
+      await mouse.move(475,320);await mouse.down();
       await mouse.move(479,320);
       const first=await readView();
       assert.equal(first.mode,'orbit',cam);
@@ -89,13 +109,17 @@ async function run(){
       await mouse.move(560,298);
       const turn=await readView();
       assert.ok(Math.abs(turn.yaw-first.yaw+81*.21)<1e-5);
-      await mouse.move(475,320);await mouse.up({button});
+      await mouse.move(475,320);await mouse.up();
       await mouse.move(610,358);
       const final=await readView();
       assert.ok(norm(final.eye,start.eye)<1e-5&&Math.abs(final.fov-start.fov)<1e-5,cam+' failed round-trip');
       assert.equal(final.angle,start.angle)
     }
     await click('[data-cam="top"]');
+    const beforeRight=await readView();
+    await mouse.move(475,320);await mouse.down({button:'right'});
+    await mouse.move(605,253);await mouse.up({button:'right'});
+    assert.deepEqual(await readView(),beforeRight,'right drag must not orbit');
     await mouse.move(475,320);await mouse.down();await mouse.move(488,320);
     await query(()=>window.dispatchEvent(new Event('blur')));
     const blurred=await readView();
@@ -148,6 +172,23 @@ async function run(){
     await query(()=>change(()=>shot.azimuth_deg=150));
     await ready(()=>limitNow()?.effective_deg===1.5);
     assert.equal(await query(()=>document.querySelector('#elevation').value),'1.5');
+    // Right click still removes a ball in the editor. A drag returning to the
+    // same pixel is not a click, even when contextmenu fires on pointerdown.
+    await query(()=>reset('cut','practice'));await click('[data-cam="top"]');await click('#edit');
+    await ready(()=>edit&&state.preset==='cut'&&!blocked());
+    const red=await query(()=>{
+      const box=RoomArt.canvas.getBoundingClientRect();
+      for(let y=Math.ceil(box.top);y<box.bottom;y+=4)for(let x=Math.ceil(box.left);x<box.right;x+=4){
+        const p=RoomArt.coords({clientX:x,clientY:y}),r=state.balls.red1;
+        if(Math.hypot(p[0]-r[0],p[1]-r[1])<.02)return {x,y}
+      }
+    });
+    assert.ok(red,'red must be visible in top view');
+    await mouse.move(red.x,red.y);await mouse.down({button:'right'});
+    await mouse.move(red.x+45,red.y);await mouse.move(red.x,red.y);await mouse.up({button:'right'});
+    assert.ok(await query(()=>!!state.balls.red1&&!busy&&RoomArt.options.camera==='top'));
+    await mouse.click(red.x,red.y,{button:'right'});
+    await ready(()=>!state.balls.red1&&!busy);await click('#aim');
     await query(()=>reset('line','match',null,'precise'));
     const beforeTrial=await query(()=>JSON.stringify(state));
     await desk('review');

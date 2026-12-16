@@ -57,7 +57,7 @@
   for(const button of document.querySelectorAll('[data-copy]')){
     button.onclick=()=>$(button.dataset.copy).click()
   }
-  let saved=null,capturing=false,navDrag=null,preventMenu=false,lastHeld=null,previousTime=-1;
+  let saved=null,capturing=false,navDrag=null,lastHeld=null,previousTime=-1;
   let activeClip=null,painted=null;
   const normalHint=$('viewHint').innerHTML;
   let previousRig=false;
@@ -67,8 +67,8 @@
   function sync(){
     if(previousRig!==cueRig()){
       previousRig=cueRig();
-      $('viewHint').innerHTML=previousRig?'左拖瞄准 · Shift 精调 · 右拖升降 · 滚轮推拉 · 双击复位':normalHint;
-      table.style.cursor=previousRig?'ew-resize':'crosshair'
+      $('viewHint').innerHTML=previousRig?'左键横拖瞄准 · 竖拖升降 · Shift 精调 · 滚轮推拉 · 双击复位':normalHint;
+      table.style.cursor=previousRig?'move':'crosshair'
     }
     if(!previousRig){
       const hand=opt.camera==='bridge'&&art.bridge;
@@ -166,6 +166,7 @@
   // the cloth only for a click. Orbit never feeds its projection back into aim.
   let tapTimer=0;
   function cancelInput(){
+    if(navDrag?.rig)table.style.cursor='move';
     clearTimeout(tapTimer);navDrag=null;touches.clear();drag=null;hover=null
   }
   function anchor(d){
@@ -175,15 +176,26 @@
     touches.delete(e.pointerId);
     const d=navDrag;
     if(!d)return;
+    if(d.rig)table.style.cursor='move';
     if(touches.size&&e.pointerType==='touch'){
       const [id,p]=touches.entries().next().value;
-      navDrag=anchor({id,...p,rig:d.rig,aim:false,active:true,height:opt.cueHeight});
+      navDrag=anchor({id,...p,rig:d.rig,axis:'height',active:true,height:opt.cueHeight});
       if(d.rig)navDrag.dist=opt.cueDistance
     }else if(d.id===e.pointerId)navDrag=null
   }
   table.addEventListener('pointerdown',e=>{
     if(capturing||!state||e.button>2)return;
     clearTimeout(tapTimer);
+    // Browser mouse gestures may intercept a right drag before the page sees it.
+    // Reserve this button for a stationary delete in the layout editor.
+    if(e.button===2){
+      stay(e);
+      if(edit&&!blocked()){
+        table.setPointerCapture(e.pointerId);
+        navDrag={id:e.pointerId,x:e.clientX,y:e.clientY,erase:true}
+      }
+      return
+    }
     if(e.pointerType==='touch')touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(touches.size>2){stay(e);touches.delete(e.pointerId);return}
     const primary=e.button===0&&touches.size<2&&!blocked()&&!document.body.classList.contains('clean');
@@ -191,10 +203,11 @@
       const id=nearest(art.coords(e));
       if((edit&&(id||placement))||(handActive()&&id==='cue'))return
     }
-    stay(e);table.setPointerCapture(e.pointerId);drag=null;hover=null;preventMenu=false;
+    stay(e);table.setPointerCapture(e.pointerId);drag=null;hover=null;
     const d=navDrag={id:e.pointerId,x:e.clientX,y:e.clientY,pinch:pinch()};
     if(cueRig()){
-      Object.assign(d,{rig:true,aim:primary,angle:shot.azimuth_deg,height:opt.cueHeight,dist:opt.cueDistance,fine:e.shiftKey});
+      Object.assign(d,{rig:true,axis:primary?null:'height',angle:shot.azimuth_deg,
+        height:opt.cueHeight,dist:opt.cueDistance,fine:e.shiftKey});
     }else{
       d.pan=e.shiftKey||e.button===1;
       d.tap=primary&&!d.pan&&!edit&&!needsRuling();
@@ -208,17 +221,23 @@
     const d=navDrag,dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(d.id!==e.pointerId&&!(touches.size===2&&touches.has(e.pointerId)))return;
     if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
+    if(d.erase){if(Math.hypot(dx,dy)>=3)d.active=true;return}
     if(d.rig){
       if(touches.size===2){opt.cueDistance=clamp(d.dist*d.pinch/pinch(),.29,1.45);repaint();return}
-      if(d.aim){
-        if(!d.active&&Math.abs(dx)<3)return;
-        d.active=true;
-        change(()=>shot.azimuth_deg=d.angle-dx*(d.fine?.004:.042))
-      }else{opt.cueHeight=clamp(d.height-dy*.12,5,62);repaint()}
+      // Pick one axis at the start and keep it until release. Bias diagonals
+      // towards aiming, so a typical sideways stroke still has its old feel.
+      if(!d.axis){
+        if(Math.max(Math.abs(dx),Math.abs(dy))<3)return;
+        if(d.fine&&Math.abs(dx)<3)return;
+        d.axis=!d.fine&&Math.abs(dy)>1.5*Math.abs(dx)?'height':'aim';
+        table.style.cursor=d.axis==='height'?'ns-resize':'ew-resize'
+      }
+      if(d.axis==='aim')change(()=>shot.azimuth_deg=d.angle-dx*(d.fine?.004:.042));
+      else{opt.cueHeight=clamp(d.height-dy*.12,5,62);repaint()}
       return
     }
     if(!d.active&&Math.hypot(dx,dy)<3)return;
-    if(!d.active){art.orbit();anchor(d);d.active=true;preventMenu=true}
+    if(!d.active){art.orbit();anchor(d);d.active=true}
     if(touches.size===2)opt.distance=clamp(d.dist*d.pinch/pinch(),.17,Math.max(12,d.dist));
     else if(d.pan){
       const a=d.angle*Math.PI/180,k=.66919*d.dist/table.clientHeight,h=dy*Math.sin(d.elevation*Math.PI/180);
@@ -233,7 +252,9 @@
     const d=navDrag;
     if(d){
       stay(e);
-      if(d.tap&&!d.active&&d.id===e.pointerId&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<3){
+      const click=!d.active&&d.id===e.pointerId&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<3;
+      if(d.erase&&click&&edit&&!blocked())remove(nearest(art.coords(e)));
+      if(d.tap&&click){
         const p=art.coords(e),id=nearest(p),version=state.version;
         if(inside(p)&&id!=='cue'){
           unlock();
@@ -248,7 +269,7 @@
   table.addEventListener('pointercancel',e=>{if(navDrag)stay(e);release(e)},true);
   table.addEventListener('lostpointercapture',e=>{if(touches.has(e.pointerId)||navDrag?.id===e.pointerId)release(e)});
   window.addEventListener('blur',cancelInput);
-  table.addEventListener('contextmenu',e=>{if(cueRig()||preventMenu)stay(e);preventMenu=false},true);
+  table.addEventListener('contextmenu',stay,true);
   table.addEventListener('wheel',e=>{
     stay(e);if(navDrag||capturing)return;
     if(cueRig()){
@@ -299,7 +320,7 @@
   $('help').onclick=()=>{
     originalHelp();
     const el=$('content');el.innerHTML=el.innerHTML.replace('点击台面或空白处拖动调整方向。','单击台面调整方向。').replace('自由击球时可直接拖动球摆位。双人计分请先切换到摆球。','先切换到摆球，再拖动球摆位。').replace('上方 0°，向右 90°。','俯视机位下向下 0°、向右 90°。').replace('金线是首段飞行，圆圈标出落台点。','使用侧视、跟随和慢放观察真实高度。');
-    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准，Shift 加左拖精调，右拖升降，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键或右键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p>')
+    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p>')
   };
   $('api').onclick=()=>{
     originalAPI();
