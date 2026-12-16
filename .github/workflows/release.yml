@@ -1,0 +1,45 @@
+name: Source release checks
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: -r DeepSnooker/requirements.txt'
+      - name: Rehearse the standalone source export
+        working-directory: DeepSnooker
+        shell: pwsh
+        run: |
+          python -c "from tools import release as r; from pathlib import Path; p=Path('dist')/(r.NAME+'-source'); r.ds_versions.sync(); r.source(p); r.archive(p,Path('dist/core-source.zip'))"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath dist/core-source.zip -DestinationPath "$env:RUNNER_TEMP/source"
+          Set-Location (Get-ChildItem "$env:RUNNER_TEMP/source" -Directory).FullName
+          python -m unittest discover -s tests
+      - name: Export the complete tracked revision
+        shell: pwsh
+        run: |
+          git archive --format=zip --prefix=DeepSnooker/ -o DeepSnooker-source.zip HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m zipfile -t DeepSnooker-source.zip
+      - name: Save verified source archives for manual or tagged builds
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-${{ github.sha }}
+          path: |
+            DeepSnooker-source.zip
+            DeepSnooker/dist/core-source.zip
+          if-no-files-found: error
+          retention-days: 14

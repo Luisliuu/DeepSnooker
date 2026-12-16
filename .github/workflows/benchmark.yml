@@ -1,0 +1,49 @@
+name: Paired benchmarks
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: Number of paired seeds per scenario
+        type: choice
+        required: true
+        default: '1'
+        options: ['1', '4', '24']
+  schedule:
+    - cron: '17 3 1 * *'
+  push:
+    paths:
+      - '.github/workflows/benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: windows-latest
+    timeout-minutes: 300
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      COUNT: ${{ inputs.count || (github.event_name == 'schedule' && '24') || '1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: -r DeepSnooker/requirements.txt'
+      - name: Full-length synthetic scenarios and seat-reversed frames
+        run: python DeepSnooker/tools/benchmark.py --profile full --count "$env:COUNT"
+      - name: Keep synthetic metrics and partial results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paired-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            DeepSnooker/runs/*_benchmark/metadata.json
+            DeepSnooker/runs/*_benchmark/config.json
+            DeepSnooker/runs/*_benchmark/metrics.json
+            DeepSnooker/runs/*_benchmark/evaluation.json
+            DeepSnooker/runs/*_benchmark/report.md
+            DeepSnooker/runs/*_benchmark/*/*.jsonl
+          if-no-files-found: error
+          retention-days: 14
