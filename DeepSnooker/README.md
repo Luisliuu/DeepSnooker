@@ -1,4 +1,4 @@
-# DeepSnooker · 0.14.0
+# DeepSnooker · 0.14.1
 
 DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环境。可以手动摆球、改变打点和力度、回放轨迹，也可以让 Python 策略控制同一张球桌，或同时创建多个独立球局。
 
@@ -66,7 +66,7 @@ DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环�
 
 ## 先打第一杆
 
-**Windows 便携版**　完整解压 `DeepSnooker-0.14.0-win-x64.zip`，双击 `DeepSnooker.exe`。程序会打开默认浏览器，保留控制窗口即可。已带 Python 和 NumPy，适用于 Windows 10 / 11 x64，无需安装原游戏。参阅[便携版使用说明](tools/portable/README.txt)。
+**Windows 便携版**　完整解压 `DeepSnooker-0.14.1-win-x64.zip`，双击 `DeepSnooker.exe`。程序会打开默认浏览器，保留控制窗口即可。已带 Python 和 NumPy，适用于 Windows 10 / 11 x64，无需安装原游戏。参阅[便携版使用说明](tools/portable/README.txt)。
 
 **本机源码**　环境已就绪时，双击 [room.cmd](room.cmd) 或在 [start.cmd](start.cmd) 菜单中选 T，再打开 [本机球桌](http://127.0.0.1:8765/)。新解压的源码副本请先按下文准备环境。
 

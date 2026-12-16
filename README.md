@@ -2,7 +2,7 @@
 
 [![自动测试](https://github.com/Luisliuu/DeepSnooker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Luisliuu/DeepSnooker/actions/workflows/ci.yml)
 
-在本机运行的斯诺克物理模拟器、教学球房和 AI 训练环境。Studio 0.4.0 和 2D 球房 0.14.0 共用击球、碰撞、挡杆和规则引擎。
+在本机运行的斯诺克物理模拟器、教学球房和 AI 训练环境。Studio 0.5.0 和 2D 球房 0.14.1 共用击球、碰撞、挡杆和规则引擎。
 
 ![Studio 越球架杆实机渲染](preview/bridge.jpg)
 

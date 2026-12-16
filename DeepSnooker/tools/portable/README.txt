@@ -1,4 +1,4 @@
-DeepSnooker 0.14.0 · Windows x64 便携版
+DeepSnooker 0.14.1 · Windows x64 便携版
 =======================================
 
 贴库出杆
