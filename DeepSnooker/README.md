@@ -1,5 +1,7 @@
 # DeepSnooker · 0.14.1
 
+[下载 Windows x64 便携版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [核心源码](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1)
+
 DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环境。可以手动摆球、改变打点和力度、回放轨迹，也可以让 Python 策略控制同一张球桌，或同时创建多个独立球局。
 
 ## 0.14.1 球局分析
