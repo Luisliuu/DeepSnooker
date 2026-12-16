@@ -66,7 +66,8 @@ async function run(){
     for(const [i,cam] of ['wide','top','close','follow','side','bridge','club'].entries()){
       await click('[data-cam="'+cam+'"]');
       const start=await readView(),button=i%2?'right':'left';
-      assert.ok(start.hand,cam+' must retain the bridge');
+      assert.equal(!!start.hand,['close','side','bridge'].includes(cam),cam);
+      assert.equal(await query(()=>RoomArt.options.hand),true,'camera must preserve hand preference');
       await mouse.move(475,320);await mouse.down({button});
       await mouse.move(479,320);
       const first=await readView();
@@ -88,6 +89,13 @@ async function run(){
     const blurred=await readView();
     await mouse.move(595,355);await mouse.up();
     assert.deepEqual(await readView(),blurred);
+    await click('[data-cam="cue"]');
+    assert.ok((await readView()).hand);
+    await click('#hand');
+    await click('[data-cam="wide"]');
+    await click('[data-cam="bridge"]');
+    assert.ok(!(await readView()).hand);
+    await click('#hand');
     for(const k of ['jump','masse']){
       await page.evaluate(k=>reset(k,'practice'),k);
       await ready(()=>!!limitNow()&&['jump','masse'].includes(state.preset)&&!!RoomArt.bridge);
@@ -114,6 +122,7 @@ async function run(){
     await click('[data-finish="graphite"]');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
+    await click('[data-cam="bridge"]');
     await query(()=>reset('rail','practice'));
     await ready(()=>state.preset==='rail'&&!!preview&&!!limitNow());
     assert.ok(await query(()=>RoomArt.bridge?.visible&&RoomArt.bridge.deck&&RoomArt.bridge.supported>=2));
