@@ -2,13 +2,13 @@
 
 **Play snooker against an AI in 3D and see where it wants the cue ball to finish.** Two neural networks help select the aim and evaluate position. A physics engine tries candidate shots and a referee tracks fouls, points and changes of turn.
 
-[**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](README.md)
+[**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](README.md)
 
 [![Full 22-ball table with the AI break-off route and predicted cue ball finish](preview/overview.jpg)](preview/DeepSnooker-Studio.mp4?raw=1)
 
 *The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
 
-**Studio 0.5.0 and DeepSnooker 0.14.1** both include live AI analysis and candidate aiming. Start with Studio for 3D and a 2D view of the same frame. The interface and video captions are in Chinese.
+**Studio 0.5.1 and DeepSnooker 0.14.1** both include live AI analysis and candidate aiming. Start with Studio for 3D and a 2D view of the same frame. In cue view (**3**), drag with the left mouse button horizontally to aim or vertically to raise or lower the camera. Release to change direction. The interface and video captions are in Chinese.
 
 ## Play a frame
 
@@ -84,10 +84,10 @@ Keys **1–8** select wide, overhead, cue, close-up, side, follow, bridge and cl
 
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |
-| [Studio 0.5.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.0) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/SHA256SUMS.txt) |
+| [Studio 0.5.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) |
 | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1) | [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | [Core and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) | [Core checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) |
 
-In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.5.0-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
+In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.5.1-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
 
 Keep the two project folders side by side. Use Python 3.12 and a WebGL 2 browser. MP4 export needs a browser with an H.264 WebCodecs encoder. From the repository root on Windows run
 

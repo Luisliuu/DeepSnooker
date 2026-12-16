@@ -2,13 +2,13 @@
 
 **在三维球桌上和 AI 打一局，看它为什么选这杆、母球准备停在哪儿。** 两个神经网络分别参与瞄准和走位评价。物理引擎试打候选路线，裁判处理计分、犯规和换手。
 
-[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](README_EN.md)
+[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](README_EN.md)
 
 [![标准 22 球开球，AI 选择薄碰红球再将母球送回开球区。白色虚线是预测球路，圆环为预计停点。](preview/overview.jpg)](preview/DeepSnooker-Studio.mp4?raw=1)
 
 *精控连杆的开球方案。白线是母球路线，金线是目标球路线，白圈标记母球预计停点。*
 
-**正式版**　首次体验推荐 3D 完整版，已包含同局 2D 球房。Studio 0.5.0 和 2D 球房 0.14.1 都支持实时 AI 分析与候选瞄准。Studio 还会在远景自动隐藏手架。
+**正式版**　首次体验推荐 3D 完整版，已包含同局 2D 球房。Studio 0.5.1 和 2D 球房 0.14.1 都支持实时 AI 分析与候选瞄准。Studio 会在远景自动隐藏手架。按 **3** 进入杆后视角，左键横拖瞄准，竖拖升降镜头。松开后即可换方向。
 
 ## 先打一局
 
@@ -87,10 +87,10 @@ Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 
 
 | 发布说明 | Windows x64 | 源码 | SHA-256 |
 | --- | --- | --- | --- |
-| [Studio 0.5.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.0) | [3D 与同局 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-win-x64.zip) | [完整仓库](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/DeepSnookerStudio-0.5.0-source.zip) | [Studio 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.0/SHA256SUMS.txt) |
+| [Studio 0.5.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1) | [3D 与同局 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) | [完整仓库](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) | [Studio 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) |
 | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1) | [独立 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | [核心与 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) | [核心校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) |
 
-在下载目录运行 `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.5.0-win-x64.zip`，将输出与对应校验表里的同名条目比对。其他 ZIP 请替换文件名。启动器未作数字签名。[查看所有版本](https://github.com/Luisliuu/DeepSnooker/releases)
+在下载目录运行 `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.5.1-win-x64.zip`，将输出与对应校验表里的同名条目比对。其他 ZIP 请替换文件名。启动器未作数字签名。[查看所有版本](https://github.com/Luisliuu/DeepSnooker/releases)
 
 从完整源码运行时推荐 Python 3.12，保留两个源码目录的相对位置。在仓库根目录运行以下命令。
 

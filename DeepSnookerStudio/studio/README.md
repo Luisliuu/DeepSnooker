@@ -1,4 +1,4 @@
-# DeepSnooker Studio 0.5.0　|　三维教学球房
+# DeepSnooker Studio 0.5.1　|　三维教学球房
 
 ## 开机与保存
 
