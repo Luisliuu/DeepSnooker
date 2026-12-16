@@ -29,3 +29,10 @@ external/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+*.npz
+!weights/pot_v1.npz
+!weights/position_v1.npz
+*.rpy
+*.replay
+*.safetensors

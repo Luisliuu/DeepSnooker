@@ -9,3 +9,25 @@ releases/
 archive/
 backups/
 ProData/
+
+# Private observations, checkpoints and intermediate training products
+*.npz
+!DeepSnooker/weights/pot_v1.npz
+!DeepSnooker/weights/position_v1.npz
+*.rpy
+*.replay
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.avi
+runs/
+checkpoints/
+.env
+*.pem
+*.key
