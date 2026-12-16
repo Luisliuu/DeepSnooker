@@ -2,7 +2,7 @@
 
 **在三维球桌上和 AI 打一局，看它为什么选这杆、母球准备停在哪儿。** 两个神经网络分别参与瞄准和走位评价。物理引擎试打候选路线，裁判处理计分、犯规和换手。
 
-[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](README_EN.md)
+[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
 [![标准 22 球开球，AI 选择薄碰红球再将母球送回开球区。白色虚线是预测球路，圆环为预计停点。](preview/overview.jpg)](preview/DeepSnooker-Studio.mp4?raw=1)
 
@@ -114,7 +114,7 @@ python DeepSnookerStudio/studio/serve.py --no-open
 
 - [核心](DeepSnooker/README.md)负责物理求解、规则与选杆。[Room 接口](DeepSnooker/docs/ROOM.md)支持 Python 和 HTTP，训练与对弈可脱离浏览器运行。
 - [Studio](DeepSnookerStudio/README.md)负责 Three.js 场景、相机、手架和视频导出。两套界面共用同一个引擎。
-- [架构](ARCHITECTURE.md) · [开发规范](AGENTS.md) · [测试和贡献流程](CONTRIBUTING.md) · [版本清单](versions.toml) · [发布验收](DeepSnooker/docs/RELEASE.md)
+- [项目文档](docs/README.md) · [开发规范](AGENTS.md) · [测试与贡献](docs/CONTRIBUTING.md) · [版本清单](versions.toml) · [发布验收](DeepSnooker/docs/RELEASE.md)
 
 ```powershell
 .\DeepSnookerStudio\check.cmd
@@ -129,10 +129,10 @@ node tests/check_room_ui.cjs
 
 浏览器测试需要 Chrome、Node.js 22+ 和 `playwright-core`。快速评测只验证流程。公开源码缺少私有中袋数据，相关一项回归会跳过。服务通过 `GET /api/versions` 提供版本信息。
 
-在 [DeepSnooker 核心目录](DeepSnooker/README.md)通过 `from deepsnooker.environment.room import Room` 创建球局。[核心包](DeepSnooker/deepsnooker/)将物理、规则、AI 和球房环境分开，原有的 snooker_room 等导入路径继续有效。查看[依赖关系和行为回归](ARCHITECTURE.md)。
+在 [DeepSnooker 核心目录](DeepSnooker/README.md)通过 `from deepsnooker.environment.room import Room` 创建球局。[核心包](DeepSnooker/deepsnooker/)将物理、规则、AI 和球房环境分开，原有的 snooker_room 等导入路径继续有效。查看[依赖关系和行为回归](docs/ARCHITECTURE.md)。
 
 ### 路线与限制
 
-后续会继续检验多杆走位和攻防选择。详见[路线图](ROADMAP.md)、[更新记录](CHANGELOG.md)、[设计决策](DECISIONS.md)和[已知问题](KNOWN_ISSUES.md)。
+后续会继续检验多杆走位和攻防选择。详见[路线图](docs/ROADMAP.md)、[更新记录](docs/CHANGELOG.md)、[设计决策](docs/DECISIONS.md)和[已知问题](docs/KNOWN_ISSUES.md)。
 
 球桌参数和手架接触均为模拟近似，未按特定实体球桌或球员标定。手部姿态不参与击球冲量计算。仓库不含第三方游戏、比赛录像、私人回放和原始采集目录，尚未授予统一的项目级开源许可。手部网格及贴图来自 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand)，见 [CC0](DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt)、[Three.js](DeepSnookerStudio/studio/vendor/three.LICENSE.txt) 和 [mp4-muxer](DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) 的许可声明。

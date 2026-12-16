@@ -8,7 +8,7 @@
 ## 2026-12-16 · Studio 0.5.0 与 Core 0.14.1
 
 - 3D、2D 共用工作模式和 AI 分析面板。支持计分对局只读试算、候选瞄准和本杆跟踪。新增轨迹首帧速度字段，保留原有出杆、裁判与选杆算法。
-- 远景自动收起手架，标记预测停点。新增[中英文实机展示、视频和评测](preview/README.md)。
+- 远景自动收起手架，标记预测停点。新增[中英文实机展示、视频和评测](../preview/README.md)。
 
 ### Engineering Phase 2
 
@@ -25,4 +25,4 @@
 
 ## 2026-12-16 · Core 0.14.0 与 Studio 0.4.0
 
-首次公开快照 d0b1c28。包含障碍球挡杆、骨骼手架、连续镜头与教学视频导出。详见 [Studio 更新记录](DeepSnookerStudio/CHANGELOG.md)。
+首次公开快照 d0b1c28。包含障碍球挡杆、骨骼手架、连续镜头与教学视频导出。详见 [Studio 更新记录](../DeepSnookerStudio/CHANGELOG.md)。

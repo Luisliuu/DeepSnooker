@@ -1,6 +1,6 @@
 # 实机演示与复现 · Demo and reproduction
 
-[中文首页](../README.md) · [English overview](../README_EN.md) · [60 s MP4](DeepSnooker-Studio.mp4?raw=1) · [评测数据 / data](evaluation.json) · [核对脚本 / checks](check.py)
+[中文首页](../README.md) · [English overview](../docs/README_EN.md) · [60 s MP4](DeepSnooker-Studio.mp4?raw=1) · [评测数据 / data](evaluation.json) · [核对脚本 / checks](check.py)
 
 ## 镜头索引
 

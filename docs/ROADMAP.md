@@ -5,4 +5,4 @@
 3. 在固定评测上验证主动加塞与多杆走位收益，再研究整局胜率和强化学习。
 4. 独立接入获授权的逐杆观测，保留来源、人工复核和比赛级数据拆分。
 
-[已有研究计划](DeepSnooker/docs/ROADMAP.md) · [职业数据设计](DeepSnooker/docs/STYLE.md)
+[已有研究计划](../DeepSnooker/docs/ROADMAP.md) · [职业数据设计](../DeepSnooker/docs/STYLE.md)
