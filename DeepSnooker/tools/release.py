@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 import ds_versions
 VERSION = ds_versions.CORE
 NAME = f'DeepSnooker-{VERSION}'
+PROJECT_NOTICES = ('LICENSE', 'COMMERCIAL.md', 'THIRD_PARTY_LICENSES.md')
 APP = '''ds_versions ds_runs ds_revision ds_defaults geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
          sp_pocket sp_middle sp_multiball sp_schedule sp_engine sp_clearance sp_spread sp_policy sp_rules sp_cue_net sp_player sp_position sp_breaks snooker_room room_train room_server'''.split()
 WEB = ('index.html','room.js','table.js','room.css','desk.js','desk.css')
@@ -110,6 +111,18 @@ def core_files():
             yield rel
 
 
+def copy_project_notices(folder):
+    # versions.toml and the project notices share a root in both source layouts.
+    for name in PROJECT_NOTICES:
+        copy(ds_versions.MANIFEST.parent/name, folder/name)
+
+
+def copy_portable_models_and_notices(folder):
+    copy_project_notices(folder)
+    for name in ('MODEL_LICENSE.md', 'pot_v1.npz', 'position_v1.npz'):
+        copy(ROOT/'weights'/name, folder/'app/weights'/name)
+
+
 def portable(folder,work):
     home = ROOT/'.runtime'
     copy(ds_versions.MANIFEST, folder/'app/versions.toml')
@@ -121,8 +134,7 @@ def portable(folder,work):
     copy(ROOT/'results/line_014_seed46.json',folder/'results/line_014_seed46.json')
     copy(ROOT/'results/century_119.json',folder/'results/century_119.json')
     copy(ROOT/'results/position_v1.json',folder/'results/position_v1.json')
-    copy(ROOT/'weights/position_v1.npz',folder/'app/weights/position_v1.npz')
-    copy(ROOT/'weights/pot_v1.npz',folder/'app/weights/pot_v1.npz')
+    copy_portable_models_and_notices(folder)
     copy(PORTABLE/'host.py',folder/'app/host.py')
     copy(PORTABLE/'train.cmd',folder/'train.cmd')
     (folder/'README.txt').write_text((PORTABLE/'README.txt').read_text(encoding='utf8'),encoding='utf-8-sig')
@@ -160,6 +172,7 @@ def portable(folder,work):
 
 def source(folder):
     copy(ds_versions.MANIFEST, folder/'versions.toml')
+    copy_project_notices(folder)
     # Use a manifest so even a file in a new untracked directory cannot enter the ZIP.
     for line in (ROOT/'tools/source-files.txt').read_text(encoding='utf8').splitlines():
         rel=Path(line)

@@ -120,6 +120,7 @@ sp_player.py
 sp_cue_net.py
 sp_position.py
 sp_breaks.py
+weights/MODEL_LICENSE.md
 weights/position_v1.npz
 weights/pot_v1.npz
 sp_training.py

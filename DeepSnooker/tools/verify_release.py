@@ -10,9 +10,9 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 if __package__:
-    from .release import NAME, ROOT, VERSION, WHEEL, sha, core_files
+    from .release import NAME, ROOT, VERSION, WHEEL, PROJECT_NOTICES, ds_versions, sha, core_files
 else:
-    from release import NAME, ROOT, VERSION, WHEEL, sha, core_files
+    from release import NAME, ROOT, VERSION, WHEEL, PROJECT_NOTICES, ds_versions, sha, core_files
 
 
 def check(ok,what):
@@ -68,6 +68,13 @@ def verify(folder,full):
                 archive.extractall(stage)
             print(p.name, p.stat().st_size, 'bytes',flush=True)
         app = stage/NAME
+        src = stage/(NAME+'-source')
+        for package, models in ((app, app/'app/weights'), (src, src/'weights')):
+            for notice in PROJECT_NOTICES:
+                check(sha(package/notice) == sha(ds_versions.MANIFEST.parent/notice), notice)
+            check(sha(models/'MODEL_LICENSE.md') == sha(ROOT/'weights/MODEL_LICENSE.md'),
+                  'model license')
+            links(package, ['COMMERCIAL.md'])
         manifest = json.loads((app/'licenses/files.json').read_text(encoding='utf8'))
         check(all(sha(app/p)==digest for p,digest in manifest.items()),'portable manifest')
         check(all(sha(folder/NAME/p)==digest for p,digest in manifest.items()),'ready-to-run folder')
@@ -206,9 +213,9 @@ assert Room('cut',solver='legacy').preview(p['action'])['pots']==Room('cut').pre
         check(len(rows)==6 and all('reward' in json.loads(r) for r in rows),'training records')
         check(any('evaluation' in json.loads(r)['plan'] for r in rows),'sampled planning')
         print('EXE, web API, isolated Python, draw, undo, touching pack, squirt comparison, jump, masse, hybrid, paired planning, in-hand, miss, free ball, tactical opponent, trained master, three-shot plan, precise execution, self-play and 6 training steps passed',flush=True)
-        src = stage/(NAME+'-source')
         expected = set((ROOT/'tools/source-files.txt').read_text(encoding='utf8').splitlines())
         expected.add('versions.toml')
+        expected.update(PROJECT_NOTICES)
         check({p.relative_to(src).as_posix() for p in src.rglob('*') if p.is_file()}==expected,
               'source manifest')
         links(src,['docs/PLAYER.md','README.md','docs/HYBRID.md','docs/ROOM.md','docs/EXPERIMENTS.md','docs/BENCHMARKS.md','docs/RELEASE.md'])

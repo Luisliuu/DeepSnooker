@@ -1,6 +1,10 @@
 DeepSnooker 0.14.1 · Windows x64 便携版
 =======================================
 
+本包仅供非商业使用。请分享官方下载链接，勿转发便携包或模型权重。
+许可见根目录 LICENSE、COMMERCIAL.md 和 app/weights/MODEL_LICENSE.md。
+官方下载 https://github.com/Luisliuu/DeepSnooker/releases
+
 分析一杆
 --------
 在「对战」里开一局，再点「AI 分析」。计分对局可试算当前局面，点击直接出杆方案旁的「瞄准」可预览球路。得分为试打次数统计，综合评价只用于比较候选。点击「收起」返回。力度旁的百分比按 q 上限计算，m/s 为预测或实际轨迹的母球初速。

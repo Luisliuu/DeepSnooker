@@ -26,8 +26,7 @@ def assemble(dst,work):
         base.copy(ROOT/rel,app/rel)
     for name in base.WEB:
         base.copy(ROOT/'room'/name,app/'room'/name)
-    for name in ['pot_v1.npz','position_v1.npz']:
-        base.copy(ROOT/'weights'/name,app/'weights'/name)
+    base.copy_portable_models_and_notices(dst)
     for name in ['__init__.py','core_path.py','serve.py','index.html','studio.css','main.js','director.js','interior.js','finishes.js','hand.js','rig.js','vendor/open-palm.glb','vendor/open-palm.LICENSE.txt',
                  'scene.js','materials.js','capture.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
                  'vendor/merge.js','vendor/mp4.js','vendor/three.LICENSE.txt','vendor/mp4.LICENSE.txt']:
