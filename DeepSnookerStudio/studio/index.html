@@ -2,11 +2,12 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeepSnooker Studio · 三维教学球房</title>
+<link rel="stylesheet" href="/desk.css">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/studio.css">
 <script type="module" src="/main.js"></script>
 </head><body>
 <header>
-  <button id="home" class="brand" title="返回球桌"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><circle cx="19" cy="17" r="13" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.6" d="M2 34 18 18"/><circle cx="22" cy="14" r="4" fill="currentColor"/></svg>DeepSnooker <span>STUDIO</span></button>
+  <button id="home" class="brand" title="返回球桌"><svg aria-hidden="true" viewBox="0 0 40 40" fill="none"><path stroke="currentColor" stroke-width="3" d="M5 30V5h12a15 15 0 1 1 0 30H9"/><path d="m3 37 15-15" stroke="currentColor" stroke-width="2.6"/><circle cx="22" cy="18" r="5.5" fill="currentColor"/><circle cx="23.5" cy="16.5" r="1.5" fill="#fff"/></svg>DeepSnooker <span>STUDIO</span></button>
   <div class="layouts">
   <div class="choose"><select id="preset" aria-label="选择球形"><option value="practice">自由练习</option><option value="line">红球排阵</option><option value="rack">标准球局</option><option value="freeball">自由球练习</option><option value="pack">炸球练习</option><option value="rail">贴库练习</option><option value="bridge">越球架杆</option><option value="cut">中袋练习</option><option value="draw">低杆练习</option><option value="spin">加塞练习</option><option value="masse">扎杆练习</option><option value="jump">跳球练习</option><option value="solo">只留母球</option><option value="custom" hidden>自定义球形</option></select><i data-icon="chevron"></i></div>
   <div class="choose"><select id="mode" aria-label="计分方式"><option value="practice">自由击球</option><option value="match">双人计分</option><option value="human">人机对战 · 我先</option><option value="computer">人机对战 · AI 先</option></select><i data-icon="chevron"></i></div>
@@ -95,11 +96,32 @@
     <div id="strip"><div id="ticks"></div><input type="range" aria-label="回放进度" id="timeline" min="0" max="1" value="0" hidden></div>
   </section>
  </section>
- <aside>
+ <aside id="desk" class="studioDesk" data-view="practice">
+  <div class="deskTabs" id="deskTabs" role="group" aria-label="工作模式">
+   <button data-desk="play">对战</button>
+   <button data-desk="practice" aria-pressed="true">练习</button>
+   <button data-desk="review">AI 分析</button>
+   <button data-desk="film">制作</button>
+  </div>
+  <div id="matchBar" hidden></div>
+  <section id="inspector" hidden aria-label="AI 分析">
+   <div class="deskTools"><button class="deskAction" id="inspect">分析当前局面</button><button id="collapse">收起</button></div>
+   <div id="verdict" aria-live="polite"></div>
+   <button id="morePlan" hidden>查看完整决策</button>
+  </section>
+  <section id="production" hidden>
+   <h2>镜头与图层</h2>
+   <div id="angles"></div><div id="overlays"></div>
+   <div class="deskTools"><button data-copy="cameraSave">保存机位</button><button data-copy="cameraRecall">调回机位</button></div>
+   <div class="deskTools"><button data-copy="clean">净屏 · H</button><button data-copy="tableFinish">球桌材质</button></div>
+   <h2>录制与导出</h2>
+   <p>保存当前球桌画面，或将上一杆、当前试打导出为无声 MP4。回放栏可在首碰暂停。</p>
+   <button class="deskAction" data-copy="export">导出 PNG / MP4</button>
+  </section>
   <div class="switch"><button id="aim" class="chosen" data-glyph="aim">瞄准</button><button id="edit" data-glyph="edit">摆球</button></div>
   <div class="row heading"><h2>击球参数</h2><span class="grow"></span><button id="neutral" class="link">重置</button></div>
   <div class="shot">
-    <div class="row"><label for="drive">力度</label><span class="grow"></span><input class="num" type="number" id="drive" min=".05" max="8" step=".001" value="1.178"><em>q</em></div>
+    <div class="row"><label for="drive">力度</label><output id="pace" title="力度占最大 q 的比例。初速取自轨迹首帧，关闭预测线后仅回放时显示"></output><span class="grow"></span><input class="num" type="number" id="drive" min=".05" max="8" step=".001" value="1.178"><em>q</em></div>
     <input type="range" id="power" min=".05" max="8" value="1.178" step=".001" aria-label="力度滑杆">
     <div class="row"><label for="angle">方向</label><span class="grow"></span>
       <button id="minus" title="减少 0.1°">−</button><input class="num" type="number" step=".01" id="angle" value="68.88"><em>°</em><button id="plus" title="增加 0.1°">+</button>

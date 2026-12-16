@@ -158,7 +158,8 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
                 exit_event = next(e for e in t.outs if labels[e['ball']]==k)
                 p[ticks.index(exit_event['tick']):,2] = exit_event['height_m']
             paths[k] = np.round(p+[CX,CY,0],6).tolist()
-        out.update(duration=duration,ticks=ticks,paths=paths,start=s['balls'])
+        out.update(duration=duration,ticks=ticks,paths=paths,start=s['balls'],
+                   initial_speed_m_s=round(math.hypot(*t.path[0,0,3:6]),6))
         if frames=='studio':
             # R*wy, -R*wx, R*wz in the solver. Preserve rotation even on a stationary centre.
             from sp_lab import RADIUS

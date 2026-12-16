@@ -64,6 +64,8 @@ class StudioTests(unittest.TestCase):
         room=Session().command('preview',dict(version=1,action=a))
         frame=self.client.request('preview',action=a)
         self.assertNotIn('omega',room)
+        self.assertAlmostEqual(room['initial_speed_m_s'], math.hypot(*frame['cue_velocity'][0]), places=5)
+        self.assertEqual(room['initial_speed_m_s'], frame['initial_speed_m_s'])
         self.assertEqual(frame['paths'],room['paths'])
         self.assertEqual(frame['events'],room['events'])
         self.assertEqual(len(frame['ticks']),len(frame['omega']['cue']))

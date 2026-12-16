@@ -162,3 +162,4 @@ body.clean #restore:hover,body.clean #restore:focus{opacity:1}
 [data-finish=walnut]{--board:#743e2d;--hide:#cca07a;--cover:#1a8050}
 [data-finish=mahogany]{--board:#622a24;--hide:#9b6341;--cover:#10755e}
 [data-finish=graphite]{--board:#39393b;--hide:#765542;--cover:#0f5967}
+@media(min-width:841px){main:has(#desk[data-view=film]) :is(.cameraRail,.layers){display:none}}

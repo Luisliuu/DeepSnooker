@@ -45,6 +45,18 @@
   };
   const cameras=Array.from(document.querySelectorAll('[data-cam]'));
   const layers=['dots','trail','cueStick','stats','hand','guide','hold'];
+  // Keep keyboard, director API and production controls on the same handlers.
+  const mirrors=[];
+  for(const source of [...cameras,...layers.map($)]){
+    const button=document.createElement('button');
+    button.textContent=source.dataset.cam?source.textContent:source.parentElement.textContent;
+    button.onclick=()=>{source.click();sync()};
+    $(source.dataset.cam?'angles':'overlays').append(button);
+    mirrors.push([source,button])
+  }
+  for(const button of document.querySelectorAll('[data-copy]')){
+    button.onclick=()=>$(button.dataset.copy).click()
+  }
   let saved=null,capturing=false,navDrag=null,preventMenu=false,lastHeld=null,previousTime=-1;
   let activeClip=null,painted=null;
   const normalHint=$('viewHint').innerHTML;
@@ -70,6 +82,13 @@
     }
     $('cameraRecall').disabled=!saved;
     for(const k of layers.slice(0,5))$(k).checked=opt[k];
+    if(!$('production').hidden){
+      for(const [source,button] of mirrors){
+        button.disabled=source.disabled;
+        button.setAttribute('aria-pressed',source.dataset.cam?source.getAttribute('aria-pressed'):String(source.checked))
+      }
+      document.querySelector('[data-copy="cameraRecall"]').disabled=!saved
+    }
     if(!state)return;
     $('az').disabled=blocked();$('az').value=shot.azimuth_deg;fill($('az'));
     $('context').hidden=!!playing;
@@ -336,5 +355,7 @@
           else{repaint();scheduleCPU()}}})
     }catch(e){toast(e.message)}
   };
+  $('deskTabs').addEventListener('click',sync);
+  $('collapse').addEventListener('click',sync);
   sync()
 })();

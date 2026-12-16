@@ -125,6 +125,7 @@ function cpuElection(data){
   $('note').textContent=label;$('note').title=label;toast(label);
   records.unshift({n:'—',summary:label});records.length=Math.min(100,records.length)
 }
+const desk=createDesk();
 const blocked=()=>!state||!online||busy||!!playing||auto||computerTurn();
 function toast(msg){
   clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -309,6 +310,7 @@ function buttons(){
   $('skip').hidden=$('time').hidden=$('timeline').hidden=!playing;$('note').hidden=!!playing;
   $('save').disabled=lock;
   $('context').style.pointerEvents=lock?'none':'';
+  desk.sync();
 }
 function ballHTML(k){return '<i class="marble" style="--ball:'+art.color(k)+'"></i>'}
 function lateral(value,unit){
@@ -318,6 +320,9 @@ function lateral(value,unit){
 function tray(){
   if(!state)return;
   const r=playing||preview, hit=r?.strike;
+  const speed=r?.initial_speed_m_s;
+  $('pace').textContent=Math.round(100*shot.drive/Number($('power').max))+'%'+
+    (Number.isFinite(speed)?' · '+speed.toFixed(2)+' m/s':'');
   const over=r?.flight?.over.map(e=>nameOf(e.ball)).join('、');
   $('squirt').textContent=!edit&&hit&&(r.action.left_mm||hit.deflection_deg)?
     (hit.mode==='manual'?'手动偏角 ':'挤压 ')+lateral(hit.deflection_deg,'°'):'';
@@ -509,6 +514,7 @@ function clearRecommendation(){
 }
 function change(mutator){
   if(blocked())return;
+  document.querySelectorAll('[data-route][aria-pressed=true]').forEach(b=>b.setAttribute('aria-pressed','false'));
   clearRecommendation();mutator();
   shot.azimuth_deg=((shot.azimuth_deg%360)+360)%360;
   fields();plan()
@@ -693,7 +699,9 @@ function show(title,html){
 $('close').onclick=()=>$('dialog').close();
 $('home').onclick=()=>table.focus();
 $('analysis').onclick=()=>{
-  const p=lastPlan;
+  showPlan(lastPlan)
+};
+function showPlan(p){
   if(!p)return;
   const c=p.context;
   let body='<p><strong>'+aiChoice(p)+'</strong></p><p>'+p.reason+'。</p><p>决策时 AI '+(c.lead>0?'领先 '+c.lead+' 分':c.lead<0?'落后 '+(-c.lead)+' 分':'与对手同分')+'，台面剩余 '+c.remaining+' 分。</p>';
@@ -714,7 +722,7 @@ $('analysis').onclick=()=>{
   if(incomplete)body+='<p>有 '+incomplete+' 次试算未完成。评分已计入中断风险。</p>';
   if(p.elections)body+='<p>判罚选择的评价　'+Object.entries(p.elections).map(([k,v])=>({play:'自己打',play_again:'现位让杆',replace:'复位重解',choose_break:'对方开球'})[k]+' '+(v==null?'无可用杆法':format(v))).join('　')+'</p>';
   show('AI 决策',body+'<p>评价综合得分、下一杆机会、留球风险和局势。数值越高越有利，不代表胜率。</p>')
-};
+}
 $('dialog').onclose=scheduleCPU;
 $('history').onclick=()=>show('击球记录',records.length?
   '<p>当前页面最近 '+records.length+' 杆，含已撤销的试杆。逐杆记录实际出杆参数。</p><table><tr><th>结果</th><th>方位</th><th>力度</th></tr>'+

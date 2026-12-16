@@ -76,6 +76,8 @@ results/tests.txt
 room_server.py
 room_train.py
 room.cmd
+room/desk.js
+room/desk.css
 room/index.html
 room/room.css
 room/room.js
