@@ -206,3 +206,8 @@ deepsnooker/physics/multiball.py
 deepsnooker/physics/pocket.py
 deepsnooker/physics/rails.py
 deepsnooker/physics/schedule.py
+deepsnooker/rules/__init__.py
+deepsnooker/rules/placement.py
+deepsnooker/rules/referee.py
+deepsnooker/rules/state.py
+deepsnooker/rules/visibility.py
