@@ -106,6 +106,7 @@ def portable(folder,work):
     for name in WEB:
         copy(ROOT/'room'/name,folder/'app/room'/name)
     copy(ROOT/'results/master_v1.json',folder/'results/master_v1.json')
+    copy(ROOT/'results/line_014_seed46.json',folder/'results/line_014_seed46.json')
     copy(ROOT/'results/century_119.json',folder/'results/century_119.json')
     copy(ROOT/'results/position_v1.json',folder/'results/position_v1.json')
     copy(ROOT/'weights/position_v1.npz',folder/'app/weights/position_v1.npz')

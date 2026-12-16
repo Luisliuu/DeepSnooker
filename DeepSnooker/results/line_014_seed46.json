@@ -1,0 +1,764 @@
+{
+  "engine": "0.14.0",
+  "source_commit": "d0b1c28beedcd63b5ae54c7652fbfa6a19dfc98d",
+  "seed": 46,
+  "planner": 8021,
+  "level": "precise",
+  "score": 120,
+  "shots": [
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1351089768964828,
+        "azimuth_deg": 158.4321410897226,
+        "left_mm": -0.21034820079997152,
+        "up_mm": -4.130946859111314,
+        "elevation_deg": 3.8101180943036694,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red15": "LT"
+      },
+      "first": "red15",
+      "decisions": [],
+      "score": 1,
+      "target": "red15"
+    },
+    {
+      "points": 6,
+      "action": {
+        "drive": 1.3248797524455875,
+        "azimuth_deg": 297.3669347821377,
+        "left_mm": -0.1522409772821863,
+        "up_mm": 0.046285260498874686,
+        "elevation_deg": 3.704744312487914,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "pink": "RM"
+      },
+      "first": "pink",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "pink"
+        }
+      ],
+      "score": 7,
+      "target": "pink"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1958603865644988,
+        "azimuth_deg": 319.6152114147647,
+        "left_mm": 0.03724781002092023,
+        "up_mm": -7.05620312661373,
+        "elevation_deg": 2.666984244029473,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red3": "RB"
+      },
+      "first": "red3",
+      "decisions": [],
+      "score": 8,
+      "target": "red3"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.1424606429539568,
+        "azimuth_deg": 145.68356631112934,
+        "left_mm": -0.058474951715854,
+        "up_mm": -6.717683204973034,
+        "elevation_deg": 3.2932597468210947,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "LM"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 13,
+      "target": "blue"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.3566353770513433,
+        "azimuth_deg": 110.1895308858067,
+        "left_mm": -0.04798312151276141,
+        "up_mm": 0.010533036742636044,
+        "elevation_deg": 1.4994457923832578,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red10": "LT"
+      },
+      "first": "red10",
+      "decisions": [],
+      "score": 14,
+      "target": "red10"
+    },
+    {
+      "points": 7,
+      "action": {
+        "drive": 1.3676749168563849,
+        "azimuth_deg": 196.4488793277709,
+        "left_mm": 0.05681652513927059,
+        "up_mm": 2.783151600720522,
+        "elevation_deg": 3.0,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "black": "LT"
+      },
+      "first": "black",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "black"
+        }
+      ],
+      "score": 21,
+      "target": "black"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1348055548027594,
+        "azimuth_deg": 52.459292878683264,
+        "left_mm": -0.028916221524218213,
+        "up_mm": 0.037405342726485574,
+        "elevation_deg": 3.2,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red8": "RT"
+      },
+      "first": "red8",
+      "decisions": [],
+      "score": 22,
+      "target": "red8"
+    },
+    {
+      "points": 6,
+      "action": {
+        "drive": 1.4764177061668502,
+        "azimuth_deg": 126.90116972303719,
+        "left_mm": 0.09689337664029267,
+        "up_mm": -8.98775190434506,
+        "elevation_deg": 2.5,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "pink": "LT"
+      },
+      "first": "pink",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "pink"
+        }
+      ],
+      "score": 28,
+      "target": "pink"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1676422349959106,
+        "azimuth_deg": 119.06890928849609,
+        "left_mm": -0.15168918394057285,
+        "up_mm": 0.8740591080739749,
+        "elevation_deg": 1.4898533636421534,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red12": "LT"
+      },
+      "first": "red12",
+      "decisions": [],
+      "score": 29,
+      "target": "red12"
+    },
+    {
+      "points": 7,
+      "action": {
+        "drive": 1.241488212261944,
+        "azimuth_deg": 181.81492470034365,
+        "left_mm": 0.06060880642891753,
+        "up_mm": -8.110898253066003,
+        "elevation_deg": 4.1,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "black": "LT"
+      },
+      "first": "black",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "black"
+        }
+      ],
+      "score": 36,
+      "target": "black"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 0.9554855771024847,
+        "azimuth_deg": 16.808514680824267,
+        "left_mm": -0.06666800961285892,
+        "up_mm": -0.03790824767316281,
+        "elevation_deg": 2.8,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red14": "RT"
+      },
+      "first": "red14",
+      "decisions": [],
+      "score": 37,
+      "target": "red14"
+    },
+    {
+      "points": 7,
+      "action": {
+        "drive": 1.3465117376612745,
+        "azimuth_deg": 116.54438298137276,
+        "left_mm": 0.14609919303058622,
+        "up_mm": -3.9974255831339924,
+        "elevation_deg": 1.7024962656755813,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "black": "LT"
+      },
+      "first": "black",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "black"
+        }
+      ],
+      "score": 44,
+      "target": "black"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.5563796440061277,
+        "azimuth_deg": 257.6627232295092,
+        "left_mm": -0.05132880102908891,
+        "up_mm": 0.15517303623796042,
+        "elevation_deg": 2.7125820665546123,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red9": "LB"
+      },
+      "first": "red9",
+      "decisions": [],
+      "score": 45,
+      "target": "red9"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.3269729477102277,
+        "azimuth_deg": 143.57274171307162,
+        "left_mm": -0.026937837019353,
+        "up_mm": 3.0185777508056226,
+        "elevation_deg": 2.2,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "LM"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 50,
+      "target": "blue"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.309625597117308,
+        "azimuth_deg": 72.96715481292256,
+        "left_mm": -0.03949228349573486,
+        "up_mm": -8.05477147634223,
+        "elevation_deg": 1.4201481294468539,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red7": "RT"
+      },
+      "first": "red7",
+      "decisions": [],
+      "score": 51,
+      "target": "red7"
+    },
+    {
+      "points": 6,
+      "action": {
+        "drive": 1.0798853901088437,
+        "azimuth_deg": 42.996264445289,
+        "left_mm": -0.18256845439859473,
+        "up_mm": 3.8079321446277685,
+        "elevation_deg": 1.917705859299705,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "pink": "RT"
+      },
+      "first": "pink",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "pink"
+        }
+      ],
+      "score": 57,
+      "target": "pink"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.299559085849794,
+        "azimuth_deg": 240.20204422985552,
+        "left_mm": -0.025112608492264835,
+        "up_mm": 0.06158339255923745,
+        "elevation_deg": 2.4199150443511512,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red11": "LM"
+      },
+      "first": "red11",
+      "decisions": [],
+      "score": 58,
+      "target": "red11"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.2152677791724293,
+        "azimuth_deg": 171.6220535134129,
+        "left_mm": -0.018417160405252465,
+        "up_mm": 2.922911888560817,
+        "elevation_deg": 3.0827988618484965,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "LM"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 63,
+      "target": "blue"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.4042639357995612,
+        "azimuth_deg": 62.92814795770413,
+        "left_mm": 0.03643844209708692,
+        "up_mm": -0.022503957041247778,
+        "elevation_deg": 2.20104052196069,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red13": "RT"
+      },
+      "first": "red13",
+      "decisions": [],
+      "score": 64,
+      "target": "red13"
+    },
+    {
+      "points": 7,
+      "action": {
+        "drive": 1.158504616330135,
+        "azimuth_deg": 343.7159356979541,
+        "left_mm": 0.1494096341218658,
+        "up_mm": -4.985326813820481,
+        "elevation_deg": 3.2335785193325206,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "black": "RT"
+      },
+      "first": "black",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "black"
+        }
+      ],
+      "score": 71,
+      "target": "black"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.482118926067379,
+        "azimuth_deg": 241.24492855529246,
+        "left_mm": 0.16414316336912216,
+        "up_mm": -0.08283787127518659,
+        "elevation_deg": 2.4,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red1": "LB"
+      },
+      "first": "red1",
+      "decisions": [],
+      "score": 72,
+      "target": "red1"
+    },
+    {
+      "points": 3,
+      "action": {
+        "drive": 1.5025413144527746,
+        "azimuth_deg": 197.72352483114304,
+        "left_mm": -0.009452266722064907,
+        "up_mm": -9.044318939616335,
+        "elevation_deg": 2.50142692926986,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "green": "LB"
+      },
+      "first": "green",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "green"
+        }
+      ],
+      "score": 75,
+      "target": "green"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.6182861059632123,
+        "azimuth_deg": 10.77992418086897,
+        "left_mm": -0.3221811032903401,
+        "up_mm": -10.864859433816733,
+        "elevation_deg": 11.705534774823622,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red4": "RM"
+      },
+      "first": "red4",
+      "decisions": [],
+      "score": 76,
+      "target": "red4"
+    },
+    {
+      "points": 6,
+      "action": {
+        "drive": 1.5765728841827544,
+        "azimuth_deg": 96.66145747781462,
+        "left_mm": 0.08227795451178684,
+        "up_mm": -0.15683753384288104,
+        "elevation_deg": 1.4391534329518478,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "pink": "LT"
+      },
+      "first": "pink",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "pink"
+        }
+      ],
+      "score": 82,
+      "target": "pink"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.2542577309896055,
+        "azimuth_deg": 212.59906097370822,
+        "left_mm": 0.0032420465156125064,
+        "up_mm": -3.9942135554319957,
+        "elevation_deg": 29.7,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red5": "LM"
+      },
+      "first": "red5",
+      "decisions": [],
+      "score": 83,
+      "target": "red5"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.1374603991490837,
+        "azimuth_deg": 339.5058238396127,
+        "left_mm": -0.05258580914754825,
+        "up_mm": -3.980331902012822,
+        "elevation_deg": 3.477854195203512,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "RM"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 88,
+      "target": "blue"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1869239729424037,
+        "azimuth_deg": 168.7738059180379,
+        "left_mm": 0.18124648464822243,
+        "up_mm": 3.0165081271724916,
+        "elevation_deg": 2.61282867423986,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red2": "LM"
+      },
+      "first": "red2",
+      "decisions": [],
+      "score": 89,
+      "target": "red2"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.472705773678898,
+        "azimuth_deg": 72.95759314464787,
+        "left_mm": 0.12126692561196581,
+        "up_mm": -0.005678620408913666,
+        "elevation_deg": 1.7876428452075463,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "RT"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 94,
+      "target": "blue"
+    },
+    {
+      "points": 1,
+      "action": {
+        "drive": 1.1587093861898916,
+        "azimuth_deg": 207.26541718944168,
+        "left_mm": -0.049980377988982014,
+        "up_mm": 1.0923012120931297,
+        "elevation_deg": 2.0,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "red6": "LM"
+      },
+      "first": "red6",
+      "decisions": [],
+      "score": 95,
+      "target": "red6"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 1.5757046630456197,
+        "azimuth_deg": 312.10019725089217,
+        "left_mm": -0.135480128937044,
+        "up_mm": -0.22322989048778244,
+        "elevation_deg": 5.5,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "RM"
+      },
+      "first": "blue",
+      "decisions": [
+        {
+          "decision": "nominate",
+          "ball": "blue"
+        }
+      ],
+      "score": 100,
+      "target": "blue"
+    },
+    {
+      "points": 2,
+      "action": {
+        "drive": 1.3125054337006534,
+        "azimuth_deg": 203.05563777066894,
+        "left_mm": -0.012169486794923114,
+        "up_mm": 0.09181776990809433,
+        "elevation_deg": 5.4600409570883075,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "yellow": "LB"
+      },
+      "first": "yellow",
+      "decisions": [],
+      "score": 102,
+      "target": "yellow"
+    },
+    {
+      "points": 3,
+      "action": {
+        "drive": 0.9863415759622287,
+        "azimuth_deg": 190.312198314123,
+        "left_mm": -0.23865516317158394,
+        "up_mm": 2.9226747145074263,
+        "elevation_deg": 2.1,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "green": "LB"
+      },
+      "first": "green",
+      "decisions": [],
+      "score": 105,
+      "target": "green"
+    },
+    {
+      "points": 4,
+      "action": {
+        "drive": 1.2976546789456016,
+        "azimuth_deg": 320.9419507197114,
+        "left_mm": 0.12221967603970596,
+        "up_mm": 2.947618192829625,
+        "elevation_deg": 3.5666680902698875,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "brown": "RB"
+      },
+      "first": "brown",
+      "decisions": [],
+      "score": 109,
+      "target": "brown"
+    },
+    {
+      "points": 5,
+      "action": {
+        "drive": 2.0749671488254666,
+        "azimuth_deg": 104.13270382613723,
+        "left_mm": -0.03635188321444883,
+        "up_mm": -10.910690795166634,
+        "elevation_deg": 5.3,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "blue": "LT"
+      },
+      "first": "blue",
+      "decisions": [],
+      "score": 114,
+      "target": "blue"
+    },
+    {
+      "points": 6,
+      "action": {
+        "drive": 1.0579713304160425,
+        "azimuth_deg": 110.8996801868434,
+        "left_mm": 0.11861050031190015,
+        "up_mm": 0.09366161373324436,
+        "elevation_deg": 1.555840540835749,
+        "deflection_deg": null
+      },
+      "foul": "",
+      "pots": {
+        "pink": "LT"
+      },
+      "first": "pink",
+      "decisions": [],
+      "score": 120,
+      "target": "pink"
+    },
+    {
+      "points": null,
+      "action": null,
+      "foul": null,
+      "pots": null,
+      "first": null,
+      "decisions": [
+        {
+          "decision": "claim"
+        }
+      ],
+      "score": 120,
+      "target": null
+    }
+  ]
+}
