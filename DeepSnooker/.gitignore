@@ -16,6 +16,9 @@ data/*
 !data/README.md
 runs/
 models/
+!deepsnooker/ai/models/
+deepsnooker/ai/models/*
+!deepsnooker/ai/models/*.py
 external/
 *.log
 *.pth

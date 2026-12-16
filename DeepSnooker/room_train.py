@@ -6,10 +6,10 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from sp_lab import CUE_PROFILES
-from sp_schedule import SOLVERS
-from sp_player import LEVELS
-from snooker_room import Room, PRESETS, CLOTHS, UnsupportedStroke
+from deepsnooker.physics.cue import CUE_PROFILES
+from deepsnooker.physics.schedule import SOLVERS
+from deepsnooker.ai.execution import LEVELS
+from deepsnooker.environment.room import Room, PRESETS, CLOTHS, UnsupportedStroke
 
 
 class LiveRoom:

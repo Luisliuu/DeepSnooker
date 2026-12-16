@@ -13,6 +13,11 @@ on:
   push:
     paths:
       - '.github/workflows/benchmark.yml'
+      - 'DeepSnooker/deepsnooker/**'
+      - 'DeepSnooker/benchmarks/**'
+      - 'DeepSnooker/tools/benchmark.py'
+      - 'DeepSnooker/tools/arena.py'
+      - 'DeepSnooker/weights/**'
 permissions:
   contents: read
 jobs:

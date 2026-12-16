@@ -6,6 +6,20 @@ DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环�
 
 「对战」「练习」「AI 分析」共用当前球桌。计分对局可试算当前方，查看候选路线的得分次数、犯规和评价，直接瞄准可用的候选。开启预测线后，力度旁显示当前 q 占上限的百分比和由引擎轨迹计算的母球初速。详见[球房操作](docs/ROOM.md)。
 
+## 开发入口
+
+新代码使用 [deepsnooker](deepsnooker/) 包。在此目录执行下面的示例。物理、裁判和 AI 共用一张球桌的状态。旧的 snooker_room、sp_engine、sp_rules 和 sp_player 等导入路径继续可用。
+
+```python
+from deepsnooker.environment.room import Room
+
+room = Room("cut", mode="match", seed=42)
+turn = room.player_step(level="precise", seed=8021, frames=True)
+print(turn["state"]["scores"])
+```
+
+变更模块后运行 `python -m unittest discover -s tests`。对比两个可信任的核心源码目录时，在新目录运行 `python tools/compare_behavior.py PATH_TO_OLD_CORE`。旧目录应直接包含 snooker_room.py，工具会在独立进程中执行两套代码。
+
 ## 0.14.0 障碍球挡杆
 
 选择「越球架杆」，调整左右塞和高低打点，查看蓝球对杆身的限制。2D 和 Studio 共用 [sp_clearance.py](sp_clearance.py)。通过 POST /api/clearance 查询 ranges_deg，遇到多段可用角度时请检查全部区间。调用示例见[球房操作与 API](docs/ROOM.md)。

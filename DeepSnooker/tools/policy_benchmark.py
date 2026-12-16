@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from snooker_room import Room
+from deepsnooker.environment.room import Room
 
 
 def positions(n):

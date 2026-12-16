@@ -17,11 +17,12 @@ sys.path.insert(0,str(ROOT))
 
 import numpy as np
 
-from geometry import W,L
-from snooker_room import Room,calculate
-from sp_rules import SPOTS
-from sp_player import aim_at,routes,execution,POCKET_AIM
-from sp_cue_net import GRID,PACES,VERSION,features,stroke,sigmoid,predict
+from deepsnooker.common.geometry import W,L
+from deepsnooker.environment.room import Room,calculate
+from deepsnooker.rules.referee import SPOTS
+from deepsnooker.ai.routes import aim_at, routes, POCKET_AIM
+from deepsnooker.ai.execution import execution
+from deepsnooker.ai.models.pot_net import GRID,PACES,VERSION,features,stroke,sigmoid,predict
 
 
 def sample(rng,s):

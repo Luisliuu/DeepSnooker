@@ -9,8 +9,12 @@ import unittest
 HERE = Path(__file__).resolve().parent
 CORE = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else HERE.parent / 'DeepSnooker'
 sys.path.insert(0, str(CORE))
-from snooker_room import Room, calculate
-import sp_player
+if (CORE / 'deepsnooker').is_dir():
+    from deepsnooker.environment.room import Room, calculate
+    from deepsnooker.ai.planning import player as sp_player
+else:  # Historical reference revision before the package migration.
+    from snooker_room import Room, calculate
+    import sp_player
 
 DATA = json.loads((HERE / 'evaluation.json').read_text(encoding='utf8'))
 

@@ -10,6 +10,8 @@ import math
 from pathlib import Path
 import struct
 
+from deepsnooker.physics.friction import ball_friction_candidate
+
 BUILD = 'c01a60a040cb0789457c8910861134a6fa7bbe0b9e8ba5e12d6c0cd61761d884'
 GROUPS = {
     'simulation': ['SimuladorFisicoBillar', 'SimuladorFisicoBillarAnalitico', 'EventoFisicas',
@@ -27,14 +29,6 @@ GROUPS = {
 }
 NUMBERS = (9.8, 4.9, 7*9.8, 5., .05, .007, .25, .4, 1.25, 25., .009951, .02, .108,
            -1.088, 1.85, math.e)
-
-
-def ball_friction_candidate(speed, *, frozen=False, mean_dirty_percent=0.):
-    """Candidate coefficient. See docs/COLLISION.md for the measured subset."""
-    if (not math.isfinite(speed) or speed < 0 or not 0 <= mean_dirty_percent <= 100):
-        raise ValueError('相对速率须为非负有限数，平均污损百分数须在 0 到 100 之间。')
-    p1 = .02 if frozen else .009951
-    return (p1+.108*math.exp(-1.088*speed)) * (1+.85*mean_dirty_percent/100)
 
 
 def inventory(path):

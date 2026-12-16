@@ -9,7 +9,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from release import NAME, ROOT, VERSION, WHEEL, sha
+if __package__:
+    from .release import NAME, ROOT, VERSION, WHEEL, sha, core_files
+else:
+    from release import NAME, ROOT, VERSION, WHEEL, sha, core_files
 
 
 def check(ok,what):
@@ -36,6 +39,19 @@ def links(root,files):
             check(target.is_relative_to(root) and target.exists(),(doc,dest))
 
 
+def check_archive_entries(entries, suffix):
+    # Permit only reviewed Python modules at the two inference package paths.
+    prefix = PurePosixPath(NAME, 'app') if suffix == 'win-x64' else PurePosixPath(NAME+'-source')
+    inference = {prefix / p.as_posix() for p in core_files()
+                 if p.parent.as_posix() == 'deepsnooker/ai/models' and p.suffix == '.py'}
+    private = {'.git','.cache','__pycache__','runs','external','.venv','.runtime','.wheels'}
+    for entry in entries:
+        rel = PurePosixPath(entry)
+        parts = {p.lower() for p in rel.parts}
+        check(not rel.is_absolute() and '..' not in parts and not private.intersection(parts)
+              and ('models' not in parts or rel in inference), entry)
+
+
 def verify(folder,full):
     sums = dict(line.split('  ')[::-1] for line in
                 (folder/'SHA256SUMS.txt').read_text(encoding='ascii').splitlines())
@@ -48,10 +64,7 @@ def verify(folder,full):
             check(sha(p)==sums[p.name],p.name)
             with ZipFile(p) as archive:
                 check(archive.testzip() is None,'ZIP integrity')
-                for entry in archive.namelist():
-                    rel=PurePosixPath(entry)
-                    check(not rel.is_absolute() and '..' not in rel.parts and
-                          not {'.git','.cache','__pycache__','runs','external','models','.venv','.runtime','.wheels'}.intersection(rel.parts),entry)
+                check_archive_entries(archive.namelist(), suffix)
                 archive.extractall(stage)
             print(p.name, p.stat().st_size, 'bytes',flush=True)
         app = stage/NAME

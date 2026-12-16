@@ -8,8 +8,8 @@ from urllib.parse import urlsplit, parse_qs
 from urllib.request import urlopen
 import webbrowser
 
-from snooker_room import Room
-from sp_clearance import TABLE
+from deepsnooker.environment.room import Room
+from deepsnooker.physics.clearance import TABLE
 from ds_versions import API, VERSIONS
 
 WEB = Path(__file__).resolve().parent/'room'
@@ -23,7 +23,7 @@ class Conflict(Exception):
 
 
 class Session:
-    frames = True
+    frames = 'room'
 
     def __init__(self):
         self.room = Room()

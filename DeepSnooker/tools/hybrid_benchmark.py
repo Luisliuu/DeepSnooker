@@ -12,7 +12,7 @@ from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from snooker_room import Room, bearing, calculate, action
+from deepsnooker.environment.room import Room, bearing, calculate, action
 from multiball_benchmark import layouts
 
 

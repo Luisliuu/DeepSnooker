@@ -34,7 +34,7 @@ STUDIO_PYTHON="$(python -c 'import sys;print(sys.executable)')" node tests/contr
 
 ## 自动验证
 
-- [CI](.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、快速配对评测、Studio 接口、手架姿态与 Chrome 交互。
-- [配对评测](.github/workflows/benchmark.yml) 每月 1 日 03:17 UTC 运行完整档 24 个种子。修改该工作流时先用 1 个种子试跑。手动支持 1、4 或 24 组。[指标定义](DeepSnooker/docs/BENCHMARKS.md)说明了样本限制和失败处理。仅上传合成测试的选定文件，保留 14 天。
+- [CI](.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、[36 项跨版本行为检查](ARCHITECTURE.md)、快速配对评测、Studio 接口、手架姿态与 Chrome 交互。
+- [配对评测](.github/workflows/benchmark.yml) 每月 1 日 03:17 UTC 运行完整档 24 个种子。修改核心包、基准配置、正式权重、评测脚本或该工作流时先用 1 个种子试跑。手动支持 1、4 或 24 组。[指标定义](DeepSnooker/docs/BENCHMARKS.md)说明了样本限制和失败处理。仅上传合成测试的选定文件，保留 14 天。
 - [源码包验收](.github/workflows/release.yml) 推送时核对版本、单独导出核心源码包并从解压目录运行测试，核对整个仓库 ZIP。手动触发或推送标签时保存源码构建产物 14 天。工作流无发布权限。
 - [Windows 便携包](DeepSnooker/docs/RELEASE.md)仍使用本机固定的运行时、依赖安装包与编译器构建。发版前另做核心完整离线验收与 Studio 打包自检。

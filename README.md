@@ -122,6 +122,8 @@ node tests/check_room_ui.cjs
 
 浏览器测试需要 Chrome、Node.js 22+ 和 `playwright-core`。快速评测只验证流程。公开源码缺少私有中袋数据，相关一项回归会跳过。服务通过 `GET /api/versions` 提供版本信息。
 
+在 [DeepSnooker 核心目录](DeepSnooker/README.md)通过 `from deepsnooker.environment.room import Room` 创建球局。[核心包](DeepSnooker/deepsnooker/)将物理、规则、AI 和球房环境分开，原有的 snooker_room 等导入路径继续有效。查看[依赖关系和行为回归](ARCHITECTURE.md)。
+
 ### 路线与限制
 
 后续会继续检验多杆走位和攻防选择。详见[路线图](ROADMAP.md)、[更新记录](CHANGELOG.md)、[设计决策](DECISIONS.md)和[已知问题](KNOWN_ISSUES.md)。

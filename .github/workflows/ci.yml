@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -29,6 +30,14 @@ jobs:
       - name: Core, referee, provenance and weight checks
         working-directory: DeepSnooker
         run: python -m unittest discover -s tests -v
+      - name: Compare full shot and decision snapshots with the Phase 1 reference
+        shell: pwsh
+        run: |
+          $base = '813d780f92325f08bd08ac636dd6db5ed6548bfc'
+          git archive --format=zip -o "$env:RUNNER_TEMP/reference.zip" $base DeepSnooker
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/reference.zip" -DestinationPath "$env:RUNNER_TEMP/reference"
+          python DeepSnooker/tools/compare_behavior.py "$env:RUNNER_TEMP/reference/DeepSnooker"
       - name: Paired AI smoke tests
         run: python DeepSnooker/tools/benchmark.py --profile smoke
       - name: Studio HTTP and shared state
