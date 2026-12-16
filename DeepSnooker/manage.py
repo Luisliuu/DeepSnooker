@@ -238,10 +238,12 @@ def dispatch(action, scene=None, stroke=()):
     data = {f'file_{i}':v for i,v in enumerate([scene,*stroke]) if isinstance(v,Path)}
     seed = int(stroke[stroke.index('--seed')+1]) if action=='spread' and '--seed' in stroke else None
     if action=='spread' and seed is None:
-        from sp_spread import SEED
-        seed=SEED
+        from ds_defaults import SPREAD_SEED
+        seed=SPREAD_SEED
     settings = dict(action=action,scene=scene,stroke=stroke,seed=seed)
-    with ds_runs.experiment(action,settings,folder=folder,inputs=data,
+    runtime = (POOL if action in ('shot','plan','pool','spin','curve','install-pool') else
+               SJTU if action in ('course','course-env') else CORE)
+    with ds_runs.experiment(action,settings,folder=folder,inputs=data,runtime=runtime,
                             dataset='user-files' if data else 'built-in') as record:
         _run_action(folder,action,scene,stroke,record)
 

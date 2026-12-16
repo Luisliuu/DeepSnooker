@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ds_defaults import SPREAD_SEED as SEED
 from geometry import L, W, POCKETS, candidates, validate
 from physics import screen
 from sp_clearance import resolve
@@ -16,7 +17,6 @@ from sp_lab import cue_impact, endmass_for, CUE_PROFILES, RADIUS
 
 ROOT = Path(__file__).resolve().parent
 POCKET = {'X-M':'LM','X+M':'RM','X-Y-':'LB','X+Y-':'RB','X-Y+':'LT','X+Y+':'RT'}
-SEED = 20261215
 
 
 @dataclass(frozen=True)

@@ -47,3 +47,19 @@ class ExperimentTests(unittest.TestCase):
             self.assertEqual(self.load(run)['status'],status)
             self.assertIn('fixture',(run.folder/'logs/error.log').read_text(encoding='utf8'))
             self.assertEqual(self.load(run,'metrics')['partial'],3)
+
+    def test_checkpoint_survives_another_fit(self):
+        model = self.root/'test.npz'
+        model.write_bytes(b'first model')
+        with experiment('fit', {}, root=self.root) as run:
+            run.training(dict(epochs=[dict(epoch=1)], summary=dict(loss=0.1)), model)
+        model.write_bytes(b'next model')
+        saved = run.folder/self.load(run,'metrics')['checkpoint']
+        self.assertEqual(saved.read_bytes(), b'first model')
+        self.assertEqual(digest(saved), self.load(run,'metrics')['output_sha256'])
+
+    def test_missing_worker_does_not_report_launcher_dependencies(self):
+        with experiment('worker',{},root=self.root,runtime=self.root/'missing.exe') as run:
+            pass
+        self.assertIsNone(self.load(run)['python_version'])
+        self.assertEqual(self.load(run)['dependencies'],{})

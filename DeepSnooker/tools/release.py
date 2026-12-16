@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 import ds_versions
 VERSION = ds_versions.CORE
 NAME = f'DeepSnooker-{VERSION}'
-APP = '''ds_versions ds_runs ds_revision geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
+APP = '''ds_versions ds_runs ds_revision ds_defaults geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
          sp_pocket sp_middle sp_multiball sp_schedule sp_engine sp_clearance sp_spread sp_policy sp_rules sp_cue_net sp_player sp_position sp_breaks snooker_room room_train room_server'''.split()
 WEB = ('index.html','room.js','table.js','room.css')
 WHEEL = 'numpy-2.3.5-cp312-cp312-win_amd64.whl'

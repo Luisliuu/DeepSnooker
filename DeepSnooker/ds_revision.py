@@ -27,7 +27,7 @@ def _git(where, *args):
 
 def revision(where=ROOT, *, independent=False):
     """Allow a parent repo for the application, never for vendored dependencies."""
-    if independent:
+    if independent or Path(where).resolve().is_relative_to(ROOT/'external'):
         top = _git(where, 'rev-parse', '--show-toplevel')
         if not top or Path(top.decode('utf8').rstrip()).resolve() != Path(where).resolve():
             return None

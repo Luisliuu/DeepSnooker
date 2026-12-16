@@ -8,6 +8,9 @@ import hashlib
 import json
 import os
 import platform
+import shutil
+import subprocess
+import sys
 import time
 import traceback
 import uuid
@@ -42,18 +45,35 @@ def skill_config(players):
                        search_budget=LEVELS[name][2]) for name in players}
 
 
-def manifest(config, dataset, inputs):
-    # Packaged apps may live under a completely unrelated checkout.
-    code = (dict(git_commit=None, git_dirty=None, git_changes=None)
-            if ROOT.name == 'app' else snapshot(ROOT))
-    weights = {name: digest(path) for name in MODELS
-               if (path := ROOT/'weights'/f'{name}_v1.npz').is_file()}
+def environment(runtime):
+    """The manager and the actual solver can run in different virtual environments."""
+    if runtime and Path(runtime).resolve() != Path(sys.executable).resolve():
+        try:
+            result = subprocess.run([runtime, '-I', '-B', '-c',
+                'from importlib import metadata as m; import platform,json;'
+                'print(json.dumps([platform.python_version(),'
+                '{p.name.lower():p.version for p in m.distributions() '
+                'if p.name and p.name.lower() in ("numpy","pooltool-billiards","panda3d")}]))'],
+                capture_output=True, check=True, timeout=15)
+            return json.loads(result.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None, {}
     deps = {}
     for package in ('numpy', 'pooltool-billiards', 'panda3d'):
         try:
             deps[package] = metadata.version(package)
         except metadata.PackageNotFoundError:
             pass
+    return platform.python_version(), deps
+
+
+def manifest(config, dataset, inputs, runtime=None):
+    # Packaged apps may live under a completely unrelated checkout.
+    code = (dict(git_commit=None, git_dirty=None, git_changes=None)
+            if ROOT.name == 'app' else snapshot(ROOT))
+    weights = {name: digest(path) for name in MODELS
+               if (path := ROOT/'weights'/f'{name}_v1.npz').is_file()}
+    python, deps = environment(runtime)
     levels = config.get('levels', {})
     noise = config.get('noise')
     if levels and (noise is None or config.get('players')):
@@ -63,7 +83,7 @@ def manifest(config, dataset, inputs):
                 model_version=MODELS, model_sha256=weights, dataset_version=dataset,
                 input_sha256={str(k): digest(v) for k,v in inputs.items() if Path(v).is_file()},
                 seed=config.get('seed'), noise_scale=noise, search_budget=budget,
-                python_version=platform.python_version(), platform=platform.system(),
+                python_version=python, platform=platform.system(),
                 dependencies=deps, thread_settings={k: os.environ[k] for k in
                     ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','MKL_NUM_THREADS') if k in os.environ})
 
@@ -84,12 +104,16 @@ class Record:
                 writer = csv.DictWriter(stream, fieldnames=list(epochs[0]))
                 writer.writeheader()
                 writer.writerows(epochs)
-        self.metrics.update(report['summary'], output_sha256=digest(model))
+        target = self.folder/'checkpoints'/model.name
+        target.parent.mkdir()
+        shutil.copyfile(model, target)
+        self.metrics.update(report['summary'], checkpoint=target.relative_to(self.folder).as_posix(),
+                            output_sha256=digest(target))
         self.evaluation(report['summary'])
 
 
 @contextmanager
-def experiment(kind, config, *, dataset=None, inputs=None, folder=None, root=None):
+def experiment(kind, config, *, dataset=None, inputs=None, folder=None, root=None, runtime=None):
     """A supplied folder is a freshly created legacy run, never an earlier experiment."""
     if folder is None:
         stamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_%f')
@@ -106,7 +130,7 @@ def experiment(kind, config, *, dataset=None, inputs=None, folder=None, root=Non
     write_json(path, meta)
     try:
         write_json(folder/'config.json', config)
-        meta.update(manifest(config, dataset, inputs or {}))
+        meta.update(manifest(config, dataset, inputs or {}, runtime))
         write_json(path, meta)
         yield record
         write_json(folder/'metrics.json', record.metrics)

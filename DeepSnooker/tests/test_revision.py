@@ -38,6 +38,8 @@ class RevisionTests(unittest.TestCase):
         child = self.core/'external'/'course'
         child.mkdir(parents=True)
         self.assertIsNone(revision(child, independent=True))
+        with patch('ds_revision.ROOT', self.core):
+            self.assertIsNone(manage.revision(child))
         self.git('-C', str(child), 'init', '-q')
         self.assertIsNone(revision(child, independent=True))
         self.git('-C', str(child), 'commit', '-qm', 'dependency', '--allow-empty')
