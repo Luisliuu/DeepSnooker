@@ -203,10 +203,14 @@ deepsnooker/ai/planning/breaks.py
 deepsnooker/ai/planning/defence.py
 deepsnooker/ai/planning/player.py
 deepsnooker/ai/planning/policy.py
+deepsnooker/ai/planning/practice.py
 deepsnooker/ai/routes.py
 deepsnooker/common/__init__.py
 deepsnooker/common/geometry.py
 deepsnooker/common/stroke.py
+deepsnooker/environment/__init__.py
+deepsnooker/environment/presets.py
+deepsnooker/environment/room.py
 deepsnooker/physics/__init__.py
 deepsnooker/physics/boundary.py
 deepsnooker/physics/clearance.py

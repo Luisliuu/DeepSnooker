@@ -9,8 +9,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from sp_engine import Cloth, trace, cue_response
-from sp_lab import ENDMASS
+from deepsnooker.physics.engine import Cloth, trace, cue_response
+from deepsnooker.physics.cue import ENDMASS
 
 
 def trials():

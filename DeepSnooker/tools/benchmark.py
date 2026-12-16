@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 from ds_runs import experiment, skill_config
-from snooker_room import Room, UnsupportedStroke, calculate
-import sp_player
-import sp_position
+from deepsnooker.environment.room import Room, UnsupportedStroke, calculate
+from deepsnooker.ai.planning import player as sp_player
+from deepsnooker.ai.models import position_net as sp_position
 from tools import arena
 
 SUITE = ROOT/'benchmarks/suite.json'

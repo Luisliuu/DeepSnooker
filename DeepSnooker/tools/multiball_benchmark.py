@@ -14,7 +14,7 @@ sys.path.insert(0,str(ROOT))
 
 
 def layouts():
-    from snooker_room import CX, D, L
+    from deepsnooker.environment.room import CX, D, L
     for label,gap in [('rack_reds',None),('gap_0.1mm',.0001),('touching',0.)]:
         b = {'cue':[CX-.18,.58]}
         width,height = (.056,.049) if gap is None else (D+gap,(D+gap)*math.sqrt(.75))
@@ -25,7 +25,7 @@ def layouts():
 
 
 def full():
-    from snooker_room import Room,bearing
+    from deepsnooker.environment.room import Room,bearing
     room = Room()
     for label,b in layouts():
         room.reset(balls=b)
@@ -52,8 +52,8 @@ def window(baseline,step):
     # not the production API's millisecond labels, at these artificial rates.
     import sp_training
     sp_training.DT = step*.001
-    import sp_engine as engine
-    from snooker_room import CX,CY
+    from deepsnooker.physics import engine
+    from deepsnooker.environment.room import CX,CY
     original = engine._step_group
 
     def observe(balls,moving,tails,tick,banks,contacts,*args):

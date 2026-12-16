@@ -10,11 +10,11 @@ import numpy as np
 
 from deepsnooker.common.stroke import POCKET, Player, Stroke
 from ds_defaults import SPREAD_SEED as SEED
-from geometry import L, W, POCKETS, candidates, validate
+from deepsnooker.common.geometry import L, W, POCKETS, candidates, validate
 from physics import screen
-from sp_clearance import resolve
-from sp_engine import Cloth, propagate, first_contacts, named_flight
-from sp_lab import cue_impact, endmass_for, CUE_PROFILES, RADIUS
+from deepsnooker.physics.clearance import resolve
+from deepsnooker.physics.engine import Cloth, propagate, first_contacts, named_flight
+from deepsnooker.physics.cue import cue_impact, endmass_for, CUE_PROFILES, RADIUS
 
 ROOT = Path(__file__).resolve().parent
 

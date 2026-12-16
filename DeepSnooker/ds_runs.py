@@ -40,7 +40,7 @@ def clock():
 
 
 def skill_config(players):
-    from sp_player import LEVELS
+    from deepsnooker.ai.execution import LEVELS
     return {name: dict(noise_scale=LEVELS[name][0], samples=LEVELS[name][1],
                        search_budget=LEVELS[name][2]) for name in players}
 

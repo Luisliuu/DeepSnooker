@@ -15,11 +15,12 @@ for key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-from snooker_room import Room, calculate
-from sp_rules import SPOTS,CX
-import sp_player as player
-import sp_position as pos
-import sp_cue_net as pot
+from deepsnooker.environment.room import Room, calculate
+from deepsnooker.rules.referee import SPOTS,CX
+from deepsnooker.ai.routes import POCKET_AIM
+from deepsnooker.ai.execution import execution
+from deepsnooker.ai.models import position_net as pos
+from deepsnooker.ai.models import pot_net as pot
 
 
 def new_lie(rng):
@@ -62,7 +63,7 @@ def policy(s,options):
         _,prob,val,r,q,a,scale,i,x=options[index]
         q*=mult
         if up or mult!=1:
-            x,_=pot.features(s['balls'],r,player.POCKET_AIM,q,a,up)
+            x,_=pot.features(s['balls'],r,POCKET_AIM,q,a,up)
             i=int(pot.predict(x,pot.network()).argmax())
         shot=pot.stroke(q,a,up,scale,i)
         state=dict(s,nomination=r['target']) if s['on']=='color' else s
@@ -102,7 +103,7 @@ def visit(seed):
             points.append(0)
             break
         _,prepared,shot=pick
-        actual=player.execution(shot,[rng.gauss(0,.55) for _ in range(5)])
+        actual=execution(shot,[rng.gauss(0,.55) for _ in range(5)])
         try:
             out=calculate(prepared,actual)
         except ValueError:

@@ -13,9 +13,9 @@ for name in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 from room_train import self_play
-from snooker_room import Room, UnsupportedStroke
-from sp_cue_net import WEIGHTS
-from sp_player import LEVELS, POSITION_LEVELS
+from deepsnooker.environment.room import Room, UnsupportedStroke
+from deepsnooker.ai.models.pot_net import WEIGHTS
+from deepsnooker.ai.execution import LEVELS, POSITION_LEVELS
 
 
 def turns(room,limit,players,planning_seed,failed):
@@ -96,7 +96,7 @@ def _evaluate(opt,record):
     meta=dict(preset=opt.preset,players=opt.players,limit=opt.limit,
               levels={p:LEVELS[p] for p in opt.players},pairs=opt.pairs,seed=opt.seed)
     if set(POSITION_LEVELS).intersection(opt.players):
-        from sp_position import WEIGHTS as position_weights
+        from deepsnooker.ai.models.position_net import WEIGHTS as position_weights
         meta['position_sha256']=hashlib.sha256(position_weights.read_bytes()).hexdigest()
     if 'master' in opt.players or 'position_sha256' in meta:
         meta['weights_sha256'] = hashlib.sha256(WEIGHTS.read_bytes()).hexdigest()

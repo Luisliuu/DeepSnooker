@@ -249,7 +249,8 @@ def dispatch(action, scene=None, stroke=()):
 
 
 def _run_action(folder, action, scene, stroke, record):
-    inputs = [*ROOT.glob('*.py'), *ROOT.glob('tests/*.py'), *ROOT.glob('room/*.js'),
+    inputs = [*ROOT.glob('*.py'), *sorted((ROOT/'deepsnooker').rglob('*.py')),
+              *ROOT.glob('tests/*.py'), *ROOT.glob('room/*.js'),
               ROOT/'room/index.html', ROOT/'room/room.css', *ROOT.glob('requirements*.txt'), ROOT/'templates/replay.html',
               ROOT/'calibrate.html', ROOT/'templates/training.html', ROOT/'templates/dynamics.html',
               ROOT/'templates/collision.html', ROOT/'templates/spin.html', ROOT/'templates/curve.html',

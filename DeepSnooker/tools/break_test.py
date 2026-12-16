@@ -11,15 +11,15 @@ for key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
     os.environ[key]='1'
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
-from snooker_room import Room, UnsupportedStroke
-from sp_player import LEVELS
+from deepsnooker.environment.room import Room, UnsupportedStroke
+from deepsnooker.ai.execution import LEVELS
 
 
 def visit(job):
     level,seed,noise,without_value,frames = job
     from contextlib import ExitStack
     from unittest.mock import patch
-    import sp_position
+    from deepsnooker.ai.models import position_net as sp_position
     with ExitStack() as stack:
         if without_value:
             stack.enter_context(patch.object(sp_position,'evaluate',return_value=(0.,0.)))
