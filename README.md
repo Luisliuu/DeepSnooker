@@ -60,6 +60,10 @@ cd DeepSnooker
 
 公开源码不含本机采集的中袋数据，缺少数据时会自动跳过一项实测回归。骨骼测试建议使用 Node.js 22 或更新版本。浏览器测试另需 Chrome 和 playwright-core，可以在仓库根目录运行 `npm install --no-save playwright-core`。Windows 便携构建还需要预置运行时、NumPy 安装包和 .NET Framework 编译器。
 
+## 开发入口
+
+在 [DeepSnooker 核心目录](DeepSnooker/README.md)通过 `from deepsnooker.environment.room import Room` 创建球局。[核心包](DeepSnooker/deepsnooker/)将物理、规则、AI 和球房环境分开，原有的 snooker_room 等导入路径继续有效。查看[依赖关系和行为回归](ARCHITECTURE.md)。
+
 ## 复现一次 AI 对照
 
 完成 Windows 安装后，在仓库根目录执行以下命令。它在相同球形、执行种子和搜索预算下比较走位网络开启与关闭时的表现。输出目录里有逐杆决策、配对差值、Git 提交号和模型摘要。

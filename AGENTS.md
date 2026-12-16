@@ -16,6 +16,10 @@
 - 合成数据明确标注。不得把模拟、第三方游戏观测或离线试验当作真实比赛测量。录像、私人回放、凭据和未筛选的实验文件只留在授权存储。
 - 保留失败与中断记录。勿用成功样本覆盖原运行目录。公共测试仅可按事先声明的数据依赖跳过。
 
+## 核心包
+
+新代码从 DeepSnooker/deepsnooker 导入。包内禁止回引顶层兼容入口。保持 common、physics、rules、ai、environment 的单向依赖。新增运行时文件要更新 DeepSnooker/tools/source-files.txt。检查 tests/test_architecture.py 和 tools/compare_behavior.py，详见[架构](ARCHITECTURE.md)。不要为通过比较而重置参考提交。
+
 ## 完成任务
 
 按 [贡献流程](CONTRIBUTING.md) 运行受影响测试，更新对应文档。变更打包入口时复查源码清单和两个便携程序。说明行为变化、验证结果、未验证部分及风险。发布新的公开版本前确认发布范围与授权。
