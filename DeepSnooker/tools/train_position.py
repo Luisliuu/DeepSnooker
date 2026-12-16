@@ -177,10 +177,8 @@ def main():
     a=ap.parse_args()
     if a.visits<8 or a.workers<1:
         ap.error('Need at least eight visits and one worker')
-    if a.mode=='generate':
-        generate(a.folder,a.visits,a.seed,a.workers)
-    else:
-        fit(a.folder,a.seed)
+    from ds_runs import train
+    train('position', a, generate, fit)
 
 
 if __name__=='__main__':

@@ -83,6 +83,13 @@ def main():
     base = Path(args.output_dir).resolve() if args.output_dir else Path(__file__).resolve().parent/'runs'
     folder = base/datetime.now().strftime('%Y%m%d_%H%M%S_%f_room')
     folder.mkdir(parents=True)
+    from ds_runs import experiment, skill_config
+    settings = dict(vars(args),levels=skill_config(args.players or []))
+    with experiment('room',settings,dataset='room-presets-v1',folder=folder) as record:
+        _evaluate(args,folder,record)
+
+
+def _evaluate(args,folder,record):
     episodes = []
     with (folder/'transitions.jsonl').open('w',encoding='utf8') as stream:
         for episode in range(args.episodes):
@@ -115,6 +122,12 @@ def main():
                 print(interruption['message'],flush=True)
     (folder/'summary.json').write_text(json.dumps(dict(settings=vars(args),episodes=episodes),
                                                    indent=2,ensure_ascii=False),encoding='utf8')
+    record.evaluation(episodes)
+    interruptions=sum('interruption' in row for row in episodes)
+    record.metrics.update(episodes=len(episodes),interrupted=interruptions,
+                          shots=sum(row['steps'] for row in episodes))
+    if interruptions:
+        record.status='interrupted'
     print(folder)
 
 

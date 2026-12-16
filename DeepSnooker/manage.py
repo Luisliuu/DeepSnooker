@@ -10,6 +10,7 @@ import subprocess
 import sys
 import traceback
 from ds_revision import revision
+import ds_runs
 from history_view import render
 from replay import write_replay
 
@@ -234,6 +235,18 @@ def dispatch(action, scene=None, stroke=()):
     folder=RUNS/(datetime.now().strftime('%Y%m%d_%H%M%S_%f')+'_'+action)
     folder.mkdir()
     print('输出目录',folder,flush=True)
+    data = {f'file_{i}':v for i,v in enumerate([scene,*stroke]) if isinstance(v,Path)}
+    seed = int(stroke[stroke.index('--seed')+1]) if action=='spread' and '--seed' in stroke else None
+    if action=='spread' and seed is None:
+        from sp_spread import SEED
+        seed=SEED
+    settings = dict(action=action,scene=scene,stroke=stroke,seed=seed)
+    with ds_runs.experiment(action,settings,folder=folder,inputs=data,
+                            dataset='user-files' if data else 'built-in') as record:
+        _run_action(folder,action,scene,stroke,record)
+
+
+def _run_action(folder, action, scene, stroke, record):
     inputs = [*ROOT.glob('*.py'), *ROOT.glob('tests/*.py'), *ROOT.glob('room/*.js'),
               ROOT/'room/index.html', ROOT/'room/room.css', *ROOT.glob('requirements*.txt'), ROOT/'templates/replay.html',
               ROOT/'calibrate.html', ROOT/'templates/training.html', ROOT/'templates/dynamics.html',
@@ -262,13 +275,16 @@ def dispatch(action, scene=None, stroke=()):
             pip(CORE,'freeze',print_output=False,log=folder/'environment.txt')
             experiment(action,folder)
         meta['status']='passed'
+        record.metrics['action']=action
         if (folder/'compare.json').exists() and not all(json.loads((folder/'compare.json').read_text()).values()):
             meta['status']='changed'
+            record.status='changed'
     except BaseException:
         meta['status']='failed'
         (folder/'error.log').write_text(traceback.format_exc(),encoding='utf8')
         raise
     finally:
+        record.metrics['legacy_status']=meta['status']
         meta['end']=datetime.now(timezone.utc).isoformat()
         write_json(folder/'run.json',meta)
         render(RUNS)

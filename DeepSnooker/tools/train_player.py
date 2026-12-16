@@ -226,12 +226,8 @@ def main():
     args=p.parse_args()
     if args.workers<1 or args.rows<1:
         p.error('Use positive row and worker counts')
-    if args.mode=='check':
-        check(args.folder,args.rows,args.seed,args.workers)
-    elif args.mode=='generate':
-        generate(args.folder,args.rows,args.seed,args.workers)
-    else:
-        fit(args.folder,args.seed)
+    from ds_runs import train
+    train('pot', args, generate, fit, check)
 
 
 if __name__=='__main__':

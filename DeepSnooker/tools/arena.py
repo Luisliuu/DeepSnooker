@@ -83,6 +83,15 @@ def main():
     if a==b or min(opt.limit,opt.pairs,opt.workers)<1:
         parser.error('Specify distinct players and positive counts')
     opt.out.mkdir(parents=True)
+    from ds_runs import experiment, skill_config
+    settings = dict(vars(opt), levels=skill_config(opt.players))
+    with experiment('arena',settings,dataset='room-presets-v1') as record:
+        print('Experiment',record.folder,flush=True)
+        _evaluate(opt,record)
+
+
+def _evaluate(opt,record):
+    a,b = opt.players
     games=[]
     meta=dict(preset=opt.preset,players=opt.players,limit=opt.limit,
               levels={p:LEVELS[p] for p in opt.players},pairs=opt.pairs,seed=opt.seed)
@@ -102,6 +111,8 @@ def main():
             report = dict(config=meta,totals=totals,games=games)
             (opt.out/'summary.json').write_text(json.dumps(report,indent=2),encoding='utf8')
             print(len(games),g['seed'],g['first'],g['score'],g['winner'],g['seconds'],g['error'] or '',flush=True)
+    record.metrics.update(totals)
+    record.evaluation(report)
     print(totals)
     if totals['truncated']:
         raise SystemExit('Incomplete games excluded. Inspect *.error.json or increase --limit for timeouts.')

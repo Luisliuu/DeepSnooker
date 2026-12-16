@@ -72,6 +72,14 @@ def main():
     if a.count<=0 or a.workers<=0 or (a.noise is not None and not 0<=a.noise<=5):
         ap.error('Invalid count, workers or noise')
     a.folder.mkdir(parents=True)
+    from ds_runs import experiment, skill_config
+    settings = dict(vars(a),levels=skill_config([a.level]))
+    with experiment('break',settings,dataset='line-v1') as record:
+        print('Experiment',record.folder,flush=True)
+        _evaluate(a,record)
+
+
+def _evaluate(a,record):
     rows=[]
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
         jobs=[pool.submit(visit,(a.level,a.seed+i,a.noise,a.without_value,a.frames)) for i in range(a.count)]
@@ -82,6 +90,8 @@ def main():
             rows.sort(key=lambda x:x['seed'])
             print(r['seed'],r['score'],r['seconds'],r['failed'] or '',flush=True)
             (a.folder/'summary.json').write_text(json.dumps(dict(summary=report(rows),without_value=a.without_value,frames=a.frames,visits=rows),indent=2),encoding='utf8')
+    record.metrics.update(report(rows))
+    record.evaluation(rows)
     print(report(rows))
     if report(rows)['failed']:
         raise SystemExit('Some visits were interrupted')
