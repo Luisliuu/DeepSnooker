@@ -1,0 +1,74 @@
+DeepSnooker 非商业源码公开许可 1.0
+DeepSnooker Noncommercial Source-Available License 1.0
+
+项目维护者　Luisliuu
+著作权归各自权利人所有。
+官方仓库　https://github.com/Luisliuu/DeepSnooker
+
+一、适用范围
+
+本许可适用于附有本许可或明确引用本许可的 DeepSnooker 和 DeepSnooker Studio
+版本中，各权利人有权许可的原创源代码、随附文档及软件。模型权重另适用随权重
+提供的 MODEL_LICENSE.md。第三方组件、数据和素材适用各自的条款。以前发布且
+未附本许可的版本，其授权范围不因本文件的加入而改变。
+
+二、非商业使用
+
+在遵守本许可的前提下，各权利人就自己有权许可的部分，向你授予全球范围内、
+免费、非独占、不可转许可的许可。你可以为非商业目的下载、复制、安装、运行、
+学习、修改和自行构建软件，并为这些目的在个人设备或机构内部使用。
+
+非商业指相关使用不以获取商业利益或金钱报酬为目的。例如个人娱乐、学习、
+非商业教学及非商业研究。是否收费或使用者所属机构的性质不能单独决定用途。
+
+三、分享修改版源码
+
+你可以为非商业目的免费分享修改版源码或补丁，包括构成该修改版所需的未改动
+源码和配套文档。分享时须同时做到以下各项。
+
+1. 在显著位置注明 DeepSnooker、原项目维护者 Luisliuu 和官方仓库地址。
+2. 保留本许可全文、原有署名、版权及第三方许可声明，标明你做了哪些修改。
+3. 明确标注为非官方修改版，不得暗示获得官方认可。接收人依据本许可取得对
+   原项目部分的相同权限。你不得扩大原项目的授权范围。
+4. 移除便携包、编译产物、安装程序和模型权重，包括修改、转换或重新打包的
+   副本。请提供官方链接，让接收人自行下载。
+
+官方便携包　https://github.com/Luisliuu/DeepSnooker/releases
+官方模型　https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights
+
+完整的官方源码压缩包可能包含模型权重，请勿直接转发。上述分享许可仅涵盖
+修改版源码或补丁，不涵盖软件二进制文件、便携包或模型权重的再分发、镜像、
+捆绑及代为托管。GitHub 服务条款允许的站内查看和 Fork 不受本许可限制。
+
+四、商业授权
+
+将本项目用于商业产品、收费教学、付费服务、商业平台、企业经营或商业研发，
+包括以修改版提供这些服务，须事先另行取得相关权利人的书面商业授权。
+如需分发便携包或权重，也须获得明确覆盖该行为的单独书面许可。申请方式见
+COMMERCIAL.md。提交申请本身不授予任何额外权利。
+
+五、权利保留与责任
+
+各权利人保留未明确授予的权利。本许可不授予商标或品牌授权，不限制适用法律
+赋予你的权利，也不改变第三方许可。你独立创作的成果归属不因使用本软件而改变。
+
+如违反本许可，你须停止未经授权的使用或传播。软件及随附材料按现状提供。
+在适用法律允许的范围内，权利人不保证软件无错误、适合特定用途或仿真结果
+符合真实球桌表现，不承担因使用本项目造成的损失。依法不能免除的责任除外。
+
+English summary
+
+The Chinese terms above govern. This is a custom source-available license.
+You may use, study, modify and build the covered software for noncommercial
+purposes. You may share modified source or patches free of charge for
+noncommercial purposes. Credit DeepSnooker and Luisliuu, link to the official
+repository, preserve this license and all notices, describe your changes
+and identify your version as unofficial.
+
+Exclude compiled builds, portable packages, installers and model weights,
+including modified or repackaged copies. Link to the official downloads above.
+GitHub's on-platform viewing and forking permissions remain unaffected.
+Commercial use requires a separate prior written license. Distribution of
+builds or weights requires specific written permission. Third-party terms
+and statutory rights remain unaffected. Provided as is to the extent allowed
+by law. See COMMERCIAL.md and the MODEL_LICENSE.md supplied with the weights.

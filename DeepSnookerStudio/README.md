@@ -1,5 +1,7 @@
 # DeepSnooker Studio　0.5.1
 
+[非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
+
 [下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1)
 
 三维斯诺克对战、训练、AI 分析和教学视频制作。双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。

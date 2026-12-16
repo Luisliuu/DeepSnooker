@@ -1,5 +1,7 @@
 # <img src="preview/mark.svg" width="38" alt=""> DeepSnooker
 
+[非商业源码公开许可](LICENSE) · [模型权重许可](DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](COMMERCIAL.md)
+
 **DeepSnooker 是一间以拟真物理为核心的 3D 斯诺克球房。** 和 AI 打一局，或逐帧拆解自己的走位。杆头同样偏左 6 mm，轻推和发力会让母球走出不同的弧线。即使正对库边，带塞的母球也能斜着弹回。2D 球桌、3D 球房和 AI 试杆共用同一套物理引擎。
 
 [**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
@@ -170,4 +172,12 @@ node tests/check_room_ui.cjs
 
 后续会继续检验多杆走位和攻防选择。详见[路线图](docs/ROADMAP.md)、[更新记录](docs/CHANGELOG.md)、[设计决策](docs/DECISIONS.md)和[已知问题](docs/KNOWN_ISSUES.md)。
 
-手架接触为近似模拟，手部姿态不参与击球冲量计算。仓库不含第三方游戏、比赛录像、私人回放和原始采集目录，尚未授予统一的项目级开源许可。手部网格及贴图来自 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand)，见 [CC0](DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt)、[Three.js](DeepSnookerStudio/studio/vendor/three.LICENSE.txt) 和 [mp4-muxer](DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) 的许可声明。
+手架接触为近似模拟，手部姿态不参与击球冲量计算。仓库不含第三方游戏、比赛录像、私人回放和原始采集目录。
+
+## 使用与授权
+
+附有本许可的版本可免费用于个人娱乐、学习、非商业教学与研究。可按 [LICENSE](LICENSE) 注明来源、保留许可并标明修改后，免费分享非商业修改版源码或补丁。商业使用须事先取得[独立书面授权](COMMERCIAL.md)。
+
+**分享前请移除编译产物和权重。** 官方源码 ZIP 也含有模型权重。请引导用户到[官方发布页](https://github.com/Luisliuu/DeepSnooker/releases)下载便携包，到[官方权重目录](https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights)获取模型。历史版本的授权范围不因本次变更而改变。
+
+手部网格及贴图来自 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand)，见 [CC0](DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt)、[Three.js](DeepSnookerStudio/studio/vendor/three.LICENSE.txt)、[mp4-muxer](DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) 及[第三方声明](THIRD_PARTY_LICENSES.md)。
