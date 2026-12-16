@@ -17,10 +17,10 @@ cd ../DeepSnookerStudio
 python -m studio.check
 node tests/rig.mjs
 npm install --no-save --ignore-scripts playwright-core@1.54.2
-node tests/controls.cjs
+STUDIO_PYTHON="$(python -c 'import sys;print(sys.executable)')" node tests/controls.cjs
 ```
 
-浏览器测试需要 Chrome。开发环境可设置 STUDIO_PYTHON 为 Python 可执行文件的绝对路径，PLAYWRIGHT_CORE 为依赖目录。中袋实测数据未随仓库公开，缺失时跳过一项私有回归。CI 仍检查其余公开用例。
+上面的浏览器命令使用 POSIX shell。PowerShell 请先执行 `$env:STUDIO_PYTHON=(Get-Command python).Source`，再运行 `node tests/controls.cjs`。浏览器测试需要 Chrome。开发环境可设置 STUDIO_PYTHON 为 Python 可执行文件的绝对路径，PLAYWRIGHT_CORE 为依赖目录。中袋实测数据未随仓库公开，缺失时跳过一项私有回归。CI 仍检查其余公开用例。
 
 ## Git
 
@@ -31,3 +31,10 @@ node tests/controls.cjs
 ## 变更检查
 
 改动行为时给出复现方式，核实受影响的 2D、3D 和后端。涉及 AI 的改动附上固定种子的对照和失败计数。不要提交环境、下载缓存或训练输出。保留第三方许可。项目目前未选择统一的开源许可证。
+
+## 自动验证
+
+- [CI](.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、快速配对评测、Studio 接口、手架姿态与 Chrome 交互。
+- [配对评测](.github/workflows/benchmark.yml) 每月 1 日 03:17 UTC 运行完整档 24 个种子。修改该工作流时先用 1 个种子试跑。手动支持 1、4 或 24 组。[指标定义](DeepSnooker/docs/BENCHMARKS.md)说明了样本限制和失败处理。仅上传合成测试的选定文件，保留 14 天。
+- [源码包验收](.github/workflows/release.yml) 推送时核对版本、单独导出核心源码包并从解压目录运行测试，核对整个仓库 ZIP。手动触发或推送标签时保存源码构建产物 14 天。工作流无发布权限。
+- [Windows 便携包](DeepSnooker/docs/RELEASE.md)仍使用本机固定的运行时、依赖安装包与编译器构建。发版前另做核心完整离线验收与 Studio 打包自检。

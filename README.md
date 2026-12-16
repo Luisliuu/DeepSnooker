@@ -1,5 +1,7 @@
 # DeepSnooker
 
+[![自动测试](https://github.com/Luisliuu/DeepSnooker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Luisliuu/DeepSnooker/actions/workflows/ci.yml)
+
 在本机运行的斯诺克物理模拟器、教学球房和 AI 训练环境。Studio 0.4.0 和 2D 球房 0.14.0 共用击球、碰撞、挡杆和规则引擎。
 
 ![Studio 越球架杆实机渲染](preview/bridge.jpg)
@@ -57,6 +59,18 @@ cd DeepSnooker
 ```
 
 公开源码不含本机采集的中袋数据，缺少数据时会自动跳过一项实测回归。骨骼测试建议使用 Node.js 22 或更新版本。浏览器测试另需 Chrome 和 playwright-core，可以在仓库根目录运行 `npm install --no-save playwright-core`。Windows 便携构建还需要预置运行时、NumPy 安装包和 .NET Framework 编译器。
+
+## 复现一次 AI 对照
+
+完成 Windows 安装后，在仓库根目录执行以下命令。它在相同球形、执行种子和搜索预算下比较走位网络开启与关闭时的表现。输出目录里有逐杆决策、配对差值、Git 提交号和模型摘要。
+
+```powershell
+.\DeepSnooker\.venv\Scripts\python.exe DeepSnooker/tools/benchmark.py --profile smoke
+```
+
+快速档只检查流程。正式比较请查看[七类评测与结果解读](DeepSnooker/docs/BENCHMARKS.md)。开始改动前先读[架构](ARCHITECTURE.md)、[开发规范](AGENTS.md)和[贡献流程](CONTRIBUTING.md)。版本统一记录在 [versions.toml](versions.toml)，本机服务提供 `GET /api/versions`。
+
+[更新记录](CHANGELOG.md) · [路线图](ROADMAP.md) · [设计决策](DECISIONS.md) · [已知问题](KNOWN_ISSUES.md)
 
 ## 模型与范围
 
