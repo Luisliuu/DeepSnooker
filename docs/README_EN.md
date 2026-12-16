@@ -1,6 +1,6 @@
 # <img src="../preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**Play snooker against an AI in 3D and see where it wants the cue ball to finish.** Two neural networks help select the aim and evaluate position. A physics engine tries candidate shots and a referee tracks fouls, points and changes of turn.
+**DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or step through a replay to see how backspin draws the cue ball back and sidespin changes the angle off a cushion. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
 
 [**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
 
@@ -24,7 +24,56 @@
 | AI 分析 · Analysis | Compare trial counts, fouls and ranking scores. Click 瞄准 to aim along an eligible candidate without playing a shot. |
 | 制作 · Production | Pick one of eight cameras, pause on first contact or export a PNG or silent H.264 clip in Studio. |
 
+<details>
+<summary>Studio controls and camera keys</summary>
+
+![Studio controls](../preview/studio.jpg)
+
+Keys **1–8** select wide, overhead, cue, close-up, side, follow, bridge and club views. **H** hides panels and **F** toggles full screen. Outside the cue view, drag to orbit and double-click to focus. Select **摆球** to move balls. Studio hides the bridge in wide, overhead, follow and club views. The other cameras retain your layer preference.
+
+[Camera and export guide](../DeepSnookerStudio/studio/README.md)
+</details>
+
+## The physics of a shot
+
+**Does the cue ball reverse the instant it hits the red on a draw shot?** Watch the split screen at 12 seconds in the [demo](../preview/DeepSnooker-Studio.mp4?raw=1). The balls start 450 mm apart, centre to centre. Both shots hit the red full on at a power setting of 2.7 q and a cue elevation of 4.1°. Move the tip from 12 mm above centre to 12 mm below it and the two cue ball positions are **13.7 cm apart** just 0.410 seconds after the strike.
+
+| Follow and draw | Bridging over the blue |
+| --- | --- |
+| ![At 410 ms the cue ball follows the red in the top view and draws back in the bottom view](../preview/pair.jpg) | ![The bridge and butt rise to let the shaft clear the blue](../preview/bridge-close.jpg) |
+| Relative to its position at first contact, the cue ball travels **87.5 mm forward** with follow or **49.2 mm back** with draw. | Select **越球架杆** and press **7**. Move the tip from 4 mm below centre to centre and then 7 mm above. The minimum elevation drops from **18.3° to 16.2° to 12.7°**. |
+
+Watch the lower shot in slow motion. The cue ball hits the red at about **143 ms** and slides forward another **millimetre**. It still has backspin. Friction with the cloth slows it down until it reverses at about **175 ms**. Move the red farther away and try again to see how much backspin survives the longer approach.
+
+- **Squirt and swerve.** In **加塞练习**, use 6 mm of left side and 10° of elevation. The cue ball starts about 1.13° to the right, then curves left. After 550 mm of forward travel it is almost back on the aim line at 1.0 q, **3.1 mm right** at 1.5 q and **8.5 mm right** at 2.5 q. [Squirt and swerve model](../DeepSnooker/docs/SQUIRT.md)
+- **Cut shots and the pack.** Friction at contact can throw the object ball off the line of centres. Sidespin can reduce or increase that throw. On a break, the solver separates successive impacts within a millisecond and solves connected simultaneous contacts together. [Multi-ball collision tests](../DeepSnooker/docs/MULTIBALL.md)
+- **Cushions and pockets.** Rebound direction depends on incoming speed, angle and spin. As a slow ball approaches a middle pocket, the engine tracks its descent, support from the rim and jaw contacts to determine whether it drops or rebounds. [Cushion and jaw model](../DeepSnooker/docs/POCKETS.md) · [Middle-pocket solver](../DeepSnooker/deepsnooker/physics/middle.py)
+- **Jump and massé.** In **跳球练习**, keep the cue at 50°. At 3.4 q the cue ball clips the blue in mid-air. At 4.0 q it clears the blue and lands before hitting the red. In **扎杆练习** it curves around the blue. Match mode penalises the jump over the blue. [3D trajectory tests](../DeepSnooker/tests/test_elevated.py)
+
+<details>
+<summary>Reproduce the three left-side shots in Python</summary>
+
+After installing the dependencies, run this from the `DeepSnooker` directory. The columns show power, initial deflection in degrees and lateral displacement in millimetres after 550 mm of forward travel. Positive values point left and negative values point right.
+
+```python
+from deepsnooker.environment.room import Room
+
+table = Room("spin")
+for power in (1.0, 1.5, 2.5):
+    shot = dict(azimuth_deg=90, drive=power, left_mm=6, elevation_deg=10)
+    result = table.preview(shot, frames=True)
+    angle = result["strike"]["deflection_deg"]
+    offset = result["left_at_550_mm"]
+    print(f"{power:.1f} q  {angle:+.2f}°  {offset:+.2f} mm")
+```
+
+</details>
+
+These figures come from simulations on the standard cloth. Some parameters were fitted to offline game replays. The model has yet to be calibrated against a specific physical table. [Physics source](../DeepSnooker/deepsnooker/physics/) · [Sample lessons](../DeepSnookerStudio/studio/LESSONS.md)
+
 ## How the AI chooses a shot
+
+Two neural networks help the AI choose an aim and evaluate position. The engine plays out candidate shots and the referee tracks points, fouls and changes of turn.
 
 ![The Studio analysis panel during an attack on red 8](../preview/decision.jpg)
 
@@ -63,23 +112,6 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 [Scores, weights and seeds](../preview/evaluation.json) · [Reproduction commands](../preview/README.md) · [Player design](../DeepSnooker/docs/PLAYER.md) · [Benchmark suite](../DeepSnooker/docs/BENCHMARKS.md)
 
-## Shot mechanics and filming
-
-| Follow and draw | Bridging over a ball |
-| --- | --- |
-| ![Follow and draw 410 milliseconds after the strike](../preview/pair.jpg) | ![Bridge over the blue](../preview/bridge-close.jpg) |
-| Same power and angle, tip 12 mm above or below centre. Watch the split screen at 12 seconds. | Select 越球架杆 and press 7. At tip heights of −4, 0 and +7 mm the minimum cue elevations are 18.3°, 16.2° and 12.7°. |
-
-<details>
-<summary>Studio controls and camera keys</summary>
-
-![Studio controls](../preview/studio.jpg)
-
-Keys **1–8** select wide, overhead, cue, close-up, side, follow, bridge and club views. **H** hides panels and **F** toggles full screen. Outside the cue view, drag to orbit and double-click to focus. Select **摆球** to move balls. Studio hides the bridge in wide, overhead, follow and club views. The other cameras retain your layer preference.
-
-[Camera and export guide](../DeepSnookerStudio/studio/README.md) · [Sample lessons](../DeepSnookerStudio/studio/LESSONS.md)
-</details>
-
 ## Downloads and source
 
 | Release notes | Windows x64 | Source | SHA-256 |
@@ -111,4 +143,4 @@ Open the loopback address printed by the server. The default [3D page](http://12
 
 [Documentation](README.md) · [Architecture](ARCHITECTURE.md) · [Versions](../versions.toml) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Limitations](KNOWN_ISSUES.md)
 
-Table parameters and finger contacts are approximations. Hand poses do not influence the impulse calculation. The project has no repository-wide open-source licence. The hand uses [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) under [CC0](../DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt). See the notices for [Three.js](../DeepSnookerStudio/studio/vendor/three.LICENSE.txt) and [mp4-muxer](../DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt).
+Finger contacts are approximate. Hand poses do not influence the impulse calculation. The project has no repository-wide open-source licence. The hand uses [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) under [CC0](../DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt). See the notices for [Three.js](../DeepSnookerStudio/studio/vendor/three.LICENSE.txt) and [mp4-muxer](../DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt).

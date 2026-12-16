@@ -1,6 +1,6 @@
 # <img src="preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**在三维球桌上和 AI 打一局，看它为什么选这杆、母球准备停在哪儿。** 两个神经网络分别参与瞄准和走位评价。物理引擎试打候选路线，裁判处理计分、犯规和换手。
+**DeepSnooker 是一间以拟真物理为核心的 3D 斯诺克球房。** 你可以和 AI 打一局，也可以逐帧看清低杆怎样回拉、加塞怎样改变吃库线路。2D 球桌、3D 球房和 AI 试杆共用同一套物理引擎。
 
 [**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
@@ -23,7 +23,56 @@
 | AI 分析 | 对比试打次数、犯规和评价。点可用候选的「瞄准」预览线路，球位和比分保持不变 |
 | 制作 | 3D 中切换八个机位，首碰暂停，逐帧查看或导出 PNG、无声 MP4 |
 
+<details>
+<summary>展开完整 Studio 界面与拍摄快捷键</summary>
+
+![Studio 的机位、预测线、力度、母球打点和回放时间轴](preview/studio.jpg)
+
+**1** 全景，**2** 俯视，**3** 杆后，**4** 特写，**5** 侧视，**6** 跟随，**7** 手架，**8** 球房。**H** 净屏，**F** 全屏。其他视角下拖动环绕，双击聚焦。点「摆球」后拖动球。使用「制作」保存机位和导出。
+
+[拍摄手册与导演接口](DeepSnookerStudio/studio/README.md) · [贴库](preview/rail.jpg) · [跳球](preview/jump.jpg) · [扎杆](preview/masse.jpg)
+</details>
+
+## 一杆球的物理细节
+
+**低杆撞上红球，母球还会往前走吗？** [演示视频](preview/DeepSnooker-Studio.mp4?raw=1)第 12 秒把两杆直球放在一起慢放。两球球心相距 450 mm，力度固定为 2.7 q，仰角为 4.1°。只把打点从球心上方 12 mm 移到下方 12 mm，出杆 0.410 秒后，两次母球的位置就相差 **约 13.7 厘米**。
+
+| 高杆跟进，低杆回拉 | 蓝球挡杆时，打点也会限制仰角 |
+| --- | --- |
+| ![同一时刻，上图的高杆母球已经跟进，下图的低杆母球正在回拉](preview/pair.jpg) | ![球杆从蓝球上方穿过，手架和杆尾随之抬高](preview/bridge-close.jpg) |
+| 以首碰时的母球位置为准，高杆向前约 **87.5 mm**，低杆向后约 **49.2 mm**。 | 选「越球架杆」按 **7**。打点从低 4 mm 移到球心，再到高 7 mm，最低仰角依次为 **18.3°、16.2°、12.7°**。 |
+
+看分屏下半部。出杆约 **143 毫秒**后，母球撞上红球，又向前滑了约 **1 毫米**。母球仍带着后旋，台呢摩擦使它减速，直到出杆约 **175 毫秒**后才开始回拉。把红球摆远一些再打，看看首碰时还剩多少后旋。
+
+- **加塞与弧线**　选「加塞练习」，设为左塞 6 mm、仰角 10°。母球离杆时向右偏约 1.13°，随后向左弯。向前走 550 mm 后，1.0 q 的轻杆几乎回到瞄准线，1.5 q 仍偏右 **3.1 mm**，2.5 q 则偏右 **8.5 mm**。[查看挤压与弧线模型](DeepSnooker/docs/SQUIRT.md)
+- **薄切与炸球**　两球接触处的摩擦会让目标球偏离球心连线，侧旋可以抵消或加强这种投掷效应。打散红球堆时，引擎在一毫秒内区分先后碰撞，把同时接触、彼此关联的球放在一起求解。[多球碰撞与验证](DeepSnooker/docs/MULTIBALL.md)
+- **吃库与滚袋**　入射速度、角度和旋转共同影响反弹路线。慢球擦过中袋时，引擎还会跟踪球心下沉、袋沿支撑和袋角碰撞，算出球会落袋还是弹回台面。[库边与袋角](DeepSnooker/docs/POCKETS.md) · [中袋模型](DeepSnooker/deepsnooker/physics/middle.py)
+- **跳球与扎杆**　在「跳球练习」中固定 50° 仰角，3.4 q 的母球在空中擦到蓝球，4.0 q 则越过蓝球，先落台再碰红球。换到「扎杆练习」，看母球沿弧线绕过蓝球。对战模式会判罚跳越障碍球的犯规。[三维轨迹测试](DeepSnooker/tests/test_elevated.py)
+
+<details>
+<summary>用 Python 复现三种力度下的左塞，查看初始偏角和横向位移</summary>
+
+安装依赖后，在 `DeepSnooker` 目录运行。正值表示向左，负值表示向右。第一列为力度设定，第二列为离杆偏角（度），第三列为前进 550 mm 后相对瞄准线的偏移（毫米）。
+
+```python
+from deepsnooker.environment.room import Room
+
+table = Room("spin")
+for power in (1.0, 1.5, 2.5):
+    shot = dict(azimuth_deg=90, drive=power, left_mm=6, elevation_deg=10)
+    result = table.preview(shot, frames=True)
+    angle = result["strike"]["deflection_deg"]
+    offset = result["left_at_550_mm"]
+    print(f"{power:.1f} q  {angle:+.2f}°  {offset:+.2f} mm")
+```
+
+</details>
+
+以上数值来自标准台呢下的模拟。部分参数根据离线游戏回放拟合，尚未用特定实体球桌标定。[物理引擎源码](DeepSnooker/deepsnooker/physics/) · [教学分镜](DeepSnookerStudio/studio/LESSONS.md)
+
 ## AI 怎样决定下一杆
+
+两个神经网络分别帮助 AI 选择瞄准角度、评估下一杆的走位。物理引擎试打候选路线，裁判处理计分、犯规和换手。
 
 ![AI 出杆时的真实决策面板，包含目标袋、试打得分、综合评价、走位和候选比较](preview/decision.jpg)
 
@@ -63,23 +112,6 @@
 测试使用 [Core 0.14.0 · 813d780](https://github.com/Luisliuu/DeepSnooker/commit/813d780f92325f08bd08ac636dd6db5ed6548bfc)，Windows x64、Python 3.12.14、NumPy 2.3.5，均为合成球形。双球测试两组各 10,000 对，无失败。标准球局使用种子 64013 至 64022，每组交换开球方，20 局均打完。整局同时比较选角、筛选和后续机会评价。样本较小，结果只适用于这些模拟条件。
 
 [逐局比分与模型摘要](preview/evaluation.json) · [实验命令和计分口径](preview/README.md) · [七类固定评测](DeepSnooker/docs/BENCHMARKS.md)
-
-## 从打点到走位
-
-| 同样力度，不同打点 | 蓝球挡住球杆时 |
-| --- | --- |
-| ![相同球位、力度和仰角，高杆和低杆在 0.410 秒时的差别](preview/pair.jpg) | ![抬高球杆越过蓝球的手架特写](preview/bridge-close.jpg) |
-| 同为 2.7 q，在 0.410 秒比较高、低各 12 mm 的母球位置。视频第 12 秒开始同步慢放。 | 选「越球架杆」按 **7**。从低 4 mm、回中到高 7 mm，最低仰角依次为 18.3°、16.2°、12.7°。 |
-
-<details>
-<summary>展开完整 Studio 界面与拍摄快捷键</summary>
-
-![Studio 的机位、预测线、力度、母球打点和回放时间轴](preview/studio.jpg)
-
-**1** 全景，**2** 俯视，**3** 杆后，**4** 特写，**5** 侧视，**6** 跟随，**7** 手架，**8** 球房。**H** 净屏，**F** 全屏。其他视角下拖动环绕，双击聚焦。点「摆球」后拖动球。使用「制作」保存机位和导出。
-
-[拍摄手册与导演接口](DeepSnookerStudio/studio/README.md) · [教学分镜](DeepSnookerStudio/studio/LESSONS.md) · [贴库](preview/rail.jpg) · [跳球](preview/jump.jpg) · [扎杆](preview/masse.jpg)
-</details>
 
 ## 安装和开发
 
@@ -135,4 +167,4 @@ node tests/check_room_ui.cjs
 
 后续会继续检验多杆走位和攻防选择。详见[路线图](docs/ROADMAP.md)、[更新记录](docs/CHANGELOG.md)、[设计决策](docs/DECISIONS.md)和[已知问题](docs/KNOWN_ISSUES.md)。
 
-球桌参数和手架接触均为模拟近似，未按特定实体球桌或球员标定。手部姿态不参与击球冲量计算。仓库不含第三方游戏、比赛录像、私人回放和原始采集目录，尚未授予统一的项目级开源许可。手部网格及贴图来自 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand)，见 [CC0](DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt)、[Three.js](DeepSnookerStudio/studio/vendor/three.LICENSE.txt) 和 [mp4-muxer](DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) 的许可声明。
+手架接触为近似模拟，手部姿态不参与击球冲量计算。仓库不含第三方游戏、比赛录像、私人回放和原始采集目录，尚未授予统一的项目级开源许可。手部网格及贴图来自 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand)，见 [CC0](DeepSnookerStudio/studio/vendor/open-palm.LICENSE.txt)、[Three.js](DeepSnookerStudio/studio/vendor/three.LICENSE.txt) 和 [mp4-muxer](DeepSnookerStudio/studio/vendor/mp4.LICENSE.txt) 的许可声明。
