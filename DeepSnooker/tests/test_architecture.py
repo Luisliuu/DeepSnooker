@@ -111,3 +111,13 @@ assert OldRoom is Room
                          {p for p in files if p.parts[0] == 'deepsnooker'})
         for path in files:
             self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_archive_model_exception_only_allows_listed_source(self):
+        from tools.verify_release import check_archive_entries
+        for suffix, prefix in [('source', release.NAME+'-source'), ('win-x64', release.NAME+'/app')]:
+            folder = prefix + '/deepsnooker/ai/models/'
+            check_archive_entries([folder + 'position_net.py'], suffix)
+            for entry in (folder+'trial.npz', folder+'unused.py', prefix+'/models/pot_net.py',
+                          prefix+'/runs/record.json', prefix+'/../dataset.csv'):
+                with self.subTest(entry=entry), self.assertRaises(RuntimeError):
+                    check_archive_entries([entry], suffix)
