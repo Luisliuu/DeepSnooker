@@ -1,6 +1,6 @@
 # <img src="../preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or step through a replay to see how backspin draws the cue ball back and sidespin changes the angle off a cushion. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
+**DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or study your own position play in slow motion. Keep the tip 6 mm left of centre and compare a gentle shot with a firm one. The cue ball follows a different curve each time. Even a ball rolling straight into a cushion can rebound at an angle. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
 
 [**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
 
@@ -34,7 +34,9 @@ Keys **1–8** select wide, overhead, cue, close-up, side, follow, bridge and cl
 [Camera and export guide](../DeepSnookerStudio/studio/README.md)
 </details>
 
-## The physics of a shot
+## What makes a shot feel more like real snooker?
+
+A simpler billiards game might give sidespin a fixed aiming offset or treat a cushion like a mirror. DeepSnooker tracks how speed and spin change throughout the shot. When you bridge over a ball or play from the cushion, lowering the tip often means raising the butt to clear the obstacle. To get strong draw, you also have to judge how much backspin will survive the trip to the object ball.
 
 **Does the cue ball reverse the instant it hits the red on a draw shot?** Watch the split screen at 12 seconds in the [demo](../preview/DeepSnooker-Studio.mp4?raw=1). The balls start 450 mm apart, centre to centre. Both shots hit the red full on at a power setting of 2.7 q and a cue elevation of 4.1°. Move the tip from 12 mm above centre to 12 mm below it and the two cue ball positions are **13.7 cm apart** just 0.410 seconds after the strike.
 
@@ -47,7 +49,8 @@ Watch the lower shot in slow motion. The cue ball hits the red at about **143 ms
 
 - **Squirt and swerve.** In **加塞练习**, use 6 mm of left side and 10° of elevation. The cue ball starts about 1.13° to the right, then curves left. After 550 mm of forward travel it is almost back on the aim line at 1.0 q, **3.1 mm right** at 1.5 q and **8.5 mm right** at 2.5 q. [Squirt and swerve model](../DeepSnooker/docs/SQUIRT.md)
 - **Cut shots and the pack.** Friction at contact can throw the object ball off the line of centres. Sidespin can reduce or increase that throw. On a break, the solver separates successive impacts within a millisecond and solves connected simultaneous contacts together. [Multi-ball collision tests](../DeepSnooker/docs/MULTIBALL.md)
-- **Cushions and pockets.** Rebound direction depends on incoming speed, angle and spin. As a slow ball approaches a middle pocket, the engine tracks its descent, support from the rim and jaw contacts to determine whether it drops or rebounds. [Cushion and jaw model](../DeepSnooker/docs/POCKETS.md) · [Middle-pocket solver](../DeepSnooker/deepsnooker/physics/middle.py)
+- **Sidespin off the cushion.** Roll the cue ball square into a straight cushion at 1 m/s. With no sidespin it comes straight back. With two revolutions per second of sidespin at contact, it rebounds about **6.7°** off that line. Reverse the spin and it comes off on the other side. [Cushion response](../DeepSnooker/deepsnooker/physics/rails.py)
+- **Pocket jaws and slow rolls.** As a slow ball approaches a middle pocket, the engine tracks its descent, support from the rim and jaw contacts to determine whether it drops or rebounds. [Middle-pocket solver](../DeepSnooker/deepsnooker/physics/middle.py)
 - **Jump and massé.** In **跳球练习**, keep the cue at 50°. At 3.4 q the cue ball clips the blue in mid-air. At 4.0 q it clears the blue and lands before hitting the red. In **扎杆练习** it curves around the blue. Match mode penalises the jump over the blue. [3D trajectory tests](../DeepSnooker/tests/test_elevated.py)
 
 <details>
@@ -69,7 +72,7 @@ for power in (1.0, 1.5, 2.5):
 
 </details>
 
-These figures come from simulations on the standard cloth. Some parameters were fitted to offline game replays. The model has yet to be calibrated against a specific physical table. [Physics source](../DeepSnooker/deepsnooker/physics/) · [Sample lessons](../DeepSnookerStudio/studio/LESSONS.md)
+**Model calibration.** Some collision and pocket parameters were fitted to trajectory data from **ShootersPool** replays recorded in offline free practice. The examples above use DeepSnooker’s standard cloth setting. The model has yet to be calibrated against a specific physical table. [Collision experiments](../DeepSnooker/docs/COLLISION.md) · [Pocket experiments](../DeepSnooker/docs/POCKETS.md) · [Physics source](../DeepSnooker/deepsnooker/physics/) · [Sample lessons](../DeepSnookerStudio/studio/LESSONS.md)
 
 ## How the AI chooses a shot
 

@@ -1,6 +1,6 @@
 # <img src="preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**DeepSnooker 是一间以拟真物理为核心的 3D 斯诺克球房。** 你可以和 AI 打一局，也可以逐帧看清低杆怎样回拉、加塞怎样改变吃库线路。2D 球桌、3D 球房和 AI 试杆共用同一套物理引擎。
+**DeepSnooker 是一间以拟真物理为核心的 3D 斯诺克球房。** 和 AI 打一局，或逐帧拆解自己的走位。杆头同样偏左 6 mm，轻推和发力会让母球走出不同的弧线。即使正对库边，带塞的母球也能斜着弹回。2D 球桌、3D 球房和 AI 试杆共用同一套物理引擎。
 
 [**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
@@ -33,7 +33,9 @@
 [拍摄手册与导演接口](DeepSnookerStudio/studio/README.md) · [贴库](preview/rail.jpg) · [跳球](preview/jump.jpg) · [扎杆](preview/masse.jpg)
 </details>
 
-## 一杆球的物理细节
+## 哪些击球细节更接近实战？
+
+相比把加塞简化为固定偏角、把吃库简化为镜面反射的台球游戏，DeepSnooker 会沿着整条球路计算母球的速度和旋转。贴库或隔球架杆时，打点越低，往往越需要抬高杆尾。想让母球拉得远，还得考虑它撞上目标球时能保留多少后旋。
 
 **低杆撞上红球，母球还会往前走吗？** [演示视频](preview/DeepSnooker-Studio.mp4?raw=1)第 12 秒把两杆直球放在一起慢放。两球球心相距 450 mm，力度固定为 2.7 q，仰角为 4.1°。只把打点从球心上方 12 mm 移到下方 12 mm，出杆 0.410 秒后，两次母球的位置就相差 **约 13.7 厘米**。
 
@@ -46,7 +48,8 @@
 
 - **加塞与弧线**　选「加塞练习」，设为左塞 6 mm、仰角 10°。母球离杆时向右偏约 1.13°，随后向左弯。向前走 550 mm 后，1.0 q 的轻杆几乎回到瞄准线，1.5 q 仍偏右 **3.1 mm**，2.5 q 则偏右 **8.5 mm**。[查看挤压与弧线模型](DeepSnooker/docs/SQUIRT.md)
 - **薄切与炸球**　两球接触处的摩擦会让目标球偏离球心连线，侧旋可以抵消或加强这种投掷效应。打散红球堆时，引擎在一毫秒内区分先后碰撞，把同时接触、彼此关联的球放在一起求解。[多球碰撞与验证](DeepSnooker/docs/MULTIBALL.md)
-- **吃库与滚袋**　入射速度、角度和旋转共同影响反弹路线。慢球擦过中袋时，引擎还会跟踪球心下沉、袋沿支撑和袋角碰撞，算出球会落袋还是弹回台面。[库边与袋角](DeepSnooker/docs/POCKETS.md) · [中袋模型](DeepSnooker/deepsnooker/physics/middle.py)
+- **侧旋与吃库**　让母球以 1 m/s 垂直滚向直库。无侧旋时，母球沿原路弹回。触库时若还带有每秒两转的侧旋，反弹方向就会偏约 **6.7°**。把侧旋反过来，母球就偏向另一侧。[直库反弹模型](DeepSnooker/deepsnooker/physics/rails.py)
+- **袋角与滚袋**　慢球擦过中袋时，引擎会跟踪球心下沉、袋沿支撑和袋角碰撞，算出球会落袋还是弹回台面。[中袋模型](DeepSnooker/deepsnooker/physics/middle.py)
 - **跳球与扎杆**　在「跳球练习」中固定 50° 仰角，3.4 q 的母球在空中擦到蓝球，4.0 q 则越过蓝球，先落台再碰红球。换到「扎杆练习」，看母球沿弧线绕过蓝球。对战模式会判罚跳越障碍球的犯规。[三维轨迹测试](DeepSnooker/tests/test_elevated.py)
 
 <details>
@@ -68,7 +71,7 @@ for power in (1.0, 1.5, 2.5):
 
 </details>
 
-以上数值来自标准台呢下的模拟。部分参数根据离线游戏回放拟合，尚未用特定实体球桌标定。[物理引擎源码](DeepSnooker/deepsnooker/physics/) · [教学分镜](DeepSnookerStudio/studio/LESSONS.md)
+**参数来源**　部分碰撞和袋口参数依据 **ShootersPool** 离线自由训练的回放轨迹拟合。上述球例采用 DeepSnooker 的标准台呢设置。模型尚未针对特定实体球桌标定。[碰撞实验](DeepSnooker/docs/COLLISION.md) · [袋口实验](DeepSnooker/docs/POCKETS.md) · [物理引擎源码](DeepSnooker/deepsnooker/physics/) · [教学分镜](DeepSnookerStudio/studio/LESSONS.md)
 
 ## AI 怎样决定下一杆
 
