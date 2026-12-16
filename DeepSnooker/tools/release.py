@@ -98,11 +98,23 @@ def build_runtime(home,dst,wheel):
         'Local NumPy wheel SHA-256: '+WHEEL_HASH+'\n',encoding='utf8')
 
 
+def core_files():
+    """Use the same explicit list for both portable applications."""
+    yield from (Path(name+'.py') for name in APP)
+    manifest = (ROOT/'tools/source-files.txt').read_text(encoding='utf8')
+    for name in manifest.splitlines():
+        if name.startswith('deepsnooker/') and name.endswith('.py'):
+            rel = Path(name)
+            if '..' in rel.parts or not (ROOT/rel).resolve().is_relative_to(ROOT/'deepsnooker'):
+                raise ValueError(name)
+            yield rel
+
+
 def portable(folder,work):
     home = ROOT/'.runtime'
     copy(ds_versions.MANIFEST, folder/'app/versions.toml')
-    for name in APP:
-        copy(ROOT/(name+'.py'),folder/'app'/(name+'.py'))
+    for rel in core_files():
+        copy(ROOT/rel,folder/'app'/rel)
     for name in WEB:
         copy(ROOT/'room'/name,folder/'app/room'/name)
     copy(ROOT/'results/master_v1.json',folder/'results/master_v1.json')

@@ -22,8 +22,8 @@ DEFAULT=HERE.parents[1]/'releases'/('Studio-'+VERSION)
 def assemble(dst,work):
     app=dst/'app'
     base.copy(base.ds_versions.MANIFEST,app/'versions.toml')
-    for stem in base.APP:
-        base.copy(ROOT/(stem+'.py'),app/(stem+'.py'))
+    for rel in base.core_files():
+        base.copy(ROOT/rel,app/rel)
     for name in base.WEB:
         base.copy(ROOT/'room'/name,app/'room'/name)
     for name in ['pot_v1.npz','position_v1.npz']:
