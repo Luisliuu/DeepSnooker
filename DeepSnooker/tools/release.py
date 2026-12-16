@@ -1,5 +1,6 @@
 """Build portable Windows x64 and source archives offline from explicitly selected files."""
 import argparse
+import sys
 import hashlib
 from pathlib import Path
 import os
@@ -12,9 +13,11 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTABLE = ROOT/'tools/portable'
-VERSION = '0.14.0'
+sys.path.insert(0, str(ROOT))
+import ds_versions
+VERSION = ds_versions.CORE
 NAME = f'DeepSnooker-{VERSION}'
-APP = '''geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
+APP = '''ds_versions geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
          sp_pocket sp_middle sp_multiball sp_schedule sp_engine sp_clearance sp_spread sp_policy sp_rules sp_cue_net sp_player sp_position sp_breaks snooker_room room_train room_server'''.split()
 WEB = ('index.html','room.js','table.js','room.css')
 WHEEL = 'numpy-2.3.5-cp312-cp312-win_amd64.whl'
@@ -97,6 +100,7 @@ def build_runtime(home,dst,wheel):
 
 def portable(folder,work):
     home = ROOT/'.runtime'
+    copy(ds_versions.MANIFEST, folder/'app/versions.toml')
     for name in APP:
         copy(ROOT/(name+'.py'),folder/'app'/(name+'.py'))
     for name in WEB:
@@ -132,14 +136,17 @@ def portable(folder,work):
     build_runtime(home,folder/'runtime',ROOT/'.wheels'/WHEEL)
     csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     icon(work/'room.ico')
+    launcher = (PORTABLE/'Launcher.cs').read_text(encoding='utf8').replace('@VERSION@', VERSION)
+    (work/'Launcher.cs').write_text(launcher,encoding='utf8')
     subprocess.run([str(csc),'/nologo','/target:winexe','/platform:x64','/optimize+',
                     '/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
-                    '/win32icon:room.ico','/out:DeepSnooker.exe',str(PORTABLE/'Launcher.cs')],
+                    '/win32icon:room.ico','/out:DeepSnooker.exe',str(work/'Launcher.cs')],
                    cwd=work,check=True)
     copy(work/'DeepSnooker.exe',folder/'DeepSnooker.exe')
 
 
 def source(folder):
+    copy(ds_versions.MANIFEST, folder/'versions.toml')
     # Use a manifest so even a file in a new untracked directory cannot enter the ZIP.
     for line in (ROOT/'tools/source-files.txt').read_text(encoding='utf8').splitlines():
         rel=Path(line)
@@ -159,6 +166,7 @@ def archive(folder,target):
 
 
 def build(out):
+    ds_versions.sync()
     if out.exists():
         raise FileExistsError(f'输出目录已经存在。请使用新的 --out 目录。{out}')
     cache = ROOT/'.cache'

@@ -13,6 +13,7 @@ if __package__ in (None,''):
 else:
     from .core_path import CORE
 sys.path.insert(0,str(CORE))
+from ds_versions import STUDIO
 from room_server import Handler, Session, Conflict, WEB
 
 STATIC={
@@ -75,7 +76,7 @@ class StudioSession(Session):
 
 
 class StudioHandler(Handler):
-    server_version='DeepSnookerStudio/0.4.0'
+    server_version='DeepSnookerStudio/'+STUDIO
     def do_GET(self):
         if not self.allowed():
             return self.reply(403)

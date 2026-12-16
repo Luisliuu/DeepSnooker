@@ -1,11 +1,11 @@
-# 构建与验收 DeepSnooker 0.12.0
+# 构建与验收 DeepSnooker 0.14.0
 
 ## 两种交付物
 
 | 文件 | 使用方式 |
 | --- | --- |
-| DeepSnooker-0.12.0-win-x64.zip | 在 Windows 10 / 11 x64 上完整解压，双击 DeepSnooker.exe |
-| DeepSnooker-0.12.0-source.zip | 解压后按 [README](../README.md) 准备 Python 3.12 环境，修改或复现实验 |
+| DeepSnooker-0.14.0-win-x64.zip | 在 Windows 10 / 11 x64 上完整解压，双击 DeepSnooker.exe |
+| DeepSnooker-0.14.0-source.zip | 解压后按 [README](../README.md) 准备 Python 3.12 环境，修改或复现实验 |
 | SHA256SUMS.txt | 两个 ZIP 的 SHA-256。校验的是文件内容，启动器没有数字签名 |
 
 便携版使用本机的 .NET Framework 和默认浏览器。控制窗口持有一个独立 Python 子进程，只在 127.0.0.1 上监听。优先尝试 8765 至 8774，均不可用时由系统分配空闲端口。关闭窗口将结束对应服务。可用「工具 → 保存球形」导出当前球位。
@@ -18,8 +18,8 @@
 
 ~~~powershell
 .\start.cmd all
-.\.venv\Scripts\python.exe -B -X utf8 tools\release.py --out dist\0.12.0
-.\.venv\Scripts\python.exe -B -X utf8 tools\verify_release.py dist\0.12.0 --full
+.\.venv\Scripts\python.exe -B -X utf8 tools\release.py --out dist\0.14.0
+.\.venv\Scripts\python.exe -B -X utf8 tools\verify_release.py dist\0.14.0 --full
 ~~~
 
 - 构建输入为项目内的 .runtime（CPython 3.12.14 x64）、.wheels 下已核对摘要的 NumPy 2.3.5 本地 wheel，以及 Windows 的 Framework64/v4.0.30319/csc.exe。构建脚本用标准库压缩 Python 模块，排除本机 site-packages，再从 wheel 注入指定版本的 NumPy。
@@ -35,4 +35,4 @@
 
 - 日常只修改源码目录。便携版内的 app 是发布副本。
 - docs 与 results 中的历史资料和固定参照随源码保存。实验输出写入 runs，个人数据按 [数据目录说明](../data/README.md) 存放。
-- 提升版本号时同步项目 README、Guide.html、menu.py、tools/release.py、启动器程序集版本、控制窗口和随包说明。保留上一版 ZIP 及校验值，升级前另存个人球形和需要保留的训练记录。
+- 提升版本号时先修改仓库根目录的 versions.toml，核实 Studio 兼容性后，在核心目录执行 python ds_versions.py --write。构建前会检查静态标签，启动器由模板生成。独立源码包和便携版带有构建时的版本清单副本。保留上一版 ZIP 及校验值，升级前另存个人球形和需要保留的训练记录。

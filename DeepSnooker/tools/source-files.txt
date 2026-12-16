@@ -175,3 +175,7 @@ tools/Start_DeepSnooker.cmd
 tools/verify_release.py
 ds_revision.py
 tests/test_revision.py
+ds_versions.py
+docs/STYLE.md
+docs/STYLE_SOURCES.md
+tests/test_versions.py

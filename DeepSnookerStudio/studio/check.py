@@ -38,6 +38,10 @@ class StudioTests(unittest.TestCase):
         finally:
             con.close()
 
+    def test_versions(self):
+        from ds_versions import VERSIONS
+        self.assertEqual(json.loads(self.get('/api/versions')), VERSIONS)
+
     def test_assets(self):
         for path in (*STATIC, '/room.js','/table.js','/room.css'):
             self.assertTrue(self.get(path))

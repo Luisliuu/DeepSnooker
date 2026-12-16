@@ -4,13 +4,14 @@ import subprocess
 import sys
 from pathlib import Path
 import json
+from ds_versions import CORE as CORE_VERSION
 from manage import ROOT, RUNS, CORE, dirs
 
 dirs()
 options={'1':'doctor','2':'test','3':'demo','4':'graph','5':'all','6':'install-pool',
          '7':'fetch','8':'pool','9':'setup','P':'plan'}
 while True:
-    print('\n   DeepSnooker   |   本地实验管理   ·   v0.12.0')
+    print(f'\n   DeepSnooker   |   本地实验管理   ·   v{CORE_VERSION}')
     print('   '+str(ROOT))
     latest=next(iter(sorted(RUNS.glob('*_all/run.json'),reverse=True)),None)
     if latest:

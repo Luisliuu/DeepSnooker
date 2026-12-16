@@ -14,13 +14,14 @@ else:
 sys.path.insert(0,str(ROOT/'tools'))
 import release as base
 
-VERSION='0.4.0'
+VERSION=base.ds_versions.STUDIO
 NAME='DeepSnookerStudio'
 DEFAULT=HERE.parents[1]/'releases'/('Studio-'+VERSION)
 
 
 def assemble(dst,work):
     app=dst/'app'
+    base.copy(base.ds_versions.MANIFEST,app/'versions.toml')
     for stem in base.APP:
         base.copy(ROOT/(stem+'.py'),app/(stem+'.py'))
     for name in base.WEB:
@@ -56,6 +57,7 @@ def assemble(dst,work):
 
 
 def build(out):
+    base.ds_versions.sync()
     folder=out/NAME
     archive=out/(NAME+'-'+VERSION+'-win-x64.zip')
     if folder.exists() or archive.exists():

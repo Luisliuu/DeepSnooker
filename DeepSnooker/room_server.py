@@ -10,6 +10,7 @@ import webbrowser
 
 from snooker_room import Room
 from sp_clearance import TABLE
+from ds_versions import API, VERSIONS
 
 WEB = Path(__file__).resolve().parent/'room'
 STATIC = {'/':('index.html','text/html'), '/room.css':('room.css','text/css'),
@@ -97,7 +98,7 @@ class Session:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'DeepSnookerRoom/1'
+    server_version = 'DeepSnookerRoom/'+API
 
     def log_message(self, *args):
         pass
@@ -134,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             file, mime = STATIC[url.path]
             return self.reply(200,(WEB/file).read_bytes(),mime)
+        if url.path=='/api/versions':
+            return self.reply(200,VERSIONS)
         if url.path=='/api/table':
             return self.reply(200,TABLE)
         if url.path=='/api/state':

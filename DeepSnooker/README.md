@@ -4,7 +4,7 @@ DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环�
 
 ## 0.14.0 障碍球挡杆
 
-选择「越球架杆」，调整左右塞和高低打点，查看蓝球对杆身的限制。2D 和 Studio 0.4.0 共用 [sp_clearance.py](sp_clearance.py)。通过 POST /api/clearance 查询 ranges_deg，遇到多段可用角度时请检查全部区间。调用示例见[球房操作与 API](docs/ROOM.md)。
+选择「越球架杆」，调整左右塞和高低打点，查看蓝球对杆身的限制。2D 和 Studio 共用 [sp_clearance.py](sp_clearance.py)。通过 POST /api/clearance 查询 ranges_deg，遇到多段可用角度时请检查全部区间。调用示例见[球房操作与 API](docs/ROOM.md)。
 
 ## 0.13.0 贴库出杆
 

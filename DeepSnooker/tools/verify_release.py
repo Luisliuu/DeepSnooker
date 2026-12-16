@@ -178,6 +178,7 @@ assert Room('cut',solver='legacy').preview(p['action'])['pots']==Room('cut').pre
         print('EXE, web API, isolated Python, draw, undo, touching pack, squirt comparison, jump, masse, hybrid, paired planning, in-hand, miss, free ball, tactical opponent, trained master, three-shot plan, precise execution, self-play and 6 training steps passed',flush=True)
         src = stage/(NAME+'-source')
         expected = set((ROOT/'tools/source-files.txt').read_text(encoding='utf8').splitlines())
+        expected.add('versions.toml')
         check({p.relative_to(src).as_posix() for p in src.rglob('*') if p.is_file()}==expected,
               'source manifest')
         links(src,['docs/PLAYER.md','README.md','docs/HYBRID.md','docs/ROOM.md','docs/EXPERIMENTS.md','docs/RELEASE.md'])

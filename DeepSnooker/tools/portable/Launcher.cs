@@ -10,7 +10,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("DeepSnooker")]
 [assembly: AssemblyProduct("DeepSnooker")]
 [assembly: AssemblyDescription("DeepSnooker 虚拟球房")]
-[assembly: AssemblyVersion("0.14.0.0")]
+[assembly: AssemblyVersion("@VERSION@.0")]
 
 internal static class Launcher
 {
@@ -63,7 +63,7 @@ internal static class Launcher
             form.ClientSize = new Size(416,222);
             form.Controls.Add(new Label {Text="DeepSnooker", Location=new Point(24,19),
                 Font=new Font("Georgia", 20, FontStyle.Bold), AutoSize=true});
-            form.Controls.Add(new Label {Text="虚拟球房   /   0.14.0", Location=new Point(268,30),
+            form.Controls.Add(new Label {Text="虚拟球房   /   @VERSION@", Location=new Point(268,30),
                 ForeColor=Accent, AutoSize=true});
             form.Controls.Add(new TextBox {Text=url, Location=new Point(29,74), Size=new Size(350,26),
                 ReadOnly=true, BorderStyle=BorderStyle.None, BackColor=Paper, ForeColor=Accent,
