@@ -1,5 +1,6 @@
 // One-piece covered pocket irons, tied cotton bags and suspended ball rails.
 // Contact points come from the physics table. All dimensions below are metres.
+import {chute,netTop,hoopY} from './returns.js';
 import * as T from './vendor/three.js';
 
 const V=(...p)=>new T.Vector3(...p),TAU=Math.PI*2;
@@ -60,36 +61,105 @@ export function hideGrain(hide,texture){
         float grain=texture2D(bumpMap,vBumpMapUv).r;
         float marbling=texture2D(bumpMap,vBumpMapUv*.084).r;
         float rimCos=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
-        outgoingLight*=.88+.19*grain+.112*(marbling-.73);
+        float crown=smoothstep(.037,.051,roomPoint.y);
+        float heightOnHide=vBumpMapUv.y/22.;
+        float groove=min(abs(heightOnHide-.081),abs(heightOnHide-.0828));
+        float pressed=1.-smoothstep(.00018,.0009+fwidth(groove),groove);
+        float top=abs(dot(inverseTransformDirection(normal,viewMatrix),vec3(0.,1.,0.)));
+        outgoingLight*=.91+.39*(grain-.71)+.34*(marbling-.73)+.10*crown;
+        outgoingLight*=1.-.37*pressed;
+        float rubbed=smoothstep(.055,.067,heightOnHide)*(1.-smoothstep(.070,.083,heightOnHide));
+        outgoingLight+=vec3(.076,.043,.021)*rubbed*(.26+grain);
+        outgoingLight*=.91+.09*smoothstep(.003,.032,vBumpMapUv.x/22.);
+        outgoingLight+=vec3(.043,.034,.017)*crown*top*(.25+grain);
         outgoingLight+=vec3(.098,.083,.067)*pow(rimCos,3.);
-        outgoingLight*=.51+.49*smoothstep(-.043,.048,roomPoint.y);
+        outgoingLight*=.21+.79*smoothstep(-.026,.046,roomPoint.y);
         #include <opaque_fragment>
       `)
     }
   }
 }
 
-export function fitPockets(mouths,{L,W,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold}){
-  const shade=new T.MeshBasicMaterial({color:0x090a0a,transparent:true,opacity:.39,depthWrite:false});
+export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold}){
+  const shade=new T.MeshBasicMaterial({color:0x090a0a,transparent:true,opacity:.50,depthWrite:false});
   const lining=lit(0x25160d,.92),wire=lit(0x191920,.32,.28);
   lining.side=T.DoubleSide;
+  wire.userData.pocket=previous=>{
+    wire.customProgramCacheKey=()=>'return-wire';
+    wire.onBeforeCompile=s=>{
+      previous(s);
+      s.uniforms.centers=receivers.centers;s.uniforms.count=receivers.count;
+      s.fragmentShader='uniform vec3 centers[22]; uniform int count;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        float nearest=.070;
+        for(int i=0;i<22;i++){
+          if(i>=count)break;
+          nearest=min(nearest,length(centers[i]-roomPoint));
+        }
+        outgoingLight*=.23+.77*smoothstep(.026,.060,nearest);
+        #include <opaque_fragment>
+      `)
+    }
+  };
+  // Batches already have world-space vertices. Deform just the tied cotton
+  // between two fixed bands. Knots, crossings and strands share the same field.
+  const nets=mouths.map(([x,z,r,i,s])=>chute([z,x,r,i,s]));
+  const sways=nets.map(()=>V()),loads=nets.map(()=>V()),seconds=nets.map(()=>V());
+  const ends=[];
+  function setLoad(frame){
+    nets.forEach((c,k)=>{
+      sways[k].fromArray(frame?.nets[c.code]||[0,0,0]);
+      const balls=frame?.loads[c.code]||[];
+      loads[k].fromArray(balls[0]||[0,2,0]);seconds[k].fromArray(balls[1]||[0,2,0]);
+      ends[k](frame?.extra[c.code]||0)
+    })
+  }
   rope.name='Cotton net';
   rope.userData.pocket=previous=>{
     rope.customProgramCacheKey=()=>'knotted-cotton';
     rope.onBeforeCompile=s=>{
       previous(s);
-      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      Object.assign(s.uniforms,{sways:{value:sways},loadA:{value:loads},loadB:{value:seconds}});
+      s.vertexShader=`
+        uniform vec3 sways[6],loadA[6],loadB[6];
+        varying float stress;
+        void press(inout vec3 p, vec3 ball, float freeSpan){
+          vec3 d=p-ball;
+          float r=length(d);
+          float local=(1.-smoothstep(.028,.061,r))*freeSpan;
+          // Strand contact plus a wider, softer bulge as neighbouring
+          // meshes take up the slack. Do not pull either binding loose.
+          p+=d/max(.00001,r)*(max(0.,.0286-r)*min(1.,freeSpan*5.)+.005*local);
+          stress=max(stress,local);
+        }
+      `+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        stress=0.;
+        if(position.y<${netTop}&&position.y>${hoopY+.010}){
+          int which=(position.z>0.?3:0)+(position.x>1.?2:(position.x< -1.?0:1));
+          float f=clamp((${netTop}-position.y)/${netTop-hoopY-.010},0.,1.);
+          float freeSpan=sin(3.14159265*f);
+          transformed+=sways[which]*vec3(1.,-.94,1.)*freeSpan;
+          press(transformed,loadA[which],freeSpan);
+          press(transformed,loadB[which],freeSpan);
+        }
+      `);
+      s.fragmentShader='varying float stress;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         float height=roomPoint.y;
-        float inner=smoothstep(.01,.41,normalize(cameraPosition-roomPoint).y);
-        float well=1.-smoothstep(-.072,.009,height);
-        outgoingLight*=mix(.91,1.,smoothstep(-.075,-.015,height));
-        outgoingLight*=1.-inner*(.11+.33*well)*(1.-smoothstep(-.009,.012,height));
+        float inner=smoothstep(.015,.48,normalize(cameraPosition-roomPoint).y);
+        float well=1.-smoothstep(-.128,.002,height);
+        float exposure=smoothstep(-.082,-.018,height);
+        float braid=sin(2261.*roomPoint.y+950.*(roomPoint.x-roomPoint.z));
+        float fade=1.-smoothstep(.0003,.0025,length(fwidth(roomPoint)));
+        float recess=1.-.58*smoothstep(-.091,-.045,height)*(1.-smoothstep(-.019,.014,height));
+        outgoingLight*=(.69+.25*exposure+.069*braid*fade)*(1.-.58*stress)*recess;
+        outgoingLight*=1.-inner*(.25+.63*well)*(1.-smoothstep(-.01,.011,height));
         #include <opaque_fragment>
       `)
     }
   };
   // The cloth rolls over the edge of the slate, exposing a dark undercut.
-  for(const [x,z,r,i,s] of mouths){
+  for(const [index,[x,z,r,i,s]] of mouths.entries()){
+    const c=nets[index];
     const corner=i!==0;
     const point=(a,radius,y)=>V(x+Math.cos(a)*radius,y,z+Math.sin(a)*radius);
     const collar=(t,d,h)=>point(TAU*t,r+d,h);
@@ -137,16 +207,15 @@ export function fitPockets(mouths,{L,W,mesh,box,tube,cone,lit,leather,brim,rope,
     }
     // Shift the bottom hoop towards the outside so it clears the apron.
     // The net fans across the underside of the iron before drawing in.
-    const out=V(i,0,s).normalize(),reach=corner?.085:.062;
-    const base=V(x,-.124,z).addScaledVector(out,reach);
+    const base=V(c.baseX,hoopY,c.baseZ);
     const N=32,K=7;
     const strand=(j,k,sign)=>{
       const f=k/K,a=TAU*(j+sign*k*.5)/N;
       const offset=Math.sin(Math.PI*f);
       const d=.00138*sign*Math.cos(k*Math.PI)+.0006*offset*Math.sin(11*a+f);
       const radius=.071-(.071-.035)*f+.006*offset+d;
-      const p=point(a,radius,-.018-.106*f);
-      return p.addScaledVector(out,reach*(f+.09*offset))
+      const [cx,cz]=c.center(f);
+      return V(cx+Math.cos(a)*radius,netTop+(hoopY-netTop)*f,cz+Math.sin(a)*radius)
     };
     for(let j=0;j<N;j++)for(const turn of [-1,1]){
       const knots=Array.from({length:K*2+1},(_,k)=>strand(j,k*.5,turn));
@@ -168,34 +237,57 @@ export function fitPockets(mouths,{L,W,mesh,box,tube,cone,lit,leather,brim,rope,
     // strands and faces up, leaving an actual open bag from the outside.
     const shadow=mesh(new T.CircleGeometry(r+.003,72),shade,x,-.031,z);
     shadow.rotation.x=-Math.PI*.5;
-    // Long black rubber-covered wires carry the balls along the apron.
-    // Behind the black spot there is extra space for the cluster of reds.
-    const run=corner?V(-i,0,0):V(1,0,0);
-    const extent=corner?(i>0?.505:.367):.31;
-    const far=corner?W+.119:W+.132;
-    const runner=(d,y,delta)=>V(base.x,y,s*far).addScaledVector(run,d).add(V(0,0,s*delta));
-    for(const sign of [-1,1]){
-      const offset=sign*.021;
-      const p=base.clone().add(V(0,0,offset*s));
-      for(const near of [-1,1]){
-        const start=p.clone().addScaledVector(run,near*.026);
-        cone(start.x,-.136,start.z,.0053,.0053,.024,gold,16);
-        const at=(d,y)=>runner(d,y,offset);
-        const elbow=[start.clone().setY(-.144),start.clone().setY(-.164),
-          at(near*.026+.008,-.189),at(near*.026+.028,-.204),
-          at(near*.026+.059,near>0?-.2095:-.207)];
-        if(near===-1)elbow.push(at(.115,-.211),at(extent-.04,-.222),at(extent-.009,-.222),at(extent,-.211));
-        tube(elbow,.00385,wire,near===-1?38:19)
+    // Open elbow. The rear uprights turn into the two rolling wires.
+    // The forward pair flare out around the ball before meeting the rails.
+    const {extent,track,halfTrack,wire:thickness,grade,slope}=c;
+    const runner=(d,y,delta)=>V(base.x+c.sign*d,y,base.z+delta);
+    const endParts=[],sleeves=[];
+    for(const side of [-1,1]){
+      const o=halfTrack*side;
+      for(const a of [-1,1]){
+        const p=runner(a*.028,hoopY-.006,o);
+        cone(p.x,p.y,p.z,.005,.0047,.012,gold,16)
       }
+      const at=(d,y,offset=o)=>runner(d,y,offset);
+      const elbow=[at(-.028,hoopY-.01),at(-.028,-.178),at(-.025,-.203),at(-.017,-.216),at(0,track(0)),at(.02,track(.02))];
+      tube(elbow,thickness,wire,24);
+      tube([at(.028,hoopY-.01),at(.029,-.166,.032*side),at(.032,-.188,.034*side),
+        at(.034,-.208,.033*side),at(.036,track(.036),o)],thickness,wire,22);
+      const end=extent-.029;
+      tube([at(.02,track(.02)),at(end,track(end))],thickness,wire,2);
+      const sleeve=tube([V(),V(c.sign,0,0)],thickness,wire,2);
+      sleeve.position.copy(at(end,track(end)));sleeves.push(sleeve);
+      endParts.push(tube([at(end,track(end)),at(end+.015,track(end+.015)),at(extent-.005,track(extent)+.003),
+        at(extent,track(extent)+.014),at(extent,track(extent)+.021)],thickness,wire,11))
     }
-    tube([runner(extent,-.212,-.021),runner(extent,-.205,-.018),runner(extent,-.205,.018),runner(extent,-.212,.021)],.00385,wire,14);
-    const end=runner(extent-.008,-.218,0);
-    const anchor=V(end.x,-.058,s*(W+.148));
-    const strap=box(end.x,-.135,(end.z+anchor.z)/2,.017,.166,.0036,dark,.0015);
-    strap.rotation.x=Math.atan2(anchor.z-end.z,.16);
+    const tip=track(extent);
+    endParts.push(tube([runner(extent,tip+.021,-halfTrack),runner(extent,tip+.024,-.014),
+      runner(extent,tip+.024,.014),runner(extent,tip+.021,halfTrack)],.0048,dark,12));
+    const end=runner(extent,tip,0),anchor=V(end.x,-.058,s*(W+.148));
+    const strap=box(end.x,(tip+anchor.y)/2,(end.z+anchor.z)/2,.017,anchor.y-tip,.0036,dark,.0015);
     const stud=cone(anchor.x,-.055,anchor.z+s*.008,.0058,.0058,.006,gold,20);
     stud.rotation.x=Math.PI/2;
-    tube([runner(extent-.008,-.216,-.024),runner(extent-.008,-.226,-.021),
-      runner(extent-.008,-.226,.021),runner(extent-.008,-.216,.024)],.0038,dark,9)
+    const holder=new T.Group();
+    holder.name='Wire rail '+c.code;
+    strap.parent.add(holder);
+    holder.add(...endParts,strap,stud,...sleeves);
+    // Only the end fitting moves if a long practice sequence fills one rail.
+    const tipGroup=new T.Group();holder.add(tipGroup);tipGroup.add(...endParts);
+    ends.push(extra=>{
+      for(const part of sleeves){
+        part.visible=extra>0;
+        // A scale on the wire cross-section would flatten it. Stretch
+        // the centreline only. The sleeve geometry lies on the local X axis.
+        part.scale.set(extra*slope||1,1,1);part.rotation.z=-c.sign*Math.atan(grade)
+      }
+      tipGroup.position.set(c.sign*extra,-grade*extra,0);
+      stud.position.x=strap.position.x=end.x+c.sign*extra;
+      const height=anchor.y-tip+grade*extra;
+      strap.position.y=anchor.y-height/2;
+      strap.rotation.x=Math.atan2(anchor.z-end.z,height);
+      strap.scale.y=Math.hypot(height,anchor.z-end.z)/(anchor.y-tip)
+    })
   }
+  setLoad();
+  return setLoad
 }

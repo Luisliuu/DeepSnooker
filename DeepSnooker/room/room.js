@@ -259,7 +259,7 @@ function draw(){
   // While dragging, keep the last verified pose on screen. Never briefly drop
   // the camera back to the originally requested (potentially obstructed) tilt.
   if(!playing&&!edit&&!drag?.moved&&railPending&&railPose?.version===state.version&&!limitNow()&&!busy)return;
-  art.paint({balls:state.balls,shot:actualShot(),preview:$('guide').checked&&!edit&&!state.done?preview:null,
+  art.paint({balls:state.balls,caught:state.caught,shot:actualShot(),preview:$('guide').checked&&!edit&&!state.done?preview:null,
     inHand:handActive(),playing,time:elapsed,ghost:drag?.moved?drag:null,hideCue:!limitNow()?.allowed||edit||state.done||computerTurn()||needsRuling()||!!drag?.moved,pull,highlight:hover,obstruction:!edit&&$('guide').checked&&(limitNow()?.ball||limitNow()?.blockers?.[0]?.ball),guide:$('guide').checked})
 }
 function fill(el){el.style.setProperty('--v',100*(+el.value- +el.min)/(+el.max- +el.min)+'%')}
@@ -418,6 +418,7 @@ function finish(){
   if(auto)autoTimer=setTimeout(()=>execute('ai',{noise}),550);
 }
 function playback(r,rewatch=false){
+  const duration=art.duration?.(r)??r.duration;
   cancelPreview();cancelAnimationFrame(raf);
   last=r;playing=r;edit=false;placement=null;hover=null;paused=false;elapsed=rewatch?0:-210;
   if(r.plan?.strategy){lastPlan=r.plan;humanShot={...shot}}
@@ -429,10 +430,10 @@ function playback(r,rewatch=false){
     const before=elapsed;
     if(!paused)elapsed+=Math.min(80,now-prev)*Number($('speed').value);
     prev=now;
-    if(elapsed>=r.duration&&!paused){finish();return}
+    if(elapsed>=duration&&!paused){finish();return}
     if(elapsed<0){
       const f=1+elapsed/210;
-      art.paint({balls:r.start,shot:r.action,pull:110*Math.sin(Math.PI*f)-14*f});
+      art.paint({balls:r.start,caught:r.caught_start,shot:r.action,pull:110*Math.sin(Math.PI*f)-14*f});
     }else{
       if(before<0)sound('cue');
       const heard=new Set();
@@ -441,10 +442,10 @@ function playback(r,rewatch=false){
       draw()
     }
     $('timeline').value=Math.max(0,elapsed);fill($('timeline'));
-    $('time').textContent=(Math.max(0,elapsed)/1000).toFixed(1)+' / '+(r.duration/1000).toFixed(1)+' s';
+    $('time').textContent=(Math.max(0,elapsed)/1000).toFixed(1)+' / '+(duration/1000).toFixed(1)+' s';
     raf=requestAnimationFrame(frame)
   }
-  $('timeline').max=r.duration;raf=requestAnimationFrame(frame)
+  $('timeline').max=duration;raf=requestAnimationFrame(frame)
 }
 function recordShot(r){
   records.unshift({n:r.state.shots,summary:resultText(r),speed:r.action.drive,angle:r.action.azimuth_deg});

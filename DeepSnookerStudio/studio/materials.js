@@ -179,6 +179,26 @@ export function porcelain(pigment,field){
         refl+=vec3(.35,.52,.43)*pow(max(0.,dot(H,normalize(vec3(-1.,.19,.24)))),48.);
         // The shiny lower hemisphere picks up the green playing surface.
         refl=mix(refl,vec3(.038,.27,.131),1.-smoothstep(-.24,-.02,H.y));
+        // The apron cuts off the overhead panels. A softer side light and
+        // reflected wire highlights take over as the ball leaves the net.
+        float height=point.y-.026194*N.y;
+        float below=1.-smoothstep(-.064,.009,height);
+        float outside=smoothstep(-.174,-.085,height);
+        vec3 windowDir=normalize(vec3(-.57,.68,sign(point.z)));
+        vec3 highlight=vec3(1.,.87,.67)*pow(max(0.,dot(H,windowDir)),82.);
+        float returnLight=.89-.57*outside;
+        float onRail=1.-smoothstep(-.186,-.163,height);
+        float polishMark=smoothstep(.91,.998,dot(normalize(local),normalize(vec3(.57,.29,.87))));
+        // A faint polish mark rotates with the sphere, independently of
+        // the fixed room highlights. The wires shadow two contact patches.
+        base+=vec3(.042,.038,.029)*polishMark*onRail;
+        float wireShade=smoothstep(.921,.999,dot(vec2(-N.y,abs(N.z)),vec2(.715,.699)));
+        returnLight*=1.-.63*wireShade*onRail;
+        diffuse=mix(diffuse,base*(.23+.65*max(0.,dot(N,windowDir)))*returnLight,below);
+        vec3 under=vec3(.13,.107,.085)+highlight*(5.8-3.*outside);
+        under+=vec3(.34,.39,.45)*smoothstep(.92,.99,abs(H.x))*(1.-outside);
+        refl=mix(refl,under,below);
+        foot=mix(foot,.72+.28*smoothstep(-.92,-.48,N.y),below);
         float nearest=1.5,ao=1.;
         for(int i=0;i<22;i++){
           if(i>=count)break;

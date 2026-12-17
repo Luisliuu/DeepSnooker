@@ -158,10 +158,10 @@ body.clean #restore:hover,body.clean #restore:focus{opacity:1}
 .finishes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .finishes button{padding:7px;display:block;font-size:13px;border:1px solid #ffffff26}
 .finishes button[aria-pressed=true]{border-color:#dfae70;color:#efbe86}
-.finishes button span{display:block;height:60px;width:100%;border-radius:4px;margin-bottom:9px;background:linear-gradient(135deg,var(--board) 32%,var(--hide) 32% 38%,var(--cover) 38%)}
-[data-finish=walnut]{--board:#48241a;--hide:#cda57f;--cover:#2e9046}
-[data-finish=mahogany]{--board:#69221d;--hide:#caa075;--cover:#20824c}
-[data-finish=graphite]{--board:#262327;--hide:#b2997d;--cover:#236177}
+.finishes button span{display:block;height:60px;width:100%;border-radius:4px;margin-bottom:9px;background:linear-gradient(135deg,var(--board) 66%,var(--hide) 66% 73%,var(--board) 73%)}
+[data-finish=walnut]{--board:#48241a;--hide:#cda57f}
+[data-finish=mahogany]{--board:#69221d;--hide:#caa075}
+[data-finish=graphite]{--board:#262327;--hide:#b2997d}
 @media(min-width:841px){main:has(#desk[data-view=film]) :is(.cameraRail,.layers){display:none}}
 
 dialog:has(.equipment){width:min(678px,96vw);padding:18px 22px}
@@ -179,7 +179,20 @@ dialog:has(.equipment){width:min(678px,96vw);padding:18px 22px}
 .equipment .detailNav button{border:0;background:transparent;color:#aaa;font-size:12px;padding:5px 0}
 .equipment .detailNav button[aria-pressed=true]{color:#fad9ac;background:#373330}
 .equipment #timber{text-align:center;color:#d8d2ca;font-size:13px;margin:6px 0 12px}
+[data-baize=classic]{--nap:#218c58;--edge:#0c5b3d}
+[data-baize=brushed]{--nap:#2e9046;--edge:#26763b}
+[data-baize=teal]{--nap:#27718b;--edge:#1f5263}
+.cloths button span{background:radial-gradient(ellipse at 48% 22%,var(--nap),var(--edge))}
 .equipment .finishes button span{height:32px;margin-bottom:5px}
+.equipment .tableDetails{margin-top:10px}
+@media(min-width:521px) and (max-height:860px){
+  dialog:has(.equipment){padding:12px 20px}
+  .equipment #cueDetail{max-height:16vh;object-fit:contain;background:#141414}
+  .equipment h3{margin:8px 0 4px}
+  .equipment .finishes button span{height:22px;margin-bottom:4px}
+  .equipment #timber{margin:3px 0 6px}
+  .equipment .tableDetails{margin-top:6px}
+}
 @media(max-width:520px){dialog:has(.equipment){padding:12px}.equipment button{font-size:12px;white-space:normal}.equipment .detailNav button{font-size:11px}}
 
 .equipment .detailNav [data-part=tip]{flex:1.65}

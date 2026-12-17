@@ -2,6 +2,35 @@
 // All materials are local, repeatable and independent of the room's random stream.
 import * as T from './vendor/three.js';
 
+function baize(texture,rand){
+  return texture(3072,1536,(c,w,h)=>{
+    const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
+    g.addColorStop(0,'#218c68');g.addColorStop(.63,'#147c58');g.addColorStop(1,'#0b5a43');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    const b=c.getImageData(0,0,w,h),d=b.data;
+    for(let i=0;i<d.length;i+=4){
+      const n=(rand()+rand()-1)*11;d[i]+=n;d[i+1]+=n;d[i+2]+=n
+    }
+    c.putImageData(b,0,0);
+  })
+}
+
+function nap(texture,rand){
+  // A tile of fine brushed fibres. Filtering removes high-frequency detail at distance.
+  const cloth=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#808080';c.fillRect(0,0,w,h);
+    for(let i=0;i<46000;i++){
+      const x=rand()*w,y=rand()*h;
+      const l=rand()*11+2,d=(rand()-.5)*5;
+      c.lineWidth=.45+rand()*1.5;c.strokeStyle=rand()<.51?'#ffffff4b':'#00000052';
+      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+.46*l,y+d*.31,x+l,y+d);c.stroke();
+      if(x+l>w){c.beginPath();c.moveTo(x-w,y);c.lineTo(x+l-w,y+d);c.stroke()}
+    }
+  });
+  cloth.colorSpace=T.NoColorSpace;
+  return cloth
+}
+
 function wool(texture){
   let state=7521;
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
@@ -93,7 +122,9 @@ function openings(spec){
 }
 
 export function cloth(texture,spec,L,W){
-  const uniforms={wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
+  let state=43109;
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  const uniforms={classic:{value:true},baizeMap:{value:baize(texture,rand)},napMap:{value:nap(texture,rand)},wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
     halfBed:{value:new T.Vector2(L,W)},...openings(spec)};
   const felt=new T.MeshBasicMaterial({name:'Napped cloth'});
   felt.onBeforeCompile=s=>{
@@ -101,7 +132,8 @@ export function cloth(texture,spec,L,W){
     s.vertexShader='varying vec3 textile;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ntextile=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=pile+mouths+`
-      uniform sampler2D bankAO;
+      uniform sampler2D bankAO,baizeMap,napMap;
+      uniform bool classic;
       uniform vec2 halfBed;
       varying vec3 textile;
       // Filter the ink in screen space without broadening it at long range.
@@ -128,17 +160,41 @@ export function cloth(texture,spec,L,W){
       // Preserve the shelf under the nose. Trim only what extends beyond the wood.
       if(dist<0. || edge.x+edge.y>.15 || max(edge.x,edge.y)>.103)discard;
       if(((edge.x>-.085&&edge.y>-.086)||abs(pos.x)<.086)&&max(edge.x,edge.y)>.043)discard;
-      vec2 q=pos/halfBed;
-      float roll=1.00-.139*q.x*q.x-.145*q.y*q.y;
-      float lights=exp(-.92*pos.x*pos.x)+.86*exp(-1.64*pow(abs(abs(pos.x)-1.07),2.));
-      float beam=roll*(.82+.194*lights*exp(-.85*q.y*q.y));
       float part=smoothstep(0.,.009,dist);
       float under=1.-.94*shade;
       float throat=smoothstep(.0,.076,dist);
       float shadow=under*(.53+.47*throat)*(.48+.52*part);
-      vec3 pigment=mix(diffuseColor.rgb,vec3(.78,.82,.69),marks*.84);
-      diffuseColor.rgb=pigment*fibre*beam*shadow;
-      diffuseColor.rgb+=vec3(.018,.027,.022)*pow(1.-abs(eye.y),3.)*(1.-.42*eye.x)*shadow;
+      if(classic){
+        vec2 metres=vec2(pos.x,-pos.y);
+        vec3 base=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb*diffuseColor.rgb;
+        diffuseColor.rgb=mix(base,vec3(.72,.74,.49),marks*.75);
+        float fine=texture2D(napMap,metres*11.74).r-.5;
+        float brush=texture2D(napMap,metres*vec2(3.43,5.67)+.17).r-.5;
+        float nap=pow(1.-abs(eye.y),3.)*(.91+.33*eye.x);
+        float sweep=texture2D(napMap,metres*vec2(.044,.233)+.41).r-.5;
+        // Integrated pools under the two rows of ceiling diffusers.
+        vec2 nearPanel=abs(metres);
+        float spread=exp(-1.18*pow(nearPanel.y,2.))*
+          (.94*exp(-.86*metres.x*metres.x)+.74*exp(-1.27*pow(abs(nearPanel.x-1.08),2.)));
+        float beam=.69+.328*spread+.074*sweep;
+        beam*=1.-.12*smoothstep(-.14,-.005,max(edge.x,edge.y));
+        beam+=.007*sin(metres.y*41.9+.1*brush);
+        vec2 velour=metres*vec2(5.25,18.2)+vec2(.63,.12);
+        float lint=texture2D(napMap,velour).r-.5;
+        float weave=cos(metres.y*11300.+fine)*cos(metres.x*9200.+brush);
+        float fade=1.-smoothstep(.00015,.00042,length(fwidth(metres)));
+        diffuseColor.rgb*=beam*(1.+.55*fine+.21*brush+.22*lint+.044*weave*fade+.034*eye.x);
+        diffuseColor.rgb+=vec3(.015,.047,.027)*nap*(1.+fine);
+        diffuseColor.rgb*=shadow;
+      }else{
+        vec2 q=pos/halfBed;
+        float roll=1.00-.139*q.x*q.x-.145*q.y*q.y;
+        float lights=exp(-.92*pos.x*pos.x)+.86*exp(-1.64*pow(abs(abs(pos.x)-1.07),2.));
+        float beam=roll*(.82+.194*lights*exp(-.85*q.y*q.y));
+        vec3 pigment=mix(diffuseColor.rgb,vec3(.78,.82,.69),marks*.84);
+        diffuseColor.rgb=pigment*fibre*beam*shadow;
+        diffuseColor.rgb+=vec3(.018,.027,.022)*pow(1.-abs(eye.y),3.)*(1.-.42*eye.x)*shadow;
+      }
     `)
   };
   // The same ball positions supply the specular reflections and the contact
@@ -189,7 +245,18 @@ export function cloth(texture,spec,L,W){
       `)
     }
   }
-  return {felt,bank,facing,cover,receivers}
+  // The look is independent of both the timber and the physical speed preset.
+  function select(name){
+    const [base,nose,fold]=({
+      classic:[0xffffd0,0x197446,0x155139],
+      brushed:[0x2e9046,0x2c833e,0x195936],
+      teal:[0x236177,0x20556c,0x173d4d]
+    })[name];
+    uniforms.classic.value=name==='classic';
+    felt.color.setHex(base);bank.color.setHex(nose);facing.color.setHex(fold)
+  }
+  select('classic');
+  return {felt,bank,facing,cover,receivers,select}
 }
 
 // The footprints of three broad panels spread away from the light at the

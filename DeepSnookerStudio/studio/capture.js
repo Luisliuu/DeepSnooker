@@ -59,7 +59,7 @@ export function publish(env){
   $('filmHold').checked=$('hold').checked;
   const status=$('outputStatus'),meter=$('filmProgress'),dialog=$('dialog');
   const changeClip=()=>{
-    $('filmOut').value=(($('filmClip').value==='last'?last:preview)?.duration||0)/1000||'';
+    $('filmOut').value=art.duration($('filmClip').value==='last'?last:preview)/1000||'';
     const pair=$('filmClip').value==='pair';
     $('pairHint').textContent=pair?'同球位、方向、力度和仰角。左右塞归零，固定侧视，上下同步。':'';
     for(const id of ['filmMove','filmHold'])$(id).disabled=pair;
@@ -100,7 +100,7 @@ export function publish(env){
         second=await altered(-12,r.action.elevation_deg);
         if(second.action.elevation_deg!==r.action.elevation_deg)throw Error('高低杆没有共同可用的仰角，请调整方向或球位。')
       }
-      const durationMax=Math.max(r?.duration||0,second?.duration||0);
+      const durationMax=Math.max(art.duration(r),art.duration(second));
       if(!r?.paths)throw Error('当前没有可用的球路，请先击球。');
       const start=Math.round(+$('filmIn').value*1000),stop=$('filmOut').value===''?durationMax:Math.round(+$('filmOut').value*1000);
       if(!(start>=0&&stop>start&&stop<=durationMax))throw Error('截取时间须在 0 到 '+durationMax/1000+' 秒之间，结束应晚于开始。');
@@ -131,10 +131,10 @@ export function publish(env){
         const paintClip=record=>{
           if(t<0){
             const f=Math.max(0,1+t/290);
-            renderer({balls:record.start,shot:record.action,pull:110*Math.sin(Math.PI*f)-14*f})
+            renderer({balls:record.start,caught:record.caught_start,shot:record.action,pull:110*Math.sin(Math.PI*f)-14*f})
           }else{
             const tick=start+(hold&&t>accent?Math.max(accent,t-hold):t)*speed;
-            renderer({balls:record.start,shot:record.action,playing:record,time:Math.min(record.duration,stop,tick),hideCue:true})
+            renderer({balls:record.start,shot:record.action,playing:record,time:Math.min(art.duration(record),stop,tick),hideCue:true})
           }
         };
         paintClip(r);

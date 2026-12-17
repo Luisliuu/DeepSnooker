@@ -4,6 +4,7 @@ from http.server import ThreadingHTTPServer
 import math
 from pathlib import Path
 import sys
+from threading import RLock
 from urllib.parse import urlsplit,parse_qs
 import webbrowser
 
@@ -21,14 +22,14 @@ STATIC={
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),
     **{'/'+k+'.js':(ROOT/(k+'.js'),'text/javascript') for k in
-       ('main','scene','materials','interior','finishes','cloth','pockets','cues','venues','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
+       ('main','scene','materials','interior','finishes','cloth','pockets','returns','cues','venues','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
 LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
 
 
 def validate_director(data):
-    allowed={'camera','finish','cueModel','venue','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
+    allowed={'camera','finish','baize','cueModel','venue','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
     spec={k:v for k,v in data.items() if k!='version'}
     if not spec or set(spec)-allowed:
         raise ValueError('未知镜头指令。')
@@ -39,15 +40,17 @@ def validate_director(data):
         raise ValueError('未知机位。')
     if 'finish' in spec and spec['finish'] not in ('walnut','mahogany','graphite'):
         raise ValueError('未知球桌材质。')
+    if 'baize' in spec and spec['baize'] not in ('classic','brushed','teal'):
+        raise ValueError('未知台呢外观。')
     if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose'):
         raise ValueError('未知球杆。')
     if 'venue' in spec and spec['venue'] not in ('club','theatre','hall'):
         raise ValueError('未知球房。')
-    if 'focus' in spec and spec['focus'] not in ('table','cue','contact'):
+    if 'focus' in spec and spec['focus'] not in ('table','cue','contact','slide','pocket','lights'):
         raise ValueError('未知取景目标。')
     def number(x,lo,hi):
         return type(x) in (int,float) and lo<=x<=hi and math.isfinite(x)
-    for k,low,high in [('azimuth',-360,360),('pitch',1,90),('distance',.17,12),('seek_ms',0,30000)]:
+    for k,low,high in [('azimuth',-360,360),('pitch',1,90),('distance',.17,12),('seek_ms',0,36000)]:
         if k in spec and not number(spec[k],low,high):
             raise ValueError(k+' 超出范围。')
     if 'speed' in spec and (not number(spec['speed'],.1,4) or spec['speed'] not in (.1,.25,.5,1,2,4)):
@@ -64,11 +67,48 @@ class StudioSession(Session):
 
     def __init__(self):
         super().__init__()
+        # Keep the visible ball rails alongside the authoritative room. A
+        # reader must not see a new version with the previous shot's rails.
+        self.lock=RLock()
+        self.caught=[]
+        self._bag_past=[]
+        self._bag_future=[]
         self.director=dict(revision=0,version=self.room.version,settings={})
+
+    def read(self,since):
+        with self.lock:
+            result=super().read(since)
+            if result:
+                result['state']['caught']=self.caught
+            return result
+
+    def _update_bags(self,cmd,result):
+        if cmd=='undo':
+            self._bag_future.append(self.caught)
+            self.caught=self._bag_past.pop()
+            return
+        self._bag_past=(self._bag_past+[self.caught])[-100:]
+        if cmd=='redo':
+            self.caught=self._bag_future.pop()
+            return
+        self._bag_future.clear()
+        # On-table balls take precedence after the referee has respotted
+        # colours, replaced the cue ball or restored a previous layout.
+        pending=[] if cmd=='reset' else list(result.get('caught_start',self.caught))
+        pending.extend([e['ball'],e['pocket']] for e in result.get('events',[]) if e['kind']=='pot')
+        self.caught=[pair for pair in pending if pair[0] not in result['state']['balls']]
 
     def command(self,cmd,data):
         if cmd!='director':
-            return super().command(cmd,data)
+            with self.lock:
+                version=self.room.version
+                result=super().command(cmd,data)
+                if 'paths' in result and 'start' in result:
+                    result['caught_start']=[pair for pair in self.caught if pair[0] not in result['start']]
+                if self.room.version!=version:
+                    self._update_bags(cmd,result)
+                    result['state']['caught']=self.caught
+                return result
         if not isinstance(data,dict):
             raise ValueError('需要 JSON 对象。')
         with self.lock:

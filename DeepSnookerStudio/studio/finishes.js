@@ -3,9 +3,9 @@
 import * as T from './vendor/three.js';
 
 const looks={
-  walnut:    [0x48241a,0x39211a,0x512b1e,0x966444,0xcda57f,0x875434,0xede9dc,0x2e9046,0x2c833e,.235],
-  mahogany:  [0x69221d,0x481d1b,0x672620,0x974528,0xcaa075,0x804929,0xeee6d4,0x20824c,0x1c7743,.22],
-  graphite:  [0x262327,0x252422,0x383532,0x56483c,0xb2997d,0x694631,0xe3e2d7,0x236177,0x20556c,.33]
+  walnut:    [0x48241a,0x39211a,0x512b1e,0x966444,0xcda57f,0x875434,0xede9dc,.235],
+  mahogany:  [0x69221d,0x481d1b,0x672620,0x974528,0xcaa075,0x804929,0xeee6d4,.22],
+  graphite:  [0x262327,0x252422,0x383532,0x56483c,0xb2997d,0x694631,0xe3e2d7,.33]
 };
 export function finishes(texture,random){
   // A 1.6 m board. The growth rings move together, while rays cross the
@@ -80,7 +80,7 @@ export function finishes(texture,random){
     }
   }
   function palette(m){
-    const [wood,end,skirt,inset,hide,welt,twine,cloth,bank]=m;
+    const [wood,end,skirt,inset,hide,welt,twine]=m;
     return name=>{
       const swatch=looks[name]||looks.walnut;
       m.forEach((mat,i)=>mat.color.setHex(swatch[i]));

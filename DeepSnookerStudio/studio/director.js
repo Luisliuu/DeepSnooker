@@ -28,34 +28,53 @@
     if(b.title)b.setAttribute('aria-label',b.title)
   }
   const opt=art.options;
-  const woods={walnut:'胡桃木 · 英式绿呢',mahogany:'红木 · 翡翠绿呢',graphite:'石墨灰 · 蓝绿台呢'};
+  const woods={walnut:'胡桃木',mahogany:'红木',graphite:'石墨灰'};
+  const cloths={classic:'经典绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
   const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
-  const {rack}=art, choices={finish:woods,venue:venues,cueModel:rack.designs};
+  const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs};
   for(const [key,items] of Object.entries(choices))try{
     const stored=localStorage.getItem('ds-'+key);
     if(Object.hasOwn(items,stored))opt[key]=stored
   }catch{}
   // Use the ordinary orbit camera so these views can be adjusted, saved
   // and exported exactly like a manually framed teaching shot.
-  const details={
-    corner:{target:[1.778,3.569],azimuth:-133,pitch:43,distance:.47,targetY:.016},
-    centre:{target:[1.778,1.7845],azimuth:171,pitch:44,distance:.46,targetY:.015},
-    slide:{target:[1.851,3.4215],azimuth:40,pitch:9,distance:.81,targetY:-.113}
-  };
+  function detailCamera(key,at=playing?elapsed:Infinity){
+    const scale=Math.max(1,1.65*art.canvas.height/art.canvas.width);
+    const shot=source()||preview;
+    const matches=code=>(key!=='centre'||code[1]==='M')&&(key!=='corner'||code[1]!=='M');
+    const events=shot?.events.filter(e=>e.kind==='pot'&&matches(e.pocket))||[];
+    const event=events.filter(e=>e.ms<=at).at(-1)||events[0];
+    const caught=state?.caught?.filter(([,code])=>matches(code));
+    const code=event?.pocket||caught?.at(-1)?.[1]||(key==='centre'?'RM':'RT');
+    const c=art.chutes.get(code),side=Math.sign(c.z),end=Math.sign(c.x);
+    const orbit=(x,z,targetY,azimuth,pitch,distance)=>{
+      cancelInput();
+      Object.assign(opt,{camera:'orbit',lens:37,target:[z+.889,x+1.7845],targetY,azimuth,pitch,distance:distance*scale})
+    };
+    if(key==='lights')orbit(0,0,.41,-19,5,4.49);
+    else if(key==='slide'){
+      const n=(shot?.caught_start||state?.caught||[]).filter(pair=>pair[1]===code).length+events.filter(e=>e.pocket===code).length;
+      const length=c.extent+c.extension(n);
+      const yaw=end?end*35:15;
+      orbit(c.baseX+c.sign*length*.43,c.baseZ,-.112,side>0?yaw:180-yaw,8,.15+length*1.31)
+    }else if(end)orbit(1.79*end,.898*side,.014,-end*(side>0?134:46),41,.445);
+    else orbit(0,.927*side,.014,side>0?164:16,41,.424)
+  }
   $('tableFinish').onclick=()=>{
     $('tools').open=false;
     const buttons=(items,attr,selected)=>Object.entries(items).map(([id,item])=>
       '<button data-'+attr+'="'+id+'" aria-pressed="'+(id===selected)+'">'+
-        (attr==='finish'?'<span></span>':'')+(item.name||item)+'</button>').join('');
+        (attr==='finish'||attr==='baize'?'<span></span>':'')+(item.name||item)+'</button>').join('');
     let part='splice',roll=0;
     show('球杆与球房','<div class="equipment">'+
       '<div class="rackOptions">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
       '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
       '<span>拖动旋转 · 双击复位</span></div>'+
       '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
-      '<p id="timber"></p><h3>球桌材质</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<p id="timber"></p><h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<h3>台呢外观</h3><div class="finishes cloths">'+buttons(cloths,'baize',opt.baize)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
-      '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button></div>'+
+      '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
       '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div></div>');
     const canvas=$('cueDetail');
     let frame=0,drag=null;
@@ -79,18 +98,15 @@
     canvas.onlostpointercapture=()=>{drag=null};
     canvas.ondblclick=()=>{roll=0;refresh()};
     for(const item of $('content').querySelectorAll('button'))item.onclick=()=>{
-      const detail=details[item.dataset.detail];
-      if(detail){
-        cancelInput();$('dialog').close();
-        const scale=Math.max(1,1.65*art.canvas.height/art.canvas.width);
-        Object.assign(opt,detail,{camera:'orbit',lens:37,target:[...detail.target],distance:detail.distance*scale});
+      if(item.dataset.detail){
+        $('dialog').close();detailCamera(item.dataset.detail);
         repaint();return
       }
       for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
-      const {model,venue,finish,part:section}=item.dataset;
+      const {model,venue,finish,baize,part:section}=item.dataset;
       if(section){part=section;roll=0;refresh();return}
-      const key=model?'cueModel':venue?'venue':'finish';
-      opt[key]=model||venue||finish;
+      const key=model?'cueModel':venue?'venue':baize?'baize':'finish';
+      opt[key]=model||venue||baize||finish;
       try{localStorage.setItem('ds-'+key,opt[key])}catch{}
       if(model)refresh();else $('dialog').close();
       repaint()
@@ -152,8 +168,8 @@
     if(clip!==activeClip){
       activeClip=clip;
       $('ticks').innerHTML=(clip?.events||[]).filter(e=>!e.support).map(e=>
-        '<i style="left:'+100*e.ms/Math.max(1,clip.duration)+'%;background:'+({contact:'#e8b276',pot:'#82c9a0',rail:'#8ea6bf'}[e.kind]||'#dfc4a2')+'"></i>').join('');
-      if(clip)$('timeline').max=clip.duration;
+        '<i style="left:'+100*e.ms/Math.max(1,art.duration(clip))+'%;background:'+({contact:'#e8b276',pot:'#82c9a0',rail:'#8ea6bf'}[e.kind]||'#dfc4a2')+'"></i>').join('');
+      if(clip)$('timeline').max=art.duration(clip);
     }
     document.body.classList.toggle('clip',!!clip&&!playing&&!computerTurn());
     if(!playing&&clip){$('timeline').value=0;fill($('timeline'))}
@@ -345,12 +361,12 @@
   function seek(ms,play=false){
     if(!source()||auto||busy||(!playing&&computerTurn()))return;
     if(!playing)playback(last,true);
-    elapsed=clamp(ms,0,playing.duration);
+    elapsed=clamp(ms,0,art.duration(playing));
     paused=!play;lastHeld=play&&elapsed===0?null:playing;buttons();repaint()
   }
   function eventJump(dir){
     const r=source();if(!r)return;
-    const t=playing?elapsed:dir<0?r.duration:0;
+    const t=playing?elapsed:dir<0?art.duration(r):0;
     const events=r.events.filter(e=>!e.support);
     const e=dir===0?events.find(e=>e.kind==='contact'):dir<0?
       events.reverse().find(e=>e.ms<t-.5):events.find(e=>e.ms>t+.5);
@@ -375,7 +391,7 @@
   $('help').onclick=()=>{
     originalHelp();
     const el=$('content');el.innerHTML=el.innerHTML.replace('点击台面或空白处拖动调整方向。','单击台面调整方向。').replace('自由击球时可直接拖动球摆位。双人计分请先切换到摆球。','先切换到摆球，再拖动球摆位。').replace('上方 0°，向右 90°。','俯视机位下向下 0°、向右 90°。').replace('金线是首段飞行，圆圈标出落台点。','使用侧视、跟随和慢放观察真实高度。');
-    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p>')
+    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p><p><strong>落袋特写</strong>　在「球杆与球房」可单独选台呢和木饰。进球后选「接球滑道」，定位到绿色进袋标记，调到 0.1× 慢放可看清网兜和停球。</p>')
   };
   $('api').onclick=()=>{
     originalAPI();
@@ -399,6 +415,7 @@
       const v=item.settings;
       for(const key in choices)if(v[key])opt[key]=v[key];
       if(v.camera)camera(v.camera);
+      if(['pocket','slide','lights'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
       if(v.focus==='table')camera('wide');
       if(v.focus==='cue')setFocus(state.balls.cue);
       if(v.focus==='contact'){

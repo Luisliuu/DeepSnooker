@@ -46,7 +46,7 @@ export function build(scene,spec){
   const dark=lit(0x191611,.43),gold=lit(0xd6a461,.29,.58),trim=lit(0xa97a40,.41,.39),
     leather=lit(0xd5ac82,.55),brim=lit(0x925936,.56),rope=lit(0xf5f3ea,.88),
     wood=timber(),woodEnd=timber(),apron=timber(false,true),oak=lit(0x341c16,.44);
-  const {felt,bank:green,facing:rubber,cover,receivers}=cloth(texture,spec,L,W);
+  const {felt,bank:green,facing:rubber,cover,receivers,select}=cloth(texture,spec,L,W);
   hideGrain(leather,texture);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
@@ -54,7 +54,11 @@ export function build(scene,spec){
   // Cut back the load-bearing frame at all six pockets to expose the nets.
   box(0,-.151,0,3.434,.198,1.73,apron);
   for(const sign of [-1,1]){
-    for(const j of [-1,1])box(j*.899,-.151,sign*.911,1.604,.198,.12,apron,.005);
+    for(const j of [-1,1]){
+      box(j*.899,-.151,sign*.911,1.604,.198,.12,apron,.005);
+      box(j*.895,-.031,sign*.897,1.615,.046,.088,dark,.003)
+    }
+    box(0,-.033,sign*.854,.199,.054,.061,dark,.002);
     box(sign*1.786,-.151,0,.158,.198,1.59,apron,.005)
   }
   for(const s of [-1,1]){
@@ -185,7 +189,7 @@ export function build(scene,spec){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
     cushion(V(s*L,0,-W),V(0,0,1),V(s,0,0),W*2,false)
   }
-  fitPockets(mouths,{L,W,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
+  receivers.load=fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
   for(const side of [-1,1]){
     const x=side*.89;
     box(x,-.147,.972,.34,.066,.008,trim,.003);
@@ -193,7 +197,8 @@ export function build(scene,spec){
   }
   // Inlaid side aprons. Keep the sight line across the top of the rail clear.
   const veneer=timber();
-  scene.userData.finish=palette([wood,woodEnd,apron,veneer,leather,brim,rope,felt,green]);
+  scene.userData.baize=select;
+  scene.userData.finish=palette([wood,woodEnd,apron,veneer,leather,brim,rope]);
   scene.userData.finish('walnut');
   const brassEdge=lit(0xc99050,.31,.56),liming=lit(0xe3bf82,.46,.18);
   for(let i=0;i<4;i++){
@@ -338,7 +343,7 @@ export function build(scene,spec){
     }
     shadow(0,0,5.75,3.64);
     for(const x of [-1.64,-.55,.55,1.64])for(const z of [-.8,.8])shadow(x,z,.72,.55);
-    const lamp=unlit(0xffdfaa),lightMat=unlit(0xfff4da);
+    const lamp=unlit(0xffdfaa);
     const wash=texture(256,256,(c,w,h)=>{
       const g=c.createRadialGradient(128,128,6,128,128,128);
       g.addColorStop(0,'#ffae4dc9');g.addColorStop(.3,'#ff984446');g.addColorStop(1,'#ff883300');c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -570,7 +575,28 @@ export function build(scene,spec){
       for(const x of [-1.05,0,1.05])box(x,1.346,side*.2,.927,.022,.409,oak,.009)
     }
     box(0,1.354,0,3.25,.014,1.16,trim,.004);
-    for(const x of [-1.05,0,1.05])for(const z of [-.2,.2])box(x,1.343,z,.90,.014,.38,lightMat,.006);
+    // Recessed opal diffusers project below the wood lip at Y=1.335.
+    // The broad illumination on the bed and the glints on the balls
+    // follow these same panel positions.
+    const lens=texture(512,192,(ctx,w,h)=>{
+      const gradient=ctx.createLinearGradient(0,0,0,h);
+      for(const [t,color] of [[0,'#e1bb85'],[.035,'#ffedc7'],[.25,'#fffef6'],
+        [.5,'#fff8e2'],[.75,'#fffef6'],[.965,'#ffedc7'],[1,'#e1bb85']])gradient.addColorStop(t,color);
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#d8a9320d';for(let u=0;u<w;u+=4)ctx.fillRect(u,0,1,h)
+    });
+    const lightMat=unlit(0xffffff,lens);lightMat.toneMapped=false;
+    const diffuserGlow=texture(256,128,(ctx,w,h)=>{
+      ctx.filter='blur(11px)';ctx.fillStyle='#ffefc7';ctx.fillRect(36,28,w-72,h-56)
+    });
+    const panelHalo=new T.MeshBasicMaterial({map:diffuserGlow,transparent:true,opacity:.26,
+      blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
+    for(const x of [-1.05,0,1.05])for(const z of [-.2,.2]){
+      box(x,1.334,z,.903,.009,.384,trim,.004);
+      box(x,1.329,z,.89,.009,.374,lightMat,.004);
+      const glow=mesh(new T.PlaneGeometry(1.26,.68),panelHalo,x,1.323,z);
+      glow.rotation.x=Math.PI/2
+    }
     for(const s of [-1,1])for(const t of [-1,1])cone(s*1.23,2.06,t*.4,.009,.009,1.34,trim,8);
     for(const obj of root.children.slice(n))fixture.add(obj);
     scene.userData.fixture=fixture

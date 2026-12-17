@@ -1,4 +1,5 @@
 import {porcelain,reflectionField} from './materials.js';
+import {collection} from './returns.js';
 import {ballShadow} from './cloth.js';
 import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
@@ -72,6 +73,72 @@ function readout(renderer){
     renderer.autoClear=false;renderer.render(hud,lens);renderer.autoClear=true
   }
 }
+// Light depth-of-field for close shots only. The radius depends on the
+// actual depth buffer. The stitch line and the ball stay on a broad plane
+// of focus, while distant seats and the far rail fall out of focus.
+function pocketLens(renderer,spec){
+  let target;
+  const plane=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
+  const uniforms={image:{value:null},depth:{value:null},aspect:{value:1},
+    focus:{value:0},nearClip:{value:0},farClip:{value:0},aperture:{value:0}};
+  const blur=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
+    vertexShader:`
+      varying vec2 at;
+      void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}
+    `,
+    fragmentShader:`
+      varying vec2 at;
+      uniform sampler2D image,depth;
+      uniform float aspect,focus,nearClip,farClip,aperture;
+      float distanceAt(vec2 p){
+        float z=texture2D(depth,p).x;
+        return nearClip*farClip/(farClip-z*(farClip-nearClip));
+      }
+      void main(){
+        float d=distanceAt(at);
+        float defocus=max(0.,abs(d-focus)-.063);
+        float radius=aperture*min(.0085,.018*defocus/d);
+        vec3 result=texture2D(image,at).rgb;
+        if(radius>.00025){
+          vec2 delta=vec2(1./aspect,1.)*radius;
+          vec2 ray=vec2(1.,0.);
+          float total=1.;
+          for(int i=0;i<18;i++){
+            ray=mat2(-.73737,.67549,-.67549,-.73737)*ray;
+            vec2 q=at+delta*ray*sqrt((float(i)+.5)/18.);
+            // A distant surface must not drag the sharp foreground into it.
+            float weight=smoothstep(-.11,-.018,distanceAt(q)-d);
+            result+=texture2D(image,q).rgb*weight;total+=weight;
+          }
+          result/=total;
+        }
+        gl_FragColor=vec4(result,1.);
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  plane.add(new T.Mesh(new T.PlaneGeometry(2,2),blur));
+  return (scene,cam,view,w,h,orbit)=>{
+    const {centre,dist}=view;
+    const edge=orbit&&dist<1.14?Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
+    const aperture=(1-T.MathUtils.smoothstep(edge,.24,.47))*(1-T.MathUtils.smoothstep(dist,.68,1.14));
+    if(aperture<.005){renderer.render(scene,cam);return}
+    const samples=w*h>2200000?0:4;
+    if(!target||target.samples!==samples){
+      target?.dispose();
+      target=new T.WebGLRenderTarget(w,h,{samples,depthTexture:new T.DepthTexture(w,h),
+        colorSpace:T.SRGBColorSpace});
+      uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture
+    }
+    target.setSize(w,h);
+    uniforms.focus.value=dist;uniforms.aperture.value=aperture;
+    uniforms.nearClip.value=cam.near;uniforms.farClip.value=cam.far;uniforms.aspect.value=cam.aspect;
+    renderer.setRenderTarget(target);
+    try{renderer.render(scene,cam)}finally{renderer.setRenderTarget(null)}
+    renderer.render(plane,lens)
+  }
+}
+
 export function makeStage(canvas,spec,asset){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.003,28),ray=new T.Raycaster();
@@ -79,9 +146,10 @@ export function makeStage(canvas,spec,asset){
   scene.add(new T.HemisphereLight(0xfff1db,0x90827a,1.48));
   const key=new T.DirectionalLight(0xfff3df,2.02);key.position.set(-1.4,5.7,1.5);scene.add(key);
   const rim=new T.DirectionalLight(0xffddaa,.78);rim.position.set(1,2,-4);scene.add(rim);
-  const receivers=build(scene,spec);
+  const receivers=build(scene,spec),returns=collection(spec,L,W);
+  let returnFrame;
   const field=reflectionField(renderer,scene,receivers);
-  const showData=readout(renderer);
+  const showData=readout(renderer),render=pocketLens(renderer,spec);
   const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
   const bridge=openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
@@ -106,8 +174,8 @@ export function makeStage(canvas,spec,asset){
   const shade=disk(0x0b1912);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
-  let surfaceName='walnut',venueName='club',last={},size=null,view=null,paths=null,motion=null;
+  const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  let surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
     const stop=r?.paths.cue?.at(-1);
@@ -161,7 +229,7 @@ export function makeStage(canvas,spec,asset){
   function camera(b,shot){
     const {camera:type}=options;
     const a=shot.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
-    const origin=world(b.cue||last.balls.cue),centre=world(options.target,options.targetY);
+    const origin=world(b.cue||last.playing?.start.cue||last.balls.cue||[W,L]),centre=world(options.target,options.targetY);
     const c=cam.aspect,wide=type==='wide',top=type==='top';
     cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
     if(type==='club'){
@@ -272,14 +340,15 @@ export function makeStage(canvas,spec,asset){
     if(!input.balls)return;
     last=input;
     rack.select(options.cueModel);
-    if(options.finish!==surfaceName||options.venue!==venueName){
+    if(options.baize!==clothName||options.finish!==surfaceName||options.venue!==venueName){
+      clothName=options.baize;scene.userData.baize(clothName);
       surfaceName=options.finish;scene.userData.finish(surfaceName);
       venueName=options.venue;scene.userData.venue(venueName);
       const arena=venueName==='theatre',hall=venueName==='hall';
       key.color.setHex(arena?0xfffbf5:hall?0xffecd1:0xfff3df);
       rim.color.setHex(arena?0xadcbff:hall?0xc4d7ff:0xffddaa);
       scene.fog.color.setHex(arena?0x050915:hall?0x151618:0x171613);
-      field.refresh()
+      receivers.load();field.refresh()
     }
     const w=size?.[0]||Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2));
     const h=size?.[1]||Math.round(canvas.clientHeight*Math.min(devicePixelRatio,2));
@@ -290,20 +359,29 @@ export function makeStage(canvas,spec,asset){
     const pose=playing?positions(playing,time):null;
     const b={...(pose?.b||input.balls)};
     if(ghost)b[ghost.id]=ghost.p;
+    returnFrame=returns.sample(playing,time,input.caught);
+    receivers.load(returnFrame);
+    const returned=returnFrame.poses;
     D.visible=!!inHand;
     for(const id in objects)objects[id].visible=shadows[id].visible=false;
-    for(const [id,p] of Object.entries(b)){
+    for(const [id,p] of Object.entries({...returned,...b})){
+      const carried=!b[id];
       if(!objects[id]){
         const k=id.startsWith('red')?'red':id;
         mat[k]??=porcelain(color(id),field);
         objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec));scene.add(shadows[id])
       }
       const ball=objects[id],shadow=shadows[id],h=p[2]||0;
-      ball.visible=true;ball.position.copy(world(p));ball.quaternion.identity();
+      ball.visible=true;ball.quaternion.identity();
+      if(carried)ball.position.fromArray(p);else ball.position.copy(world(p));
       if(id==='cue'){
         ball.material.uniforms.spots.value=options.dots?1:0;
         if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
         ball.quaternion.multiply(markings)
+      }
+      if(carried){
+        ball.rotateOnWorldAxis(V(0,0,1),p[3]);
+        continue
       }
       shadow.visible=h>-.004;shadow.position.copy(world(p,.0005-h));
       const s=.19+Math.min(.31,Math.max(h,0)*2.3);
@@ -338,7 +416,7 @@ export function makeStage(canvas,spec,asset){
 
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
-    renderer.render(scene,cam);
+    render(scene,cam,view,w,h,options.camera==='orbit');
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)
   }
   function coords(e){
@@ -356,5 +434,5 @@ export function makeStage(canvas,spec,asset){
     options.distance=view.dist*Math.tan(cam.fov*.5*rad)/Math.tan(18.5*rad);
     options.target=[view.centre.z+W,view.centre.x+L]
   }
-  return {canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
+  return {duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
 }
