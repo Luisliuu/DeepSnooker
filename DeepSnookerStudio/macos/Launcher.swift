@@ -12,7 +12,7 @@ func engine(check: Bool = false) -> Process {
     task.currentDirectoryURL = app
     let action = check
         ? "import runpy; runpy.run_module('studio.check', run_name='__main__', alter_sys=True)"
-        : "from studio.host import serve; serve()"
+        : "from host import serve; serve()"
     task.arguments = ["-I", "-B", "-X", "utf8", "-u", "-c",
                       "import sys; sys.path.insert(0,sys.argv.pop(1)); " + action, app.path]
     return task

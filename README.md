@@ -120,6 +120,8 @@ for power in (1.0, 1.5, 2.5):
 
 ## 安装和开发
 
+**Mac 工程测试版**　[macOS 安装与自检](docs/MACOS.md)提供 Apple 芯片和 Intel 两种构建。需要 macOS 14 及以上，内含 3D、同局 2D 和 AI。测试包未公证。
+
 Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 的 Chrome 或 Edge，视频导出还需 H.264 编码支持。
 
 | 发布说明 | Windows x64 | 源码 | SHA-256 |

@@ -10,7 +10,7 @@ DeepSnooker 的非商业限制只适用于项目有权授权的部分。第三�
 | CPython 运行时 | 随运行时附带的 Python 许可及声明 | `licenses/Python.txt` |
 | NumPy 及随附库 | NumPy 发行包内的各项许可与声明 | `licenses/NumPy.txt` |
 
-便携包的 `licenses/NOTICE.txt` 记录运行时及构建信息。再利用第三方组件时请遵守其原始条款，保留要求随附的声明。
+macOS 测试版在 `DeepSnooker Studio.app/Contents/Resources/` 下保留相同的许可文件布局，内置运行时选自 [Astral 的 CPython 发行包](https://github.com/astral-sh/python-build-standalone)。便携包的 `licenses/NOTICE.txt` 记录运行时及构建信息。再利用第三方组件时请遵守其原始条款，保留要求随附的声明。
 
 部分碰撞与袋口参数参考了 ShootersPool 离线训练回放的轨迹。此处仅说明实验来源，项目许可不授予对第三方游戏、录像、回放、商标或原始数据的使用和再分发权。使用外部工具、数据或素材前请自行核实相应权利。
 

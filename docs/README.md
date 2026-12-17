@@ -7,6 +7,7 @@
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 摆球、击球或与 AI 对战 | [Studio 操作指南](../DeepSnookerStudio/studio/README.md) · [2D 球房](../DeepSnooker/README.md) |
+| 在 Mac 上使用球房 | [选择芯片版本、安装与自检](MACOS.md) |
 | 制作教学视频 | [分镜与拍摄示例](../DeepSnookerStudio/studio/LESSONS.md) · [实机演示](../preview/README.md) |
 | 用代码操控球桌 | [Python 与 HTTP 接口](../DeepSnooker/docs/ROOM.md) |
 | 训练和比较 AI 球手 | [球手与训练](../DeepSnooker/docs/PLAYER.md) · [配对评测](../DeepSnooker/docs/BENCHMARKS.md) |

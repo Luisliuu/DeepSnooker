@@ -108,7 +108,7 @@ def assemble(bundle, arch, cache):
     run('iconutil', '-c', 'icns', iconset, '-o', resources/'Studio.icns')
     # Local ad-hoc signatures, without Apple Developer ID credentials or notarization.
     for file in sorted((resources/'python').rglob('*')):
-        if file.suffix in ('.dylib', '.so') or file.name == 'python3.12' and file.is_file():
+        if file.is_file() and (file.suffix in ('.dylib', '.so') or file.name == 'python3.12'):
             run('codesign', '--force', '--sign', '-', '--timestamp=none', file)
     run('codesign', '--force', '--sign', '-', '--timestamp=none', bundle)
     run('codesign', '--verify', '--deep', '--strict', bundle)

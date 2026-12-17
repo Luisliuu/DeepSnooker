@@ -4,6 +4,8 @@
 
 [下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1)
 
+[macOS 测试版](../docs/MACOS.md)可使用 Apple 芯片或 Intel Mac，包含同局 2D 球房。
+
 三维斯诺克对战、训练、AI 分析和教学视频制作。双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。
 
 从「对战」开始一局人机比赛，右侧「AI 分析」可查看试打得分、犯规与候选评价。练习时可摆球、拖动打点，制作时可组合机位、图层和导出。切换面板保留当前球局。

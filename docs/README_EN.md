@@ -119,6 +119,8 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 ## Downloads and source
 
+**Mac test builds** for macOS 14 or later include Studio, the shared 2D room and AI. Choose Apple silicon or Intel in the [macOS build guide](MACOS.md). These development builds use ad hoc signatures and have not been notarized.
+
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |
 | [Studio 0.5.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) |
