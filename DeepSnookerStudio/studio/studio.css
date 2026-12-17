@@ -179,3 +179,5 @@ dialog:has(.equipment){width:min(678px,96vw);padding:18px 22px}
 .equipment #timber{text-align:center;color:#d8d2ca;font-size:13px;margin:6px 0 12px}
 .equipment .finishes button span{height:32px;margin-bottom:5px}
 @media(max-width:520px){dialog:has(.equipment){padding:12px}.equipment button{font-size:12px;white-space:normal}.equipment .detailNav button{font-size:11px}}
+
+.equipment .detailNav [data-part=tip]{flex:1.65}

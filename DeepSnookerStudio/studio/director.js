@@ -45,7 +45,7 @@
       '<div class="rackOptions">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
       '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
       '<span>拖动旋转 · 双击复位</span></div>'+
-      '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
+      '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
       '<p id="timber"></p><h3>球桌材质</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
       '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div></div>');
     const canvas=$('cueDetail');

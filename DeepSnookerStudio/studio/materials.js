@@ -9,10 +9,11 @@ export function reflectionField(renderer,scene){
   scene.userData.fixture.visible=false;
   camera.update(renderer,scene);
   scene.userData.fixture.visible=true;
+  const cueBall={value:new T.Vector4(0,0,0,0)};
   const points=Array.from({length:22},()=>new T.Vector3());
   const tints=Array.from({length:22},()=>new T.Color());
   const uniforms={roomMap:{value:probe.texture},centers:{value:points},tints:{value:tints},count:{value:0}};
-  return {uniforms,refresh(){
+  return {uniforms,cueBall,refresh(){
     const hidden=[];
     // Keep moving objects out of the static reflection probe.
     for(const node of scene.children)if(node.visible&&node!==scene.userData.architecture&&!node.isLight){
@@ -20,6 +21,9 @@ export function reflectionField(renderer,scene){
     }
     try{camera.update(renderer,scene)}finally{for(const node of hidden)node.visible=true}
   },update(objects){
+    const cue=objects.cue;
+    if(cue?.visible)cueBall.value.copy(cue.position).setW(cue.geometry.parameters.radius);
+    else cueBall.value.w=0;
     let i=0;
     for(const obj of Object.values(objects)){
       if(!obj.visible)continue;
@@ -27,6 +31,99 @@ export function reflectionField(renderer,scene){
     }
     uniforms.count.value=i
   }}
+}
+
+// Polished brass. The static cube contains the actual venue and cloth.
+// The diffuser and the nearby white need parallax at the scale of a ferrule.
+// The orthographic equipment viewer has its own strip lights and black flags.
+export function polishedBrass(field,tooling){
+  const brass=new T.MeshStandardMaterial({
+    name:'Turned brass',color:0xffca6c,metalness:1,roughness:.25,roughnessMap:tooling
+  });
+  brass.onBeforeCompile=s=>{
+    s.uniforms.roomMap=field.uniforms.roomMap;
+    s.uniforms.cueBall=field.cueBall;
+    s.vertexShader='varying vec3 metalPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nmetalPoint=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=`
+      varying vec3 metalPoint;
+      uniform samplerCube roomMap;
+      uniform vec4 cueBall;
+
+      vec3 lightTent(vec3 ray,float blur){
+        // Tall side cards, a large overhead diffuser, and a narrow edge light.
+        float width=.05+1.84*blur;
+        float key=1.-smoothstep(.18-width,.18+width,abs(ray.y-.765));
+        float edge=1.-smoothstep(.065-width*.54,.065+width*.54,abs(ray.y+.58));
+        float card=1.-smoothstep(.01,.38,abs(ray.y-.03));
+        float front=smoothstep(-.5,.45,ray.z);
+        vec3 fill=mix(vec3(.038,.031,.026),vec3(.57,.52,.45),smoothstep(-1.,-.78,ray.y));
+        fill+=vec3(.32,.31,.30)*card*(.22+.78*front);
+        fill+=vec3(1.92,1.88,1.84)*key*(.10+.90*front)*(.9+.26*ray.x);
+        fill+=vec3(1.4,1.35,1.24)*edge*(.32+.68*front);
+        float rim=1.-smoothstep(.052,.19,abs(ray.y+.39));
+        return fill+vec3(.12,.105,.097)*smoothstep(.3,.86,-ray.z)
+          +vec3(1.25,1.22,1.16)*rim*smoothstep(.45,.92,-ray.z);
+      }
+
+      vec3 reflectedRoom(vec3 ray,float blur){
+        vec3 env=textureCube(roomMap,ray,1.35).rgb;
+        // The light panel is excluded from the room probe, as on the balls.
+        vec2 uv=metalPoint.xz+ray.xz*max(.001,1.336-metalPoint.y)/max(.002,ray.y);
+        float x=abs(uv.x);
+        float d=max(min(x,abs(x-1.05))-.45,abs(uv.y)-.39);
+        float softness=.067+1.65*blur+clamp(.42*fwidth(d),0.,.12);
+        float lamp=(1.-smoothstep(-softness,softness,d))*step(.02,ray.y);
+        vec3 incident=vec3(.053,.039,.025)+1.72*env;
+        // Warm, broad scatter in the turned surface keeps the reflection
+        // of the green bed distinct from a painted green strip.
+        float down=clamp(-ray.y,0.,1.);
+        vec3 bounce=vec3(1.,.90,.71)*(.084+.21*down)+.62*env;
+        incident=mix(incident,bounce,smoothstep(.02,.45,down));
+        float halo=.43*exp(-4.6*max(d,0.))*step(.02,ray.y);
+        incident+=vec3(1.,.98,.94)*(2.09*lamp*(.72+.28*smoothstep(.0,.055,abs(uv.y)))+halo);
+        // Finite sphere in front of the tip. The reflected white changes
+        // size with backswing and picks up the same overhead light.
+        vec3 delta=cueBall.xyz-metalPoint;
+        float r=cueBall.w,along=dot(delta,ray);
+        vec3 offset=along*ray-delta;
+        float miss=length(offset);
+        float spread=max(.0003,blur*max(0.,along));
+        if(r>0.&&along>0.&&miss<r+spread){
+          vec3 n=normalize(offset-ray*sqrt(max(0.,r*r-miss*miss)));
+          float lit=max(0.,dot(n,normalize(vec3(-.36*cueBall.x,1.38,-.58*cueBall.z))));
+          // Viewed nearly end-on the white fills most of the reflected
+          // solid angle. Resolve the second bounce of its overhead glint.
+          vec3 back=reflect(ray,n);
+          // A lengthwise diffuser spans a wide angle along X and only
+          // a narrow one across Z. A point light here loses the highlight
+          // almost entirely when sighting along the cue.
+          float upward=clamp(back.y,0.,1.);
+          float gleam=pow(upward,13.)*exp(-5.*back.z*back.z);
+          float shadow=smoothstep(-.92,.24,n.y);
+          vec3 white=vec3(1.,.931,.76)*((.12+.86*lit*lit)*shadow+5.4*gleam);
+          incident=mix(incident,white,1.-smoothstep(r-spread,r+spread,miss));
+        }
+        return incident;
+      }
+    `+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 viewDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+      vec3 ray=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
+      float cosine=clamp(dot(normal,viewDir),0.,1.);
+      // Average the grazing Fresnel term over the rough surface normals.
+      float grazing=pow(1.-min(1.,cosine+.46*roughnessFactor),5.);
+      vec3 reflectance=mix(diffuseColor.rgb,vec3(1.),grazing);
+      float blur=roughnessFactor*roughnessFactor;
+      vec3 reflectedLightField=isOrthographic?lightTent(ray,blur):reflectedRoom(ray,blur);
+      float marks=texture2D(roughnessMap,vRoughnessMapUv).g;
+      outgoingLight+=reflectance*reflectedLightField*(.61+.53*marks);
+      // Keep the colour gradient in bright diffuser reflections.
+      vec3 excess=max(outgoingLight-vec3(.72),vec3(0.));
+      outgoingLight=min(outgoingLight,vec3(.72))+.28*(1.-exp(-excess/.28));
+      #include <opaque_fragment>
+    `)
+  };
+  return brass
 }
 
 export function porcelain(pigment,field){

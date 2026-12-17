@@ -110,6 +110,26 @@ async function run(){
     await desk('practice');
     assert.equal(await query(()=>state.version),initialVersion);
     await click('[data-cam="cue"]');
+    // Test the actual sighting camera, where the whole ferrule is just a
+    // few pixels long. Sample the barrel transversely, away from both seams.
+    const metal=await query(async()=>{
+      const {Vector3,PerspectiveCamera}=await import('/vendor/three.js');
+      const {canvas,rack,view}=RoomArt,w=canvas.width,h=canvas.height;
+      const lens=new PerspectiveCamera(view.fov,w/h,.05,30);
+      lens.position.copy(view.eye);lens.lookAt(view.centre);lens.updateMatrixWorld();
+      const ferrule=rack.cue.getObjectByName('Ferrule');
+      const point=new Vector3(0,-10.4,4.75).applyMatrix4(ferrule.matrixWorld).project(lens);
+      const x=Math.round((point.x+1)*w/2),y=Math.round((1-point.y)*h/2);
+      const radius=Math.round(h*.0034/Math.tan(Math.PI*view.fov/360)/RoomArt.options.cueDistance);
+      const c=document.createElement('canvas');c.width=2*radius;c.height=1;
+      const ctx=c.getContext('2d');
+      ctx.drawImage(canvas,x-radius,y,c.width,1,0,0,c.width,1);
+      const d=ctx.getImageData(0,0,c.width,1).data;
+      const green=[],tint=[];
+      for(let i=0;i<d.length;i+=4){green.push(d[i+1]);tint.push(d[i]-d[i+2])}
+      return {range:Math.max(...green)-Math.min(...green),gold:Math.max(...tint)}
+    });
+    assert.ok(metal.range>30&&metal.gold>20,'Ferrule highlight lost in cue view '+JSON.stringify(metal));
     const angle=()=>query(()=>shot.azimuth_deg),start=await angle();
     const mouse=page.mouse;
     await mouse.move(360,377);await mouse.move(610,141);await mouse.click(577,354);
@@ -228,6 +248,9 @@ async function run(){
       await click('[data-model="'+name+'"]');
       const size=await query(()=>{
         const model=RoomArt.rack.cue.children[0];
+        const tip=model.getObjectByName('Leather tip'),collar=model.getObjectByName('Ferrule');
+        if(collar.material.metalness!==1||tip.material.metalness!==0||
+          !tip.material.bumpMap||!tip.material.roughnessMap)return [];
         let max=0,end=0;
         for(const {geometry:g} of model.children){
           const p=g.attributes.position;
@@ -250,6 +273,12 @@ async function run(){
       for(let i=0;i<pixels.length;i+=4)if(pixels[i]>110)wood++;
       return wood>2000
     }));
+    await click('[data-part="face"]');
+    await ready(()=>{
+      const c=$('cueDetail'),ctx=c.getContext('2d');
+      const [r,g,b]=ctx.getImageData(c.width/2,c.height/2,1,1).data;
+      return b>r+20&&g>r
+    });
     for(const id of ['theatre','hall','club']){
       await click('[data-venue="'+id+'"]');
       assert.equal(await query(()=>RoomArt.options.venue),id);

@@ -3,6 +3,7 @@
 import * as T from './vendor/three.js';
 import {shaftRadius as radius,tipRadius} from './rig.js';
 import {texture} from './interior.js';
+import {polishedBrass} from './materials.js';
 
 const designs={
   ebony:{name:'黑檀通杆',code:'I',note:'白蜡木前节 · 四面黑檀插花 · 一体通杆',facing:null,lines:[]},
@@ -133,45 +134,112 @@ function blank(add,first,last,material,shaft=false,flat=false){
   }
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));add(g,material)
 }
-function makeModel(id,wood){
-  const model=new T.Group(),spec=designs[id];
-  model.scale.setScalar(.001);
-  const add=(g,m)=>{const mesh=new T.Mesh(g,m);model.add(mesh);return mesh};
-  const mat=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map});
-  const turn=(profile,m)=>add(new T.LatheGeometry(profile.slice().reverse().map(([t,r])=>new T.Vector2(r,-t)),96),m);
-  const noise=(streaks=false)=>texture(384,256,(c,w,h)=>{
+// A disk UV continues over the shoulder onto the burnished hide. Mapping
+// by distance along the profile avoids a seam or a pinch at the impact point.
+function leatherTip(){
+  const rng=random(1719),tip=tipRadius,steps=128;
+  const profile=Array.from({length:33},(_,i)=>{
+    const r=(tip-.18)*i/32;
+    return [9.6-Math.sqrt(9.6**2-r*r),r]
+  });
+  profile.push([1.23,tip-.119],[1.30,tip-.068],[1.38,tip-.036],[1.50,tip-.012],
+    [1.78,tip],[2.34,tip],[3.85,tip-.012],[4.72,tip-.015],[4.92,tip-.04]);
+  const distance=[0];
+  for(let i=1;i<profile.length;i++){
+    const [t,r]=profile[i],[prev,r0]=profile[i-1];
+    distance.push(distance[i-1]+Math.hypot(t-prev,r-r0))
+  }
+  const span=2*distance.at(-1)+.3,n=profile.length;
+  const g=new T.LatheGeometry(profile.reverse().map(([t,r])=>new T.Vector2(r,-t)),steps);
+  const uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++){
+    const angle=2*pi*Math.floor(i/n)/steps,r=distance[n-1-i%n]/span;
+    uv.setXY(i,.5+r*Math.cos(angle),.5+r*Math.sin(angle))
+  }
+  const lattice=Float32Array.from({length:65536},()=>rng()*2-1);
+  const noise=(x,y)=>{
+    const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,k=i+j*319;
+    return (1-b)*((1-a)*lattice[k&65535]+a*lattice[k+1&65535])+
+      b*((1-a)*lattice[k+319&65535]+a*lattice[k+320&65535])
+  };
+  const size=768;
+  let relief;
+  const map=texture(size,size,(ctx,w,h)=>{
+    const image=ctx.createImageData(w,h),d=image.data;
+    relief=ctx.createImageData(w,h);
+    const mask=relief.data,smooth=T.MathUtils.smoothstep;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const x=span*((i+.5)/w-.5),y=span*((j+.5)/h-.5),k=4*(i+j*w);
+      const r=Math.hypot(x,y),angle=Math.atan2(y,x);
+      const mottling=noise(x*1.32,y*1.32),patch=noise(x*4,y*4);
+      const fine=noise(x*15,y*15),grain=rng()-.5;
+      const fibres=noise(x*5+y*2,y*31-x*13);
+      const nick=grain*.063+fine*.067+patch*.15+mottling*.089;
+      // Wiped, slightly compressed centre. Short arcs left by the chalk
+      // break up at the shoulder, revealing flecks of the underlying hide.
+      const wear=1-smooth(Math.hypot(x-.26,y+.25)+nick*2,.32,1.78);
+      const scour=Math.sin(33*Math.hypot(x-1.38,y+.6)+patch*.84);
+      const pores=Math.max(0,grain+.47*fine+.23*fibres-.39);
+      const coverage=1-smooth(r+nick*1.62+pores*.65,4.69,5.30);
+      const blue=coverage*(1-.18*wear-.27*pores)+
+        (1-coverage)*Math.max(0,2.6*pores-.23)*(1-smooth(r,5.1,6.18));
+      const coat=Math.min(1,blue);
+      const powder=16*mottling+17*patch+23*fine+48*grain+6*scour+10*fibres-48*pores;
+      // The side is darker and smoother from burnishing. Fine compressed
+      // grain follows the circumference, without painted dividing rings.
+      const line=noise(9*Math.cos(angle)+4*Math.sin(angle),r*19+.5*patch);
+      const cut=12*line+8*patch+7*mottling+12*grain-41*pores;
+      const hide=cut+14*Math.exp(-((r-5.3)**2)*5)-13*smooth(r,8.03,8.45);
+      d[k]=(82+hide)*(1-coat)+(70+powder)*coat;
+      d[k+1]=(51+hide*.82)*(1-coat)+(139+powder)*coat;
+      d[k+2]=(39+hide*.68)*(1-coat)+(160+powder)*coat;
+      d[k+3]=255;
+      mask[k]=125+cut*1.6+coat*(34+powder*1.66);
+      mask[k+1]=112+19*line+coat*(130-17*wear)+12*fine;
+      mask[k+3]=255
+    }
+    ctx.putImageData(image,0,0)
+  });
+  const surface=texture(size,size,c=>c.putImageData(relief,0,0));
+  surface.colorSpace=T.NoColorSpace;
+  const m=new T.MeshStandardMaterial({name:'Chalked leather',map,bumpMap:surface,bumpScale:.000042,
+    roughnessMap:surface,roughness:1,metalness:0});
+  return {g,m}
+}
+
+function hardware(field){
+  // Directional wear in the ferrule modulates roughness, not its base colour.
+  const brushed=texture(384,256,(c,w,h)=>{
     const rng=random(331),b=c.createImageData(w,h);
     for(let y=0;y<h;y++){
-      const lane=streaks?26*rng():0;
+      const lane=26*rng();
       for(let x=0;x<w;x++){
-        const v=streaks?196+lane+28*rng():105+150*rng();
+        const v=196+lane+28*rng();
         b.data.set([v,v,v,255],(y*w+x)*4)
       }
     }
     c.putImageData(b,0,0)
   });
-  const dust=noise(),brushed=noise(true);
-  const brass=mat(0xf2bf6e,.245,.76,brushed),edge=mat(0x915225,.34,.54);
-  const black=mat(0x120f10,.39),leather=mat(0x673827,.72,0,brushed);
-  const chalk=mat(0x5bc6d9,.96,0,dust);
-  chalk.bumpMap=dust;chalk.bumpScale=.027;
-  // Fine reflected bands of the long overhead softboxes on machined brass.
-  brass.onBeforeCompile=s=>{
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      float ndv=abs(dot(normal,normalize(vViewPosition)));
-      float glint=exp(-pow(abs(ndv-.84)*13.,2.))+.6*exp(-pow(abs(ndv-.33)*18.,2.));
-      outgoingLight+=diffuseColor.rgb*(.20+.78*glint+.25*pow(1.-ndv,3.));
-      #include <opaque_fragment>`)
-  };
-  // Curved chalk dome, burnished laminated hide, glue line and ferrule.
-  const tip=tipRadius;
-  turn(Array.from({length:17},(_,i)=>{const r=(tip-.08)*i/16;return [10-Math.sqrt(100-r*r),r]})
-    .concat([[1.34,tip-.03],[1.57,tip-.03]]),chalk);
-  turn([[1.57,tip-.03],[1.83,tip-.02],[4.79,tip-.01],[4.92,tip-.04]],leather);
-  for(let i=0;i<5;i++)turn([[2+i*.56,tip],[2.065+i*.56,tip]],edge);
+  return {brass:polishedBrass(field,brushed),hide:leatherTip()}
+}
+
+function makeModel(id,wood,{brass,hide}){
+  const model=new T.Group(),spec=designs[id];
+  model.scale.setScalar(.001);
+  const add=(g,m)=>{const mesh=new T.Mesh(g,m);model.add(mesh);return mesh};
+  const mat=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map});
+  const turn=(profile,m)=>add(new T.LatheGeometry(profile.slice().reverse().map(([t,r])=>new T.Vector2(r,-t)),96),m);
+  const black=mat(0x120f10,.39),tip=tipRadius;
+  add(hide.g,hide.m).name='Leather tip';
   turn([[4.92,tip-.04],[5.13,tip-.04]],black);
-  turn([[5.13,tip-.04],[5.21,tip],[15.42,tip],[15.68,tip-.03]],brass);
-  turn([[15.68,tip-.03],[15.8,tip]],edge);
+  // Keep the central barrel cylindrical. Support rings isolate the
+  // polished bevels so their normals don't run down the whole ferrule.
+  const ferrule=turn([[5.13,tip-.04],[5.15,tip-.017],[5.18,tip-.004],[5.21,tip],
+    [5.27,tip],[15.53,tip],[15.60,tip],[15.64,tip-.006],[15.68,tip-.03]],brass);
+  ferrule.name='Ferrule';
+  const {position,uv}=ferrule.geometry.attributes;
+  for(let i=0;i<uv.count;i++)uv.setY(i,(-position.getY(i)-5.13)/10.55);
+  turn([[15.68,tip-.03],[15.8,tip]],black);
   const fixed=t=>()=>t;
   const cut=(a,top,depth)=>top+depth*(1-Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))))/.29289322;
   const point=a=>cut(a,891,137);
@@ -216,8 +284,8 @@ function makeModel(id,wood){
   return model
 }
 
-export function cueRack(renderer){
-  const cue=new T.Group(),models=new Map(),woods=new Map();
+export function cueRack(renderer,field){
+  const cue=new T.Group(),models=new Map(),woods=new Map(),partsKit=hardware(field);
   function wood(kind){
     if(!woods.has(kind)){
       const map=timber(kind),satin=kind==='ash'||kind==='honey'||kind==='maple';
@@ -248,7 +316,7 @@ export function cueRack(renderer){
     return woods.get(kind)
   }
   function get(id){
-    if(!models.has(id))models.set(id,makeModel(id,wood));
+    if(!models.has(id))models.set(id,makeModel(id,wood,partsKit));
     return models.get(id)
   }
   function select(id){
@@ -264,7 +332,7 @@ export function cueRack(renderer){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);gallery.add(light)
   }
   lens.position.z=2;
-  const parts={whole:[725,1560],tip:[13,44],grain:[405,224],splice:[1090,463],butt:[1395,165]};
+  const parts={whole:[725,1560],tip:[13,44],face:[4,35],grain:[405,224],splice:[1090,463],butt:[1395,165]};
   let target=null;
   function inspect(canvas,id,part,roll){
     const {width:w,height:h}=canvas;
@@ -275,7 +343,8 @@ export function cueRack(renderer){
     }
     const [centre,span]=parts[part],width=span*.001,height=width*h/w;
     const obj=swivel.children[0];obj.position.y=centre*.001;obj.rotation.y=roll;
-    swivel.rotation.set(0,part==='tip'?-.34:part==='butt'?.24:part==='grain'?-.67:0,-pi/2+.129,'YZX');
+    const tilt={tip:-.43,face:-1.22,butt:.24,grain:-.67};
+    swivel.rotation.set(0,tilt[part]??0,-pi/2+(part==='face'?.043:.129),'YZX');
     Object.assign(lens,{left:-width/2,right:width/2,bottom:-height/2,top:height/2,near:.1,far:4});
     lens.updateProjectionMatrix();
     const prev=renderer.getRenderTarget(),pixels=new Uint8Array(w*h*4);

@@ -81,7 +81,7 @@ export function makeStage(canvas,spec,asset){
   build(scene,spec);
   const field=reflectionField(renderer,scene);
   const showData=readout(renderer);
-  const rack=cueRack(renderer),{cue}=rack;scene.add(cue);
+  const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
   const bridge=openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
