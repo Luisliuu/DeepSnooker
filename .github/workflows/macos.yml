@@ -1,0 +1,70 @@
+name: macOS Studio
+on:
+  push:
+    branches: [main, 'feature/macos-*', 'fix/macos-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      VECLIB_MAXIMUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build, relocate and check the native app, window and bundled service
+        run: |
+          python DeepSnookerStudio/macos/build.py --arch "${{ matrix.arch }}" --out builds
+          (cd builds && shasum -a 256 -c *.sha256)
+          ditto -x -k builds/*.zip "$RUNNER_TEMP/Studio test"
+          contents=$(find "$RUNNER_TEMP/Studio test" -type d -name Contents -print -quit)
+          test -x "$contents/MacOS/DeepSnookerStudio"
+          echo "STUDIO_APP=$contents/MacOS/DeepSnookerStudio" >> "$GITHUB_ENV"
+          echo "STUDIO_PYTHON=$contents/Resources/python/bin/python3.12" >> "$GITHUB_ENV"
+      - name: Test core, rules, models and Studio with the bundled Python
+        run: |
+          "$STUDIO_PYTHON" -B -c 'import platform,numpy; print(platform.platform(),numpy.__version__)'
+          (cd DeepSnooker && "$STUDIO_PYTHON" -B -m unittest discover -s tests)
+          "$STUDIO_PYTHON" -B preview/check.py
+          node DeepSnooker/tests/check_room_ui.cjs
+          node DeepSnookerStudio/tests/rig.mjs
+      - name: Exercise the installed app in Chrome including 3D, AI and 2D shortcuts
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
+          node DeepSnookerStudio/tests/controls.cjs
+      - name: Save verified test bundle without publishing a release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DeepSnookerStudio-macOS-${{ matrix.arch }}
+          path: |
+            builds/*.zip
+            builds/*.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

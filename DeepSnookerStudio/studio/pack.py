@@ -1,4 +1,4 @@
-"""Offline Windows x64 build. Reuse the existing pinned runtime and launcher sources."""
+"""Shared Studio payload plus the offline Windows x64 build."""
 from pathlib import Path
 import argparse
 import os
@@ -19,7 +19,8 @@ NAME='DeepSnookerStudio'
 DEFAULT=HERE.parents[1]/'releases'/('Studio-'+VERSION)
 
 
-def assemble(dst,work):
+def stage_application(dst):
+    # Both platforms use the same runtime assets, models and notices.
     app=dst/'app'
     base.copy(base.ds_versions.MANIFEST,app/'versions.toml')
     for rel in base.core_files():
@@ -34,10 +35,14 @@ def assemble(dst,work):
     for vendor in ('three','mp4','open-palm'):
         base.copy(HERE/'vendor'/(vendor+'.LICENSE.txt'),dst/'licenses'/(vendor+'.txt'))
     base.copy(HERE/'host.py',app/'host.py')
-    (dst/'README.txt').write_text((HERE/'README.md').read_text(encoding='utf8'),encoding='utf-8-sig')
-    (dst/'demo.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\nruntime\\python.exe -I -B -X utf8 app\\studio\\demo.py %*\r\nif errorlevel 1 pause\r\n')
     base.copy(HERE.parent/'CHANGELOG.md',dst/'CHANGELOG.md')
     base.copy(HERE/'LESSONS.md',dst/'LESSONS.md')
+
+
+def assemble(dst,work):
+    stage_application(dst)
+    (dst/'README.txt').write_text((HERE/'README.md').read_text(encoding='utf8'),encoding='utf-8-sig')
+    (dst/'demo.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\nruntime\\python.exe -I -B -X utf8 app\\studio\\demo.py %*\r\nif errorlevel 1 pause\r\n')
     base.build_runtime(ROOT/'.runtime',dst/'runtime',ROOT/'.wheels'/base.WHEEL)
     with (dst/'licenses/NOTICE.txt').open('a',encoding='utf8') as file:
         file.write('Studio '+VERSION+' includes Three.js 0.166.1 with two helpers and mp4-muxer 5.2.2 (MIT). Open Palm Hand by Mint (CC0), see open-palm.txt.\n')

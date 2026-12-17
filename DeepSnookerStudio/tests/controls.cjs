@@ -8,7 +8,9 @@ const cached=path.join(core,'.cache','studio-pw','package');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||(fs.existsSync(cached)?cached:'playwright-core'));
 
 async function run(){
-  const host=spawn(process.env.STUDIO_PYTHON||path.join(core,'.venv','Scripts','python.exe'),
+  const host=process.env.STUDIO_APP
+    ? spawn(process.env.STUDIO_APP,['--host'],{stdio:['pipe','pipe','inherit']})
+    : spawn(process.env.STUDIO_PYTHON||path.join(core,'.venv','Scripts','python.exe'),
     ['-B','-X','utf8','-u','-m','studio.host'],{cwd:root,windowsHide:true,stdio:['pipe','pipe','inherit']});
   let browser;
   try{
@@ -223,6 +225,12 @@ async function run(){
     await click('#shoot');await ready(()=>!!playing||!!last);
     assert.equal(await query(()=>last.action.elevation_deg),18.3);
     await click('#skip');
+    if(process.platform==='darwin'){
+      await page.keyboard.press('Meta+z');
+      await ready(()=>state.shots===0&&state.can_redo);
+      await page.keyboard.press('Meta+Shift+z');
+      await ready(()=>state.shots===1&&state.can_undo);
+    }
     await query(()=>reset('cut','match',null,'master'));
     await desk('review');
     await click('#inspect');

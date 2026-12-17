@@ -750,7 +750,7 @@ $('conditions').onclick=$('settings').onclick=()=>{
 $('api').onclick=()=>show('训练接口','<p>使用 Python 控制这张球桌。下面的示例会实际击球，每次提交使用刚读到的版本号，避免覆盖其他操作。</p><pre>import json, urllib.request as http\nurl = "'+location.origin+'/api/"\ns = json.load(http.urlopen(url+"state"))["state"]\nreq = http.Request(url+"ai",\n    json.dumps({"version":s["version"]}).encode(),\n    {"Content-Type":"application/json"})\nprint(json.load(http.urlopen(req))["reward"])</pre>'+
   '<p>无界面训练可以创建多个独立球房。</p><pre>from snooker_room import Room\nenv = Room("line", mode="match")\nresult = env.step(env.suggest()["action"])\nprint(result["state"], result["reward"])</pre><p>详细说明见项目的 docs/ROOM.md。</p>');
 $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击台面或空白处拖动调整方向。上方 0°，向右 90°。左右键微调 0.1°，按住 Shift 微调 0.01°，上下键调整力度。空格击球或暂停回放。</p>'+
-  '<p><strong>摆球</strong>　自由击球时可直接拖动球摆位。双人计分请先切换到摆球。在摆球模式下选择工具栏里的球并点击空位添加。右键或拖出台面移除。改动球形会清零计分，可用 Ctrl+Z 撤销。</p>'+
+  '<p><strong>摆球</strong>　自由击球时可直接拖动球摆位。双人计分请先切换到摆球。在摆球模式下选择工具栏里的球并点击空位添加。右键或拖出台面移除。改动球形会清零计分，可用 Ctrl+Z 或 ⌘Z 撤销。</p>'+
   '<p><strong>打点</strong>　点击或拖动母球盘，双击回中。左塞、高杆为正。外圈代表离中心 13 mm，超过原标定范围的部分是估算值。想试强低杆，可选「低杆练习」直接击球。q 是力度参数。障碍球、胶边、袋口和木库共同限制仰角。试用「越球架杆」，调整打点看可用范围。滑条暖色区表示受阻，系统会自动抬杆到下一段可用角度，按实际角度计算轨迹。</p>'+
   '<p><strong>加塞练习</strong>　开启预测轨迹，打点栏显示出杆瞬间的偏角。单球练习时，台面上方显示沿瞄准线前进 550 mm 后的净偏移。若先触库或未达到距离则不显示。可在模拟设置里更换球杆挤压强度。</p>'+
   '<p><strong>扎杆与跳球</strong>　力度最高 8 q，仰角最高 85°。选择练习球形即可试打。扎杆用高仰角配合偏心打点，跳球用高仰角靠近中心击打。金线是首段飞行，圆圈标出落台点。选择 0.1× 慢放可看清越球过程。双人计分会判罚首段腾空直接越球。</p>'+
@@ -769,7 +769,13 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();if(e.repeat)return;if(playing&&!auto)$('replay').click();else $('shoot').click();return
   }
   if(blocked())return;
-  if(e.ctrlKey&&['z','y'].includes(e.key)){e.preventDefault();$(e.key==='z'?'undo':'redo').click();return}
+  if(e.ctrlKey||e.metaKey){
+    const key=e.key.toLowerCase();
+    if(!e.altKey&&(key==='z'||(e.ctrlKey&&key==='y'))){
+      e.preventDefault();$(key==='z'&&!e.shiftKey?'undo':'redo').click()
+    }
+    return
+  }
   if(e.key.startsWith('Arrow')){
     e.preventDefault();
     if(['ArrowLeft','ArrowRight'].includes(e.key))adjust(e.key==='ArrowLeft'?-1:1,e.shiftKey ? .01 : .1);
