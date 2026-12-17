@@ -21,14 +21,14 @@ STATIC={
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),
     **{'/'+k+'.js':(ROOT/(k+'.js'),'text/javascript') for k in
-       ('main','scene','materials','interior','finishes','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
+       ('main','scene','materials','interior','finishes','cues','venues','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
 LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
 
 
 def validate_director(data):
-    allowed={'camera','finish','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
+    allowed={'camera','finish','cueModel','venue','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
     spec={k:v for k,v in data.items() if k!='version'}
     if not spec or set(spec)-allowed:
         raise ValueError('未知镜头指令。')
@@ -39,6 +39,10 @@ def validate_director(data):
         raise ValueError('未知机位。')
     if 'finish' in spec and spec['finish'] not in ('walnut','mahogany','graphite'):
         raise ValueError('未知球桌材质。')
+    if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose'):
+        raise ValueError('未知球杆。')
+    if 'venue' in spec and spec['venue'] not in ('club','theatre','hall'):
+        raise ValueError('未知球房。')
     if 'focus' in spec and spec['focus'] not in ('table','cue','contact'):
         raise ValueError('未知取景目标。')
     def number(x,lo,hi):

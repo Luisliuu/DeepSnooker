@@ -1,4 +1,5 @@
 // Original table and room, metres. X down the long rail, Y up, Z towards the player.
+import {installVenues} from './venues.js';
 import {finishes} from './finishes.js';
 import * as T from './vendor/three.js';
 import {RoundedBoxGeometry} from './vendor/rounded.js';
@@ -170,7 +171,12 @@ export function build(scene,spec){
     float brush=texture2D(napMap,metres*vec2(3.43,5.67)+.17).r-.5;
     float nap=pow(1.-abs(eye.y),3.)*(.91+.33*eye.x);
     float sweep=texture2D(napMap,metres*vec2(.044,.233)+.41).r-.5;
-    float beam=1.-.043*dot(metres,metres)+.081*sweep;
+    // Integrated pools under the two rows of ceiling diffusers.
+    vec2 nearPanel=abs(metres);
+    float spread=exp(-1.18*pow(nearPanel.y,2.))*
+      (.94*exp(-.86*metres.x*metres.x)+.74*exp(-1.27*pow(abs(nearPanel.x-1.08),2.)));
+    float beam=.69+.328*spread+.074*sweep;
+    beam*=1.-.12*smoothstep(-.14,-.005,max(edge.x,edge.y));
     beam+=.007*sin(metres.y*41.9+.1*brush);
     vec2 velour=metres*vec2(5.25,18.2)+vec2(.63,.12);
     float lint=texture2D(napMap,velour).r-.5;
@@ -247,7 +253,10 @@ export function build(scene,spec){
     }
     shell.setAttribute('position',new T.Float32BufferAttribute(v,3));shell.setIndex(tri);
     shell.computeVertexNormals();leather.side=T.DoubleSide;mesh(shell,leather);
+    // Rolled inner lip with a dark contact line at the junction of felt and hide.
     tube(curve(r-.006,.041),.0022,brim,60);
+    tube(curve(r-.0075,.0335),.00071,brim,72);
+    tube(curve(r+.043,.038),.00095,brim,72);
     tube(curve(r+.042,.043),.0016,brim,60);
     tube(curve(r+.004,.0503),.0009,brim,60);
     tube(curve(r+.032,.05025),.00094,brim,60);
@@ -258,6 +267,14 @@ export function build(scene,spec){
         const d=b.clone().sub(a),p=a.clone().lerp(b,.5);
         const stitch=cone(p.x,p.y,p.z,.00044,.00044,d.length(),rope,6);
         stitch.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
+      }
+    }
+    // Recessed impressions at each end of the saddle stitches.
+    for(const band of [.008,.028]){
+      const n=Math.round(arc*(r+band)/.0064);
+      for(let j=1;j<n-1;j++){
+        const p=point(angle(j/n),r+band,.051);
+        cone(p.x,.05103,p.z,.00077,.00066,.00016,brim,7)
       }
     }
     for(const t of [.17,.83]){
@@ -407,7 +424,10 @@ export function build(scene,spec){
       cone(x,-.29,z+s*.124,.024,.024,.005,brassEdge,24).rotation.x=Math.PI/2
     }
   }
+  const tableCount=root.children.length;
   furnish();
+  const club=new T.Group(),furniture=new Set(root.children.slice(tableCount));
+  root.add(club);
   // Batch the fixed architecture by material to keep camera moves smooth.
   const parts=new Map();
   for(const o of [...root.children]){
@@ -416,10 +436,10 @@ export function build(scene,spec){
     const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry;
     g.applyMatrix4(o.matrix);
     if(!g.attributes.uv)g.setAttribute('uv',new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
-    if(!parts.has(o.material))parts.set(o.material,[]);
-    parts.get(o.material).push(g);root.remove(o)
+    if(!parts.has(o.material))parts.set(o.material,[[],[]]);
+    parts.get(o.material)[furniture.has(o)?1:0].push(g);root.remove(o)
   }
-  for(const [m,gs] of parts){
+  for(const [m,batches] of parts){
     if(m.isMeshStandardMaterial)m.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 roomPoint;\n'+s.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\nroomPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -472,9 +492,13 @@ export function build(scene,spec){
       }
     }
     if(m.userData.timber)finishShader(m);
-    const g=mergeGeometries(gs);
-    mesh(g,m);for(const p of gs)p.dispose()
+    for(const [i,gs] of batches.entries()){
+      if(!gs.length)continue;
+      mesh(mergeGeometries(gs),m,0,0,0,i?club:root);
+      for(const p of gs)p.dispose()
+    }
   }
+  scene.userData.venue=installVenues(root,club,texture);
 
   function furnish(){
     const wall=lit(0x293330,.98),panel=lit(0x323e38,.89),oak2=lit(0xffffff,.65,0,grain('#483029',false));

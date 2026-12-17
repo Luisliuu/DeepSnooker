@@ -3,7 +3,7 @@
 import * as T from './vendor/three.js';
 
 const looks={
-  walnut:    [0x743e2d,0x46251e,0x593122,0xcca07a,0x8c5740,0xe4d4ac,0xffffd0,0x197446,.255],
+  walnut:    [0x60301f,0x46251e,0x593122,0xb68a5d,0x74422d,0xe4d4ac,0xffffd0,0x197446,.255],
   mahogany:  [0x78332a,0x481d1b,0x692823,0xa36644,0x683722,0xe4d7b9,0xe5f8ff,0x156649,.22],
   graphite:  [0x373433,0x252422,0x383532,0x674736,0x412e28,0xbdb4a1,0xc3d6ff,0x144960,.36]
 };
@@ -54,8 +54,9 @@ export function finishes(texture,random){
       s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
         vec2 uvWood=${vertical?'vMapUv.yx':grainEnd?'vMapUv.yx':'vMapUv'};
         vec3 board=texture2D(map,uvWood).rgb;
+        float streak=texture2D(map,uvWood*vec2(1.72,3.82)+.48).g;
         float catseye=pow(abs(dot(normalize(vViewPosition),vec3(0.,1.,0.))),1.7);
-        diffuseColor.rgb*=.9+1.63*(board.g-.52)+.4*(board.b-.5)+.2*catseye;
+        diffuseColor.rgb*=.85+2.31*(board.g-.52)+.65*(board.b-.5)+.2*catseye+.57*(streak-.52);
       `).replace('#include <opaque_fragment>',`
         vec3 v=normalize(roomPoint-cameraPosition);
         vec3 n=inverseTransformDirection(normal,viewMatrix);
@@ -66,6 +67,11 @@ export function finishes(texture,random){
         float rim=.016+.20*pow(1.-abs(dot(n,v)),4.);
         float rect=soft*step(.08,ray.y)*smoothstep(-.09,.028,roomPoint.y);
         outgoingLight+=vec3(1.,.89,.76)*rect*rim*(.7+.42*board.b);
+        float panels=1.-smoothstep(.39,.56,min(abs(reflection.x),abs(abs(reflection.x)-1.05)));
+        float seam=smoothstep(.002,.046,abs(reflection.y));
+        outgoingLight+=vec3(1.,.94,.82)*rect*rim*panels*(.24+.73*seam);
+        float bead=pow(max(0.,dot(ray,normalize(vec3(-.42,.58,.70)))),36.);
+        outgoingLight+=vec3(.088,.062,.042)*bead;
         #include <opaque_fragment>
       `)
     }

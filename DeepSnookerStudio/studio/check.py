@@ -119,6 +119,16 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(state,self.client.request('state'))
         self.get('/api/director',400,dict(version=1,finish='other'))
 
+    def test_studio_equipment(self):
+        current=self.client.request('state')
+        for cue,venue in [('ebony','club'),('olive','theatre'),('rose','hall')]:
+            options=dict(cueModel=cue,venue=venue,hand=False)
+            self.assertEqual(self.client.request('director',**options)['settings'],options)
+        for key in ('cueModel','venue'):
+            for value in ('undefined',True,0,None,{}):
+                self.get('/api/director',400,dict(version=self.client.version,**{key:value}))
+        self.assertEqual(current,self.client.request('state'))
+
     def test_lessons(self):
         for name in ['jump','masse','draw','follow','spin','rail','bridge']:
             r=lesson(self.client,name)

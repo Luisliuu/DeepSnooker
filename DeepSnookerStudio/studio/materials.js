@@ -1,6 +1,5 @@
 // Materials viewed from the actual tabletop. World axes are X along the long rail, Y up.
 import * as T from './vendor/three.js';
-import {texture,V,R} from './interior.js';
 
 // Cache the static surroundings once. Nearby balls are reflected analytically per frame.
 export function reflectionField(renderer,scene){
@@ -97,77 +96,4 @@ export function porcelain(pigment,field){
         #include <colorspace_fragment>
       }`
   })
-}
-
-function ashGrain(){
-  let seed=1236;
-  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  return texture(512,2048,(c,w,h)=>{
-    c.fillStyle='#e7bc83';c.fillRect(0,0,w,h);
-    for(let j=0;j<620;j++){
-      const x=rng()*w,phase=rng()*3;
-      c.beginPath();c.moveTo(x,0);c.strokeStyle=j%5?'#83481616':'#87471538';c.lineWidth=rng()*2+.35;
-      for(let y=0;y<h+5;y+=9)c.lineTo(x+Math.sin(.005*y+phase)*2+Math.sin(.013*y+x*.1)*1.7+rng()*.55,y);
-      c.stroke()
-    }
-    // Splices at the thick end. Cylinder UV v=1 is the tip.
-    for(let i=0;i<4;i++){
-      const x=i*w/4;
-      for(const [inset,colour] of [[0,'#3f2818'],[3,'#c89447'],[6,'#191413']]){
-        c.beginPath();c.moveTo(x+inset,h);
-        c.quadraticCurveTo(x+24,h-230,x+64,h-540+inset*12);
-        c.quadraticCurveTo(x+104,h-230,x+128-inset,h);c.closePath();
-        c.fillStyle=colour;c.fill()
-      }
-    }
-  })
-}
-function powder(){
-  return texture(256,256,(c,w,h)=>{
-    const b=c.createImageData(w,h);
-    let seed=970;
-    for(let i=0;i<b.data.length;i+=4){
-      seed=Math.imul(seed,1664525)+1013904223>>>0;
-      const n=seed%85;b.data.set([27+n,92+n,105+n,255],i)
-    }
-    c.putImageData(b,0,0)
-  })
-}
-export function makeCue(field){
-  const group=new T.Group(),envMap=field.uniforms.roomMap.value;
-  const mat=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({
-    color,roughness,metalness,map,envMap,envMapIntensity:metalness?1.8:.36
-  });
-  const grain=ashGrain(),ash=mat(0xfff7e9,.36,0,grain);
-  const dust=powder(),chalk=mat(0xe4fcff,.95,0,dust);
-  const bronze=mat(0xeabb6a,.235,.7),dark=mat(0x171514,.29),ivory=mat(0xf3ddba,.38);
-  const leather=mat(0x48302a,.79),ebony=mat(0x201511,.24),edge=mat(0x77523b,.62);
-  ash.bumpMap=grain;ash.bumpScale=.000025;chalk.emissive.setHex(0x0d363f);chalk.bumpMap=dust;chalk.bumpScale=.00005;
-  function piece(start,end,front,back,material){
-    const part=new T.Mesh(new T.CylinderGeometry(front,back,end-start,48),material);
-    part.position.y=-(start+end)/2;group.add(part)
-  }
-  // Curved chalked leather dome. All radii fit the backend clearance envelope.
-  const cap=new T.LatheGeometry([[0,0],[.001,-.000045],[.0024,-.00025],[.0039,-.00068],
-      [.00472,-.00115],[.00504,-.0015],[.00504,-.00188]].reverse().map(([x,y])=>new T.Vector2(x,y)),56);
-  group.add(new T.Mesh(cap,chalk));
-  piece(.00188,.0046,.00504,.00516,leather);
-  for(let i=0;i<4;i++)piece(.0021+.00057*i,.00221+.00057*i,.00513+i*.00002,.00516+i*.00002,edge);
-  piece(.0046,.005,.00519,.00519,dark);
-  piece(.005,.00536,.00519,.00524,bronze);
-  piece(.00536,.0154,.00524,.00534,bronze);
-  piece(.0154,.0157,.00534,.00534,edge);
-  piece(.0157,.0165,.00534,.00536,bronze);
-  piece(.0165,1.038,.00536,.01299,ash);
-  piece(1.038,1.041,.013,.0131,dark);
-  piece(1.041,1.046,.0131,.0132,bronze);
-  piece(1.046,1.057,.0132,.0133,dark);
-  piece(1.057,1.06,.0133,.0133,ivory);
-  piece(1.06,1.384,.0133,.01494,ebony);
-  piece(1.384,1.39,.015,.015,bronze);
-  piece(1.39,1.4,.015,.015,dark);
-  piece(1.4,1.404,.015,.015,ivory);
-  piece(1.404,1.435,.015,.015,dark);
-  piece(1.435,1.45,.01496,.0146,leather);
-  return group
 }

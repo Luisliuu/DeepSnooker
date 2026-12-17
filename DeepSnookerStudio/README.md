@@ -17,6 +17,8 @@
 ## 结构和依赖
 
 - studio/scene.js、materials.js、interior.js 负责机位、球体和房间。桌面尺寸、库边截面及袋口由引擎的 /api/table 提供。
+- studio/cues.js 生成 1450 mm 球杆与离屏选杆预览，和 rig.js 共用 9.5 mm 杆头与锥度。手架默认关闭。工具 → 球杆与球房中可以旋转查看三个款式，按 3 观察瞄准面。
+- studio/venues.js 按需生成阶梯看台与多桌球房，按 8 查看。导演接口可独立发送 `cueModel`（ebony、olive、rose）和 `venue`（club、theatre、hall）。切换外观不会修改球局或物理参数。
 - studio/finishes.js 生成木纹、漆层和表面配色，工具菜单内可切换三组外观。纹理由程序离线生成，项目没有打包网页照片。
 - studio/rig.js 根据实际杆轴、库边、袋口和各球位置选择手架距离与腕姿，求解各指的屈伸和张角。studio/hand.js 把左手绑定到掌骨根节点和 15 段指骨，更新蒙皮、指甲、袖口和接触阴影。
 - 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
@@ -45,3 +47,7 @@ check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼测试�
 ## 造型参考
 
 [世界斯诺克巡回赛的手部特写](https://www.wst.tv/news/2024/october/29/guess-the-hands/)和 [Sporza 的俯视手架照片](https://sporza.be/nl/2023/04/18/wat-doe-je-met-de-nachtmerrie-van-elke-snookerspeler-een-kapot-laken~1681820534042/)用于对照虎口、指根与手腕的相对位置。[GCL 的袋口维修图](https://gclbilliards.com/enlarge-to-template-size-snooker-table-pockets-on-riley-aristocrat-in-derby/)和[球桌侧面照片](https://www.ricardo.ch/de/a/8ft-riley-aristocrat-snooker-table-1284817878/)用于对照木库、皮革、网套和球道的层次。球房几何、衣料和木纹均在代码中构造，未做单台实物的尺寸反求。
+
+### 球杆与场地参考
+
+[Peradon Royal](https://www.peradon.com/royal) 和 [Parris Supreme](https://www.parriscues.com/supreme-cue.html) 用于对照通杆、插花、接牙和黄铜箍的结构。[实拍木纹](https://sailycue.com/en/guides/snooker-cue-grain-guide/)用于对照前节，纹理由代码生成。[克鲁斯堡单桌座位图](https://static.seetickets.com/content/SeeTickets/WebAdminUploads/WST_2425_WC_WEBSITE_TABLE%20PLAN_1%20TABLE_A4%20DOCUMENT_CAZOO_v3_NnGjWhjEkU.pdf#page=1) 用于参考看台围合方式。球房内使用原创标识。桌外陈设为静态模型，场地尺寸没有按实地测绘标定。

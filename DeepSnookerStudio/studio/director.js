@@ -29,19 +29,58 @@
   }
   const opt=art.options;
   const woods={walnut:'胡桃木 · 英式绿呢',mahogany:'红木 · 翡翠绿呢',graphite:'石墨灰 · 蓝绿台呢'};
-  try{
-    const stored=localStorage.getItem('ds-finish');
-    if(Object.hasOwn(woods,stored))opt.finish=stored
+  const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
+  const {rack}=art, choices={finish:woods,venue:venues,cueModel:rack.designs};
+  for(const [key,items] of Object.entries(choices))try{
+    const stored=localStorage.getItem('ds-'+key);
+    if(Object.hasOwn(items,stored))opt[key]=stored
   }catch{}
   $('tableFinish').onclick=()=>{
     $('tools').open=false;
-    show('球桌材质','<p>选择木料、袋口皮革和台呢配色。物理参数保留当前模拟设置。</p><div class="finishes">'+
-      Object.entries(woods).map(([id,name])=>'<button data-finish="'+id+'" aria-pressed="'+(id===opt.finish)+'"><span></span>'+name+'</button>').join('')+'</div>');
-    for(const item of $('content').querySelectorAll('[data-finish]'))item.onclick=()=>{
-      opt.finish=item.dataset.finish;
-      try{localStorage.setItem('ds-finish',opt.finish)}catch{}
-      $('dialog').close();repaint()
+    const buttons=(items,attr,selected)=>Object.entries(items).map(([id,item])=>
+      '<button data-'+attr+'="'+id+'" aria-pressed="'+(id===selected)+'">'+
+        (attr==='finish'?'<span></span>':'')+(item.name||item)+'</button>').join('');
+    let part='splice',roll=0;
+    show('球杆与球房','<div class="equipment">'+
+      '<div class="rackOptions">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
+      '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
+      '<span>拖动旋转 · 双击复位</span></div>'+
+      '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
+      '<p id="timber"></p><h3>球桌材质</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div></div>');
+    const canvas=$('cueDetail');
+    let frame=0,drag=null;
+    function draw(){
+      frame=0;
+      $('content').querySelector('[data-part="grain"]').textContent=opt.cueModel==='rose'?'枫木纹':'剑纹';
+      $('timber').textContent=rack.designs[opt.cueModel].note+' · 杆头 9.5 mm';
+      rack.inspect(canvas,opt.cueModel,part,roll)
     }
+    function refresh(){
+      if(!frame)frame=requestAnimationFrame(draw)
+    }
+    canvas.onpointerdown=e=>{
+      if(e.button!==0)return;
+      canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,y:e.clientY,x:e.clientX,roll}
+    };
+    canvas.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;
+      roll=drag.roll+((e.clientY-drag.y)+(e.clientX-drag.x)*.4)*.032;refresh()
+    };
+    canvas.onlostpointercapture=()=>{drag=null};
+    canvas.ondblclick=()=>{roll=0;refresh()};
+    for(const item of $('content').querySelectorAll('button'))item.onclick=()=>{
+      for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
+      const {model,venue,finish,part:section}=item.dataset;
+      if(section){part=section;roll=0;refresh();return}
+      const key=model?'cueModel':venue?'venue':'finish';
+      opt[key]=model||venue||finish;
+      try{localStorage.setItem('ds-'+key,opt[key])}catch{}
+      if(model)refresh();else $('dialog').close();
+      repaint()
+    };
+    $('dialog').addEventListener('close',()=>{cancelAnimationFrame(frame);rack.release()},{once:true});
+    draw()
   };
   const cameras=Array.from(document.querySelectorAll('[data-cam]'));
   const layers=['dots','trail','cueStick','stats','hand','guide','hold'];
@@ -342,7 +381,7 @@
       revision=item.revision;
       if(item.version<version)return;
       const v=item.settings;
-      if(v.finish)opt.finish=v.finish;
+      for(const key in choices)if(v[key])opt[key]=v[key];
       if(v.camera)camera(v.camera);
       if(v.focus==='table')camera('wide');
       if(v.focus==='cue')setFocus(state.balls.cue);

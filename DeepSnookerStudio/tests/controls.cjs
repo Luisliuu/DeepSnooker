@@ -7,9 +7,63 @@ const core=process.env.DEEPSNOOKER_ROOT||path.resolve(root,'../DeepSnooker');
 const cached=path.join(core,'.cache','studio-pw','package');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||(fs.existsSync(cached)?cached:'playwright-core'));
 
+// In the actual browser, measure the deformed hand, nails and clothing
+// rather than just the lengths of the joints. Everything here is in mm.
+async function checkBridgeMesh(){
+  const T=await import('/vendor/three.js');
+  const {loadHand,openBridge}=await import('/hand.js');
+  const {solveBridge,shaftRadius}=await import('/rig.js');
+  const table=await (await fetch('/api/table')).json();
+  const scene=new T.Scene(),bridge=openBridge(scene,table,await loadHand());
+  const solids=scene.children[0].children.filter(x=>x.isMesh&&!x.material.isMeshBasicMaterial);
+  const cue=[.889,1.5245];
+  const presets=[
+    [{cue},90,0,[2,5,22,48,72,85]],
+    [{cue:[.04,1.34]},0,-5,[29.9,48,72,85]],
+    [{cue,blue:[.889,1.4085]},90,-4,[18.3,22,48,72,85]]
+  ];
+  let cases=0,worst=0;
+  for(const [balls,azimuth_deg,up_mm,angles] of presets)for(const elevation_deg of angles){
+    const shot={azimuth_deg,elevation_deg,up_mm,left_mm:0};
+    const {q,C,S,h,nearby,ground}=solveBridge(balls,shot,table.pockets);
+    bridge.place(true,balls,shot,true);
+    const sample=(x,y,z)=>{
+      const t=q-x*C+(y-h)*S;
+      if(t>0)worst=Math.min(worst,Math.hypot(z,(y-h)*C+x*S)-shaftRadius(t));
+      worst=Math.min(worst,y-ground(x,z));
+      for(const [u,v,w] of nearby)worst=Math.min(worst,Math.hypot(x-u,y-v,z-w)-26.19375)
+    };
+    for(const {geometry} of solids){
+      const a=geometry.attributes.position.array,index=geometry.index.array;
+      for(let i=0;i<a.length;i+=3)sample(a[i],a[i+1],a[i+2]);
+      for(let i=0;i<index.length;i++){
+        const u=3*index[i],v=3*index[i+(i%3===2?-2:1)];
+        sample((a[u]+a[v])/2,(a[u+1]+a[v+1])/2,(a[u+2]+a[v+2])/2);
+        if(i%3===0){
+          const w=3*index[i+2];
+          sample((a[u]+a[v]+a[w])/3,(a[u+1]+a[v+1]+a[w+1])/3,(a[u+2]+a[v+2]+a[w+2])/3)
+        }
+      }
+    }
+    cases++
+  }
+  return {worst,cases,parts:solids.length}
+}
+
+function bundledHost(app){
+  // Only the Mac launcher supports --host. Use the same embedded Python
+  // and arguments as Launcher.cs for Windows, with no interactive windows.
+  const cwd=path.dirname(app),stdio=['pipe','pipe','inherit'];
+  if(process.platform==='win32'){
+    return spawn(path.join(cwd,'runtime','python.exe'),['-I','-B','-X','utf8','-u','app/host.py'],
+      {cwd,windowsHide:true,stdio})
+  }
+  return spawn(app,['--host'],{stdio})
+}
+
 async function run(){
   const host=process.env.STUDIO_APP
-    ? spawn(process.env.STUDIO_APP,['--host'],{stdio:['pipe','pipe','inherit']})
+    ? bundledHost(process.env.STUDIO_APP)
     : spawn(process.env.STUDIO_PYTHON||path.join(core,'.venv','Scripts','python.exe'),
     ['-B','-X','utf8','-u','-m','studio.host'],{cwd:root,windowsHide:true,stdio:['pipe','pipe','inherit']});
   let browser;
@@ -39,6 +93,10 @@ async function run(){
     }
     await page.goto(url);
     await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
+    const surface=await query(checkBridgeMesh);
+    assert.equal(surface.cases,15);
+    assert.ok(surface.parts>=7&&surface.worst>=-.01,JSON.stringify(surface));
+    console.log('PASS: bridge mesh samples',surface);
     const desk=name=>click('[data-desk="'+name+'"]');
     assert.equal(await query(()=>$('desk').dataset.view),'practice');
     assert.ok(await query(()=>$('pace').textContent.includes(Math.hypot(...preview.cue_velocity[0]).toFixed(2)+' m/s')));
@@ -92,6 +150,10 @@ async function run(){
     const ranges=await query(()=>limitNow().ranges_deg);
     assert.deepEqual(ranges,[[18.3,85]]);
     assert.equal(await query(()=>RoomArt.current.obstruction),'blue');
+    assert.equal(await query(()=>RoomArt.options.hand),false);
+    assert.equal(await query(()=>$('hand').checked),false);
+    assert.equal(await query(()=>RoomArt.bridge),null);
+    await click('#hand');
     assert.equal(await query(()=>RoomArt.bridge?.visible),true);
     const pose=await query(()=>RoomArt.bridge);
     await click('#hand');assert.equal(await query(()=>RoomArt.bridge),null);
@@ -162,6 +224,38 @@ async function run(){
     }), 'Club camera must see the table');
     const initial=await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]);
     await click('#tableFinish');
+    for(const name of ['olive','rose','ebony']){
+      await click('[data-model="'+name+'"]');
+      const size=await query(()=>{
+        const model=RoomArt.rack.cue.children[0];
+        let max=0,end=0;
+        for(const {geometry:g} of model.children){
+          const p=g.attributes.position;
+          for(let j=0;j<p.count;j++){
+            const t=-p.getY(j);
+            if(t<15.81)max=Math.max(max,Math.hypot(p.getX(j),p.getZ(j)));
+            end=Math.max(end,t)
+          }
+        }
+        return [RoomArt.options.cueModel,RoomArt.rack.cue.name,Math.round(max*2000*model.scale.x*100)/100,end*model.scale.y]
+      });
+      assert.deepEqual(size,[name,name,9.5,1.45]);
+    }
+    await click('[data-part="tip"]');
+    await ready(()=>document.querySelector('[data-part="tip"]').getAttribute('aria-pressed')==='true');
+    assert.ok(await query(()=>{
+      const c=$('cueDetail'),ctx=c.getContext('2d');
+      const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+      let wood=0;
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i]>110)wood++;
+      return wood>2000
+    }));
+    for(const id of ['theatre','hall','club']){
+      await click('[data-venue="'+id+'"]');
+      assert.equal(await query(()=>RoomArt.options.venue),id);
+      assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
+      await click('#tableFinish')
+    }
     await click('[data-finish="graphite"]');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);

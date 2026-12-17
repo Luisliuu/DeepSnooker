@@ -1,4 +1,5 @@
-import {porcelain,reflectionField,makeCue} from './materials.js';
+import {porcelain,reflectionField} from './materials.js';
+import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
 import {openBridge} from './hand.js';
 import {build,texture,L,W,R,V} from './interior.js';
@@ -80,7 +81,7 @@ export function makeStage(canvas,spec,asset){
   build(scene,spec);
   const field=reflectionField(renderer,scene);
   const showData=readout(renderer);
-  const cue=makeCue(field);scene.add(cue);
+  const rack=cueRack(renderer),{cue}=rack;scene.add(cue);
   const bridge=openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
@@ -104,8 +105,8 @@ export function makeStage(canvas,spec,asset){
   const shade=disk(0x0b1912);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={finish:'walnut',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:true,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
-  let surfaceName='walnut',last={},size=null,view=null,paths=null,motion=null;
+  const options={finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  let surfaceName='walnut',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
     const stop=r?.paths.cue?.at(-1);
@@ -163,8 +164,8 @@ export function makeStage(canvas,spec,asset){
     const c=cam.aspect,wide=type==='wide',top=type==='top';
     cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
     if(type==='club'){
-      centre.set(0,-.033,0);
-      const distance=Math.max(4.36,6.96/c);
+      centre.set(0,-.089,0);
+      const distance=Math.max(4.58,7.16/c);
       cam.position.copy(centre).addScaledVector(V(-.382,.214,.899),distance);
       // The wide lens may be behind the near wall on narrow screens.
       // Clip foreground architecture while keeping all table corners in frame.
@@ -269,8 +270,15 @@ export function makeStage(canvas,spec,asset){
   function paint(input=last){
     if(!input.balls)return;
     last=input;
-    if(options.finish!==surfaceName){
-      surfaceName=options.finish;scene.userData.finish(surfaceName);field.refresh()
+    rack.select(options.cueModel);
+    if(options.finish!==surfaceName||options.venue!==venueName){
+      surfaceName=options.finish;scene.userData.finish(surfaceName);
+      venueName=options.venue;scene.userData.venue(venueName);
+      const arena=venueName==='theatre',hall=venueName==='hall';
+      key.color.setHex(arena?0xfffbf5:hall?0xffecd1:0xfff3df);
+      rim.color.setHex(arena?0xadcbff:hall?0xc4d7ff:0xffddaa);
+      scene.fog.color.setHex(arena?0x050915:hall?0x151618:0x171613);
+      field.refresh()
     }
     const w=size?.[0]||Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2));
     const h=size?.[1]||Math.round(canvas.clientHeight*Math.min(devicePixelRatio,2));
@@ -322,7 +330,7 @@ export function makeStage(canvas,spec,asset){
       const stroke=clamp(((bridge.status?.axial_mm??193)-26)/110,0,1);
       const gap=finish?.094*T.MathUtils.smoothstep(time,0,190):.014+Math.min(pull||0,(pull||0)*stroke)*.001;
       cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
-      cue.quaternion.setFromUnitVectors(Y,dir);
+      cue.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(left.negate(),dir,up));
       shade.position.copy(cue.position).addScaledVector(dir,-.64);shade.position.y=.0006;
       shade.scale.set(.073,1,1.75*Math.cos(el));shade.rotation.y=a;shade.material.opacity=.24*Math.max(0,1-el*3)
     }
@@ -347,5 +355,5 @@ export function makeStage(canvas,spec,asset){
     options.distance=view.dist*Math.tan(cam.fov*.5*rad)/Math.tan(18.5*rad);
     options.target=[view.centre.z+W,view.centre.x+L]
   }
-  return {canvasReady:true,canvas,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
+  return {canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
 }
