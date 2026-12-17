@@ -45,6 +45,7 @@ jobs:
         run: python -m studio.check
       - run: node DeepSnooker/tests/check_room_ui.cjs
       - run: node DeepSnookerStudio/tests/rig.mjs
+      - run: node DeepSnookerStudio/tests/returns.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
       - name: Chrome 3D gestures and 2D integration
         shell: pwsh

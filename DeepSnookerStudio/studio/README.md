@@ -22,7 +22,9 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 
 ## 球桌与拍摄外观
 
-工具 → 球杆与球房可选择胡桃木、红木或石墨灰。三组材质会同步切换木库、侧板、皮革、袋网和台呢配色，界面选择保存在当前浏览器的本机地址。材质不改变摩擦、碰库参数或球位。调整物理台速请使用模拟设置。
+在「工具 → 球杆与球房」里单独选择球桌木饰和台呢外观。默认的「经典绿呢」沿用第二版预览的深绿渐变和短绒。「拉绒绿呢」保留第三版预览的明亮草绿和梳理纹理。「蓝绿台呢」使用冷色调。库边包布跟随台呢。胡桃木、红木和石墨灰都可与三款台呢搭配。
+
+浏览器按本机地址记住选择。更换外观会保留球位和回放，不改变摩擦、碰库参数或球速。调整台速请使用「模拟设置」。
 
 除杆后外，单击台面瞄准，按住左键拖动连续环绕，Shift 加拖动或中键拖动平移。双击聚焦，滚轮或双指缩放。移动球请先切到「摆球」，D 区手中球仍可直接拖动。
 
@@ -32,9 +34,13 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 
 选择英式会所、克鲁斯堡风格或公共球房。场景是原创布景，邻桌、观众席和标牌只作背景，不能在邻桌打球。手架默认为关闭，按 7 只切换镜头。
 
-按 8 检查球房背景。「工具 → 球杆与球房」内的「底袋近景」「中袋近景」「接球滑道」直接切到黑球端底袋、同侧中袋和桌外的网兜。可以继续用左键环绕、滚轮推近，也可以保存机位或导出。按 1 返回全景。
+按 8 检查球房背景。选择「工具 → 球杆与球房 → 顶灯全景」可从低角度查看六块发光灯板。选择「底袋近景」「中袋近景」或「接球滑道」会优先定位到对应的进球袋口。用左键环绕、滚轮推近，按 1 返回全景。袋口附近使用浅景深，远景和杆后保持清晰。
 
-台呢沿长库方向起绒，顺光和逆光看到的亮度略有不同。库边、袋口与球底阴影由实时着色近似计算。四角的皮口连接两条相互垂直的木库，中袋的皮口连接两条平行库端。白色编织网下接双轨，黑球端滑道较长。袋口位置与半径沿用物理引擎的 /api/table。进球按原物理事件处理，网兜和滑道是静态模型，球不会继续沿滑道滚动。
+拍摄落袋时，可以在时间轴定位绿色进袋标记，选择「接球滑道」，把回放速度调到 0.1× 再继续播放。默认导出范围包括网兜回弹和滚到挡头的过程，手动截取视频时可在时间轴末尾选择停球画面。
+
+台呢沿长库方向起绒，顺光和逆光看到的亮度略有不同。库边、袋口与球底阴影由实时着色近似计算。四角的皮口连接两条相互垂直的木库，中袋的皮口连接两条平行库端。白色编织网下接双轨，黑球端滑道较长。袋口位置与半径沿用物理引擎的 /api/table。裁判确认进球后，Studio 从最后的球心位置和速度估计值继续模拟下落。网绳随受力局部鼓起、下沉和回弹，球从下环落到双轨上，沿坡度滚到前球或挡头。留在滑道上的球会随撤销和重做恢复。需要复位的彩球和母球在回放结束后按规则回到台面，重摆球局会清空滑道。
+
+网兜采用简化的弹性约束和阻尼振动，未对每根绳结独立求解。袋后参数用于视觉演示，未按实物标定。单个袋的球数超过常规容量时，接球轨会自动延长。
 
 ## 杆后视角与贴库限制
 
@@ -101,12 +107,15 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 - paths 按球名返回 [x,y,离台高度] 米，静止球保留在 start。ticks 与 events.ms 用毫秒。cue_velocity 为母球速度向量，单位 m/s。omega 按球名返回角速度向量，单位 rad/s。
 - GET /api/table 返回库头、库边截面、球桌及袋口几何。POST /api/clearance 只读查询，示例为 {"version":2,"action":{"azimuth_deg":0,"up_mm":-5,"elevation_deg":1.5}}。ranges_deg 是全部可用区间的闭区间数组。min_deg 给出首段下限，rail_min_deg 为仅考虑库边的下限，blockers 列出挡杆球号和受阻角度。effective_deg 为不低于请求值的第一个可用仰角。raised 表示自动抬杆。allowed 为 false 时需调整打点或方向。at_mm 为库边约束点相对母球的后向水平投影。
 - POST /api/preview 和 /api/step 返回 clearance 及实际 action。加顶层字段 "strict_clearance":true 可在仰角落在受阻区间时直接拒绝，并保持球局不变。
-- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 可选 walnut、mahogany 或 graphite。cueModel 可选 ebony、olive 或 rose。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact。
+- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 选择台呢外观，可用 classic、brushed 或 teal。cueModel 可选 ebony、olive 或 rose。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、slide、lights。后面三个分别指向进球袋口、接球滑道和顶灯全景。
 - speed 可选 0.1、0.25、0.5、1、2、4。seek_ms、play 控制上一杆的时间与播放。dots、trail、stats、cueStick、hand、guide、hold、clean 为布尔值。页面轮询最新指令，多个设置请合并提交。若同一版本中连续快速发送多条，仅保证读取最后一条。导出文件由用户在浏览器内触发。
-- 例如取到当前版本为 3，且已经有上一杆时，可用以下请求体定格在 142 毫秒。实际碰撞位置请读取 events。
+- 假设当前球局版本为 3，下面三条指令分别切换到手架、查看滑道、定格上一杆的第 142 毫秒。实际碰撞和落袋时刻请读取 events。
 
     {"version":3,"camera":"bridge","cueStick":true,"hand":true,"finish":"walnut"}
+    {"version":3,"baize":"classic","focus":"slide","speed":0.1}
     {"version":3,"camera":"side","dots":true,"trail":true,"stats":true,"seek_ms":142,"play":false}
+
+state.caught 依次列出当前留在滑道上的 [球名, 袋名]。回放记录的 caught_start 保存出杆前的列表。后端 duration 仍表示台面运动时长，Studio 前端 RoomArt.duration(记录) 返回含落袋续段的毫秒数。
 
 服务只监听本机 127.0.0.1。开发版运行 studio/check.py 做传输和物理一致性检查，studio/pack.py --out 新目录 可离线构建 Windows x64 便携版。渲染使用 Three.js，视频封装使用 mp4-muxer，许可见 vendor 目录或便携版 licenses。
 

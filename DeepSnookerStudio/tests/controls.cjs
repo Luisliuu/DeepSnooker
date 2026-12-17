@@ -312,7 +312,16 @@ async function run(){
       assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
       await click('#tableFinish')
     }
+    assert.equal(await query(()=>RoomArt.options.baize),'classic');
+    for(const fabric of ['brushed','teal','classic']){
+      await click('[data-baize="'+fabric+'"]');
+      assert.equal(await query(()=>RoomArt.options.baize),fabric);
+      assert.equal(await query(()=>localStorage.getItem('ds-baize')),fabric);
+      assert.equal(await query(()=>RoomArt.options.finish),'walnut');
+      await click('#tableFinish')
+    }
     await click('[data-finish="graphite"]');
+    assert.equal(await query(()=>RoomArt.options.baize),'classic');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
     await click('[data-cam="bridge"]');
@@ -329,6 +338,34 @@ async function run(){
     await query(()=>change(()=>shot.azimuth_deg=150));
     await ready(()=>limitNow()?.effective_deg===1.5);
     assert.equal(await query(()=>document.querySelector('#elevation').value),'1.5');
+    // The timeline, real post-pot frame, selected camera and parked state
+    // use the same pocket, even after the last on-table physics tick.
+    await query(()=>reset('cut','practice'));
+    await ready(()=>state.preset==='cut'&&!blocked()&&!!limitNow());
+    await query(()=>change(()=>Object.assign(shot,{drive:.971,azimuth_deg:0,left_mm:0,up_mm:0,elevation_deg:0})));
+    await ready(()=>!blocked()&&!!limitNow());
+    await click('#shoot');
+    await ready(()=>!!playing);
+    const at=await query(()=>{
+      const pot=playing.events.find(e=>e.kind==='pot');
+      $('timeline').value=pot.ms+96;$('timeline').oninput();
+      return [pot.pocket,playing.duration,RoomArt.duration(playing),+$('timeline').max]
+    });
+    assert.equal(at[0],'RM');assert.ok(at[2]>at[1]);assert.equal(at[3],at[2]);
+    await click('#export');await ready(()=>$('dialog').open&&!!$('filmOut'));
+    assert.equal(await query(()=>Math.round(+$('filmOut').value*1000)),at[2]);
+    await click('#close');
+    await click('#tableFinish');await click('[data-detail="slide"]');
+    await ready(()=>RoomArt.options.targetY<0&&paused);
+    assert.ok(await query(()=>RoomArt.returnFrame.poses.red1[1]<-.065&&Math.hypot(...RoomArt.returnFrame.nets.RM)>.001));
+    const rest=await query(()=>{
+      $('timeline').value=$('timeline').max;$('timeline').oninput();
+      return RoomArt.returnFrame.poses.red1.slice(0,3)
+    });
+    assert.ok(rest[0]>.25&&rest[1]<-.19);
+    await click('#skip');
+    await ready(()=>!playing&&state.caught?.length===1);
+    assert.deepEqual(await query(()=>RoomArt.returnFrame.poses.red1.slice(0,3)),rest);
     // Right click still removes a ball in the editor. A drag returning to the
     // same pixel is not a click, even when contextmenu fires on pointerdown.
     await query(()=>reset('cut','practice'));await click('[data-cam="top"]');await click('#edit');

@@ -19,7 +19,8 @@
 - studio/scene.js、materials.js、interior.js 负责机位、球体和房间。桌面尺寸、库边截面及袋口由引擎的 /api/table 提供。
 - studio/cues.js 生成 1450 mm 球杆与离屏选杆预览，和 rig.js 共用 9.5 mm 杆头与锥度。手架默认关闭。工具 → 球杆与球房中可以旋转查看三个款式，按 3 观察瞄准面。
 - studio/venues.js 按需生成阶梯看台与多桌球房，按 8 查看。导演接口可独立发送 `cueModel`（ebony、olive、rose）和 `venue`（club、theatre、hall）。切换外观不会修改球局或物理参数。
-- studio/cloth.js 绘制台呢、包库和接触阴影，studio/pockets.js 生成底袋、中袋和接球轨，studio/finishes.js 生成木纹、漆层和表面配色，工具菜单内可切换三组外观。纹理由程序离线生成，项目没有打包网页照片。
+- studio/cloth.js 绘制台呢、包库和接触阴影，studio/pockets.js 生成底袋、中袋和接球轨，studio/finishes.js 生成木纹、漆层和表面配色，工具菜单内可独立切换三种木饰和三款台呢。纹理由程序离线生成，项目没有打包网页照片。
+- studio/returns.js 根据落袋事件以 2 毫秒步长演算袋内下落、网绳阻尼形变、双轨滚动与排队停靠。渲染、拖动时间轴和导出视频共用同一条记录。Studio 在独立的球局历史中保留进球顺序，不改变台面求解和判分。
 - studio/rig.js 根据实际杆轴、库边、袋口和各球位置选择手架距离与腕姿，求解各指的屈伸和张角。studio/hand.js 把左手绑定到掌骨根节点和 15 段指骨，更新蒙皮、指甲、袖口和接触阴影。
 - 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
 - studio/director.js、capture.js 处理教学图层、交互与视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
@@ -33,10 +34,11 @@
 
     .\check.cmd
     node tests\rig.mjs
+    node tests\returns.mjs
     node tests\controls.cjs
     .\build.cmd
 
-check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼测试建议使用 Node.js 22 或以上版本。浏览器测试另需Chrome 与 playwright-core，可用 PLAYWRIGHT_CORE 指定模块路径。测试自动创建并关闭独立的本地球局。build.cmd 运行启动器自检、打包环境测试和 ZIP 完整性检查。可指定 --out 另存测试版本。
+check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼和滑道测试建议使用 Node.js 22 或以上版本。浏览器测试另需Chrome 与 playwright-core，可用 PLAYWRIGHT_CORE 指定模块路径。测试自动创建并关闭独立的本地球局。build.cmd 运行启动器自检、打包环境测试和 ZIP 完整性检查。可指定 --out 另存测试版本。
 
 共享引擎测试在 DeepSnooker 目录运行 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests 。物理限制会改变旧版的走位和 AI 选择。旧记录请保留当时的版本信息。
 

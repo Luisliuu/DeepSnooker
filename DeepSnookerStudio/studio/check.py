@@ -114,12 +114,36 @@ class StudioTests(unittest.TestCase):
         self.get('/finishes.js')
         self.get('/cloth.js')
         self.get('/pockets.js')
+        self.get('/returns.js')
         state=self.client.request('state')
         for name in ('walnut','mahogany','graphite'):
             result=self.client.request('director',finish=name)
             self.assertEqual(result['settings']['finish'],name)
             self.assertEqual(state,self.client.request('state'))
         self.get('/api/director',400,dict(version=1,finish='other'))
+
+        for name in ('classic','brushed','teal'):
+            result=self.client.request('director',baize=name,focus='lights')
+            self.assertEqual(result['settings']['baize'],name)
+            self.assertEqual(state,self.client.request('state'))
+        self.get('/api/director',400,dict(version=1,baize='standard'))
+
+    def test_rail_history(self):
+        request=self.client.request
+        request('reset',preset='cut',mode='practice')
+        action=dict(azimuth_deg=0,drive=.971)
+        self.assertEqual(request('preview',action=action)['caught_start'],[])
+        self.assertEqual(request('state')['state']['caught'],[])
+        shot=request('step',action=action)
+        rail=[['red1','RM']]
+        self.assertEqual(shot['state']['caught'],rail)
+        self.assertEqual(request('state')['last']['caught_start'],[])
+        self.assertEqual(request('preview',action=action)['caught_start'],rail)
+        self.assertEqual(request('undo',back=True)['state']['caught'],[])
+        self.assertEqual(request('redo',back=True)['state']['caught'],rail)
+        self.assertEqual(request('reset',preset='cut')['state']['caught'],[])
+        self.assertEqual(request('undo',back=True)['state']['caught'],rail)
+        self.assertEqual(request('state')['state']['caught'],rail)
 
     def test_studio_equipment(self):
         current=self.client.request('state')

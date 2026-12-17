@@ -54,6 +54,7 @@ jobs:
           "$STUDIO_PYTHON" -B preview/check.py
           node DeepSnooker/tests/check_room_ui.cjs
           node DeepSnookerStudio/tests/rig.mjs
+          node DeepSnookerStudio/tests/returns.mjs
       - name: Exercise the installed app in Chrome including 3D, AI and 2D shortcuts
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
