@@ -49,10 +49,22 @@
     const c=art.chutes.get(code),side=Math.sign(c.z),end=Math.sign(c.x);
     const orbit=(x,z,targetY,azimuth,pitch,distance)=>{
       cancelInput();
-      Object.assign(opt,{camera:'orbit',lens:37,target:[z+.889,x+1.7845],targetY,azimuth,pitch,distance:distance*scale})
+      // These are room portraits. Keep the camera inside the set when
+      // the production panel or a portrait screen narrows the canvas.
+      const room=key==='house'||key==='reverse';
+      distance=room?Math.min(8.14,distance*scale):distance*scale;
+      Object.assign(opt,{camera:'orbit',lens:37,target:[z+.889,x+1.7845],targetY,azimuth,pitch,distance})
     };
     if(key==='lights')orbit(0,0,.41,-19,5,4.49);
-    else if(key==='slide'){
+    else if(key==='reverse'){
+      if(opt.venue==='theatre')orbit(0,0,.125,68,18,6.15);
+      else if(opt.venue==='hall')orbit(0,0,.16,-156,14,5.73);
+      else orbit(0,0,.26,158,9,5.13)
+    }else if(key==='house'){
+      if(opt.venue==='theatre')orbit(0,0,.48,-89,5,7.28);
+      else if(opt.venue==='hall')orbit(0,0,.282,-69,13,6.33);
+      else orbit(0,0,.27,-62,8,5.32)
+    }else if(key==='slide'){
       const n=(shot?.caught_start||state?.caught||[]).filter(pair=>pair[1]===code).length+events.filter(e=>e.pocket===code).length;
       const length=c.extent+c.extension(n);
       const yaw=end?end*35:15;
@@ -75,7 +87,10 @@
       '<h3>台呢外观</h3><div class="finishes cloths">'+buttons(cloths,'baize',opt.baize)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
       '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
-      '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div></div>');
+      '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div>'+
+      '<div class="rackOptions tableDetails"><button data-detail="house">'+
+      ({theatre:'球员入口',hall:'吧台方向',club:'会所正景'})[opt.venue]+'</button><button data-detail="reverse">'+
+      ({theatre:'看台全景',hall:'临窗卡座',club:'会所反向'})[opt.venue]+'</button></div></div>');
     const canvas=$('cueDetail');
     let frame=0,drag=null;
     function draw(){
@@ -188,6 +203,7 @@
          table.height===Math.round(table.clientHeight*Math.min(devicePixelRatio,2)))return;
       previousTime=input.time;painted=input.playing
     }else{painted=null;previousTime=-1;lastHeld=null}
+    if(state){input.scores=state.scores;input.turn=state.turn}
     basePaint(input);sync()
   };
   function repaint(){painted=null;draw();sync()}
@@ -391,7 +407,7 @@
   $('help').onclick=()=>{
     originalHelp();
     const el=$('content');el.innerHTML=el.innerHTML.replace('点击台面或空白处拖动调整方向。','单击台面调整方向。').replace('自由击球时可直接拖动球摆位。双人计分请先切换到摆球。','先切换到摆球，再拖动球摆位。').replace('上方 0°，向右 90°。','俯视机位下向下 0°、向右 90°。').replace('金线是首段飞行，圆圈标出落台点。','使用侧视、跟随和慢放观察真实高度。');
-    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p><p><strong>落袋特写</strong>　在「球杆与球房」可单独选台呢和木饰。进球后选「接球滑道」，定位到绿色进袋标记，调到 0.1× 慢放可看清网兜和停球。</p>')
+    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。在「工具 → 球杆与球房」切换场地，选择下方两个专用机位可从不同方向查看场景。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，视频不含界面或声音。</p><p><strong>落袋特写</strong>　在「球杆与球房」可单独选台呢和木饰。进球后选「接球滑道」，定位到绿色进袋标记，调到 0.1× 慢放可看清网兜和停球。</p>')
   };
   $('api').onclick=()=>{
     originalAPI();
@@ -415,7 +431,7 @@
       const v=item.settings;
       for(const key in choices)if(v[key])opt[key]=v[key];
       if(v.camera)camera(v.camera);
-      if(['pocket','slide','lights'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
+      if(['pocket','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
       if(v.focus==='table')camera('wide');
       if(v.focus==='cue')setFocus(state.balls.cue);
       if(v.focus==='contact'){

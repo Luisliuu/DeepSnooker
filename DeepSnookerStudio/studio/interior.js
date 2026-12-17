@@ -297,7 +297,7 @@ export function build(scene,spec){
       for(const p of gs)p.dispose()
     }
   }
-  scene.userData.venue=installVenues(root,club,texture);
+  scene.userData.venue=installVenues(root,club,texture,scene.userData.fixture);
   return receivers
 
   function furnish(){

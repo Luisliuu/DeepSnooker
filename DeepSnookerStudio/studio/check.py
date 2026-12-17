@@ -155,6 +155,15 @@ class StudioTests(unittest.TestCase):
                 self.get('/api/director',400,dict(version=self.client.version,**{key:value}))
         self.assertEqual(current,self.client.request('state'))
 
+    def test_venue_cameras(self):
+        before=self.client.request('state')
+        for name in ('theatre','hall'):
+            self.get('/'+name+'.js')
+            for focus in ('house','reverse'):
+                settings=dict(venue=name,focus=focus)
+                self.assertEqual(self.client.request('director',**settings)['settings'],settings)
+        self.assertEqual(before,self.client.request('state'))
+
     def test_lessons(self):
         for name in ['jump','masse','draw','follow','spin','rail','bridge']:
             r=lesson(self.client,name)

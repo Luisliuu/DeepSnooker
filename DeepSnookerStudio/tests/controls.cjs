@@ -279,12 +279,63 @@ async function run(){
       const [r,g,b]=ctx.getImageData(c.width/2,c.height/2,1,1).data;
       return b>r+20&&g>r
     });
+    const signatures=new Set();
     for(const id of ['theatre','hall','club']){
       await click('[data-venue="'+id+'"]');
       assert.equal(await query(()=>RoomArt.options.venue),id);
+      const rendered=await query(()=>{
+        const c=document.createElement('canvas');c.width=120;c.height=80;
+        const ctx=c.getContext('2d');ctx.drawImage(RoomArt.canvas,0,0,120,80);
+        const data=ctx.getImageData(0,0,120,80).data;
+        let hash=0,green=0;
+        for(let i=0;i<data.length;i+=4){
+          if(i<4*120*32)hash=(Math.imul(31,hash)+data[i]+7*data[i+2])|0;
+          if(i>4*120*33&&i<4*120*62&&data[i+1]>65&&data[i+1]>data[i]*1.65)green++
+        }
+        return {hash,green}
+      });
+      signatures.add(rendered.hash);
+      assert.ok(rendered.green>90,id+' camera cuts the table');
+      if(id!=='club'){
+        // The near plane must not cut through the carpet or through a
+        // table corner when a wide shot is reframed for a phone.
+        const framing=await query(()=>{
+          const a=RoomArt,checks=[];
+          const c=document.createElement('canvas');c.width=120;c.height=200;
+          const ctx=c.getContext('2d');
+          try{
+            for(const size of [[640,360],[360,640]]){
+              a.resize(size);a.paint({...a.current});
+              ctx.drawImage(a.canvas,0,0,120,200);
+              const row=ctx.getImageData(0,197,120,1).data;
+              const tones=new Set();
+              for(let x=0;x<120;x++)tones.add(row[x*4]+row[x*4+1]+row[x*4+2]);
+              const field=ctx.getImageData(0,60,120,100).data;
+              let left=120,right=0;
+              for(let i=0;i<field.length;i+=4){
+                if(field[i+1]<75||field[i+1]<field[i]*2||field[i+1]<field[i+2]*1.28)continue;
+                const x=i/4%120;left=Math.min(x,left);right=Math.max(x,right)
+              }
+              checks.push({tones:tones.size,span:right-left,portrait:size[0]<size[1],left,right})
+            }
+          }finally{a.resize(null);a.paint({...a.current})}
+          return checks
+        });
+        for(const check of framing){
+          assert.ok(check.tones>6&&check.span>30,id+JSON.stringify(check));
+          if(check.portrait)assert.ok(check.left>0&&check.right<119,id+JSON.stringify(check))
+        }
+        for(const view of ['house','reverse']){
+          await click('#tableFinish');
+          await click('[data-detail="'+view+'"]');
+          assert.ok(await query(()=>RoomArt.options.camera==='orbit'&&RoomArt.view.dist>5&&!$('dialog').open))
+        }
+        await click('[data-cam="club"]')
+      }
       assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
       await click('#tableFinish')
     }
+    assert.equal(signatures.size,3,'the club camera must show distinct rooms');
     // Inspect the actual table, not a separate equipment preview. The
     // openings must be clear at the centres supplied by the engine.
     for(const key of ['corner','centre','slide']){

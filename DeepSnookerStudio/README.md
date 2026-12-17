@@ -28,6 +28,14 @@
 - 开发时使用同级目录 DeepSnooker 的引擎、共享控件和权重。可通过 DEEPSNOOKER_ROOT 指定其他兼容源码目录。当前对应核心版本 0.14.1。物理改动集中在核心目录，Studio 只显示已校验的杆姿。独立发布前重新验证两者。
 - 保留旧 DeepSnooker/studio.cmd 和 Python 模块导入入口，旧发布包不受影响。
 
+## 球房场景
+
+在「工具 → 球杆与球房」选择场地，按 8 看全景，重新打开该面板可选场地专用机位。切换时保留球位、台呢、木饰和物理参数。
+
+- `studio/venues.js` 管理场景缓存、批量绘制、地面阴影和灯光。两个扩展场景均在首次选择时构建。
+- `studio/theatre.js` 沿主桌长轴布置比赛入口、阶梯看台、解说窗、摄像机和灯架。吊屏显示当前球局比分和渲染帧的球位。侧屏用俯视图标出球位，省去第二次三维场景渲染。
+- `studio/hall.js` 构建八张陈设用邻桌、临窗卡座、球杆架、奖杯柜和吧台。邻桌配置由固定种子生成，不参与碰撞或计分。
+
 ## 开发与发布
 
 在项目根目录执行。便携构建依赖核心项目预置的 CPython、NumPy wheel 和 Windows .NET Framework 编译器。输出目录须为新版本目录。
@@ -53,3 +61,7 @@ check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼和滑�
 ### 球杆与场地参考
 
 [Peradon Royal](https://www.peradon.com/royal) 和 [Parris Supreme](https://www.parriscues.com/supreme-cue.html) 用于对照通杆、插花、接牙和黄铜箍的结构。[实拍木纹](https://sailycue.com/en/guides/snooker-cue-grain-guide/)用于对照前节，纹理由代码生成。[克鲁斯堡单桌座位图](https://static.seetickets.com/content/SeeTickets/WebAdminUploads/WST_2425_WC_WEBSITE_TABLE%20PLAN_1%20TABLE_A4%20DOCUMENT_CAZOO_v3_NnGjWhjEkU.pdf#page=1) 用于参考看台围合方式。球房内使用原创标识。桌外陈设为静态模型，场地尺寸没有按实地测绘标定。
+
+### 场地参考照片
+
+[Chris Downer 拍摄的克鲁斯堡单桌布置](https://www.geograph.org.uk/photo/3966652)及[决赛现场的吊屏与转播设备](https://www.geograph.org.uk/photo/3966725)用于对照场地关系。[Northern Snooker Centre 的球桌和观赛座席](https://www.northernsnookercentre.co.uk/snooker)和[场馆相册](https://www.northernsnookercentre.co.uk/gallery)用于参考公共球房的灯光、座椅和墙面设施。场景、标牌、海报、织物、窗景和灯光均由代码生成，未分发参考照片。座席数量和空间尺寸按虚拟拍摄需要调整。

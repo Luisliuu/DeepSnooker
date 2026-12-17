@@ -131,10 +131,10 @@ export function publish(env){
         const paintClip=record=>{
           if(t<0){
             const f=Math.max(0,1+t/290);
-            renderer({balls:record.start,caught:record.caught_start,shot:record.action,pull:110*Math.sin(Math.PI*f)-14*f})
+            renderer({scores:before.scores,turn:before.turn,balls:record.start,caught:record.caught_start,shot:record.action,pull:110*Math.sin(Math.PI*f)-14*f})
           }else{
             const tick=start+(hold&&t>accent?Math.max(accent,t-hold):t)*speed;
-            renderer({balls:record.start,shot:record.action,playing:record,time:Math.min(art.duration(record),stop,tick),hideCue:true})
+            renderer({scores:before.scores,turn:before.turn,balls:record.start,shot:record.action,playing:record,time:Math.min(art.duration(record),stop,tick),hideCue:true})
           }
         };
         paintClip(r);

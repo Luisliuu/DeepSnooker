@@ -73,14 +73,14 @@ function readout(renderer){
     renderer.autoClear=false;renderer.render(hud,lens);renderer.autoClear=true
   }
 }
-// Light depth-of-field for close shots only. The radius depends on the
+// Depth-of-field for close-ups and venue backgrounds. The radius depends on the
 // actual depth buffer. The stitch line and the ball stay on a broad plane
 // of focus, while distant seats and the far rail fall out of focus.
-function pocketLens(renderer,spec){
+function cameraLens(renderer,spec){
   let target;
   const plane=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
   const uniforms={image:{value:null},depth:{value:null},aspect:{value:1},
-    focus:{value:0},nearClip:{value:0},farClip:{value:0},aperture:{value:0}};
+    farFocus:{value:0},focus:{value:0},nearClip:{value:0},farClip:{value:0},aperture:{value:0}};
   const blur=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
     vertexShader:`
       varying vec2 at;
@@ -89,7 +89,7 @@ function pocketLens(renderer,spec){
     fragmentShader:`
       varying vec2 at;
       uniform sampler2D image,depth;
-      uniform float aspect,focus,nearClip,farClip,aperture;
+      uniform float aspect,focus,farFocus,nearClip,farClip,aperture;
       float distanceAt(vec2 p){
         float z=texture2D(depth,p).x;
         return nearClip*farClip/(farClip-z*(farClip-nearClip));
@@ -98,6 +98,9 @@ function pocketLens(renderer,spec){
         float d=distanceAt(at);
         float defocus=max(0.,abs(d-focus)-.063);
         float radius=aperture*min(.0085,.018*defocus/d);
+        // The venue lens only softens surfaces beyond the farthest
+        // possible ball. Keep the cloth, balls, cue and markers sharp.
+        if(farFocus>0.)radius=max(radius,.0031*smoothstep(farFocus,farFocus+5.5,d));
         vec3 result=texture2D(image,at).rgb;
         if(radius>.00025){
           vec2 delta=vec2(1./aspect,1.)*radius;
@@ -118,11 +121,14 @@ function pocketLens(renderer,spec){
     `
   });
   plane.add(new T.Mesh(new T.PlaneGeometry(2,2),blur));
-  return (scene,cam,view,w,h,orbit)=>{
+  return (scene,cam,view,w,h,options)=>{
     const {centre,dist}=view;
-    const edge=orbit&&dist<1.14?Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
+    const edge=options.camera==='orbit'&&dist<1.14?Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
     const aperture=(1-T.MathUtils.smoothstep(edge,.24,.47))*(1-T.MathUtils.smoothstep(dist,.68,1.14));
-    if(aperture<.005){renderer.render(scene,cam);return}
+    const room=options.venue!=='club'&&(['club','cue'].includes(options.camera)||
+      (options.camera==='orbit'&&dist>3&&cam.position.y<2.5));
+    uniforms.farFocus.value=room?cam.position.length()+2.08:0;
+    if(!room&&aperture<.005){renderer.render(scene,cam);return}
     const samples=w*h>2200000?0:4;
     if(!target||target.samples!==samples){
       target?.dispose();
@@ -149,7 +155,7 @@ export function makeStage(canvas,spec,asset){
   const receivers=build(scene,spec),returns=collection(spec,L,W);
   let returnFrame;
   const field=reflectionField(renderer,scene,receivers);
-  const showData=readout(renderer),render=pocketLens(renderer,spec);
+  const showData=readout(renderer),render=cameraLens(renderer,spec);
   const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
   const bridge=openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
@@ -175,7 +181,7 @@ export function makeStage(canvas,spec,asset){
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
   const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
-  let surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
+  let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
     const stop=r?.paths.cue?.at(-1);
@@ -226,6 +232,15 @@ export function makeStage(canvas,spec,asset){
       line.geometry.setDrawRange(0,12*n)
     }
   }
+  // Clip seats between the lens and the table, but keep the entire
+  // lower edge of the frame inside the carpet. The lower frustum ray
+  // meets the floor at this view-space depth.
+  function keepFloor(centre){
+    if(venueName==='club'||cam.near<1)return;
+    const dy=cam.position.y-centre.y,r=cam.position.distanceTo(centre);
+    const down=(dy+Math.hypot(cam.position.x-centre.x,cam.position.z-centre.z)*Math.tan(cam.fov*.5*rad))/r;
+    if(down>0)cam.near=Math.max(.003,Math.min(cam.near,(cam.position.y+.83)/down))
+  }
   function camera(b,shot){
     const {camera:type}=options;
     const a=shot.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
@@ -233,12 +248,20 @@ export function makeStage(canvas,spec,asset){
     const c=cam.aspect,wide=type==='wide',top=type==='top';
     cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
     if(type==='club'){
-      centre.set(0,-.089,0);
-      const distance=Math.max(4.58,7.16/c);
-      cam.position.copy(centre).addScaledVector(V(-.382,.214,.899),distance);
+      const stage=venueName==='theatre',hall=venueName==='hall';
+      // Fit the short end of the table on narrow screens. Backing up
+      // indefinitely would put the viewer beyond the walls of the room.
+      const landscape=T.MathUtils.smoothstep(c,.57,1.38);
+      centre.set(0,stage?.522:-.089,0);
+      const distance=stage?T.MathUtils.lerp(8.14,6.96,landscape):
+        hall?T.MathUtils.lerp(8.14,6.31,landscape):Math.max(4.58,7.16/c);
+      const axis=stage?V(-.92,.082,.39):hall?V(-.835,.276,.476):V(-.382,.214,.899);
+      if(hall)centre.set(-.078*landscape,.157,-.14*landscape);
+      if(stage||hall)axis.lerp(V(-1,axis.y,0),1-landscape);
+      cam.position.copy(centre).addScaledVector(axis.normalize(),distance);
       // The wide lens may be behind the near wall on narrow screens.
       // Clip foreground architecture while keeping all table corners in frame.
-      cam.near=Math.max(.003,distance-2.55);cam.far=distance+18
+      cam.near=Math.max(.003,distance-(hall?2.39:2.55));cam.far=distance+18
     }else if(type==='bridge'){
       const side=dir.clone().cross(Y);
       centre.copy(origin).addScaledVector(dir,-.129).addScaledVector(side,-.026);
@@ -306,6 +329,7 @@ export function makeStage(canvas,spec,asset){
     if(type==='cue')cam.near=.05;
     scene.fog.density=.041*T.MathUtils.smoothstep(cam.fov,6,26);
     scene.userData.fixture.visible=cam.position.y<1.28;
+    keepFloor(centre);
     cam.lookAt(centre);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     view={centre,dist:cam.position.distanceTo(centre),fov:cam.fov,eye:cam.position.clone()}
   }
@@ -334,6 +358,7 @@ export function makeStage(canvas,spec,asset){
     cam.near=Math.max(.003,dist-2.59);cam.far=dist+24;
     scene.fog.density=.041*clamp((9-dist)/3,0,1);
     scene.userData.fixture.visible=cam.position.y<1.28;
+    keepFloor(centre);
     cam.lookAt(centre);cam.updateProjectionMatrix();cam.updateMatrixWorld();view={centre,dist}
   }
   function paint(input=last){
@@ -343,13 +368,14 @@ export function makeStage(canvas,spec,asset){
     if(options.baize!==clothName||options.finish!==surfaceName||options.venue!==venueName){
       clothName=options.baize;scene.userData.baize(clothName);
       surfaceName=options.finish;scene.userData.finish(surfaceName);
-      venueName=options.venue;scene.userData.venue(venueName);
+      venueName=options.venue;activeVenue=scene.userData.venue(venueName);
       const arena=venueName==='theatre',hall=venueName==='hall';
       key.color.setHex(arena?0xfffbf5:hall?0xffecd1:0xfff3df);
       rim.color.setHex(arena?0xadcbff:hall?0xc4d7ff:0xffddaa);
       scene.fog.color.setHex(arena?0x050915:hall?0x151618:0x171613);
       receivers.load();field.refresh()
     }
+    activeVenue.scoreboard?.(input.scores,input.turn);
     const w=size?.[0]||Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2));
     const h=size?.[1]||Math.round(canvas.clientHeight*Math.min(devicePixelRatio,2));
     if(w<1||h<1)return;
@@ -359,6 +385,7 @@ export function makeStage(canvas,spec,asset){
     const pose=playing?positions(playing,time):null;
     const b={...(pose?.b||input.balls)};
     if(ghost)b[ghost.id]=ghost.p;
+    activeVenue.relay?.(b,color);
     returnFrame=returns.sample(playing,time,input.caught);
     receivers.load(returnFrame);
     const returned=returnFrame.poses;
@@ -416,7 +443,7 @@ export function makeStage(canvas,spec,asset){
 
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
-    render(scene,cam,view,w,h,options.camera==='orbit');
+    render(scene,cam,view,w,h,options);
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)
   }
   function coords(e){
