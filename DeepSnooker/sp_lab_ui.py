@@ -2,8 +2,6 @@
 import csv
 from datetime import datetime
 from pathlib import Path
-import tkinter as tk
-from tkinter import ttk
 
 import numpy as np
 
@@ -65,6 +63,9 @@ def predict(values):
 
 class Lab:
     def __init__(self, root):
+        # Keep numerical presets and plotting helpers usable without the desktop toolkit.
+        import tkinter as tk
+        from tkinter import ttk
         self.root = root
         root.title('DeepSnooker  ·  轨迹试验台')
         root.geometry('1100x710')
@@ -365,6 +366,7 @@ class Lab:
 
 
 if __name__ == '__main__':
+    import tkinter as tk
     window = tk.Tk()
     Lab(window)
     window.mainloop()

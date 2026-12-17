@@ -226,6 +226,7 @@ async function run(){
     assert.equal(await query(()=>last.action.elevation_deg),18.3);
     await click('#skip');
     if(process.platform==='darwin'){
+      await ready(()=>!blocked()&&state.can_undo);
       await page.keyboard.press('Meta+z');
       await ready(()=>state.shots===0&&state.can_redo);
       await page.keyboard.press('Meta+Shift+z');
