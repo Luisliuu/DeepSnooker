@@ -4,15 +4,15 @@
 
 **DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or study your own position play in slow motion. Keep the tip 6 mm left of centre and compare a gentle shot with a firm one. The cue ball follows a different curve each time. Even a ball rolling straight into a cushion can rebound at an angle. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
 
-[**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
+[**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
 
-**Mac prerelease · macOS 14+**　[**Apple silicon ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-arm64.zip) · [**Intel ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-x86_64.zip) · [Installation guide](MACOS.md)
+**Mac prerelease · macOS 14+**　[**Apple silicon ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip) · [**Intel ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip) · [Installation guide](MACOS.md)
 
 [![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/DeepSnooker-Studio.mp4?raw=1)
 
 *The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
 
-**Studio 0.5.1 and DeepSnooker 0.14.1** both include live AI analysis and candidate aiming. Start with Studio for 3D and a 2D view of the same frame. In cue view (**3**), drag with the left mouse button horizontally to aim or vertically to raise or lower the camera. Release to change direction. The interface and video captions are in Chinese.
+**Studio 0.6.0 and DeepSnooker 0.14.1** both include live AI analysis and candidate aiming. Start with Studio for 3D and a 2D view of the same frame. Choose a cue, cloth and venue under **工具 → 球杆与球房**. Press **8** to see the room or select **接球滑道** after a pot to follow the ball down the return rails. In cue view (**3**), drag with the left mouse button horizontally to aim or vertically to raise or lower the camera. Release to change direction. The interface and video captions are in Chinese.
 
 ## Play a frame
 
@@ -121,14 +121,14 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 ## Downloads and source
 
-**[Mac 0.5.1 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose Apple silicon or Intel above. The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
+**[Mac 0.6.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.6.0-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose Apple silicon or Intel above. The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
 
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |
-| [Studio 0.5.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/SHA256SUMS.txt) |
+| [Studio 0.6.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.6.0) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/SHA256SUMS.txt) |
 | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1) | [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | [Core and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) | [Core checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) |
 
-In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.5.1-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
+In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.6.0-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
 
 Keep the two project folders side by side. Use Python 3.12 and a WebGL 2 browser. MP4 export needs a browser with an H.264 WebCodecs encoder. From the repository root on Windows run
 
