@@ -6,6 +6,8 @@
 
 [**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
+**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-x86_64.zip)　·　[安装与自检](docs/MACOS.md)
+
 [![标准 22 球开球，AI 选择薄碰红球再将母球送回开球区。白色虚线是预测球路，圆环为预计停点。](preview/overview.jpg)](preview/DeepSnooker-Studio.mp4?raw=1)
 
 *精控连杆的开球方案。白线是母球路线，金线是目标球路线，白圈标记母球预计停点。*
@@ -14,7 +16,7 @@
 
 ## 先打一局
 
-1. 完整解压 3D 包，双击 `DeepSnookerStudio.exe`，保留启动窗口。2D 独立版启动 `DeepSnooker.exe`。便携包自带运行时和模型。
+1. 完整解压 ZIP。Mac 打开 `DeepSnooker Studio.app`。Windows 双击 `DeepSnookerStudio.exe`，独立 2D 版双击 `DeepSnooker.exe`。保留启动窗口，程序包自带运行时和模型。
 2. 左上角选「人机对战 · 我先」或「人机对战 · AI 先」。从自由练习进入会开标准球局。六档水平从「入门」到「精控连杆」。
 3. 单击球桌瞄准，按空格击球。按 **3** 进入杆后视角，左拖瞄准，Shift 加左拖微调。AI 连续得分时可暂停后续出杆，点「跳至落点」看结果。
 
@@ -120,7 +122,7 @@ for power in (1.0, 1.5, 2.5):
 
 ## 安装和开发
 
-**Mac 工程测试版**　[macOS 安装与自检](docs/MACOS.md)提供 Apple 芯片和 Intel 两种构建。需要 macOS 14 及以上，内含 3D、同局 2D 和 AI。测试包未公证。
+**[Mac 预发布版 0.5.1 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1-macos-beta.1)**　从苹果菜单打开「关于本机」，根据芯片或处理器选择上方的下载链接。应用含 3D、同局 2D 和 AI，采用临时签名，未经 Apple 公证。[SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/SHA256SUMS.txt) · [安装说明](docs/MACOS.md)
 
 Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 的 Chrome 或 Edge，视频导出还需 H.264 编码支持。
 

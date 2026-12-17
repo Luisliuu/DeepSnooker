@@ -6,6 +6,8 @@
 
 [**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1/DeepSnookerStudio-0.5.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
 
+**Mac prerelease · macOS 14+**　[**Apple silicon ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-arm64.zip) · [**Intel ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/DeepSnookerStudio-0.5.1-macOS-x86_64.zip) · [Installation guide](MACOS.md)
+
 [![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/DeepSnooker-Studio.mp4?raw=1)
 
 *The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
@@ -14,7 +16,7 @@
 
 ## Play a frame
 
-1. Extract the entire ZIP on Windows 10 or 11 x64. Run `DeepSnookerStudio.exe` for 3D or `DeepSnooker.exe` for 2D. Keep the launcher window open. The runtime and weights are bundled.
+1. Extract the ZIP. On macOS 14 or later, open `DeepSnooker Studio.app`. On Windows 10 or 11 x64, run `DeepSnookerStudio.exe` for 3D or `DeepSnooker.exe` for standalone 2D. Keep the launcher open. The runtime and weights are bundled.
 2. Select **人机对战 · 我先** to break or **人机对战 · AI 先** to let the computer open. Starting from free practice sets up a standard frame. There are six levels, from **入门** to **精控连杆**.
 3. Click the cloth to aim and press Space to strike. Press **3** for a view down the cue. Drag horizontally to aim and hold Shift for fine adjustments. **暂停 AI** pauses subsequent shots. **跳至落点** skips to the end of the shot.
 4. Open **AI 分析** to follow each shot or analyse the position for the side to play. **工具 → AI 决策** shows the last AI choice in detail.
@@ -119,7 +121,7 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 ## Downloads and source
 
-**Mac test builds** for macOS 14 or later include Studio, the shared 2D room and AI. Choose Apple silicon or Intel in the [macOS build guide](MACOS.md). These development builds use ad hoc signatures and have not been notarized.
+**[Mac 0.5.1 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.5.1-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose Apple silicon or Intel above. The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.5.1-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
 
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |
