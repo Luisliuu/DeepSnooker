@@ -2,7 +2,7 @@
 import * as T from './vendor/three.js';
 
 // Cache the static surroundings once. Nearby balls are reflected analytically per frame.
-export function reflectionField(renderer,scene){
+export function reflectionField(renderer,scene,{centers,count}){
   const probe=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const camera=new T.CubeCamera(.004,18,probe);
   camera.position.set(0,.055,0);
@@ -10,16 +10,20 @@ export function reflectionField(renderer,scene){
   camera.update(renderer,scene);
   scene.userData.fixture.visible=true;
   const cueBall={value:new T.Vector4(0,0,0,0)};
-  const points=Array.from({length:22},()=>new T.Vector3());
   const tints=Array.from({length:22},()=>new T.Color());
-  const uniforms={roomMap:{value:probe.texture},centers:{value:points},tints:{value:tints},count:{value:0}};
+  const uniforms={roomMap:{value:probe.texture},centers,tints:{value:tints},count};
   return {uniforms,cueBall,refresh(){
     const hidden=[];
     // Keep moving objects out of the static reflection probe.
     for(const node of scene.children)if(node.visible&&node!==scene.userData.architecture&&!node.isLight){
       hidden.push(node);node.visible=false
     }
-    try{camera.update(renderer,scene)}finally{for(const node of hidden)node.visible=true}
+    const active=count.value;
+    count.value=0;
+    try{camera.update(renderer,scene)}finally{
+      count.value=active;
+      for(const node of hidden)node.visible=true
+    }
   },update(objects){
     const cue=objects.cue;
     if(cue?.visible)cueBall.value.copy(cue.position).setW(cue.geometry.parameters.radius);
@@ -27,7 +31,7 @@ export function reflectionField(renderer,scene){
     let i=0;
     for(const obj of Object.values(objects)){
       if(!obj.visible)continue;
-      points[i].copy(obj.position);tints[i].copy(obj.material.uniforms.pigment.value);i++
+      centers.value[i].copy(obj.position);tints[i].copy(obj.material.uniforms.pigment.value);i++
     }
     uniforms.count.value=i
   }}
@@ -153,7 +157,11 @@ export function porcelain(pigment,field){
         float fresnel=.043+.957*pow(1.-ndv,5.);
         vec3 L=normalize(vec3(-.36*point.x,1.38,-.58*point.z));
         float soft=clamp((dot(N,L)+.33)/1.33,0.,1.);
-        float foot=smoothstep(-1.08,-.24,N.y+clamp((point.y-.0262*(1.+N.y))*16.,0.,1.));
+        float air=clamp((point.y-.0262*(1.+N.y))*16.,0.,1.);
+        float foot=smoothstep(-1.01,-.21,N.y+air);
+        // The diffuser is occluded below the equator. At shallow angles
+        // retain the contact with the bed instead of a bright green halo.
+        float bounce=mix(.60,1.,smoothstep(-.88,.02,N.y+air));
         vec3 diffuse=base*(.215+.844*soft+.083*max(0.,dot(N,normalize(vec3(-.41,.47,.78)))));
         diffuse+=vec3(.005,.043,.021)*max(0.,-N.y)*(.38+base.g);
         // Parallax-correct the three ceiling softboxes at their actual height.
@@ -188,7 +196,7 @@ export function porcelain(pigment,field){
         }
         vec3 radiance=diffuse*(1.-fresnel)*ao+refl*fresnel;
         radiance+=vec3(.082,.087,.085)*pow(1.-ndv,2.4)*(.45+.55*N.y);
-        radiance*=mix(.065,1.,foot);
+        radiance*=mix(.042,1.,foot)*bounce;
         gl_FragColor=vec4(radiance,1.);
         #include <colorspace_fragment>
       }`

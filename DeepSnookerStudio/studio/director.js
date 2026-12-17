@@ -35,6 +35,13 @@
     const stored=localStorage.getItem('ds-'+key);
     if(Object.hasOwn(items,stored))opt[key]=stored
   }catch{}
+  // Use the ordinary orbit camera so these views can be adjusted, saved
+  // and exported exactly like a manually framed teaching shot.
+  const details={
+    corner:{target:[1.778,3.569],azimuth:-133,pitch:43,distance:.47,targetY:.016},
+    centre:{target:[1.778,1.7845],azimuth:171,pitch:44,distance:.46,targetY:.015},
+    slide:{target:[1.851,3.4215],azimuth:40,pitch:9,distance:.81,targetY:-.113}
+  };
   $('tableFinish').onclick=()=>{
     $('tools').open=false;
     const buttons=(items,attr,selected)=>Object.entries(items).map(([id,item])=>
@@ -47,6 +54,8 @@
       '<span>拖动旋转 · 双击复位</span></div>'+
       '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
       '<p id="timber"></p><h3>球桌材质</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
+      '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button></div>'+
       '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div></div>');
     const canvas=$('cueDetail');
     let frame=0,drag=null;
@@ -70,6 +79,13 @@
     canvas.onlostpointercapture=()=>{drag=null};
     canvas.ondblclick=()=>{roll=0;refresh()};
     for(const item of $('content').querySelectorAll('button'))item.onclick=()=>{
+      const detail=details[item.dataset.detail];
+      if(detail){
+        cancelInput();$('dialog').close();
+        const scale=Math.max(1,1.65*art.canvas.height/art.canvas.width);
+        Object.assign(opt,detail,{camera:'orbit',lens:37,target:[...detail.target],distance:detail.distance*scale});
+        repaint();return
+      }
       for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
       const {model,venue,finish,part:section}=item.dataset;
       if(section){part=section;roll=0;refresh();return}

@@ -112,6 +112,8 @@ class StudioTests(unittest.TestCase):
 
     def test_material_selection(self):
         self.get('/finishes.js')
+        self.get('/cloth.js')
+        self.get('/pockets.js')
         state=self.client.request('state')
         for name in ('walnut','mahogany','graphite'):
             result=self.client.request('director',finish=name)

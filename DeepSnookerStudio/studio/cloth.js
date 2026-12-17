@@ -1,0 +1,233 @@
+// Dimensions and texture coordinates in metres. The long axis of the cloth is +X.
+// All materials are local, repeatable and independent of the room's random stream.
+import * as T from './vendor/three.js';
+
+function wool(texture){
+  let state=7521;
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  // Comb the pile in short, slightly curved tufts. The two channels carry
+  // individual fibres and the slower variation in density left by brushing.
+  const tile=texture(768,768,(c,w,h)=>{
+    const img=c.createImageData(w,h),data=img.data;
+    for(let j=0;j<2;j++){
+      c.fillStyle='#808080';c.fillRect(0,0,w,h);
+      c.lineCap='round';
+      for(let n=0;n<(j?11000:110000);n++){
+        const x=rand()*w,y=rand()*h,len=j?14+rand()*58:2+rand()*8;
+        const dy=(rand()-.5)*len*(j?.13:.82);
+        c.lineWidth=j?.9+rand()*3.3:.38+rand()*.97;
+        c.strokeStyle=rand()<.5?'#fff5':'#0005';
+        const draw=(u,v)=>{
+          c.beginPath();c.moveTo(u,v);c.quadraticCurveTo(u+len*.53,v+.4*dy+rand()-.5,u+len,v+dy);c.stroke()
+        };
+        draw(x,y);
+        if(x+len+3>w)draw(x-w,y);
+        if(y<8||y>h-8)draw(x,y+(y<8?h:-h))
+      }
+      const pixels=c.getImageData(0,0,w,h).data;
+      for(let i=0;i<data.length;i+=4){
+        data[i+j]=pixels[i];data[i+2]=255*rand();data[i+3]=255
+      }
+    }
+    c.putImageData(img,0,0)
+  });
+  tile.colorSpace=T.NoColorSpace;
+  return tile
+}
+
+// Bank shadows follow the same rail ends as the mesh. Only one quadrant
+// is needed. The texture stores occlusion, never the colour or painted lines.
+function occlusion(texture,spec,L,W){
+  const ao=texture(2048,1024,(c,w,h)=>{
+    c.fillStyle='black';c.fillRect(0,0,w,h);
+    c.scale(w/(L+.12),h/(W+.12));
+    const long=[...spec.end,...spec.corner.map(([a,d])=>[L-a,d]).reverse()];
+    const short=spec.corner.map(([a,d])=>[W-a,d]).reverse();
+    c.beginPath();
+    for(const [x,d] of long)c.lineTo(x,W+d);
+    c.lineTo(L+.15,W+.15);c.lineTo(0,W+.15);c.closePath();
+    c.moveTo(L,-.1);
+    for(const [z,d] of short)c.lineTo(L+d,z);
+    c.lineTo(L+.15,W+.15);c.lineTo(L+.15,-.1);c.closePath();
+    c.strokeStyle='#fff';c.fillStyle='#fff';c.lineJoin='round';
+    for(let i=28;i>=1;i--){
+      // Densely integrate a soft penumbra from the cover towards the bed.
+      c.globalAlpha=.105*Math.exp(-i*.096);
+      c.lineWidth=.0048*i;c.stroke()
+    }
+    c.globalAlpha=.67;c.fill();
+    c.resetTransform();c.globalAlpha=1;
+    c.filter='blur(4px)';c.drawImage(c.canvas,0,0)
+  });
+  ao.colorSpace=T.NoColorSpace;
+  ao.wrapS=ao.wrapT=T.ClampToEdgeWrapping;
+  return ao
+}
+
+const pile=`
+  uniform sampler2D wool;
+  vec3 fibres(vec2 uv, float grazing, float along){
+    vec3 hair=texture2D(wool,uv*10.25).rgb-.5;
+    vec3 tuft=texture2D(wool,uv*vec2(4.27,6.93)+.413).rgb-.5;
+    vec2 comb=texture2D(wool,uv*vec2(.51,1.06)+.32).rg-.5;
+    float fluff=.71*hair.r+.22*hair.b+.49*tuft.r+.14*tuft.g+.105*comb.g+.083*comb.r;
+    float back=grazing*grazing*(.48-.26*along);
+    vec3 glint=vec3(.20,.11,.064)*back*(1.+hair.r+.39*tuft.g);
+    return vec3(1.+fluff+.039*along)+glint;
+  }
+`;
+
+const mouths=`
+  uniform vec3 cornerHole,sideHole;
+  float lipDistance(vec2 p){
+    vec2 q=abs(p);
+    return min(length(q-cornerHole.xy)-cornerHole.z,length(q-sideHole.xy)-sideHole.z);
+  }
+`;
+function openings(spec){
+  const hole=side=>{
+    const [z,x,r]=spec.pockets.find(p=>side?!p[3]:p[3]);
+    return {value:new T.Vector3(Math.abs(x),Math.abs(z),r)}
+  };
+  return {sideHole:hole(true),cornerHole:hole(false)}
+}
+
+export function cloth(texture,spec,L,W){
+  const uniforms={wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
+    halfBed:{value:new T.Vector2(L,W)},...openings(spec)};
+  const felt=new T.MeshBasicMaterial({name:'Napped cloth'});
+  felt.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,uniforms);
+    s.vertexShader='varying vec3 textile;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntextile=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=pile+mouths+`
+      uniform sampler2D bankAO;
+      uniform vec2 halfBed;
+      varying vec3 textile;
+      // Filter the ink in screen space without broadening it at long range.
+      float ink(float d,float width){
+        float aa=max(.000045,.53*fwidth(d));
+        return (1.-smoothstep(max(0.,width-aa),width+aa,abs(d)))*min(1.,1.36*width/aa);
+      }
+      float markings(vec2 p){
+        vec2 d=vec2(p.x+halfBed.x-.737,abs(p.y));
+        float line=ink(d.x,.00078);
+        float arc=ink(length(d)-.2964,.00078)*step(d.x,0.);
+        float spot=min(min(length(d),length(d-vec2(0.,.2964))),length(p));
+        spot=min(spot,min(length(p-vec2(.5*halfBed.x,0.)),length(p-vec2(halfBed.x-.324,0.))));
+        return max(max(line,arc),ink(spot,.00415));
+      }
+    `+s.fragmentShader.replace('#include <color_fragment>',`
+      vec2 pos=textile.xz,edge=abs(pos)-halfBed;
+      vec3 eye=normalize(cameraPosition-textile);
+      vec3 fibre=fibres(pos,1.-abs(eye.y),eye.x);
+      vec2 st=abs(pos)/(halfBed+.12);
+      float shade=texture2D(bankAO,vec2(st.x,1.-st.y),1.).r;
+      float dist=lipDistance(pos);
+      float marks=markings(pos);
+      // Preserve the shelf under the nose. Trim only what extends beyond the wood.
+      if(dist<0. || edge.x+edge.y>.15 || max(edge.x,edge.y)>.103)discard;
+      if(((edge.x>-.085&&edge.y>-.086)||abs(pos.x)<.086)&&max(edge.x,edge.y)>.043)discard;
+      vec2 q=pos/halfBed;
+      float roll=1.00-.139*q.x*q.x-.145*q.y*q.y;
+      float lights=exp(-.92*pos.x*pos.x)+.86*exp(-1.64*pow(abs(abs(pos.x)-1.07),2.));
+      float beam=roll*(.82+.194*lights*exp(-.85*q.y*q.y));
+      float part=smoothstep(0.,.009,dist);
+      float under=1.-.94*shade;
+      float throat=smoothstep(.0,.076,dist);
+      float shadow=under*(.53+.47*throat)*(.48+.52*part);
+      vec3 pigment=mix(diffuseColor.rgb,vec3(.78,.82,.69),marks*.84);
+      diffuseColor.rgb=pigment*fibre*beam*shadow;
+      diffuseColor.rgb+=vec3(.018,.027,.022)*pow(1.-abs(eye.y),3.)*(1.-.42*eye.x)*shadow;
+    `)
+  };
+  // The same ball positions supply the specular reflections and the contact
+  // shadows on the fabric. The probe is rendered with no moving balls.
+  const receivers={centers:{value:Array.from({length:22},()=>new T.Vector3())},count:{value:0}};
+  const bank=new T.MeshStandardMaterial({name:'Covered cushion',roughness:.93,side:T.DoubleSide});
+  const facing=new T.MeshStandardMaterial({name:'Slate turn',roughness:.98,side:T.DoubleSide,color:0x195936});
+  function cover(mat,previous){
+    const turn=mat===facing;
+    mat.customProgramCacheKey=()=>turn?'cloth-edge':'cloth-rail';
+    mat.onBeforeCompile=s=>{
+      previous(s);
+      Object.assign(s.uniforms,uniforms);
+      if(!turn)Object.assign(s.uniforms,receivers);
+      s.vertexShader='varying vec2 cutUv;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ncutUv=uv;');
+      s.fragmentShader=pile+mouths+'varying vec2 cutUv;\n'+
+        (turn?'':'uniform vec3 centers[22]; uniform int count;\n')+
+        s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 eyeDir=normalize(cameraPosition-roomPoint);
+        vec3 normalW=inverseTransformDirection(normal,viewMatrix);
+        float grazing=clamp(1.-abs(dot(normalW,eyeDir)),0.,1.);
+        float depth=lipDistance(roomPoint.xz);
+        float tip=smoothstep(-.021,.042,depth);
+        float height=roomPoint.y;
+        float bounce=smoothstep(-.003,.04,height);
+        vec3 nap=fibres(cutUv,grazing,eyeDir.x);
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.135);
+        outgoingLight*=nap*(.325+.77*bounce)*(.58+.42*tip);
+        outgoingLight+=diffuseColor.rgb*(.047+.113*grazing)*bounce;
+        ${turn?'outgoingLight*=.09+.70*smoothstep(-.019,.001,height);':`
+          float occlusion=0.;
+          for(int i=0;i<22;i++){
+            if(i>=count)break;
+            vec3 delta=centers[i]-roomPoint;
+            float d2=dot(delta,delta);
+            if(d2<.0064){
+              float contact=1.-smoothstep(.026,.071,sqrt(d2));
+              float face=max(0.,dot(normalW,normalize(delta)));
+              occlusion=max(occlusion,.74*contact*contact*face);
+            }
+          }
+          outgoingLight*=1.-occlusion;
+          float line=abs(cutUv.y-.091);
+          outgoingLight*=.71+.29*smoothstep(.0,.005,line);
+        `}
+        #include <opaque_fragment>
+      `)
+    }
+  }
+  return {felt,bank,facing,cover,receivers}
+}
+
+// The footprints of three broad panels spread away from the light at the
+// rail. Only the local disk is drawn. Neither the net nor the air is a receiver.
+export function ballShadow(spec){
+  return new T.ShaderMaterial({
+    name:'Bed contact',transparent:true,depthWrite:false,
+    uniforms:{...openings(spec),lift:{value:0}},
+    vertexShader:`
+      varying vec2 local,centre;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        centre=modelMatrix[3].xz;
+        local=p.xz-centre;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }
+    `,
+    fragmentShader:mouths+`
+      uniform float lift;
+      varying vec2 local,centre;
+      float panel(vec2 offset,vec2 width){
+        vec2 q=offset/width;
+        return exp(-dot(q,q));
+      }
+      void main(){
+        if(lipDistance(centre+local)<0.)discard;
+        float h=lift+.026194;
+        vec2 width=vec2(.029,.024)+lift*vec2(.46,.36);
+        vec2 shift=(centre*.49)*min(.085,h/(1.336-h));
+        vec2 offset=local-shift;
+        vec2 span=vec2(.016+min(.043,lift*.61),.0);
+        float area=.46*panel(offset,width)+.27*(panel(offset-span,width)+panel(offset+span,width));
+        float contact=panel(local,vec2(.021+.56*lift));
+        float core=panel(local,vec2(.010+.18*lift));
+        float occlusion=1.-(1.-.67*area/(1.+17.*lift))*(1.-.85*contact/(1.+115.*lift))*(1.-.71*core/(1.+320.*lift));
+        gl_FragColor=vec4(.0007,.003,.001,occlusion*(1.-smoothstep(.085,.19,lift)));
+        #include <colorspace_fragment>
+      }
+    `
+  })
+}

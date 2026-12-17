@@ -1,5 +1,7 @@
 // Original table and room, metres. X down the long rail, Y up, Z towards the player.
 import {installVenues} from './venues.js';
+import {cloth} from './cloth.js';
+import {fitPockets,hideGrain} from './pockets.js';
 import {finishes} from './finishes.js';
 import * as T from './vendor/three.js';
 import {RoundedBoxGeometry} from './vendor/rounded.js';
@@ -29,47 +31,6 @@ function grain(base,horizontal=true){
     }
   })
 }
-function baize(){
-  return texture(3072,1536,(c,w,h)=>{
-    const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
-    g.addColorStop(0,'#218c68');g.addColorStop(.63,'#147c58');g.addColorStop(1,'#0b5a43');
-    c.fillStyle=g;c.fillRect(0,0,w,h);
-    const b=c.getImageData(0,0,w,h),d=b.data;
-    for(let i=0;i<d.length;i+=4){
-      const n=(rand()+rand()-1)*11;d[i]+=n;d[i+1]+=n;d[i+2]+=n
-    }
-    c.putImageData(b,0,0);
-    c.save();c.scale(w/(2*L+.20),h/(2*W+.20));c.translate(L+.1,W+.1);
-    c.strokeStyle='rgba(244,245,211,.78)';c.lineWidth=.0016;
-    const x=.737-L;
-    c.beginPath();c.moveTo(x,-W);c.lineTo(x,W);c.moveTo(x,.2964);c.arc(x,0,.2964,Math.PI/2,1.5*Math.PI);c.stroke();
-    c.fillStyle='#e1e0bd';
-    for(const [a,z] of [[0,0],[x,0],[x,.2964],[x,-.2964],[L*.5,0],[L-.324,0]]){
-      c.beginPath();c.arc(a,z,.0042,0,TAU);c.fill()
-    }
-    // Soft ambient occlusion under each cushion. Leave the mouths unshaded.
-    for(let i=0;i<4;i++){
-      const long=i%2===0,l=long?L:W,b=long?W:L;
-      const shadow=c.createLinearGradient(0,b-.052,0,b+.012);
-      shadow.addColorStop(0,'#021b1200');shadow.addColorStop(.7,'#02130d34');shadow.addColorStop(1,'#02130dcc');
-      c.fillStyle=shadow;
-      // Taper occlusion into the throat, avoiding a hard rectangular shadow.
-      const start=long?.042:-.064,stop=l-.052;
-      for(let k=0;k<2;k++){
-        c.save();if(k)c.scale(-1,1);
-        c.fillRect(start+.064,b-.052,stop-start-.128,.07);
-        for(let n=0;n<32;n++){
-          c.globalAlpha=(n+.5)/32;
-          c.fillRect(start+n*.002,b-.052,.0022,.07);
-          c.fillRect(stop-(n+1)*.002,b-.052,.0022,.07)
-        }
-        c.restore()
-      }
-      c.rotate(Math.PI/2)
-    }
-    c.restore()
-  })
-}
 export function build(scene,spec){
   seed=43109;
   const root=new T.Group();scene.add(root);scene.userData.architecture=root;
@@ -83,34 +44,18 @@ export function build(scene,spec){
   const tube=(pts,r,m,n=16)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),n,r,8,false),m);
   const {timber,finishShader,palette}=finishes(texture,rand);
   const dark=lit(0x191611,.43),gold=lit(0xd6a461,.29,.58),trim=lit(0xa97a40,.41,.39),
-    leather=lit(0x804531,.51),brim=lit(0x492716,.56),well=unlit(0x060909),
-    rope=lit(0xc3a277,.8),wood=timber(),
-    woodEnd=timber(true),apron=timber(false,true),
-    green=lit(0x146747,.95),rubber=lit(0x0c5138,.98),oak=lit(0x341c16,.44),railMark=lit(0xf5d9a5,.26);
-  function nap(){
-    // A tile of fine brushed fibres. Filtering removes high-frequency detail at distance.
-    const cloth=texture(512,512,(c,w,h)=>{
-      c.fillStyle='#808080';c.fillRect(0,0,w,h);
-      for(let i=0;i<46000;i++){
-        const x=rand()*w,y=rand()*h;
-        const l=rand()*11+2,d=(rand()-.5)*5;
-        c.lineWidth=.45+rand()*1.5;c.strokeStyle=rand()<.51?'#ffffff4b':'#00000052';
-        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+.46*l,y+d*.31,x+l,y+d);c.stroke();
-        if(x+l>w){c.beginPath();c.moveTo(x-w,y);c.lineTo(x+l-w,y+d);c.stroke()}
-      }
-    });
-    cloth.colorSpace=T.NoColorSpace;
-    return cloth
-  }
-  const fibres=nap();
+    leather=lit(0xd5ac82,.55),brim=lit(0x925936,.56),rope=lit(0xf5f3ea,.88),
+    wood=timber(),woodEnd=timber(),apron=timber(false,true),oak=lit(0x341c16,.44);
+  const {felt,bank:green,facing:rubber,cover,receivers}=cloth(texture,spec,L,W);
+  hideGrain(leather,texture);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
   }));
   // Cut back the load-bearing frame at all six pockets to expose the nets.
-  box(0,-.135,0,3.434,.23,1.73,apron,.019);
+  box(0,-.151,0,3.434,.198,1.73,apron);
   for(const sign of [-1,1]){
-    for(const j of [-1,1])box(j*.899,-.135,sign*.911,1.604,.23,.12,apron,.014);
-    box(sign*1.786,-.135,0,.158,.23,1.59,apron,.014)
+    for(const j of [-1,1])box(j*.899,-.151,sign*.911,1.604,.198,.12,apron,.005);
+    box(sign*1.786,-.151,0,.158,.198,1.59,apron,.005)
   }
   for(const s of [-1,1]){
     for(const j of [-1,1]){
@@ -129,233 +74,124 @@ export function build(scene,spec){
       for(const [a,y] of [[.115,-.818],[.094,-.773],[.108,-.505],[.089,-.453],[.11,-.392]])cone(x,y,z,a,a,.009,gold,32);
       box(x,-.29,z,.235,.165,.235,oak,.014)
     }
-    for(const x of [-.893,.893]){
-      const z=s*(W+.10);
-      box(x,.002,z,1.618,.099,.108,wood,.008);
-      box(x,-.053,z,1.618,.015,.117,dark,.003);
-      box(x,-.063,z,1.614,.004,.115,gold);
-      box(x,.05155,z+s*.036,1.59,.001,.0016,trim);
-      for(let k=-1;k<=1;k++)cone(x+k*.446,.0518,z,.004,.004,.001,railMark,12)
+    // Run the wooden caps to the perpendicular cushion nose. Leave
+    // the central break for the two straight flanges of the side iron.
+    // Undercut the inside faces of the wooden caps behind the jaws.
+    // The playing-side corner of a rectangular block would show in the throat.
+    const gap=.084;
+    function cap(length,x,z,short){
+      const g=new RoundedBoxGeometry(length,.099,.108,3,.004);
+      const pos=g.attributes.position;
+      for(let k=0;k<pos.count;k++){
+        const u=pos.getX(k),v=pos.getZ(k),height=pos.getY(k);
+        const end=length/2-Math.abs(u);
+        const d=(short||u*s*x>0) ? .048 : .052;
+        const cut=(1-T.MathUtils.smoothstep(height,.038,.049))*d;
+        const inside=1-T.MathUtils.smoothstep(v,-.054,.054);
+        pos.setX(k,u-Math.sign(u)*inside*cut*(1-T.MathUtils.smoothstep(end,0,.026)))
+      }
+      g.computeVertexNormals();
+      const o=mesh(g,short?woodEnd:wood,x,.002,z);
+      o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
     }
-    box(s*(L+.10),.002,0,.108,.099,1.618,woodEnd,.008);
-    box(s*(L+.1),-.053,0,.117,.015,1.618,dark,.003);
-    box(s*(L+.1),-.063,0,.115,.004,1.618,gold);
-    for(let k=-1;k<=1;k++)cone(s*(L+.10),.0518,k*.446,.004,.004,.001,railMark,12)
+    for(const j of [-1,1]){
+      const x=j*(L+gap)*.5,z=s*(W+.10);
+      cap(L-gap,x,z,false);
+      box(x,-.053,z,L-gap-.064,.015,.112,dark,.003);
+      box(x,-.063,z,L-gap-.064,.004,.110,gold);
+      box(x,.0465,s*(W+.0463),L-gap-.024,.004,.0019,dark,.00072)
+    }
+    cap(2*W,s*(L+.10),0,true);
+    box(s*(L+.1),-.053,0,.112,.015,2*W-.064,dark,.003);
+    box(s*(L+.1),-.063,0,.110,.004,2*W-.064,gold);
+    box(s*(L+.0463),.0465,0,.0019,.004,2*W-.024,dark,.00072)
   }
-  // A real cut-out bed, with open side and corner throats below the nose.
-  const A=L+.1,B=W+.1,bed=new T.Shape();
-  bed.moveTo(-A,-B);bed.lineTo(A,-B);bed.lineTo(A,B);bed.lineTo(-A,B);bed.closePath();
   const mouths=spec.pockets.map(([z,x,r,i,s])=>[x,z,r,i,s]);
-  // Punch the openings in an oversized sheet and crop its hidden outer edge to the rail.
-  const ax=A+.06,bz=B+.06;
-  const sheet=new T.Shape([[-ax,-bz],[ax,-bz],[ax,bz],[-ax,bz]].map(p=>new T.Vector2(...p)));
-  for(const [x,z,r] of mouths){
-    const cut=new T.Path();cut.absarc(x,-z,r,0,TAU,true);sheet.holes.push(cut)
-  }
-  const slate=new T.ShapeGeometry(sheet,48),p=slate.attributes.position,uv=slate.attributes.uv;
-  for(let i=0;i<p.count;i++){
-    const x=T.MathUtils.clamp(p.getX(i),-L-.122,L+.122),y=T.MathUtils.clamp(p.getY(i),-W-.122,W+.122);
-    p.setXY(i,x,y);uv.setXY(i,x/(2*A)+.5,y/(2*B)+.5)
-  }
-  const felt=unlit(0xffffff,baize());
-  felt.onBeforeCompile=s=>{
-    s.uniforms.napMap={value:fibres};
-    s.vertexShader='varying vec3 feltRay;\n'+s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nfeltRay=cameraPosition-(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader='uniform sampler2D napMap; varying vec3 feltRay;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-    vec2 edge=abs(vMapUv-.5)*vec2(3.769,1.978)-vec2(1.7845,.889);
-    if(edge.x+edge.y>.15 || edge.y>.103 || edge.x>.103)discard;
-    vec2 metres=(vMapUv-.5)*vec2(3.769,1.978);
-    if(((edge.x>-.085&&edge.y>-.086)||abs(metres.x)<.086)&&max(edge.x,edge.y)>.043)discard;
-    vec3 eye=normalize(feltRay);
-    float fine=texture2D(napMap,metres*11.74).r-.5;
-    float brush=texture2D(napMap,metres*vec2(3.43,5.67)+.17).r-.5;
-    float nap=pow(1.-abs(eye.y),3.)*(.91+.33*eye.x);
-    float sweep=texture2D(napMap,metres*vec2(.044,.233)+.41).r-.5;
-    // Integrated pools under the two rows of ceiling diffusers.
-    vec2 nearPanel=abs(metres);
-    float spread=exp(-1.18*pow(nearPanel.y,2.))*
-      (.94*exp(-.86*metres.x*metres.x)+.74*exp(-1.27*pow(abs(nearPanel.x-1.08),2.)));
-    float beam=.69+.328*spread+.074*sweep;
-    beam*=1.-.12*smoothstep(-.14,-.005,max(edge.x,edge.y));
-    beam+=.007*sin(metres.y*41.9+.1*brush);
-    vec2 velour=metres*vec2(5.25,18.2)+vec2(.63,.12);
-    float lint=texture2D(napMap,velour).r-.5;
-    float weave=cos(metres.y*11300.+fine)*cos(metres.x*9200.+brush);
-    float fade=1.-smoothstep(.00015,.00042,length(fwidth(metres)));
-    diffuseColor.rgb*=beam*(1.+.55*fine+.21*brush+.22*lint+.044*weave*fade+.034*eye.x);
-    diffuseColor.rgb+=vec3(.015,.047,.027)*nap*(1.+fine);`)
-  };
+  // The shader clips the exact six circles. Triangulating a metre-long
+  // sheet between small round holes makes needle triangles that can crack
+  // at camera-dependent subpixel positions on mobile and software GPUs.
+  const slate=new T.PlaneGeometry(2*(L+.12),2*(W+.12));
   mesh(slate,felt).rotation.x=-Math.PI/2;
   function cushion(origin,tangent,normal,span,middle){
-    // Sweep a padded nose along the rounded jaw. Dimensions in metres.
-    const ends=spec.end,corners=spec.corner;
-    const raw=[...(middle?ends:corners),...corners.map(([d,v])=>[span-d,v]).reverse()];
-    // Round the folded end under each iron, inside the solver's polygon.
-    const path=[];
-    for(let j=0;j<raw.length-1;j++){
-      const [x,z]=raw[j],[u,v]=raw[j+1],n=j===0||j===raw.length-2?9:1;
-      for(let k=0;k<n;k++)path.push([x+(u-x)*k/n,z+(v-z)*k/n])
+    // Use small fillets along the sampled profile and at the rolled nose.
+    // Carry the side jaws up the throat, behind the turned leather.
+    const ends=middle?[[.061,.097],[.039,.080],...spec.end]:spec.corner;
+    const raw=[...ends,...spec.corner.map(([d,v])=>[span-d,v]).reverse()];
+    function soften(points,limit){
+      const path=[points[0]];
+      for(let j=1;j<points.length-1;j++){
+        const p=points[j],a=points[j-1],b=points[j+1];
+        const inset=q=>{
+          const f=Math.min(.45,limit/Math.hypot(q[0]-p[0],q[1]-p[1]));
+          return p.map((v,i)=>v+(q[i]-v)*f)
+        };
+        const l=inset(a),r=inset(b);
+        for(let k=0;k<=6;k++){
+          const t=k/6;
+          path.push(p.map((v,i)=>l[i]*(1-t)**2+2*v*(1-t)*t+r[i]*t*t))
+        }
+      }
+      path.push(points.at(-1));return path
     }
-    path.push(raw.at(-1));
-    const sections=spec.profile;
-    const vertex=(j,k)=>{
-      const [u,d]=path[j],[r,y]=sections[k];
-      const rim=1-T.MathUtils.smoothstep(Math.min(j,path.length-1-j),0,6);
-      const drop=rim*rim*Math.max(0,y-.026)*.59;
-      const width=1-Math.min(.96,d/.062);
-      return origin.clone().addScaledVector(tangent,u).addScaledVector(normal,d+r*width).add(V(0,y-drop,0))
-    };
-    const g=new T.BufferGeometry(),vertices=[],index=[];
+    const rounded=soften(raw,.012),path=[rounded[0]];
+    for(const [x,z] of rounded.slice(1)){
+      const [u,d]=path.at(-1);
+      const steps=Math.max(1,Math.ceil(Math.abs(d-z)/.0016));
+      for(let j=1;j<=steps;j++)path.push([u+(x-u)*j/steps,d+(z-d)*j/steps])
+    }
+    const sections=soften(spec.profile,.0036);
+    const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
     const width=sections.length;
+    let length=0;
     for(let j=0;j<path.length;j++){
+      const [u,d]=path[j];
+      if(j)length+=Math.hypot(u-path[j-1][0],d-path[j-1][1]);
+      let wrap=0;
       for(let k=0;k<width;k++){
-        vertices.push(...vertex(j,k).toArray());
+        const [r,y]=sections[k];
+        if(k)wrap+=Math.hypot(r-sections[k-1][0],y-sections[k-1][1]);
+        // Turn the cloth towards the butt joint. A constant width offset
+        // would poke the ends through the top of the pocket iron.
+        const t=r/spec.profile.at(-1)[0];
+        const end=Math.min(u,span-u),turn=1-T.MathUtils.smoothstep(end,.012,.108);
+        const depth=d+t*Math.max(.014,.056-d);
+        const centreJaw=middle&&u<.12;
+        const offset=centreJaw?t*turn*.049:-t*turn*.006;
+        const fold=centreJaw ? .022*T.MathUtils.smoothstep(d,.014,.089) : .0011*turn;
+        const point=origin.clone().addScaledVector(tangent,u+(u<span*.5?offset:-offset))
+          .addScaledVector(normal,depth).add(V(0,y-fold*T.MathUtils.smoothstep(y,.001,.05),0));
+        vertices.push(...point.toArray());uv.push(length,wrap);
         if(j&&k){
           const a=j*width+k;
           index.push(a-width-1,a-1,a,a-width-1,a,a-width)
         }
       }
     }
-    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(index);
-    g.computeVertexNormals();green.side=T.DoubleSide;mesh(g,green);
-    // Close each padded end under the folded leather.
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
+    g.computeVertexNormals();mesh(g,green);
     for(const j of [0,path.length-1]){
-      const end=new T.BufferGeometry(),v=[];
-      for(let k=1;k<width-1;k++)for(const n of [0,k,k+1])v.push(...vertex(j,n).toArray());
-      end.setAttribute('position',new T.Float32BufferAttribute(v,3));end.computeVertexNormals();mesh(end,rubber)
+      const end=new T.BufferGeometry(),v=[],coords=[];
+      for(let k=1;k<width-1;k++)for(const i of [0,k,k+1]){
+        const n=j*width+i;
+        v.push(...vertices.slice(n*3,n*3+3));
+        coords.push(...sections[i])
+      }
+      end.setAttribute('position',new T.Float32BufferAttribute(v,3));
+      end.setAttribute('uv',new T.Float32BufferAttribute(coords,2));end.computeVertexNormals();mesh(end,green)
     }
-    rubber.side=T.DoubleSide
   }
   for(const s of [-1,1]){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
     cushion(V(s*L,0,-W),V(0,0,1),V(s,0,0),W*2,false)
   }
-  for(const [x,z,r,i,s] of mouths){
-    const normal=i?Math.atan2(s,i):s*Math.PI*.5, arc=i?Math.PI*1.14:Math.PI*.96;
-    const point=(a,rad,y)=>V(x+Math.cos(a)*rad,y,z+Math.sin(a)*rad);
-    const curve=(rad,y,angle=arc)=>Array.from({length:25},(_,k)=>point(normal+(k/24-.5)*angle,rad,y));
-    const g=new T.CylinderGeometry(r,.064,.029,72,1,true);well.side=T.DoubleSide;mesh(g,well,x,-.015,z);
-    // Dark green cloth wraps the exposed edge of the slate.
-    const facing=new T.CylinderGeometry(r-.0002,.065,.016,72,1,true);mesh(facing,rubber,x,-.0084,z);
-    // Turned leather cover with a recessed liner, raised welt and hand stitching.
-    const cross=[[-.007,-.011],[-.008,.024],[-.007,.038],[-.005,.044],[0,.049],
-                 [.006,.051],[.029,.051],[.037,.049],[.043,.043],[.045,.037],[.045,-.022]];
-    const shell=new T.BufferGeometry(),v=[],tri=[];
-    const angle=t=>normal+(t-.5)*arc;
-    for(let j=0;j<=64;j++){
-      cross.forEach(([d,h],k)=>{
-        v.push(...point(angle(j/64),r+d,h).toArray());
-        if(j&&k){
-          const a=j*cross.length+k;
-          tri.push(a-12,a-1,a,a-12,a,a-11)
-        }
-      })
-    }
-    shell.setAttribute('position',new T.Float32BufferAttribute(v,3));shell.setIndex(tri);
-    shell.computeVertexNormals();leather.side=T.DoubleSide;mesh(shell,leather);
-    // Rolled inner lip with a dark contact line at the junction of felt and hide.
-    tube(curve(r-.006,.041),.0022,brim,60);
-    tube(curve(r-.0075,.0335),.00071,brim,72);
-    tube(curve(r+.043,.038),.00095,brim,72);
-    tube(curve(r+.042,.043),.0016,brim,60);
-    tube(curve(r+.004,.0503),.0009,brim,60);
-    tube(curve(r+.032,.05025),.00094,brim,60);
-    for(const band of [.008,.028]){
-      const step=1/Math.round(arc*(r+band)/.0064);
-      for(let j=step;j<1-step;j+=step){
-        const a=point(angle(j),r+band,.05119),b=point(angle(j+.65*step),r+band,.05119);
-        const d=b.clone().sub(a),p=a.clone().lerp(b,.5);
-        const stitch=cone(p.x,p.y,p.z,.00044,.00044,d.length(),rope,6);
-        stitch.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
-      }
-    }
-    // Recessed impressions at each end of the saddle stitches.
-    for(const band of [.008,.028]){
-      const n=Math.round(arc*(r+band)/.0064);
-      for(let j=1;j<n-1;j++){
-        const p=point(angle(j/n),r+band,.051);
-        cone(p.x,.05103,p.z,.00077,.00066,.00016,brim,7)
-      }
-    }
-    for(const t of [.17,.83]){
-      const p=point(angle(t),r+.018,.0514);
-      cone(p.x,.0511,p.z,.005,.005,.0007,brim,20);
-      cone(p.x,.0517,p.z,.0031,.0041,.001,gold,24);
-      const slit=box(p.x,.0522,p.z,.0044,.0001,.00047,brim);slit.rotation.y=-angle(t)
-    }
-    tube(curve(r-.008,.012,arc*.982),.00072,brim,72);
-    for(let j=0;j<29;j++){
-      const a=angle((j+.22)/29),b=angle((j+.82)/29);
-      tube([point(a,r-.0078,.0105),point((a+b)*.5,r-.0088,.0103),point(b,r-.0078,.0105)],.00052,trim,3)
-    }
-    for(const side of [-1,1]){
-      const a=normal+side*arc*.5;
-      const pos=point(a,r+.018,.003);
-      const cap=box(pos.x+.007*Math.cos(normal),.006,pos.z+.007*Math.sin(normal),.047,.09,.066,leather,.012);
-      cap.rotation.y=-a
-    }
-    // Soft hide apron under the iron. The laces pass over its turned edge.
-    const lip=[],lipFaces=[],span=arc*(i?.755:.88);
-    for(let j=0;j<=80;j++){
-      const a=normal+(j/80-.5)*span;
-      const drop=.059-.013*Math.pow(2*j/80-1,4)+.00125*Math.cos(j*Math.PI);
-      const section=[[.043,.028],[.046,.016],[.045,-.011],[.039,-drop+.005],[.038,-drop],[.036,-drop+.0001],[.034,-drop+.005]];
-      for(const [k,[off,height]] of section.entries()){
-        lip.push(...point(a,r+off,height).toArray());
-        const n=lip.length/3-1;
-        if(k&&j)lipFaces.push(n-8,n-1,n,n-8,n,n-7)
-      }
-    }
-    const flap=new T.BufferGeometry();flap.setAttribute('position',new T.Float32BufferAttribute(lip,3));flap.setIndex(lipFaces);
-    flap.computeVertexNormals();mesh(flap,leather);
-    tube(curve(r+.046,.013,span),.0019,brim,60);
-    const laces=Math.ceil(span*(r+.046)/.015);
-    for(let j=0;j<laces;j++){
-      const a=normal+(j/laces-.5)*span,b=a+span/laces;
-      tube([point(a,r+.045,.013),point(a+.017,r+.048,.0125),point(b-.024,r+.048,.0129),point(b-.01,r+.045,.013)],.00125,rope,6)
-    }
-    // Interwoven double helices, tightened in the bottom rows. Lower ring,
-    // ferrules and the two steel ball runners sit on the outside of the skirt.
-    const N=28,K=10;
-    const lace=(j,k,sign)=>{
-      const u=k/K,t=u*(2-u);
-      const angle=TAU*(j+sign*k*.5)/N;
-      const radius=.078-.0385*t+.0014*sign*Math.cos(k*Math.PI);
-      const y=-.016-.147*(1.36*u-.36*u*u);
-      return point(angle,radius,y).addScaledVector(out,t*.060)
-    };
-    const out=V(Math.cos(normal),0,Math.sin(normal)),across=V(-out.z,0,out.x);
-    for(let j=0;j<N;j++){
-      for(const turn of [-1,1]){
-        const knots=Array.from({length:K*2+1},(_,k)=>lace(j,k*.5,turn));
-        tube(knots,.00144,rope,K*3)
-      }
-    }
-    for(let k=0;k<3;k++){
-      const ring=new T.TorusGeometry(.039+k*.0014,.0018,7,64);
-      ring.rotateX(Math.PI*.5);
-      mesh(ring,rope,x+out.x*.060,-.163+k*.004,z+out.z*.060)
-    }
-    const chute=(u,y,v)=>V(x,y,z).addScaledVector(out,u).addScaledVector(across,v);
-    const ring=new T.TorusGeometry(.041,.0036,8,52);ring.rotateX(Math.PI/2);
-    mesh(ring,gold,x+.06*out.x,-.168,z+.06*out.z);
-    for(const sign of [-1,1]){
-      const k=sign*.021;
-      for(const u of [.025,.095]){
-        const p=chute(u,-.18,k);cone(p.x,p.y,p.z,.006,.006,.028,gold,16)
-      }
-      tube([chute(.095,-.179,k),chute(.095,-.231,k),chute(.087,-.254,k),chute(.057,-.264,k),
-        chute(-.033,-.269,k),chute(-.062,-.267,k),chute(-.079,-.236,k),chute(-.084,-.206,k)],.0042,dark,26);
-      tube([chute(.025,-.179,k),chute(.024,-.219,k),chute(.015,-.251,k),chute(-.001,-.266,k)],.0038,dark,14)
-    }
-    tube([chute(-.072,-.269,-.026),chute(-.073,-.270,0),chute(-.072,-.269,.026)],.005,trim,6)
-  }
+  fitPockets(mouths,{L,W,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
   for(const side of [-1,1]){
     const x=side*.89;
     box(x,-.147,.972,.34,.066,.008,trim,.003);
     mesh(new T.PlaneGeometry(.33,.055),stamp('D E E P   S N O O K E R','#301c16','#dfbc89',960,160,63),x,-.147,.977)
   }
-  // Raised fielded panels, quartered veneer, flush sights and rebate around the cushion cap.
+  // Inlaid side aprons. Keep the sight line across the top of the rail clear.
   const veneer=timber();
   scene.userData.finish=palette([wood,woodEnd,apron,veneer,leather,brim,rope,felt,green]);
   scene.userData.finish('walnut');
@@ -363,22 +199,6 @@ export function build(scene,spec){
   for(let i=0;i<4;i++){
     const short=i%2,n=root.children.length,w=short?L:W;
     for(const cx of short?[0]:[-.893,.893]){
-      // Fine double stringing inlaid into the lacquer.
-      for(const d of [.065,.068,.131])
-        box(cx,.05164,w+d,1.596,.00037,d===.065?.0019:.00085,d===.068?dark:brassEdge);
-      for(const side of [-1,1]){
-        const x=cx+side*.786;
-        box(x,.05169,w+.098,.0013,.00032,.066,brassEdge);
-        box(x-side*.006,.05163,w+.098,.0007,.00027,.066,dark)
-      }
-      for(const dx of [-.446,0,.446]){
-        const x=cx+dx;
-        mesh(new T.TorusGeometry(.0058,.00075,6,32),brassEdge,x,.05164,w+.10).rotation.x=Math.PI/2;
-        for(const side of [-1,1]){
-          const diamond=box(x+side*.010,.05173,w+.1,.004,.0005,.004,liming);
-          diamond.rotation.y=Math.PI/4
-        }
-      }
       // Walnut drop rail, bolt escutcheons and inset aprons below the lip.
       box(cx,-.032,w+.154,1.598,.004,.002,trim);
       box(cx,-.038,w+.154,1.594,.002,.002,dark);
@@ -463,34 +283,8 @@ export function build(scene,spec){
         #include <opaque_fragment>
       `)
     };
-    if([green,rubber,leather,brim].includes(m)){
-      const cloth=m===green||m===rubber;
-      const original=m.onBeforeCompile;
-      m.customProgramCacheKey=()=>cloth?'wool':'leather';
-      m.onBeforeCompile=s=>{
-        original(s);
-        s.uniforms.napMap={value:fibres};
-        s.fragmentShader='uniform sampler2D napMap;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-          vec2 u=roomPoint.xz+roomPoint.y*vec2(.69,.92);
-          float a=texture2D(napMap,u*10.7).r-.5;
-          float b=texture2D(napMap,u.yx*6.8+.13).r-.5;
-          outgoingLight*=${cloth?'(.72+.47*smoothstep(.027,.05,roomPoint.y))*(1.+.56*a+.2*b)':'(.71+.29*smoothstep(.009,.05,roomPoint.y))*(1.+.48*(a+b)+.059*sin(1170.*u.x+11.*sin(571.*u.y))*smoothstep(.012,.031,roomPoint.y))'};
-          #include <opaque_fragment>
-        `)
-      }
-    }
-    if(m===rope){
-      const base=m.onBeforeCompile;
-      m.customProgramCacheKey=()=>'cord';
-      m.onBeforeCompile=s=>{
-        base(s);
-        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-          float inside=1.-smoothstep(.063,.095,max(abs(roomPoint.x)-1.7845,abs(roomPoint.z)-.889));
-          outgoingLight*=1.-.68*inside*(1.-smoothstep(-.056,.015,roomPoint.y));
-          #include <opaque_fragment>
-        `)
-      }
-    }
+    if(m===green||m===rubber)cover(m,m.onBeforeCompile);
+    if(m.userData.pocket)m.userData.pocket(m.onBeforeCompile);
     if(m.userData.timber)finishShader(m);
     for(const [i,gs] of batches.entries()){
       if(!gs.length)continue;
@@ -499,6 +293,7 @@ export function build(scene,spec){
     }
   }
   scene.userData.venue=installVenues(root,club,texture);
+  return receivers
 
   function furnish(){
     const wall=lit(0x293330,.98),panel=lit(0x323e38,.89),oak2=lit(0xffffff,.65,0,grain('#483029',false));

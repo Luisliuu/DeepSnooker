@@ -3,9 +3,9 @@
 import * as T from './vendor/three.js';
 
 const looks={
-  walnut:    [0x60301f,0x46251e,0x593122,0xb68a5d,0x74422d,0xe4d4ac,0xffffd0,0x197446,.255],
-  mahogany:  [0x78332a,0x481d1b,0x692823,0xa36644,0x683722,0xe4d7b9,0xe5f8ff,0x156649,.22],
-  graphite:  [0x373433,0x252422,0x383532,0x674736,0x412e28,0xbdb4a1,0xc3d6ff,0x144960,.36]
+  walnut:    [0x48241a,0x39211a,0x512b1e,0x966444,0xcda57f,0x875434,0xede9dc,0x2e9046,0x2c833e,.235],
+  mahogany:  [0x69221d,0x481d1b,0x672620,0x974528,0xcaa075,0x804929,0xeee6d4,0x20824c,0x1c7743,.22],
+  graphite:  [0x262327,0x252422,0x383532,0x56483c,0xb2997d,0x694631,0xe3e2d7,0x236177,0x20556c,.33]
 };
 export function finishes(texture,random){
   // A 1.6 m board. The growth rings move together, while rays cross the
@@ -66,12 +66,15 @@ export function finishes(texture,random){
         float soft=1.-smoothstep(-.044,.137,max(lampEdge.x,lampEdge.y));
         float rim=.016+.20*pow(1.-abs(dot(n,v)),4.);
         float rect=soft*step(.08,ray.y)*smoothstep(-.09,.028,roomPoint.y);
-        outgoingLight+=vec3(1.,.89,.76)*rect*rim*(.7+.42*board.b);
+        outgoingLight+=vec3(1.,.89,.76)*rect*rim*.62*(.7+.42*board.b);
         float panels=1.-smoothstep(.39,.56,min(abs(reflection.x),abs(abs(reflection.x)-1.05)));
         float seam=smoothstep(.002,.046,abs(reflection.y));
         outgoingLight+=vec3(1.,.94,.82)*rect*rim*panels*(.24+.73*seam);
         float bead=pow(max(0.,dot(ray,normalize(vec3(-.42,.58,.70)))),36.);
         outgoingLight+=vec3(.088,.062,.042)*bead;
+        float glancing=pow(1.-abs(dot(n,v)),3.);
+        vec3 shell=vec3(.158,.127,.105)*(.22+.78*max(0.,ray.y));
+        outgoingLight+=shell*glancing*.51*smoothstep(-.04,.038,roomPoint.y);
         #include <opaque_fragment>
       `)
     }
@@ -79,9 +82,9 @@ export function finishes(texture,random){
   function palette(m){
     const [wood,end,skirt,inset,hide,welt,twine,cloth,bank]=m;
     return name=>{
-      const [grain,body,face,leather,stitched,rope,cover,nose,polish]=looks[name]||looks.walnut;
-      [grain,grain,body,face,leather,stitched,rope,cover,nose].forEach((color,i)=>m[i].color.setHex(color));
-      for(const mat of [wood,end,skirt,inset])mat.clearcoatRoughness=polish;
+      const swatch=looks[name]||looks.walnut;
+      m.forEach((mat,i)=>mat.color.setHex(swatch[i]));
+      for(const mat of [wood,end,skirt,inset])mat.clearcoatRoughness=swatch[m.length];
       hide.roughness=.56;welt.roughness=.49;twine.roughness=.89
     }
   }

@@ -1,4 +1,5 @@
 import {porcelain,reflectionField} from './materials.js';
+import {ballShadow} from './cloth.js';
 import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
 import {openBridge} from './hand.js';
@@ -78,8 +79,8 @@ export function makeStage(canvas,spec,asset){
   scene.add(new T.HemisphereLight(0xfff1db,0x90827a,1.48));
   const key=new T.DirectionalLight(0xfff3df,2.02);key.position.set(-1.4,5.7,1.5);scene.add(key);
   const rim=new T.DirectionalLight(0xffddaa,.78);rim.position.set(1,2,-4);scene.add(rim);
-  build(scene,spec);
-  const field=reflectionField(renderer,scene);
+  const receivers=build(scene,spec);
+  const field=reflectionField(renderer,scene,receivers);
   const showData=readout(renderer);
   const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
   const bridge=openBridge(scene,spec,asset);
@@ -295,7 +296,7 @@ export function makeStage(canvas,spec,asset){
       if(!objects[id]){
         const k=id.startsWith('red')?'red':id;
         mat[k]??=porcelain(color(id),field);
-        objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=disk(0x05160f)
+        objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec));scene.add(shadows[id])
       }
       const ball=objects[id],shadow=shadows[id],h=p[2]||0;
       ball.visible=true;ball.position.copy(world(p));ball.quaternion.identity();
@@ -305,8 +306,8 @@ export function makeStage(canvas,spec,asset){
         ball.quaternion.multiply(markings)
       }
       shadow.visible=h>-.004;shadow.position.copy(world(p,.0005-h));
-      const s=.105+Math.min(.12,Math.max(h,0)*1.1);
-      shadow.scale.set(s,1,s);shadow.material.opacity=.93/(1+19*Math.max(0,h))
+      const s=.19+Math.min(.31,Math.max(h,0)*2.3);
+      shadow.scale.set(s,1,s);shadow.material.uniforms.lift.value=Math.max(0,h)
     }
     field.update(objects);
     const marked=ghost?.id||highlight||input.obstruction;

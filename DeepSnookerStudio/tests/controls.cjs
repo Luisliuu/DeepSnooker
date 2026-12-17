@@ -285,6 +285,33 @@ async function run(){
       assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
       await click('#tableFinish')
     }
+    // Inspect the actual table, not a separate equipment preview. The
+    // openings must be clear at the centres supplied by the engine.
+    for(const key of ['corner','centre','slide']){
+      await click('[data-detail="'+key+'"]');
+      await ready(()=>!$('dialog').open&&RoomArt.options.camera==='orbit');
+      const framing=await query(async()=>{
+        const {canvas,options,view}=RoomArt;
+        const {Vector3,PerspectiveCamera}=await import('/vendor/three.js');
+        const table=await (await fetch('/api/table')).json();
+        const {width:w,height:h}=canvas;
+        const cam=new PerspectiveCamera(view.fov,w/h,.003,30);
+        cam.position.copy(view.eye);cam.lookAt(view.centre);cam.updateMatrixWorld();
+        const hole=table.pockets.find(([z,x])=>z>0&&(options.target[1]>2?x>0:x===0));
+        const p=new Vector3(hole[1],0,hole[0]).project(cam);
+        const c=document.createElement('canvas');c.width=16;c.height=16;
+        const context=c.getContext('2d');
+        context.drawImage(canvas,(1+p.x)*w/2-8,(1-p.y)*h/2-8,16,16,0,0,16,16);
+        const pixels=context.getImageData(0,0,16,16).data;
+        let cloth=0;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i+1]>1.5*pixels[i]&&pixels[i+1]>55)cloth++;
+        return {above:view.centre.y>0,visible:Math.abs(p.x)<.91&&Math.abs(p.y)<.91,cloth}
+      });
+      if(key==='slide')assert.ok(!framing.above);
+      else assert.ok(framing.above&&framing.visible&&framing.cloth<40,key+' pocket '+JSON.stringify(framing));
+      assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
+      await click('#tableFinish')
+    }
     await click('[data-finish="graphite"]');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);

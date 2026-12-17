@@ -21,7 +21,7 @@ STATIC={
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),
     **{'/'+k+'.js':(ROOT/(k+'.js'),'text/javascript') for k in
-       ('main','scene','materials','interior','finishes','cues','venues','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
+       ('main','scene','materials','interior','finishes','cloth','pockets','cues','venues','hand','rig','director','capture','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
 LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
