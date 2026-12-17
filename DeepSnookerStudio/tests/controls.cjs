@@ -30,7 +30,12 @@ async function run(){
         if(await query(test))return;
         await page.waitForTimeout(170)
       }
-      throw Error(test.toString()+'  '+problems.join(' '))
+      const info=await query(()=>({
+        page:location.pathname,preset:typeof state==='undefined'?null:state?.preset,
+        connection:document.querySelector('#status')?.textContent,
+        clearance:document.querySelector('#railLimit')?.title
+      }));
+      throw Error(test.toString()+'  '+JSON.stringify(info)+'  '+problems.join(' '))
     }
     await page.goto(url);
     await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
@@ -215,8 +220,12 @@ async function run(){
     await click('#skip');
     assert.ok(await query(()=>state.turn===1&&state.shots===1&&$('verdict').textContent.includes('上次 AI 决策')));
     await query(()=>reset('rail','practice'));
+    // Let the reset finish resolving its clearance before navigating away.
+    await ready(()=>state.preset==='rail'&&!blocked()&&!!limitNow()&&(!$('guide').checked||!!preview));
+    const shared=await query(()=>[state.version,state.balls,limitNow().effective_deg]);
     await page.goto(url+'/flat');
     await ready(()=>typeof state!=='undefined'&&state?.preset==='rail'&&!!limitNow());
+    assert.deepEqual(await query(()=>[state.version,state.balls,limitNow().effective_deg]),shared);
     await click('#guide');
     assert.equal(await query(()=>limitNow().effective_deg),29.9);
     await query(()=>reset('bridge','practice'));
