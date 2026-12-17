@@ -8,17 +8,27 @@
 
 **Mac prerelease · macOS 14+**　[**Apple silicon ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip) · [**Intel ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip) · [Installation guide](MACOS.md)
 
-[![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/DeepSnooker-Studio.mp4?raw=1)
+## Studio 0.6.0 · Play the same position in three different rooms
 
-*The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
+| Crucible-style arena | Snooker hall |
+| --- | --- |
+| [![Single-table stage with a live scoreboard and tiered seating](../preview/theatre.jpg)](../preview/theatre.jpg) | [![The main table under warm lights with the bar in the background](../preview/hall.jpg)](../preview/hall.jpg) |
+| Frame the players’ entrance or the stands. The side screen tracks ball positions as you scrub a replay. The scoreboard keeps the latest score. | Face the bar or the window booths. Eight neighbouring tables form the background. |
 
-**Studio 0.6.0 and DeepSnooker 0.14.1** both include live AI analysis and candidate aiming. Start with Studio for 3D and a 2D view of the same frame. Choose a cue, cloth and venue under **工具 → 球杆与球房**. Press **8** to see the room or select **接球滑道** after a pot to follow the ball down the return rails. In cue view (**3**), drag with the left mouse button horizontally to aim or vertically to raise or lower the camera. Release to change direction. The interface and video captions are in Chinese.
+Go to **工具 → 球杆与球房**, select the club, arena or hall and press **8** for a wide view. Reopen the panel to select either of the two venue cameras. Your position, score and shot settings carry over. Studio 0.6.0 shares the physics engine and AI analysis with DeepSnooker 0.14.1. The 3D bundle includes a 2D view of the same frame.
+
+| **Look down the cue** | **Follow a potted ball** |
+| --- | --- |
+| ![Looking down the shaft of the olive cue](../preview/cue-view.jpg) | [![A red stretches the pocket net. Click to watch it roll onto the rails.](../preview/return.jpg)](../preview/Pocket-Return.mp4?raw=1) |
+| Pick ebony, olive or rosewood. Press **3** for the grain along the shaft or **4** for the 9.5 mm leather tip and brass ferrule. The bridge hand is off by default. | [Watch the 7.5-second clip](../preview/Pocket-Return.mp4?raw=1). After potting a ball, choose **接球滑道**, seek to the green pot marker and play at **0.1×** to see the net rebound and the ball roll to a stop. |
+
+Pair classic green, brushed green or teal cloth with any wood finish. These visual choices leave the cloth friction unchanged. The interface and video captions are in Chinese. [Studio changelog](../DeepSnookerStudio/CHANGELOG.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
 
 ## Play a frame
 
 1. Extract the ZIP. On macOS 14 or later, open `DeepSnooker Studio.app`. On Windows 10 or 11 x64, run `DeepSnookerStudio.exe` for 3D or `DeepSnooker.exe` for standalone 2D. Keep the launcher open. The runtime and weights are bundled.
 2. Select **人机对战 · 我先** to break or **人机对战 · AI 先** to let the computer open. Starting from free practice sets up a standard frame. There are six levels, from **入门** to **精控连杆**.
-3. Click the cloth to aim and press Space to strike. Press **3** for a view down the cue. Drag horizontally to aim and hold Shift for fine adjustments. **暂停 AI** pauses subsequent shots. **跳至落点** skips to the end of the shot.
+3. Click the cloth to aim and press Space to strike. Press **3** for a view down the cue. Left-drag horizontally to aim or vertically to raise or lower the camera. Release to change direction. Hold Shift for fine adjustments. **暂停 AI** pauses subsequent shots. **跳至落点** skips to the end of the shot.
 4. Open **AI 分析** to follow each shot or analyse the position for the side to play. **工具 → AI 决策** shows the last AI choice in detail.
 
 | Controls | What you can do |
@@ -30,6 +40,10 @@
 
 <details>
 <summary>Studio controls and camera keys</summary>
+
+[![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/DeepSnooker-Studio.mp4?raw=1)
+
+*The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
 
 ![Studio controls](../preview/studio.jpg)
 
@@ -47,7 +61,7 @@ A simpler billiards game might give sidespin a fixed aiming offset or treat a cu
 | Follow and draw | Bridging over the blue |
 | --- | --- |
 | ![At 410 ms the cue ball follows the red in the top view and draws back in the bottom view](../preview/pair.jpg) | ![The bridge and butt rise to let the shaft clear the blue](../preview/bridge-close.jpg) |
-| Relative to its position at first contact, the cue ball travels **87.5 mm forward** with follow or **49.2 mm back** with draw. | Select **越球架杆** and press **7**. Move the tip from 4 mm below centre to centre and then 7 mm above. The minimum elevation drops from **18.3° to 16.2° to 12.7°**. |
+| Relative to its position at first contact, the cue ball travels **87.5 mm forward** with follow or **49.2 mm back** with draw. | Select **越球架杆**, enable **近景手架** and press **7**. Move the tip from 4 mm below centre to centre and then 7 mm above. The minimum elevation drops from **18.3° to 16.2° to 12.7°**. |
 
 Watch the lower shot in slow motion. The cue ball hits the red at about **143 ms** and slides forward another **millimetre**. It still has backspin. Friction with the cloth slows it down until it reverses at about **175 ms**. Move the red farther away and try again to see how much backspin survives the longer approach.
 

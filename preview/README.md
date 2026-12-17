@@ -2,7 +2,13 @@
 
 [中文首页](../README.md) · [English overview](../docs/README_EN.md) · [60 s MP4](DeepSnooker-Studio.mp4?raw=1) · [评测数据 / data](evaluation.json) · [核对脚本 / checks](check.py)
 
-## 镜头索引
+## Studio 0.6.0 场景与落袋
+
+[比赛场](theatre.jpg) · [公共球房](hall.jpg) · [杆后](cue-view.jpg) 来自 Windows 0.6.0 便携包的 1920 × 1080 实机画面。使用同一练习球形、橄榄木球杆与经典绿呢，在两种场地选机位 8，杆后选机位 3。
+
+[底袋与滑道](Pocket-Return.mp4?raw=1) 为本轮开发预览中的合成练习，1280 × 720、24 fps、7.5 秒、无声。前 1.5 秒从上方看袋口，随后在袋外跟拍网兜与滑道。片段使用变速慢放。[落袋截图](return.jpg) 取自第 2.1 秒。
+
+## 60 秒演示镜头索引
 
 视频由 Studio 0.5.0 预览版的 Three.js 渲染器、核心提供的球位与轨迹、Chrome 的 H.264 编码器和项目内置的 MP4 封装库在本机生成。1920 × 1080，24 fps，60 秒，无声。除操作面板截图、字幕和分屏排版外，所有镜头均按物理时间采样。为展示动作使用了加速、慢放和定格。球形均为合成练习或模拟对局。
 
