@@ -1,6 +1,13 @@
 // No browser or network required. Run with Node 22+.
 import assert from 'node:assert/strict';
-import {solveBridge,axis,rest} from '../studio/rig.js';
+import {solveBridge,axis,rest,shaftRadius} from '../studio/rig.js';
+assert.equal(2*shaftRadius(0),9.5);
+assert.equal(2*shaftRadius(15.8),9.5);
+assert.equal(2*shaftRadius(1450),29.3);
+for(let t=1;t<=1450;t++){
+  assert.ok(shaftRadius(t)>=shaftRadius(t-1));
+  assert.ok(shaftRadius(t)<=Math.min(15,5.85+t*.00765))
+}
 const length=(a,b)=>Math.hypot(...a.map((v,j)=>v-b[j]));
 const base={azimuth_deg:90,elevation_deg:18.3,up_mm:-4,left_mm:0};
 const cue=[.889,1.5245];

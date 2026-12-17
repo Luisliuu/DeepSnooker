@@ -3,6 +3,13 @@
 // left bridge hand. The three finger bones retain their measured bind lengths.
 const rad=Math.PI/180, {sin,cos,hypot,abs,max,min}=Math;
 const clamp=(x,a,b)=>max(a,min(b,x));
+// Measured in mm from the leather apex. The render mesh and bridge pads
+// share a 9.5 mm tip and a progressive taper, inside the solver envelope.
+export const tipRadius=4.75;
+export function shaftRadius(t){
+  const d=clamp(t-15.8,0,1024.2);
+  return min(14.65,tipRadius+d*(.0061+.00000165*d)+.00478*max(0,t-1040))
+}
 export const bind=([x,y,z])=>[(y-21)*1.2,(-z-10)*1.2,(x-19)*1.2];
 export const rest=[
   [[9,21,-10],[9,53,-6],[9,74,7],[8,88,17]],
@@ -82,6 +89,16 @@ export function solveBridge(balls,shot,pockets=[]){
       for(const [X,Z,r] of nearHoles)if((x+s*u-c*w-X)**2+(z+c*u+s*w-Z)**2<r*r)return -500;
       return t<0?0:t<46?32+t*.4:52.4
     }
+    // Mesh edges span several millimetres. Cover the discontinuity at
+    // the cushion nose and the lip of a pocket before projecting skin.
+    function skinFloor(u,w){
+      const t=edge(u,w);
+      if(t>161)return -500;
+      for(const [X,Z,r] of nearHoles)if((x+s*u-c*w-X)**2+(z+c*u+s*w-Z)**2<(r-4)**2)return -500;
+      if(t< -5)return 0;
+      if(t<0)return 39*(1+t/5);
+      return min(52.4,39+t*.32)
+    }
     const deck=rim>=0,base=deck?52.4:0,rise=h-base;
     if(rise<8&&best)continue;
     const nearby=[];
@@ -158,7 +175,7 @@ export function solveBridge(balls,shot,pockets=[]){
               const u=A[0]+(B[0]-A[0])*t,v=A[1]+(B[1]-A[1])*t,w=A[2]+(B[2]-A[2])*t;
               penetration+=max(0,ground(u,w)+r-v)**2;
               const axial=q-u*C+(v-h)*S;
-              if(axial>0)penetration+=max(0,5.5+axial*.00762+r-hypot(w,(v-h)*C+u*S))**2
+              if(axial>0)penetration+=max(0,shaftRadius(axial)+.28+r-hypot(w,(v-h)*C+u*S))**2
             }
           }
           const other=fingers[i-1]?.row[3];
@@ -172,7 +189,7 @@ export function solveBridge(balls,shot,pockets=[]){
         if(choice.touch){contacts.push([choice.tip[0],choice.surface,choice.tip[2]]);support++}
       }
       if(support<2)score+=65;
-      if(!best||score<best.score)best={x,z,h,d,q,a,S,C,body,ground,wrist,deck,nearby,score,contacts,support,
+      if(!best||score<best.score)best={x,z,h,d,q,a,S,C,body,ground,skinFloor,wrist,deck,nearby,score,contacts,support,
         pitch,yaw,roll,impact,rows:[...fingers.map(f=>f.row),thumb],angles:[...fingers.map(f=>f.angles),[oppose/rad,low/rad,.83*low/rad]]};
     }
     if(best?.score<.05)break

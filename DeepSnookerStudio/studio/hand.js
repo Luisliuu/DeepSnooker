@@ -2,7 +2,7 @@
 // This reader targets only the bundled, uncompressed, single-mesh glTF.
 import * as T from './vendor/three.js';
 import {V,texture} from './interior.js';
-import {solveBridge,bind,rest,palm} from './rig.js';
+import {solveBridge,bind,rest,palm,shaftRadius} from './rig.js';
 const {clamp,smoothstep:smooth}=T.MathUtils,TAU=Math.PI*2;
 
 export async function loadHand(){
@@ -62,6 +62,7 @@ export async function loadHand(){
   const coords=new Float32Array(raw.length);
   for(let i=0;i<ids.length;i++)coords.set(points[ids[i]],3*i);
   g.setAttribute('bindPoint',new T.BufferAttribute(coords,3));
+  g.setAttribute('contact',new T.BufferAttribute(new Float32Array(ids.length),1));
   const grain=texture(256,256,ctx=>{
     const image=ctx.createImageData(256,256);let seed=113;
     for(let j=0;j<image.data.length;j++){
@@ -72,9 +73,9 @@ export async function loadHand(){
   grain.colorSpace=T.NoColorSpace;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain};
-    shader.vertexShader='attribute vec3 bindPoint; varying vec3 tissue;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\ntissue=bindPoint;');
-    shader.fragmentShader='uniform sampler2D grain; varying vec3 tissue;\n'+shader.fragmentShader
+    shader.vertexShader='attribute vec3 bindPoint; attribute float contact; varying float occlusion; varying vec3 tissue;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntissue=bindPoint;occlusion=contact;');
+    shader.fragmentShader='uniform sampler2D grain; varying float occlusion; varying vec3 tissue;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec2 st=tissue.xz+tissue.y*vec2(.69,.39);
@@ -85,9 +86,14 @@ export async function loadHand(){
         float tendon=sin((tissue.z-0.08*tissue.x)*.345+.35*sin(along*.07));
         float crease=sin(along*2.48+.31*sin(tissue.z*1.42));
         float folds=exp(-pow(abs(along+3.)/6.,2.))*dorsal*crease;
-        normal=normalize(normal+pore*.097+vec3(.06*folds,0.,.049*tendon*dorsal));
+        float distal=exp(-pow(abs(along-38.)/6.,2.))+exp(-pow(abs(along-61.)/4.,2.));
+        float joint=distal*(.5+.5*sin(4.7*along+.74*sin(.91*tissue.z)+.2*tone.r));
+        float lines=pow(.5+.5*cos(.32*st.y+.038*st.x+.53*sin(.118*st.x)),10.);
+        normal=normalize(normal+pore*.13+vec3(.069*folds,.047*joint,.054*tendon*dorsal));
       `).replace('#include <opaque_fragment>',`
-        outgoingLight*=1.+.068*pore.x+.091*tone+.051*folds+.032*tendon*dorsal;
+        outgoingLight*=1.+.083*pore.x+.118*tone+.069*folds+.041*tendon*dorsal-.082*joint;
+        outgoingLight*=vec3(1.)-vec3(.071,.027,.026)*lines*dorsal;
+        outgoingLight*=mix(vec3(.46,.35,.32),vec3(1.),occlusion);
         outgoingLight+=vec3(.013,.004,.002)*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
         #include <opaque_fragment>
       `)
@@ -169,32 +175,60 @@ function skeleton(group){
   }
 }
 
+// An open bridge is a groove, not a hole through the hand. Before the
+// radial contact solve, bend the web down under the shaft. Otherwise two
+// neighbours can be projected onto opposite sides of the same cylinder.
+function groove(p,pose){
+  const {S,C,h,q}=pose;
+  const n=(p.y-h)*C+p.x*S,t=q-p.x*C+(p.y-h)*S;
+  const r=shaftRadius(t)+.47,z=Math.abs(p.z);
+  if(t<0||n< -r||z>r+4)return;
+  const side=smooth(z,1.5,r+4),depth=Math.min(1,(n+r)/r);
+  p.z+=Math.sign(p.z)*2.1*depth*4*side*(1-side);
+  if(Math.abs(p.z)>=r)return;
+  const lip=-Math.sqrt(r*r-p.z*p.z);
+  if(n<=lip)return;
+  p.y+=(lip-n)*C;p.x+=(lip-n)*S
+}
+// Project on all constraints together. A correction at the shaft may put
+// a pad back inside the cushion, so re-evaluate the floor at the new X/Z.
 function conform(p,pose){
-  const {S,C,h,q,ground,nearby}=pose;
-  const floor=ground(p.x,p.z);
-  p.y=Math.max(floor+.18,p.y);
-  for(const [x,y,z] of nearby){
-    const dx=p.x-x,dy=p.y-y,dz=p.z-z;
-    const r2=dx*dx+dy*dy+dz*dz;
-    if(r2>26.6**2)continue;
-    const k=26.6/Math.sqrt(Math.max(r2,.01));
-    p.set(x+dx*k,y+dy*k,z+dz*k);
-    p.y=Math.max(ground(p.x,p.z)+.18,p.y)
+  const {S,C,h,q,skinFloor:ground,nearby}=pose;
+  for(let pass=0;pass<5;pass++){
+    let moved=false;
+    p.y=Math.max(ground(p.x,p.z)+.23,p.y);
+    for(const [x,y,z] of nearby){
+      const dx=p.x-x,dy=p.y-y,dz=p.z-z,r2=dx*dx+dy*dy+dz*dz;
+      if(r2>=26.57**2)continue;
+      const k=26.62/Math.sqrt(Math.max(r2,.0001));
+      if(r2<.0001)p.y=y+26.62;
+      else if(y+dy*k<ground(p.x,p.z)+.23){
+        // Slide along the bed instead of alternating between ball and slate.
+        const r=Math.sqrt(26.62**2-dy*dy),l=Math.hypot(dx,dz);
+        p.x=x+(l>1e-4?dx/l:1)*r;p.z=z+(l>1e-4?dz/l:0)*r
+      }else p.set(x+dx*k,y+dy*k,z+dz*k);
+      moved=true
+    }
+    const normal=(p.y-h)*C+p.x*S,axial=q-p.x*C+(p.y-h)*S;
+    const clearance=shaftRadius(axial)+.27,dist=Math.hypot(p.z,normal);
+    if(axial>=0&&dist<clearance-.001){
+      const push=(clearance-dist)/Math.max(.001,dist);
+      if(dist<.001||p.y+normal*push*C<ground(p.x,p.z)+.23){
+        p.z=(p.z<0?-1:1)*Math.sqrt(clearance**2-normal**2)
+      }else{
+        p.z*=1+push;p.y+=normal*push*C;p.x+=normal*push*S
+      }
+      moved=true
+    }
+    if(!moved)break
   }
-  // Radial projection in the plane perpendicular to the tapered shaft.
-  const normal=(p.y-h)*C+p.x*S,axial=q-p.x*C+(p.y-h)*S;
-  if(axial<0)return;
-  const clearance=5.53+.00762*Math.max(0,axial-16.5),dist=Math.hypot(p.z,normal);
-  if(dist<clearance){
-    const f=clearance/Math.max(.001,dist)-1;
-    p.z*=1+f;p.y+=normal*f*C;p.x+=normal*f*S
-  }
+  p.y=Math.max(ground(p.x,p.z)+.23,p.y)
 }
 // Project each nail bed onto the skinned distal phalanx. The local frame
 // follows the digit even when an elevated bridge turns the finger vertical.
 function manicure(group,asset){
   const {ids,g,skin}=asset,faces=g.index.array,n=16;
-  const material=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.36,clearcoat:.29,clearcoatRoughness:.28,side:T.DoubleSide});
+  const material=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.41,clearcoat:.18,clearcoatRoughness:.28,side:T.DoubleSide});
   const patches=rest.map((_,i)=>{
     const triangles=[],colors=[],idx=[];
     for(let k=0;k<faces.length;k+=3){
@@ -207,7 +241,7 @@ function manicure(group,asset){
       const rim=clamp(1-19*m,0,1);
       const color=new T.Color(0xd48e7e).lerp(new T.Color(0xf1ceb7),
         .35*(1-smooth(u+v*v*.13,.05,.17))+.67*smooth(u-.06*v*v,.81,.91));
-      color.lerp(new T.Color(0xa05d50),.57*rim);colors.push(color.r,color.g,color.b);
+      color.lerp(new T.Color(0xa05d50),.36*rim);colors.push(color.r,color.g,color.b);
       const a=j*(n+1)+k;if(j&&k)idx.push(a-n-2,a-n-1,a,a-n-2,a,a-1)
     }
     mesh.setIndex(idx);mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -236,7 +270,8 @@ function manicure(group,asset){
             distance=Math.min(distance,hit.distanceTo(ray.origin))
         }
         const rim=clamp(1-18*Math.min(u,1-u,(1-Math.abs(v))/2),0,1);
-        offset.addScaledVector(outward,17-distance+.21+.15*(1-v*v)-.31*rim);
+        offset.addScaledVector(outward,17-distance+.17+.16*(1-v*v)-.25*rim);
+        groove(offset,pose);conform(offset,pose);
         pos.setXYZ(j*(n+1)+k,offset.x,offset.y,offset.z)
       }
       pos.needsUpdate=true;mesh.computeVertexNormals();mesh.computeBoundingSphere()
@@ -248,6 +283,7 @@ function sculpt(group,asset){
   group.add(new T.Mesh(g,mat));
   const matrices=skeleton(group);
   const sleevePose=tailor(group),nails=manicure(group,asset);
+  const contact=g.attributes.contact,ambient=new Float32Array(points.length);
   const solved=points.map(()=>V()),normals=points.map(()=>V());
   const t=V(),p=V(),q=V(),v=V();
   return pose=>{
@@ -262,16 +298,50 @@ function sculpt(group,asset){
         const y=clamp((src[1]-15)*.55,-10,10),z=clamp((src[2]+26)*.66,-17,17);
         out.lerp(t.set(...pose.body([Math.max(src[0],-110),-18+y,-51+z])),cuff)
       }
-      conform(out,pose)
+      groove(out,pose);conform(out,pose)
     }
     // Relax compressed webbing locally. UVs stay fixed in the bind pose.
     for(let i=0;i<points.length;i++){
       t.set(0,0,0);for(const j of adj[i])t.add(solved[j]);
       if(adj[i].size)solved[i].lerp(t.divideScalar(adj[i].size),.18);
-      conform(solved[i],pose);normals[i].set(0,0,0)
+      groove(solved[i],pose);conform(solved[i],pose);normals[i].set(0,0,0)
     }
     const pos=g.attributes.position;
-    for(let i=0;i<ids.length;i++){const a=solved[ids[i]];pos.setXYZ(i,a.x,a.y,a.z)}
+    // A triangle can cut the cue even when its corners are outside it.
+    // Probe the edge midpoints and the centroid, then distribute corrections.
+    const {q:axial,S,C,h,ground}=pose;
+    const face=g.index.array;
+    function spread(a,b,c){
+      t.copy(a).add(b);
+      if(c)t.add(c);
+      t.multiplyScalar(c?1/3:.5);
+      p.copy(t);conform(p,pose);p.sub(t);
+      if(p.lengthSq()<.0004)return;
+      p.clampLength(0,2.4);
+      a.add(p);b.add(p);conform(a,pose);conform(b,pose);
+      if(c){c.add(p);conform(c,pose)}
+    }
+    // Only the small band adjacent to the cue or a step in the rail
+    // needs the higher order check. Contact is recomputed on pose changes.
+    for(let pass=0;pass<2;pass++){
+      for(let i=0;i<face.length;i+=3){
+        const a=solved[ids[face[i]]],b=solved[ids[face[i+1]]],c=solved[ids[face[i+2]]];
+        const nearCue=Math.abs(a.z)<19&&Math.abs((a.y-h)*C+a.x*S)<19;
+        if(!nearCue&&(!pose.deck||Math.max(a.y,b.y,c.y)<24||Math.min(a.y,b.y,c.y)>53))continue;
+        spread(a,b);spread(a,c);spread(b,c);spread(a,b,c)
+      }
+    }
+    for(const [i,a] of solved.entries()){
+      const t=axial-a.x*C+(a.y-h)*S;
+      const radial=Math.hypot(a.z,(a.y-h)*C+a.x*S)-shaftRadius(t);
+      const cloth=smooth(a.y-ground(a.x,a.z),.16,9);
+      const shaft=t>0?smooth(radial,.16,7):1;
+      ambient[i]=(.23+.77*cloth)*(.18+.82*shaft)
+    }
+    for(let i=0;i<ids.length;i++){
+      const a=solved[ids[i]];pos.setXYZ(i,a.x,a.y,a.z);contact.setX(i,ambient[ids[i]])
+    }
+    contact.needsUpdate=true;
     pos.needsUpdate=true;g.computeVertexNormals();
     const normal=g.attributes.normal;
     for(let i=0;i<ids.length;i++)normals[ids[i]].add(v.fromBufferAttribute(normal,i));
@@ -287,7 +357,15 @@ function tailor(group){
   // Shirt linen and wool, including irregular folds at the cuff.
   function sleeve(profile,mat){
     const p=[],idx=[],n=64;
-    for(const [j,[x,h,w]] of profile.entries())for(let i=0;i<=n;i++){
+    // Subdivide cloth along the arm before fitting it over a rail edge.
+    // A long strip across the back of the cuff can otherwise cut the wood.
+    const sections=[profile[0]];
+    for(let j=1;j<profile.length;j++){
+      const a=profile[j-1],b=profile[j];
+      const steps=Math.max(1,Math.ceil(Math.abs(b[0]-a[0])/(b[0]>-230?3:15)));
+      for(let k=1;k<=steps;k++)sections.push(a.map((value,i)=>value+(b[i]-value)*k/steps))
+    }
+    for(const [j,[x,h,w]] of sections.entries())for(let i=0;i<=n;i++){
       const a=TAU*i/n,F=x< -146?Math.sin(6*a+.019*x)*1.28+Math.sin(9*a-.005*x)*.81:0;
       const Y=22+Math.max(0,-x-145)*.27,Z=-51+(x+110)*.34;
       p.push(x+Math.sin(a)*4,Y+(h+F)*Math.cos(a),Z+(w+F)*Math.sin(a));
@@ -351,18 +429,18 @@ function contactShadows(group){
     gradient.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gradient;c.fillRect(0,0,96,96)
   });
   const g=new T.PlaneGeometry(2,2);g.rotateX(-Math.PI/2);
-  const marks=Array.from({length:6},()=>{
+  const marks=Array.from({length:10},()=>{
     const o=new T.Mesh(g,new T.MeshBasicMaterial({map,color:0x07150f,transparent:true,depthWrite:false}));
     group.add(o);return o
   });
   return pose=>{
     const pads=pose.rows.slice(0,4).map(r=>r[3]);
-    pads.push(pose.body([-39,-18,-40]),pose.wrist);
+    pads.push(pose.body([-39,-18,-40]),pose.wrist,...pose.rows.slice(0,4).map(row=>row[2]));
     for(const [i,[x,y,z]] of pads.entries()){
-      const floor=pose.ground(x,z),m=marks[i],small=i<4;
+      const floor=pose.ground(x,z),m=marks[i],small=i<4||i>=6;
       m.visible=floor>=0;
-      m.position.set(x,floor+.14,z);m.scale.set(small?18:66,1,small?15:44);
-      m.material.opacity=clamp(.93-(y-floor-(small?7:13))*(small?.04:.012),0,.91)
+      m.position.set(x,floor+.14,z);m.scale.set(small?19:71,1,small?14:49);
+      m.material.opacity=clamp(.93-(y-floor-(small?7:13))*(small?.032:.012),0,i>=6?.54:.91)
     }
   }
 }
