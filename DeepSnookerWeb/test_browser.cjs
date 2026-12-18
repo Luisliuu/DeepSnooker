@@ -1,0 +1,96 @@
+// Exercise an actual Waitress listener, two cookie jars, the renderer and the AI.
+const {spawn}=require('node:child_process'),net=require('node:net');
+const path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
+
+async function freePort(){
+  const sock=net.createServer();
+  await new Promise((ok,no)=>sock.once('error',no).listen(0,'127.0.0.1',ok));
+  const port=sock.address().port;
+  await new Promise(ok=>sock.close(ok));
+  return port
+}
+async function run(){
+  const packaged=!!process.env.WEB_PACKAGE,root=packaged?path.resolve(process.env.WEB_PACKAGE):__dirname;
+  const python=packaged?path.join(root,'runtime/python.exe'):process.env.STUDIO_PYTHON||'python';
+  const script=packaged?'app/web_server.py':'web_server.py',port=await freePort();
+  const url='http://127.0.0.1:'+port;
+  const host=spawn(python,['-B','-X','utf8','-u',script,'--port',String(port)],
+    {cwd:root,windowsHide:true,stdio:['ignore','inherit','inherit']});
+  let browser;
+  const errors=[];
+  try{
+    for(let n=0;n<100;n++){
+      if(host.exitCode!==null)throw Error('Host stopped');
+      const health=await fetch(url+'/healthz').catch(()=>null);
+      if(health?.ok)break;
+      await new Promise(ok=>setTimeout(ok,130))
+    }
+    assert.ok((await fetch(url+'/healthz')).ok);
+    browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
+      args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+    const open=async()=>{
+      const ctx=await browser.newContext({viewport:{width:1366,height:768}});
+      const page=await ctx.newPage();
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
+      page.on('request',r=>{if(r.url().includes('/api/director'))errors.push('Unnecessary camera polling')});
+      return page
+    };
+    const a=await open(),b=await open();
+    async function ready(page,fn){
+      const until=Date.now()+90000;
+      while(Date.now()<until&&!errors.length){
+        if(await page.evaluate(fn))return;
+        await page.waitForTimeout(200)
+      }
+      throw Error(JSON.stringify([String(fn),errors,await page.evaluate(()=>document.getElementById('problemDetail')?.textContent)]))
+    }
+    const connected=()=>typeof state!=='undefined'&&!!state&&!!limitNow()&&document.getElementById('status').textContent==='在线球房';
+    const click=(page,id)=>page.evaluate(id=>document.getElementById(id).click(),id);
+    await Promise.all([a.goto(url+'/'),b.goto(url+'/flat')]);
+    await ready(a,connected);await ready(b,connected);
+    assert.ok(await a.evaluate(()=>RoomArt.canvas.width>400&&document.getElementById('api').hidden));
+    assert.notEqual((await a.context().cookies())[0].value,(await b.context().cookies())[0].value);
+    assert.equal(await a.evaluate(()=>document.cookie),'');
+    console.log('OK two independent sessions, 3D and 2D');
+    await a.selectOption('#preset','draw');
+    await ready(a,()=>state.preset==='draw'&&!blocked()&&!!limitNow()&&!!preview);
+    await click(a,'shoot');
+    await ready(a,()=>!!playing||!!last);
+    await a.evaluate(()=>{if(playing)finish()});
+    await ready(a,()=>!blocked()&&state.shots===1);
+    const game=await a.evaluate(()=>JSON.stringify(state.balls));
+    const snapshot=await b.evaluate(()=>api('state'));
+    assert.equal(snapshot.state.shots,0);assert.equal(snapshot.state.preset,'practice');
+    await a.goto(url+'/flat');await ready(a,connected);
+    assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);
+    assert.ok(await a.evaluate(()=>document.getElementById('api').textContent.includes('3D')));
+    await click(a,'undo');await ready(a,()=>state.shots===0&&state.can_redo);
+    await click(a,'redo');await ready(a,()=>state.shots===1&&state.can_undo);
+    console.log('OK real stroke, same-browser handoff, undo and redo');
+    const result=await b.evaluate(async()=>{
+      const game=await api('reset',{preset:'rack',mode:'match',cpu:0,level:'club'});
+      return await api('cpu',{version:game.state.version})
+    });
+    assert.ok(result.plan.strategy&&result.state.shots===1);
+    assert.equal(await a.evaluate(async()=>JSON.stringify((await api('state')).state.balls)),game);
+    await a.reload();await ready(a,connected);
+    assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);
+    assert.deepEqual(errors,[]);
+    console.log('OK AI shot on another table and cookie continuity on reload');
+    await a.context().clearCookies();
+    await a.evaluate(()=>poll());
+    assert.ok(errors.length>=1&&errors.every(([status])=>status===410));
+    errors.length=0;
+    assert.ok(await a.evaluate(()=>roomExpired&&!document.getElementById('retry').hidden));
+    await a.reload();await ready(a,connected);
+    assert.equal(await a.evaluate(()=>state.shots),0);
+    assert.deepEqual(errors,[]);
+    console.log('OK expired session requires a reload and creates a fresh room')
+  }finally{
+    if(browser)await browser.close();
+    host.kill()
+  }
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

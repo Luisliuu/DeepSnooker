@@ -9,6 +9,7 @@ DeepSnooker 的非商业限制只适用于项目有权授权的部分。第三�
 | [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的原始网格和贴图 | CC0 1.0，来源与摘要见 `studio/vendor/open-palm.LICENSE.txt` | `licenses/open-palm.txt` |
 | CPython 运行时 | 随运行时附带的 Python 许可及声明 | `licenses/Python.txt` |
 | NumPy 及随附库 | NumPy 发行包内的各项许可与声明 | `licenses/NumPy.txt` |
+| [Waitress 3.0.2](https://pypi.org/project/waitress/3.0.2/)（仅 Web 服务器） | Zope Public License 2.1 | `licenses/Waitress.txt` |
 
 macOS 测试版在 `DeepSnooker Studio.app/Contents/Resources/` 下保留相同的许可文件布局，内置运行时选自 [Astral 的 CPython 发行包](https://github.com/astral-sh/python-build-standalone)。便携包的 `licenses/NOTICE.txt` 记录运行时及构建信息。再利用第三方组件时请遵守其原始条款，保留要求随附的声明。
 

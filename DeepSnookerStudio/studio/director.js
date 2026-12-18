@@ -454,7 +454,7 @@
     }catch(e){console.warn(e.message)}
     finally{fetching=false}
   }
-  setInterval(receive,330);
+  if(!webTable)setInterval(receive,330);
   $('export').onclick=async()=>{
     if(!state||busy||capturing)return;
     try{

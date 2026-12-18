@@ -1,5 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id),art=RoomArt,table=$('table');
+// Present only in documents served by the multi-user web host.
+const webTable=document.documentElement?.dataset?.web;
+let roomExpired=false;
 const paths={
  history:'M3 12a9 9 0 1 1 2 6 M3 5v7h6 M12 7v5l3 2',
  code:'M7 7l-5 5 5 5 M17 7l5 5-5 5 M14 4l-4 16',
@@ -135,9 +138,17 @@ function hint(msg){$('hint').hidden=!msg;$('hint').textContent=msg||''}
 let renderFailed=false,polling=false;
 function connection(ok,error){
   online=ok;
-  $('status').textContent=ok?'本机引擎在线':'正在重连';
+  $('status').textContent=ok?(webTable?'在线球房':'本机引擎在线'):roomExpired?'球桌已过期':'正在重连';
   $('status').classList.toggle('online',ok);
   $('problem').hidden=ok;
+  if(webTable){
+    $('retry').hidden=ok;
+    if(!ok){
+      $('problemTitle').textContent=roomExpired?'请重新进入球房':'正在重新连接服务器';
+      $('problemDetail').textContent=error?.message||'请检查网络，稍后重试。'
+    }
+    return
+  }
   if(!ok){
     $('problemTitle').textContent='暂时读不到球局，正在重连';
     $('problemDetail').textContent=(error?.message||'本机服务未响应')+'。请保留 DeepSnooker 控制窗口，从窗口点击「打开球房」。';
@@ -151,17 +162,21 @@ function renderingFailure(error){
   $('status').classList.remove('online');$('status').textContent='球桌绘制失败';
   $('problem').hidden=false;$('retry').hidden=false;
   $('problemTitle').textContent='浏览器未能绘制球桌';
-  $('problemDetail').textContent='请保留控制窗口，将里面的完整地址复制到新版 Edge 或 Chrome 打开。错误信息　'+error.message;
+  $('problemDetail').textContent=webTable?'请用支持 WebGL 2 的浏览器打开，或切换到 2D 球房。'+error.message:'请保留控制窗口，将里面的完整地址复制到新版 Edge 或 Chrome 打开。错误信息　'+error.message;
   buttons()
 }
 $('retry').onclick=()=>location.reload();
 async function api(path,data){
-  const r=await fetch('/api/'+path,data===undefined?{}:{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:state.version,...data})});
+  const headers=webTable?{'X-DeepSnooker-Room':webTable}:{};
+  const r=await fetch('/api/'+path,data===undefined?{headers}:{
+    method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({version:state.version,...data})});
   if(r.status===204)return null;
   let d;
   try{d=await r.json()}
   catch{throw new Error('球房接口返回异常（HTTP '+r.status+'）')}
+  if(webTable&&r.status===410){
+    roomExpired=true;stopAuto();clearTimeout(cpuTimer);connection(false,new Error(d.error));buttons()
+  }
   if(!r.ok)throw new Error(d?.error||'球房请求失败');
   return d;
 }
@@ -484,6 +499,7 @@ async function execute(kind,extra={}){
   }
 }
 async function poll(){
+  if(roomExpired||(webTable&&state&&document.hidden))return;
   if(renderFailed||polling||busy||playing||drag||auto||$('dialog').open)return;
   const v=state?.version;
   let d;
@@ -787,5 +803,14 @@ try{
   if(!art.canvasReady)throw new Error('Canvas 2D 不可用');
   if(typeof ResizeObserver==='function')new ResizeObserver(draw).observe(table);
   else window.addEventListener('resize',draw);
-  fields();buttons();poll();setInterval(poll,700)
+  if(webTable){
+    const tab=$('api');
+    tab.replaceChildren();
+    if(location.pathname==='/flat'){
+      tab.textContent='切回 3D 球房';tab.onclick=()=>location.assign('/')
+    }else tab.hidden=true;
+    $('status').title='同一浏览器的 3D 和 2D 共用球桌。需要保留球形时，请在工具里保存。';
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+  }
+  fields();buttons();poll();setInterval(poll,webTable?3000:700)
 }catch(error){renderingFailure(error)}

@@ -1,0 +1,272 @@
+"""HTTP entry point for the browser edition. Run one process per listening port."""
+import argparse
+from dataclasses import dataclass
+import gzip
+import hashlib
+from http import HTTPStatus
+from http.cookies import SimpleCookie, CookieError
+import ipaddress
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import socket
+import sys
+from urllib.parse import parse_qs, urlsplit
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE if (HERE / 'studio').is_dir() else HERE.parent / 'DeepSnookerStudio'))
+sys.path.insert(0, str(HERE))
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+
+from studio.serve import STATIC, STUDIO
+from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
+from rooms import Rooms, Reject
+
+ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
+                     'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
+JSON = 'application/json'
+PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
+
+
+def private_ip(value):
+    try:
+        ip = ipaddress.ip_address(value)
+        return any(ip in net for net in PRIVATE)
+    except ValueError:
+        return False
+
+
+@dataclass(frozen=True)
+class Site:
+    bind: str
+    port: int
+    origin: str
+
+    @property
+    def secure(self):
+        return self.origin.startswith('https://')
+
+    @property
+    def cookie(self):
+        return '__Host-DeepSnooker' if self.secure else 'DeepSnookerWeb' + str(self.port)
+
+
+def site_for(port, lan=None, origin=None):
+    if not 1024 <= port <= 65535:
+        raise ValueError('请选择 1024 至 65535 之间的端口。')
+    if origin:
+        host = urlsplit(origin).hostname
+        if (lan or not host or len(host) > 253 or origin != 'https://' + host or
+                not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', host)):
+            raise ValueError('反向代理需要单一 HTTPS 站点，例如 https://play.example.com')
+        return Site('127.0.0.1', port, origin)
+    if lan and not private_ip(lan):
+        raise ValueError('局域网模式只接受本机的私有 IPv4 地址。')
+    bind = lan or '127.0.0.1'
+    return Site(bind, port, f'http://{bind}:{port}')
+
+
+def encoded(obj):
+    return json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+
+
+def read_assets():
+    assets = {}
+    paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
+    paths.update(STATIC)
+    for url, (path, mime) in paths.items():
+        raw = path.read_bytes()
+        if mime == 'text/html':
+            if b'<html ' not in raw:
+                raise RuntimeError('Missing HTML root element')
+            raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
+        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime != 'text/html' else None
+        etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
+        assets[url] = (mime, raw, compressed, etag)
+    return assets
+
+
+def accepts_gzip(header):
+    for encoding in header.lower().split(','):
+        name, _, quality = encoding.strip().partition(';')
+        if name.strip() == 'gzip':
+            if not quality:
+                return True
+            try:
+                return 0 < float(quality.strip().removeprefix('q=')) <= 1
+            except ValueError:
+                return False
+    return False
+
+
+def cookie_value(header, name):
+    try:
+        value = SimpleCookie(header).get(name)
+        return value.value if value else None
+    except CookieError:
+        return None
+
+
+class WebApp:
+    def __init__(self, site, rooms=None):
+        self.site = site
+        self.rooms = rooms or Rooms()
+        self.assets = read_assets()
+
+    def route(self, env):
+        site = self.site
+        method, path = env['REQUEST_METHOD'], env['PATH_INFO']
+        source = env.get('REMOTE_ADDR', '')
+        if site.bind != '127.0.0.1' and not private_ip(source):
+            raise Reject(403, '仅限局域网。')
+        if env.get('HTTP_HOST', '').lower() != urlsplit(site.origin).netloc:
+            raise Reject(403, '访问地址与服务器配置不符。')
+        origin = env.get('HTTP_ORIGIN')
+        if origin is not None and origin != site.origin:
+            raise Reject(403, '请求来源不符。')
+        if site.secure:
+            # Only a same-machine gateway can reach this listener. It must
+            # overwrite X-Real-IP, never append untrusted forwarded values.
+            try:
+                source = str(ipaddress.ip_address(env.get('HTTP_X_REAL_IP', '')))
+            except ValueError:
+                raise Reject(403, '未收到网关写入的客户端地址。') from None
+        get = method in ('GET', 'HEAD')
+        if not get and method != 'POST':
+            raise Reject(405, '请求方法不支持。')
+        if get and path == '/healthz':
+            return 200, JSON, encoded(dict(ok=True, studio=STUDIO)), []
+        key = cookie_value(env.get('HTTP_COOKIE', ''), site.cookie)
+        if get and path in self.assets:
+            mime, raw, compressed, etag = self.assets[path]
+            if mime != 'text/html':
+                headers = [('Cache-Control', 'public, max-age=0, must-revalidate'), ('Vary', 'Accept-Encoding')]
+                headers.append(('ETag', etag))
+                if env.get('HTTP_IF_NONE_MATCH') == etag:
+                    return 304, mime, b'', headers
+                if compressed and accepts_gzip(env.get('HTTP_ACCEPT_ENCODING', '')):
+                    headers.append(('Content-Encoding', 'gzip'))
+                    raw = compressed
+                return 200, mime, raw, headers
+            if method == 'HEAD':
+                return 200, mime, b'', []
+            sid, nonce = self.rooms.enter(key, source)
+            cookie = f'{site.cookie}={sid}; Path=/; HttpOnly; SameSite=Lax'
+            if site.secure:
+                cookie += '; Secure'
+            return 200, mime, raw.replace(b'ROOM_NONCE', nonce.encode(), 1), [('Set-Cookie', cookie)]
+
+        if env.get('HTTP_SEC_FETCH_SITE', 'same-origin') not in ('same-origin', 'none'):
+            raise Reject(403, '只接受本站请求。')
+        if get and path in ('/api/versions', '/api/table'):
+            return 200, JSON, encoded(VERSIONS if path == '/api/versions' else TABLE), []
+        data, since = None, None
+        if get and path == '/api/state':
+            cmd = 'state'
+            since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
+        elif method == 'POST' and path.startswith('/api/') and path[5:] in ALLOWED:
+            if origin != site.origin:
+                raise Reject(403, '不接受缺少本站来源的写操作。')
+            cmd = path[5:]
+            if env.get('CONTENT_TYPE', '').split(';')[0].strip().lower() != JSON:
+                raise Reject(415, '请使用 JSON。')
+            length = int(env.get('CONTENT_LENGTH') or 0)
+            if not 0 < length <= 16384:
+                raise Reject(413, '请求大小无效。')
+            data = json.loads(env['wsgi.input'].read(length).decode('utf8'))
+            if not isinstance(data, dict) or type(data.get('version')) is not int:
+                raise Reject(400, '缺少球局版本。')
+        else:
+            raise Reject(404, '没有这个资源。')
+        result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since)
+        if result is None:
+            return 204, JSON, b'', []
+        return 200, JSON, encoded(result), []
+
+    def __call__(self, env, start_response):
+        try:
+            code, mime, raw, headers = self.route(env)
+        except Reject as exc:
+            code, mime, raw, headers = exc.status, JSON, encoded(dict(error=str(exc))), []
+            if code in (429, 503):
+                headers.append(('Retry-After', '3'))
+        except Conflict:
+            code, mime, raw, headers = 409, JSON, encoded(dict(error='球局已变化，等待同步后请重试。')), []
+        except (TypeError, KeyError, IndexError, ValueError, OverflowError, RecursionError) as exc:
+            msg = str(exc) if type(exc) is ValueError and any('\u4e00' <= ch <= '\u9fff' for ch in str(exc)) else '请求参数无效。'
+            code, mime, raw, headers = 400, JSON, encoded(dict(error=msg[:160])), []
+        except Exception:
+            logging.exception('Web request failed')
+            code, mime, raw, headers = 500, JSON, encoded(dict(error='处理失败，请刷新重试。')), []
+        if code in (429, 503) and env['PATH_INFO'] in ('/', '/flat'):
+            raw = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>DeepSnooker</title>'
+                   '<body><h1>DeepSnooker</h1><p>' + json.loads(raw)['error'] + '</p>'
+                   '<a href="">刷新球房</a></body></html>').encode()
+            mime = 'text/html'
+        if not any(k == 'Cache-Control' for k, _ in headers):
+            headers.append(('Cache-Control', 'private, no-store'))
+        if code not in (204, 304):
+            if mime == JSON and len(raw) > 1400 and accepts_gzip(env.get('HTTP_ACCEPT_ENCODING', '')):
+                raw = gzip.compress(raw, compresslevel=2)
+                headers += [('Content-Encoding', 'gzip'), ('Vary', 'Accept-Encoding')]
+            headers.append(('Content-Length', str(len(raw))))
+            headers.append(('Content-Type', mime + ('; charset=utf-8' if mime.startswith('text/') or mime == JSON else '')))
+        headers += [('Content-Security-Policy', CSP), ('X-Content-Type-Options', 'nosniff'),
+                    ('Referrer-Policy', 'same-origin'), ('Cross-Origin-Resource-Policy', 'same-origin')]
+        start_response(f'{int(code)} {HTTPStatus(code).phrase}', headers)
+        return [] if code in (204, 304) or env['REQUEST_METHOD'] == 'HEAD' else [raw]
+
+
+def choose_ip():
+    ips = sorted({x[4][0] for x in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+                  if private_ip(x[4][0])})
+    for i, address in enumerate(ips, 1):
+        print(f'  {i}. {address}')
+    answer = input('输入要监听的网卡编号或本机局域网 IPv4 地址（仅限受信任网络）：').strip()
+    return ips[int(answer)-1] if answer.isdecimal() and 1 <= int(answer) <= len(ips) else answer
+
+
+def main():
+    from waitress import create_server
+    p = argparse.ArgumentParser(description='DeepSnooker Web')
+    p.add_argument('--port', type=int, default=8791)
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--lan', nargs='?', const='ask', metavar='PRIVATE_IP')
+    modes.add_argument('--origin', help='External HTTPS origin served by a local reverse proxy')
+    p.add_argument('--tables', type=int, default=32)
+    p.add_argument('--idle-minutes', type=int, default=60)
+    p.add_argument('--jobs', type=int, default=2)
+    args = p.parse_args()
+    if not (1 <= args.jobs <= 8 and 1 <= args.tables <= 256 and 1 <= args.idle_minutes <= 1440):
+        p.error('jobs 范围为 1–8，tables 为 1–256，idle-minutes 为 1–1440。')
+    try:
+        address = choose_ip() if args.lan == 'ask' else args.lan
+        if args.lan is not None and not address:
+            raise ValueError('请选择有效的网卡编号或输入局域网地址。')
+        site = site_for(args.port, address, args.origin)
+    except ValueError as exc:
+        p.error(str(exc))
+    app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs))
+    try:
+        server = create_server(app, host=site.bind, port=site.port, threads=args.jobs + 6,
+                               connection_limit=128, max_request_header_size=16384,
+                               max_request_body_size=16385, channel_timeout=45,
+                               expose_tracebacks=False, ident='DeepSnooker')
+    except OSError as exc:
+        p.error(f'无法监听 {site.bind}:{site.port}。请检查网卡地址及端口是否被占用。{exc}')
+    print(f'DeepSnooker Web  ·  Studio {STUDIO}\n'
+          f'3D   {site.origin}/\n2D   {site.origin}/flat\n'
+          f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  空闲 {args.idle_minutes} 分钟回收\n'
+          '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
+    try:
+        server.run()
+    finally:
+        server.close()
+
+
+if __name__ == '__main__':
+    main()
