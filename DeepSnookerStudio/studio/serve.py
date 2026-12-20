@@ -18,6 +18,8 @@ from ds_versions import STUDIO
 from room_server import Handler, Session, Conflict, WEB
 
 STATIC={
+    '/play/sound.js':(ROOT/'play/sound.js','text/javascript'),
+    '/play/table.wav':(ROOT/'play/table.wav','audio/wav'),
     '/vendor/open-palm.glb':(ROOT/'vendor/open-palm.glb','model/gltf-binary'),
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),

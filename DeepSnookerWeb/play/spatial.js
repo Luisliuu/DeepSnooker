@@ -98,10 +98,5 @@ export function createSpatial(canvas,table,prefs){
     return x>=-.11&&x<=width+.11&&y>=-.11&&y<=length+.11?[clamp(x,0,width),clamp(y,0,length)]:null;
   }
   resize();
-  function soundPosition(p){
-    if(!camera||!p)return {pan:0,attenuation:1};
-    const v=world(p),d=v.distanceTo(camera.position);
-    return {pan:clamp(v.project(camera).x*.68,-.85,.85),attenuation:clamp(1.13/(.98+.115*d),.62,1)};
-  }
-  return {draw,point,resize,duration:stage.duration,soundPosition};
+  return {draw,point,resize,duration:stage.duration,soundPosition:stage.soundPosition};
 }

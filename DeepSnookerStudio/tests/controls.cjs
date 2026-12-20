@@ -93,6 +93,11 @@ async function run(){
     }
     await page.goto(url);
     await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
+    await ready(()=>typeof recorded!=='undefined'&&!!recorded);
+    assert.ok(await query(()=>{
+      const {pan,attenuation}=RoomArt.soundPosition(state.balls.cue);
+      return Number.isFinite(pan)&&Math.abs(pan)<=.85&&attenuation>=.62&&attenuation<=1
+    }));
     const surface=await query(checkBridgeMesh);
     assert.equal(surface.cases,15);
     assert.ok(surface.parts>=7&&surface.worst>=-.01,JSON.stringify(surface));
@@ -463,6 +468,7 @@ async function run(){
     const shared=await query(()=>[state.version,state.balls,limitNow().effective_deg]);
     await page.goto(url+'/flat');
     await ready(()=>typeof state!=='undefined'&&state?.preset==='rail'&&!!limitNow());
+    await ready(()=>typeof recorded!=='undefined'&&!!recorded);
     assert.deepEqual(await query(()=>[state.version,state.balls,limitNow().effective_deg]),shared);
     await click('#guide');
     assert.equal(await query(()=>limitNow().effective_deg),29.9);

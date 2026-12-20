@@ -117,7 +117,7 @@ function scheduleCPU(){
 }
 function pauseCPU(){
   cpuPaused=!cpuPaused;
-  if(!cpuPaused&&playing)paused=false;
+  if(!cpuPaused&&playing&&paused){paused=false;syncShotAudio()}
   buttons();scheduleCPU();
   if(cpuPaused)toast('AI 已暂停，已提交的杆会照常完成')
 }
@@ -176,7 +176,27 @@ async function api(path,data){
     throw e
   }
 }
+// Studio serves the same recording bank to the 3D and flat pages. The
+// standalone core has no Studio resources and keeps its oscillator fallback.
+let recorded=null;
+function syncShotAudio(){
+  if(!recorded)return;
+  recorded.mix();
+  if(!audio||!playing||paused||document.hidden)recorded.stop();
+  else recorded.reset(playing,Math.max(0,elapsed));
+}
+if(art.soundPosition||window.location?.pathname==='/flat'){
+  const prefs={get sound(){return audio},volume:80,get venue(){return art.options?.venue||'club'}};
+  const project=art.soundPosition||(p=>({pan:p?clamp((2*p[1]*1000/SnookerBoard.L-1)*.68,-.85,.85):0,attenuation:1}));
+  import('/play/sound.js').then(({shotAudio})=>{
+    recorded=shotAudio(prefs,project);
+    syncShotAudio();
+  }).catch(e=>console.warn('台球录音加载失败',e));
+  document.addEventListener('visibilitychange',syncShotAudio);
+  window.addEventListener('pagehide',()=>recorded?.stop());
+}
 function unlock(){
+  if(recorded){recorded.unlock();return}
   if(audio&&window.AudioContext){if(!ac)ac=new AudioContext();if(ac.state==='suspended')ac.resume()}
 }
 function sound(kind){
@@ -297,6 +317,7 @@ function score(){
     '<small>台上球数</small><span>'+Object.keys(s.balls).length+' / 22</span>';
 }
 function buttons(){
+  if(paused)recorded?.stop();
   const lock=blocked();ruling(lock);
   for(const key of ['guide','aim','edit','preset','mode','upload','restart','neutral','side','up','drive','power',
     'angle','plus','minus','pitch','elevation','center','settings','conditions','shoot','suggest']){
@@ -417,8 +438,9 @@ function resultText(r){
   return (r.plan?.strategy?aiChoice(r.plan)+' · ':'')+'第 '+r.state.shots+' 杆  ·  '+detail+(foul||(balls?balls+' 入袋  +'+r.points+' 分':'未进球'))+
     '  ·  碰库 '+r.events.filter(e=>e.kind==='rail').length+' 次'+trialSummary(r.plan)
 }
-function finish(){
+function finish(natural=false){
   cancelAnimationFrame(raf);if(!playing)return;
+  if(natural===true)recorded?.endRoll();else recorded?.stop();
   const r=playing;playing=null;paused=false;pull=0;elapsed=0;
   $('note').textContent=resultText(r);
   $('note').title=resultText(r);
@@ -432,6 +454,7 @@ function playback(r,rewatch=false){
   const duration=art.duration?.(r)??r.duration;
   cancelPreview();cancelAnimationFrame(raf);
   last=r;playing=r;edit=false;placement=null;hover=null;paused=false;elapsed=rewatch?0:-210;
+  syncShotAudio();
   if(r.plan?.strategy){lastPlan=r.plan;humanShot={...shot}}
   shot={...r.action};fields();hint('');tray();buttons();
   if(!rewatch)recordShot(r);
@@ -441,16 +464,20 @@ function playback(r,rewatch=false){
     const before=elapsed;
     if(!paused)elapsed+=Math.min(80,now-prev)*Number($('speed').value);
     prev=now;
-    if(elapsed>=duration&&!paused){finish();return}
+    if(elapsed>=duration&&!paused){finish(true);return}
     if(elapsed<0){
       const f=1+elapsed/210;
       art.paint({balls:r.start,caught:r.caught_start,shot:r.action,pull:110*Math.sin(Math.PI*f)-14*f});
     }else{
-      if(before<0)sound('cue');
-      const heard=new Set();
-      for(const e of r.events)if(!e.support&&before<e.ms&&elapsed>=e.ms)heard.add(e.kind);
-      for(const kind of heard)sound(kind);
-      draw()
+      draw();
+      if(recorded){
+        if(audio&&!paused&&!document.hidden)recorded.tick(elapsed,Number($('speed').value));
+      }else{
+        if(before<0)sound('cue');
+        const heard=new Set();
+        for(const e of r.events)if(!e.support&&before<e.ms&&elapsed>=e.ms)heard.add(e.kind);
+        for(const kind of heard)sound(kind);
+      }
     }
     $('timeline').value=Math.max(0,elapsed);fill($('timeline'));
     $('time').textContent=(Math.max(0,elapsed)/1000).toFixed(1)+' / '+(duration/1000).toFixed(1)+' s';
@@ -640,16 +667,16 @@ $('aim').onclick=()=>toggleEdit(false);$('edit').onclick=()=>toggleEdit(true);
 $('guide').onchange=plan;
 $('undo').onclick=()=>execute('undo');$('redo').onclick=()=>execute('redo');
 $('audio').onclick=()=>{
-  audio=!audio;unlock();$('audio').innerHTML=icon(audio?'sound':'mute');
+  audio=!audio;unlock();syncShotAudio();$('audio').innerHTML=icon(audio?'sound':'mute');
   $('audio').title=audio?'关闭音效':'打开音效';$('audio').setAttribute('aria-label',$('audio').title)
 };
 $('replay').onclick=()=>{
   unlock();
-  if(playing){paused=!paused;buttons()}
+  if(playing){paused=!paused;syncShotAudio();buttons()}
   else if(last)playback(last,true)
 };
 $('timeline').oninput=()=>{if(playing){paused=true;elapsed=+$('timeline').value;buttons();draw()}};
-$('skip').onclick=finish;
+$('skip').onclick=()=>finish();
 $('shoot').onclick=()=>{if(!blocked())execute('step',{action:shot,noise})};
 $('stop').onclick=()=>auto?stopAuto():pauseCPU();
 const menu=$('tools');

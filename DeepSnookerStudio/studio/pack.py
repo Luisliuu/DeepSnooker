@@ -29,12 +29,13 @@ def stage_application(dst):
         base.copy(ROOT/'room'/name,app/'room'/name)
     base.copy_portable_models_and_notices(dst)
     for name in ['__init__.py','core_path.py','serve.py','index.html','studio.css','main.js','director.js','interior.js','finishes.js','cloth.js','pockets.js','returns.js','cues.js','venues.js','theatre.js','hall.js','hand.js','rig.js','vendor/open-palm.glb','vendor/open-palm.LICENSE.txt',
-                 'scene.js','materials.js','capture.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
+                 'play/sound.js','play/table.wav','scene.js','materials.js','capture.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
                  'vendor/merge.js','vendor/mp4.js','vendor/three.LICENSE.txt','vendor/mp4.LICENSE.txt']:
         base.copy(HERE/name,app/'studio'/name)
     for vendor in ('three','mp4','open-palm'):
         base.copy(HERE/'vendor'/(vendor+'.LICENSE.txt'),dst/'licenses'/(vendor+'.txt'))
     base.copy(HERE/'host.py',app/'host.py')
+    base.copy(HERE.parent/'SOUND.md',dst/'licenses/Billiards-Audio.md')
     base.copy(HERE.parent/'CHANGELOG.md',dst/'CHANGELOG.md')
     base.copy(HERE/'LESSONS.md',dst/'LESSONS.md')
 
@@ -45,6 +46,7 @@ def assemble(dst,work):
     (dst/'demo.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\nruntime\\python.exe -I -B -X utf8 app\\studio\\demo.py %*\r\nif errorlevel 1 pause\r\n')
     base.build_runtime(ROOT/'.runtime',dst/'runtime',ROOT/'.wheels'/base.WHEEL)
     with (dst/'licenses/NOTICE.txt').open('a',encoding='utf8') as file:
+        file.write('Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
         file.write('Studio '+VERSION+' includes Three.js 0.166.1 with two helpers and mp4-muxer 5.2.2 (MIT). Open Palm Hand by Mint (CC0), see open-palm.txt.\n')
     launcher=(HERE/'Launcher.cs').read_text(encoding='utf8').replace('@VERSION@',VERSION)
     (work/'Studio.cs').write_text(launcher,encoding='utf8')

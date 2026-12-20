@@ -62,7 +62,7 @@ def build(root):
     u = np.linspace(0, np.pi/2, cross)
     roll[:cross] = np.sin(u)*roll[:cross]+np.cos(u)*roll[n:]
     bank[15*RATE//4:15*RATE//4+n] = .86*roll[:n]/max(abs(roll[:n]))
-    sf.write(Path(__file__).parent/'play/table.wav', bank, RATE, subtype='PCM_16')
+    sf.write(Path(__file__).parent/'studio/play/table.wav', bank, RATE, subtype='PCM_16')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 // Pure, deterministic input and display tests. No running server required.
 import assert from 'node:assert/strict';
-import {impacts,sample} from './play/sound.js';
+import {impacts,sample} from '../DeepSnookerStudio/studio/play/sound.js';
 import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
 

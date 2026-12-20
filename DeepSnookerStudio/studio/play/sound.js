@@ -1,4 +1,5 @@
-import {clamp} from './stroke.js';
+// Studio and Web play share this mixer and the bundled recordings.
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
 // World-space velocity from the samples on each side of an impact. Ignore the
 // interval spanning the collision so glancing hits do not sound like full hits.
@@ -45,7 +46,7 @@ export function sample(hit,index){
 }
 
 export function shotAudio(prefs,project){
-  let ctx,master,bank,fetching,cache,roll,scene,volume=1;
+  let ctx,master,bank,fetching,cache,roll,volume=1;
   let cursor=0,sequence=0,queue=[],clip=null,rollingIds=[],lastRoll=-100;
   const voices=new Set();
   function preload(){
@@ -67,7 +68,6 @@ export function shotAudio(prefs,project){
     if(!ctx)return;
     volume=prefs.sound?prefs.volume/100:0;
     master.gain.setTargetAtTime(volume,ctx.currentTime,.01);
-    scene=prefs.venue;
   }
   function unlock(){
     if(!prefs.sound)return;
@@ -105,7 +105,7 @@ export function shotAudio(prefs,project){
     if(pan.pan)pan.pan.value=p.pan;
     // One quiet early reflection. The original recordings already contain
     // their room tails. Avoid adding a long artificial reverberation.
-    const echo=ctx.createDelay(.1),wet=ctx.createGain();
+    const echo=ctx.createDelay(.1),wet=ctx.createGain(),scene=prefs.venue;
     echo.delayTime.value={club:.024,hall:.044,theatre:.066}[scene];
     wet.gain.value={club:.047,hall:.085,theatre:.06}[scene];
     pan.connect(echo).connect(wet).connect(master);
@@ -157,7 +157,7 @@ export function shotAudio(prefs,project){
     if(!ctx||!bank||!volume||ctx.state!=='running')return;
     while(cursor<queue.length&&queue[cursor].time<=t+24*rate){
       const hit=queue[cursor++];
-      if(t-hit.time<75)play(hit,ctx.currentTime+Math.max(0,hit.time-t)/rate/1000,sequence+cursor);
+      if(t-hit.time<Math.max(75,85*rate))play(hit,ctx.currentTime+Math.max(0,hit.time-t)/rate/1000,sequence+cursor);
     }
     rolling(t);
   }

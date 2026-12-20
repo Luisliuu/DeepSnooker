@@ -85,6 +85,7 @@ def runtime(resources, arch, cache):
         f'CPython {PYTHON} (Astral python-build-standalone {STAMP}, selected runtime files) {py_sha}\n'
         f'NumPy {NUMPY} (macOS wheel, tests omitted) {np_sha}\n'
         'Three.js 0.166.1 and helpers, mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
+        'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n'
         'See Python.txt, NumPy.txt, three.txt, mp4.txt and open-palm.txt.\n', encoding='utf8')
 
 

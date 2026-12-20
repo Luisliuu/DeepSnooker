@@ -1,5 +1,6 @@
 """Small offline checks for the Studio transport and its physical units."""
 from http.client import HTTPConnection
+import hashlib
 import json
 import math
 import threading
@@ -47,6 +48,13 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(self.get(path))
         self.get('/serve.py',404)
         self.get('/api/state',403,headers={'Origin':'https://example.org'})
+
+    def test_recording_bank(self):
+        # The mixer's slot offsets are specific to this edited 48 kHz bank.
+        bank=self.get('/play/table.wav')
+        self.assertEqual(hashlib.sha256(bank).hexdigest(),
+                         'ba37fd7b4af0273a37050f7cc291a484b32361b99e5bbea9e6782e65d70b6d60')
+        self.assertIn(b'export function shotAudio',self.get('/play/sound.js'))
 
     def test_camera_version(self):
         before=self.client.request('state')

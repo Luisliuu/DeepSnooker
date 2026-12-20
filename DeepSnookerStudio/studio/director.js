@@ -378,7 +378,7 @@
     if(!source()||auto||busy||(!playing&&computerTurn()))return;
     if(!playing)playback(last,true);
     elapsed=clamp(ms,0,art.duration(playing));
-    paused=!play;lastHeld=play&&elapsed===0?null:playing;buttons();repaint()
+    paused=!play;lastHeld=play&&elapsed===0?null:playing;syncShotAudio();buttons();repaint()
   }
   function eventJump(dir){
     const r=source();if(!r)return;
@@ -460,7 +460,7 @@
     try{
       const {publish}=await import('./capture.js');
       publish({art,renderer:basePaint,trial:(action=shot)=>api('preview',{action}),show,toast,$,preview,last,playing,shot,state,elapsed,saved,cameraSettings,
-        freeze(v){capturing=v;if(v){if(playing)paused=true;stopAuto();clearTimeout(cpuTimer)}
+        freeze(v){capturing=v;if(v){if(playing)paused=true;syncShotAudio();stopAuto();clearTimeout(cpuTimer)}
           else{repaint();scheduleCPU()}}})
     }catch(e){toast(e.message)}
   };

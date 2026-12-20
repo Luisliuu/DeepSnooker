@@ -92,8 +92,7 @@ def read_assets():
                        ('arena.jpg', 'image/jpeg'), ('mark.svg', 'image/svg+xml')):
         paths['/home/' + name] = (HERE / 'home' / name, mime)
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
-    paths['/play/table.wav'] = (HERE / 'play/table.wav', 'audio/wav')
-    for name in ('review.css', 'review.js', 'sound.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
+    for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
                  'spatial.js', 'views.js', 'tools.js', 'game.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
