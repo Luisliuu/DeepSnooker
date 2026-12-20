@@ -123,6 +123,57 @@ class WebTest(unittest.TestCase):
         self.assertFalse(self.call('/api/step', seat=a, data=soft)[0]['pots'])
         self.assertEqual(self.call('/api/reset', seat=a, data=dict(data, version=5))[0]['state']['balls'], balls)
 
+    def test_play_3d_strokes(self):
+        seat = self.join('/play')
+        version = 1
+
+        def stroke(balls, angle=0, drive=1, left=0, up=0, elevation=0):
+            nonlocal version
+            data = dict(version=version, mode='practice', balls=balls)
+            initial = self.call('/api/reset', seat=seat, data=data)[0]['state']
+            action = dict(azimuth_deg=angle, drive=drive, left_mm=left,
+                          up_mm=up, elevation_deg=elevation)
+            req = dict(version=initial['version'], action=action)
+            clearance = self.call('/api/clearance', seat=seat, data=req)[0]
+            self.assertTrue(clearance['allowed'])
+            self.assertEqual(clearance['requested_deg'], elevation)
+            result = self.call('/api/step', seat=seat, data=req)[0]
+            self.assertEqual(result['clearance'], clearance)
+            self.assertEqual(result['action']['elevation_deg'], clearance['effective_deg'])
+            self.assertEqual(result['action']['up_mm'], up)
+            self.assertEqual(result['action']['left_mm'], left)
+            self.assertEqual(result['state']['shots'], 1)
+            self.assertEqual(len(result['ticks']), len(result['omega']['cue']))
+            self.assertEqual(result['ticks'][-1], result['duration'])
+            restored = self.call('/api/undo', seat=seat, data=dict(version=result['state']['version']))[0]['state']
+            self.assertEqual(restored['balls'], initial['balls'])
+            version = restored['version']
+            self.now += 1
+            return result
+
+        line = dict(cue=[.415, 1.445], red1=[.99, 1.585], blue=[.889, 1.7845])
+        angle = math.degrees(math.atan2(.14, .575))
+        self.assertIsNone(stroke(line, angle, .2)['first'])
+        calibrated = stroke(line, angle, .05 + .12 * 7.95, elevation=1.5)
+        self.assertEqual(calibrated['pots'], {'red1': 'RM'})
+        self.assertLess(math.dist(calibrated['state']['balls']['cue'], [1.205, 1.64]), .13)
+        draw = stroke(line, angle, 3.1, up=-12.99, elevation=1.5)
+        self.assertEqual(draw['first'], 'red1')
+        self.assertLess(draw['state']['balls']['cue'][0], line['cue'][0])
+        left, right = (stroke(line, angle, 1.2, left=x, up=3) for x in (8, -8))
+        self.assertLess(left['omega']['cue'][0][2]*right['omega']['cue'][0][2], 0)
+        self.assertGreater(math.dist(left['state']['balls']['cue'], right['state']['balls']['cue']), .1)
+        self.assertEqual(stroke(line, angle, 1.5, left=5, up=-10, elevation=85)['action']['elevation_deg'], 85)
+        self.assertGreater(max(p[2] for p in stroke(line, angle, 8, up=2)['paths']['cue']), .001)
+        rail = stroke(dict(cue=[.032, 1.2], red1=[.7, 1.2]), up=-11)
+        self.assertTrue(rail['clearance']['raised'])
+        self.assertGreater(rail['clearance']['rail_min_deg'], 20)
+        blue = stroke(dict(cue=[.7, 1.2], blue=[.56, 1.2], red1=[1.2, 1.2]))
+        self.assertEqual(blue['clearance']['ball'], 'blue')
+        dense = stroke(dict(cue=[.4, 1.2], red1=[.7, 1.2], red2=[.747, 1.227], red3=[.747, 1.173]))
+        self.assertEqual(dense['first'], 'red1')
+        self.assertTrue({'red1', 'red2', 'red3'}.issubset(dense['paths']))
+
     def test_request_boundaries(self):
         a, b = self.join(), self.join()
         self.call('/api/state', 410)
@@ -204,7 +255,9 @@ class WebTest(unittest.TestCase):
 
     def test_assets(self):
         for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',
-                         '/play/play.css','/play/stroke.js','/play/view.js','/play/play.js',
+                         '/play/play.css','/play/controls.css','/play/stroke.js','/play/view.js',
+                         '/play/play.js','/play/tools.js','/play/views.js','/play/camera.js',
+                         '/play/spatial.js','/scene.js',
                          '/theatre.js','/hall.js','/vendor/open-palm.glb'):
             data, headers = self.call(resource, HTTP_ACCEPT_ENCODING='gzip')
             self.assertNotIn('Set-Cookie', headers)
