@@ -11,7 +11,7 @@
 .\start.cmd spread examples\cut.json --route 0 --drive 0.96 --aim 30 --tip -1.5 2 --elevation 2.5 --roll 0.12 --n 256 --seed 42
 ~~~
 
-在命令输出的目录里打开 spread.html，也可从 [本机实验记录](../runs/index.html) 进入。页面离线读取内嵌样本。选球形、换误差档位、点球台设圆心、拖半径，再用“放大走位区”看局部停点。切换误差档时保持同一走位区。虚线是未加出杆扰动的预测轨迹。不同图层只切换散点，右侧始终统计母球走位。spread.json 包含原球形、每档误差、标称杆、逐杆抽样设置、全部留台球位和各球入袋情况。
+在命令输出的目录里打开 spread.html，也可从 本机生成的实验记录 `runs/index.html` 进入。页面离线读取内嵌样本。选球形、换误差档位、点球台设圆心、拖半径，再用“放大走位区”看局部停点。切换误差档时保持同一走位区。虚线是未加出杆扰动的预测轨迹。不同图层只切换散点，右侧始终统计母球走位。spread.json 包含原球形、每档误差、标称杆、逐杆抽样设置、全部留台球位和各球入袋情况。
 
 - `--route` 为 `geometry.candidates` 排序后的路线序号，从 0 开始。选择几何路线只确定目标球、袋口和默认瞄准方向。没有搜索最佳杆法或补偿投掷。原有 `plan` 仍独立使用 Pooltool。
 - `--drive` 为实验模型力度 q，未标定为真人杆头速度。方位、仰角单位为度。两项打点单位为毫米，向左、向上为正。滚动减速度 `--roll` 为正值，单位 m/s²。
@@ -66,4 +66,4 @@ print(report["trials"][0])
 
 直接调用 `spread` 可省略 route，适合单球和不指定进攻目标的走位实验。用 `cloth=None` 保留 v4 的基础台呢，不启用额外横移。指定相同 seed 时各候选共用扰动，独立复核时换新种子。模拟一位球手连续出杆时每杆应使用新的随机样本。
 
-`sp_engine.trace(..., cloth=Cloth(), endpoint=True, duration_ms=20000)` 只返回整杆终态和事件。仅当所有活动球都处于贴台纯滚动，且按现有球速上界可以排除接触时才跨步积分。接近事件时仍按 1 ms 求解，发生不支持的情况返回 `final=None`。省略 endpoint 时照常生成完整轨迹。旧试验台和回放评分继续使用原参数。对应测试见 [test_sp_spread.py](../test_sp_spread.py)。
+`sp_engine.trace(..., cloth=Cloth(), endpoint=True, duration_ms=20000)` 只返回整杆终态和事件。仅当所有活动球都处于贴台纯滚动，且按现有球速上界可以排除接触时才跨步积分。接近事件时仍按 1 ms 求解，发生不支持的情况返回 `final=None`。省略 endpoint 时照常生成完整轨迹。旧试验台和回放评分继续使用原参数。对应测试见 [test_sp_spread.py](../tests/test_sp_spread.py)。

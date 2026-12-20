@@ -127,5 +127,5 @@ a_left = (vx W(x) + |vy| W(y)) / V
 ## 数据文件
 
 - [逐杆预设](middle_samples.csv) 保留完整浮点设置。原始回放留在游戏回放目录，压缩包只收录本地实验的数值轨迹与控制记录。
-- [评分汇总](../runs/lab_v4/summary.json)、[逐杆评分](../runs/lab_v4/scores.csv)、[逐次碰库](../runs/lab_v4/events.csv)、[支撑估计](../runs/lab_v4/support.csv) 均可由 `sp_middle_eval.py` 从归档轨迹复算。重新导出需加 `--replays` 并指定含 71.rpy 至 79.rpy 的目录。
+- 评分文件保存在本机的 `runs/lab_v4/` 下，未随源码发布。`summary.json` 汇总得分，`scores.csv` 记录逐杆评分，`events.csv` 记录碰库事件，`support.csv` 记录支撑估计。持有归档轨迹时可用 `sp_middle_eval.py` 复算。重新导出需加 `--replays` 并指定含 71.rpy 至 79.rpy 的目录。
 - 初次验证和第一次补测的中间评分仅供追溯。统计分组以最终 summary.json 为准。原始输入见 inputs.csv，回放文件摘要见 manifest.json。

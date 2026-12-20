@@ -24,6 +24,7 @@ docs/PHYSICS.md
 docs/pocket_samples.csv
 docs/POCKETS.md
 docs/rail_samples.csv
+docs/README.md
 docs/RELEASE.md
 docs/review/artifacts.csv
 docs/review/ask_authors.txt
