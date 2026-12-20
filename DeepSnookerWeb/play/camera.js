@@ -9,7 +9,7 @@ export function blend(a,b,t){
   if(!a||t>=1)return b;
   if(t<=0)return a;
   return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),yaw:wrap(a.yaw+delta(a.yaw,b.yaw)*t),
-    pitch:mix(a.pitch,b.pitch,t),fov:mix(a.fov,b.fov,t),dist:mix(a.dist,b.dist,t)};
+    macro:mix(a.macro||0,b.macro||0,t),pitch:mix(a.pitch,b.pitch,t),fov:mix(a.fov,b.fov,t),dist:mix(a.dist,b.dist,t)};
 }
 
 export function rear(origin,shot,height,aspect){
@@ -48,6 +48,13 @@ export function walk(table,angle,aspect){
   const yaw=wrap(angle-36),pitch=19;
   return {x:table.width/2,y:table.length/2,yaw,pitch,dist:2.89,fov:aspect<1?57:48};
 }
+// Table pocket centres are relative to the middle of the bed. The camera
+// uses playing coordinates and approaches a corner along its bisector.
+export function pocketView(table,[z,x,r,i,s],aspect){
+  const yaw=wrap(Math.atan2(i,s)/rad);
+  const dist=Math.max(.39,4.2*r/Math.max(.28,aspect)/(2*Math.tan(20*rad)));
+  return {x:table.width/2+z,y:table.length/2+x,yaw,pitch:25,dist,fov:40,macro:1};
+}
 export function fixedView(mode,table,r,aspect){
   const yaw=r.action.azimuth_deg;
   const centre={x:table.width/2,y:table.length/2};
@@ -58,7 +65,7 @@ export function fixedView(mode,table,r,aspect){
   if(mode==='pocket'){
     const [a,b]=position(r,pocket.ball,pocket.ms);
     // Look towards the pocket from the playing surface.
-    return {x:a,y:b,yaw:wrap(Math.atan2(b-centre.y,a-centre.x)/rad),pitch:30,dist:.8,fov:46};
+    return {x:a,y:b,yaw:wrap(Math.atan2(b-centre.y,a-centre.x)/rad),pitch:32,dist:Math.max(.52,.35/aspect),fov:43,macro:1};
   }
   if(mode==='top'){
     const width=aspect<1?table.width:table.length;

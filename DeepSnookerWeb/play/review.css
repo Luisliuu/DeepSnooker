@@ -45,12 +45,15 @@ select:disabled{opacity:.5}
  .reviewActions{gap:6px}
  #transport button,.reviewActions select{padding-inline:8px}
 }
+@media(max-width:900px){
+ #walkBar{display:grid;grid-template-columns:repeat(4,auto);gap:4px 8px}
+ #walkBar span{grid-column:1/-1;text-align:center;font-size:12px}
+ #walkBar button{padding:0 clamp(6px,2.1vw,14px)}
+}
 @media(max-width:680px){
  #orbit,#mode{padding-inline:7px;font-size:13px;margin-left:1px}
  #orbit:before,#mode:before{display:none}
  h1{display:none}
- #walkBar{display:grid;grid-template-columns:auto auto;gap:4px 10px}
- #walkBar span{grid-column:span 2;text-align:center;font-size:12px}
  #transport button,.reviewActions select{font-size:12px;padding-inline:5px;min-height:42px}
  #playPause{min-width:42px}
  .timeBar,.reviewActions{gap:5px}

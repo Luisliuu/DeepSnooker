@@ -1,7 +1,7 @@
 // Pure, deterministic input and display tests. No running server required.
 import assert from 'node:assert/strict';
 import {impacts,sample} from './play/sound.js';
-import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,fixedView,position} from './play/camera.js';
+import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {layout,aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,currentDrill,feedback,zone} from './play/stroke.js';
 
 const table={width:1.778,length:3.569,radius:.02619375};
@@ -86,6 +86,16 @@ assert.ok(gap(40,[.425,1.445])<0&&gap(40,[.425,1.445])>=-.00851);
 assert.ok(gap(230,[.75,1.53])>0);
 const saved=JSON.stringify(result);
 for(const aspect of [.4,.8,1.25,1.9,3.2]){
+  for(const s of [-1,1])for(const i of [-1,0,1]){
+    const r=.067,z=s*(i?.91414:.95978),x=i*1.8095;
+    const view=pocketView(table,[z,x,r,i,s],aspect);
+    const yaw=view.yaw*Math.PI/180;
+    assert.equal(view.x,z+table.width/2);
+    assert.equal(view.y,x+table.length/2);
+    assert.ok(Math.cos(yaw)*s>.7&&Math.sin(yaw)*i>=(i?.7:0));
+    assert.ok(2*view.dist*Math.tan(view.fov*Math.PI/360)*aspect>=4*r);
+    assert.equal(inspect(view,20,5).macro,1);
+  }
   const base=walk(table,action.azimuth_deg,aspect);
   for(const mode of ['top','side','wide','pocket','impact']){
     const fixed=fixedView(mode,table,result,aspect);

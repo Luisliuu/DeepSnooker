@@ -516,6 +516,11 @@ panel.addEventListener('close',()=>{
 $('orbit').onclick=()=>walk(!view.walking);
 $('returnAim').onclick=()=>walk(false);
 $('homeView').onclick=()=>walk(true);
+for(const id of ['cornerView','middleView'])$(id).onclick=()=>{
+  if(!view?.walking)return;
+  orbit.clear();
+  say(view.visitPocket(id==='cornerView')+' · 再次点按切换');
+};
 $('showStick').onchange=e=>preference('showStick',e.target.checked);
 $('dots').onchange=e=>preference('dots',e.target.checked);
 $('audition').onclick=()=>{prefs.audition=true;audio.audition()};

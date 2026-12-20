@@ -1,5 +1,5 @@
 import {tableView} from './view.js';
-import {rear,blend,ease,delta,planCamera,during,inspect,walk,fixedView,position} from './camera.js';
+import {rear,blend,ease,delta,planCamera,during,inspect,walk,pocketView,fixedView,position} from './camera.js';
 import {clamp} from './stroke.js';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,6 +114,16 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     if(!on&&transition)transition.hide=true;
     request();
   }
+  const nextPocket=[0,0];
+  function visitPocket(corner){
+    if(!walking)return;
+    const mouths=geometry.pockets.filter(p=>!!p[3]===corner);
+    const n=nextPocket[+corner]++%mouths.length;
+    subject=null;
+    rig=pocketView(geometry,mouths[n],aspect());
+    glide(560);request();
+    return (corner?'角袋':'中袋')+' '+(n+1)+' / '+mouths.length;
+  }
   function pin(){return shown&&{...shown}}
   function recall(name,frame){
     if(!frame)return;
@@ -122,7 +132,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   function replayCamera(mode,id=null){
     preset=mode;subject=id;rig=null;
     if(mode==='free')rig=shown||walk(geometry,90,aspect());
-    if(mode==='ball')rig={...shown,dist:1.05,pitch:26,fov:42};
+    if(mode==='ball')rig={...shown,dist:1.05,pitch:26,fov:42,macro:0};
     glide(380);request();
   }
   function adjust(dx,dy,factor=1){
@@ -139,7 +149,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     const id=Object.keys(balls).find(k=>balls[k]===p);
     if(last.replay&&id){replayCamera('ball',id);return}
     preset='free';subject=null;
-    rig={...shown,x:p[0],y:p[1]};
+    rig={...shown,x:p[0],y:p[1],macro:0};
     glide(315);request();
   }
   function resetRig(){
@@ -154,7 +164,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     if(transition)transition.hide=true;
   }
   await select(prefs.three);
-  return {draw,resize,glide,settle,select,observe,adjust,focus,replayCamera,pin,recall,
+  return {draw,resize,glide,settle,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
     soundPosition(p){
       if(!p)return {pan:0,attenuation:1};
