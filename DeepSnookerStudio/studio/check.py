@@ -43,7 +43,7 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(json.loads(self.get('/api/versions')), VERSIONS)
 
     def test_assets(self):
-        for path in (*STATIC, '/room.js','/table.js','/room.css'):
+        for path in (*STATIC, '/client.js','/board.js','/room.js','/table.js','/room.css'):
             self.assertTrue(self.get(path))
         self.get('/serve.py',404)
         self.get('/api/state',403,headers={'Origin':'https://example.org'})

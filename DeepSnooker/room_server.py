@@ -13,7 +13,8 @@ from deepsnooker.physics.clearance import TABLE
 from ds_versions import API, VERSIONS
 
 WEB = Path(__file__).resolve().parent/'room'
-STATIC = {'/desk.js':('desk.js','text/javascript'), '/desk.css':('desk.css','text/css'),
+STATIC = {'/client.js':('client.js','text/javascript'), '/board.js':('board.js','text/javascript'),
+          '/desk.js':('desk.js','text/javascript'), '/desk.css':('desk.css','text/css'),
           '/':('index.html','text/html'), '/room.css':('room.css','text/css'),
           '/room.js':('room.js','text/javascript'), '/table.js':('table.js','text/javascript')}
 

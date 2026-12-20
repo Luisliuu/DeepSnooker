@@ -167,18 +167,14 @@ function renderingFailure(error){
 }
 $('retry').onclick=()=>location.reload();
 async function api(path,data){
-  const headers=webTable?{'X-DeepSnooker-Room':webTable}:{};
-  const r=await fetch('/api/'+path,data===undefined?{headers}:{
-    method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({version:state.version,...data})});
-  if(r.status===204)return null;
-  let d;
-  try{d=await r.json()}
-  catch{throw new Error('球房接口返回异常（HTTP '+r.status+'）')}
-  if(webTable&&r.status===410){
-    roomExpired=true;stopAuto();clearTimeout(cpuTimer);connection(false,new Error(d.error));buttons()
+  try{
+    return await SnookerClient.request(path,data===undefined?undefined:{version:state.version,...data});
+  }catch(e){
+    if(webTable&&e.status===410){
+      roomExpired=true;stopAuto();clearTimeout(cpuTimer);connection(false,e);buttons()
+    }
+    throw e
   }
-  if(!r.ok)throw new Error(d?.error||'球房请求失败');
-  return d;
 }
 function unlock(){
   if(audio&&window.AudioContext){if(!ac)ac=new AudioContext();if(ac.state==='suspended')ac.resume()}

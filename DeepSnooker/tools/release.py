@@ -20,7 +20,7 @@ NAME = f'DeepSnooker-{VERSION}'
 PROJECT_NOTICES = ('LICENSE', 'COMMERCIAL.md', 'THIRD_PARTY_LICENSES.md')
 APP = '''ds_versions ds_runs ds_revision ds_defaults geometry physics sp_evidence sp_training sp_motion sp_impact sp_lab sp_rails
          sp_pocket sp_middle sp_multiball sp_schedule sp_engine sp_clearance sp_spread sp_policy sp_rules sp_cue_net sp_player sp_position sp_breaks snooker_room room_train room_server'''.split()
-WEB = ('index.html','room.js','table.js','room.css','desk.js','desk.css')
+WEB = ('index.html','client.js','board.js','room.js','table.js','room.css','desk.js','desk.css')
 WHEEL = 'numpy-2.3.5-cp312-cp312-win_amd64.whl'
 WHEEL_HASH = '3063a187613e49f61a6d44e23f6b3aeefcec8f8a8c839a8f45e5db7b1f146b2f'
 PYFILES = '''python.exe python3.dll python312.dll vcruntime140.dll vcruntime140_1.dll LICENSE.txt'''.split()
