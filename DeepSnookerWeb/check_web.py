@@ -2,6 +2,7 @@
 import gzip
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -79,6 +80,49 @@ class WebTest(unittest.TestCase):
             self.call('/api/state', seat=b)
         self.call('/api/preview', seat=b, data=shot)
 
+    def test_play_does_not_replace_an_existing_game(self):
+        a = self.join()
+        before = self.call('/api/reset', seat=a, data=dict(
+            version=1, preset='rack', mode='match', cpu=1))[0]['state']
+        self.assertEqual(self.join('/play', a), a)
+        self.assertEqual(self.call('/api/state', seat=a)[0]['state'], before)
+        self.call('/api/reset', 409, a, dict(version=1, mode='practice'))
+        self.assertEqual(self.call('/api/state', seat=a)[0]['state'], before)
+
+    def test_play_middle_drill(self):
+        a = self.join('/play')
+        balls = dict(cue=[.415, 1.445], red1=[.99, 1.585], blue=[.889, 1.7845],
+                     yellow=[1.1854, .737], green=[.5926, .737], brown=[.889, .737],
+                     pink=[.889, 2.67675], black=[.889, 3.245])
+        data = dict(version=1, mode='practice', balls=balls, cloth='standard', cue_profile='auto')
+        initial = self.call('/api/reset', seat=a, data=data)[0]['state']
+        angle = math.degrees(math.atan2(.14, .575))
+        u = .45
+        action = dict(azimuth_deg=angle, drive=.05+1.5*u+6.45*u**4,
+                      up_mm=0, left_mm=0, elevation_deg=1.5)
+        req = dict(version=initial['version'], action=action)
+        pose = self.call('/api/clearance', seat=a, data=req)[0]
+        self.assertTrue(pose['allowed'])
+        self.call('/api/state?since=2', 204, a)
+        result = self.call('/api/step', seat=a, data=req)[0]
+        self.assertEqual(result['clearance']['effective_deg'], pose['effective_deg'])
+        self.assertEqual(result['first'], 'red1')
+        self.assertEqual(result['pots'], {'red1': 'RM'})
+        self.assertEqual(result['state']['scores'], [1, 0])
+        self.assertLess(math.dist(result['state']['balls']['cue'], [1.205, 1.64]), .13)
+        self.assertEqual(result['ticks'][-1], result['duration'])
+        self.assertEqual(len(result['paths']['cue']), len(result['ticks']))
+        self.call('/api/step', 409, a, req)
+        for page in ('/flat', '/', '/play'):
+            view = self.join(page, a)
+            self.assertEqual(self.call('/api/state', seat=view)[0]['last'], result)
+        restored = self.call('/api/undo', seat=a, data=dict(version=3))[0]['state']
+        self.assertEqual(restored['balls'], initial['balls'])
+        self.assertEqual(restored['shots'], 0)
+        soft = dict(req, version=4, action=dict(action, drive=.25))
+        self.assertFalse(self.call('/api/step', seat=a, data=soft)[0]['pots'])
+        self.assertEqual(self.call('/api/reset', seat=a, data=dict(data, version=5))[0]['state']['balls'], balls)
+
     def test_request_boundaries(self):
         a, b = self.join(), self.join()
         self.call('/api/state', 410)
@@ -103,6 +147,7 @@ class WebTest(unittest.TestCase):
         self.join()
         self.join()
         self.call('/', 503)
+        self.assertIn('text/html', self.call('/play', 503)[1]['Content-Type'])
         self.assertEqual(a, self.join('/', a))
         self.now = 59
         self.call('/api/state?since=1', 204, a)
@@ -158,7 +203,8 @@ class WebTest(unittest.TestCase):
         self.assertNotIn('ETag', fresh)
 
     def test_assets(self):
-        for resource in ('/vendor/three.js','/room.js','/desk.js','/api/table',
+        for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',
+                         '/play/play.css','/play/stroke.js','/play/view.js','/play/play.js',
                          '/theatre.js','/hall.js','/vendor/open-palm.glb'):
             data, headers = self.call(resource, HTTP_ACCEPT_ENCODING='gzip')
             self.assertNotIn('Set-Cookie', headers)

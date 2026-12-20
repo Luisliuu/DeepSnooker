@@ -78,6 +78,10 @@ def read_assets():
     assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
+    paths['/play'] = (HERE / 'play/index.html', 'text/html')
+    for name in ('play.css', 'stroke.js', 'view.js', 'play.js'):
+        mime = 'text/css' if name.endswith('.css') else 'text/javascript'
+        paths['/play/' + name] = (HERE / 'play' / name, mime)
     for url, (path, mime) in paths.items():
         raw = path.read_bytes()
         if mime == 'text/html':
@@ -202,7 +206,7 @@ class WebApp:
         except Exception:
             logging.exception('Web request failed')
             code, mime, raw, headers = 500, JSON, encoded(dict(error='处理失败，请刷新重试。')), []
-        if code in (429, 503) and env['PATH_INFO'] in ('/', '/flat'):
+        if code in (429, 503) and env['PATH_INFO'] in ('/', '/flat', '/play'):
             raw = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>DeepSnooker</title>'
                    '<body><h1>DeepSnooker</h1><p>' + json.loads(raw)['error'] + '</p>'
                    '<a href="">刷新球房</a></body></html>').encode()
@@ -237,6 +241,7 @@ def main():
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--lan', nargs='?', const='ask', metavar='PRIVATE_IP')
     modes.add_argument('--origin', help='External HTTPS origin served by a local reverse proxy')
+    p.add_argument('--open-play', action='store_true', help='本机服务就绪后打开中袋练习')
     p.add_argument('--tables', type=int, default=32)
     p.add_argument('--idle-minutes', type=int, default=60)
     p.add_argument('--jobs', type=int, default=2)
@@ -250,6 +255,8 @@ def main():
         site = site_for(args.port, address, args.origin)
     except ValueError as exc:
         p.error(str(exc))
+    if args.open_play and (args.lan or args.origin):
+        p.error('--open-play 只用于本机试打。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs))
     try:
         server = create_server(app, host=site.bind, port=site.port, threads=args.jobs + 6,
@@ -259,9 +266,12 @@ def main():
     except OSError as exc:
         p.error(f'无法监听 {site.bind}:{site.port}。请检查网卡地址及端口是否被占用。{exc}')
     print(f'DeepSnooker Web  ·  Studio {STUDIO}\n'
-          f'3D   {site.origin}/\n2D   {site.origin}/flat\n'
+          f'3D   {site.origin}/\n2D   {site.origin}/flat\n训练 {site.origin}/play\n'
           f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  空闲 {args.idle_minutes} 分钟回收\n'
           '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
+    if args.open_play:
+        import webbrowser
+        webbrowser.open(site.origin + '/play')
     try:
         server.run()
     finally:

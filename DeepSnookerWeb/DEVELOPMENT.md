@@ -8,8 +8,15 @@
 python -m pip install -r DeepSnooker/requirements.txt
 python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt
 python -B DeepSnookerWeb/check_web.py
+node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
+
+## 玩家页
+
+访问 /play 使用独立的俯视训练界面，直接复用 /api/state、clearance、step、reset 及 undo。默认仍进入 Studio。/client.js 提供共享通信和回放插值，/board.js 共享两套俯视图的几何与绘制。玩家手势只在 /play 生效，辅助线是几何估计，记分和实际轨迹来自服务端。旧页面不会加载玩家控制器。
+
+按 [实施计划](../docs/PLAY.md) 检查桌面、手机横竖屏下的第一杆。重新瞄准后约 45% 行程应能将初始红球打进中袋。测试横移取消、撤销、重试、刷新、回放和跨页面延续。修改静态资源后重启服务器，资源在进程启动时读入。
 
 ## 浏览器测试
 
@@ -34,7 +41,7 @@ node DeepSnookerWeb/test_browser.cjs
 
 ## 运行边界
 
-- 仅把 2D 和 Studio 的静态资源白名单提供给浏览器。单独的 Web 入口复用 StudioSession 处理所有击球和判罚。桌面端的 Host、Origin 和回环监听限制保持原样。
-- 只有访问根页面或 /flat 可以建桌。网页包含当前球桌的随机标识，动态请求同时校验此标识及 HttpOnly Cookie，失效时返回 410 并提示刷新。每次写入还要通过 Origin 和球局版本校验。浏览器拿不到文件系统或桌面导演接口。
+- 仅把训练页、2D 和 Studio 的静态资源白名单提供给浏览器。单独的 Web 入口复用 StudioSession 处理所有击球和判罚。桌面端的 Host、Origin 和回环监听限制保持原样。
+- 访问根页面、/flat 或 /play 可以建立浏览器会话。/play 在玩家明确开始之前只读球局，新练习用带版本的 reset 创建。网页包含当前球桌的随机标识，动态请求同时校验此标识及 HttpOnly Cookie，失效时返回 410 并提示刷新。每次写入还要通过 Origin 和球局版本校验。浏览器拿不到文件系统或桌面导演接口。
 - 全局锁只用于分配、回收、限频和引用计数。每张桌独立加锁。空闲轮询不延长寿命，处理中的球局不会被回收。读到过期版本、限流、算力暂满时分别返回 409、429、503。
 - 程序没有跨进程会话存储、持久化账户、独立任务沙箱或公网接入层。上公网前应按接入地址配置网关和 HTTPS，压测实际硬件的 AI 峰值延迟、内存及带宽，按结果调整限额。不要把 32 个会话的缺省上限当成并发实测值。

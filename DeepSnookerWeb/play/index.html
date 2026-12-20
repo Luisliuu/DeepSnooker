@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1816">
+<title>DeepSnooker · 中袋走位</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/play/play.css">
+<script src="/client.js"></script>
+<script src="/board.js"></script>
+<script type="module" src="/play/play.js"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="icons"><defs>
+  <symbol id="logo" viewBox="0 0 40 40"><path stroke-width="3" d="M5 30V5h12a15 15 0 1 1 0 30H9"/><path d="m3 37 15-15" stroke-width="2.6"/><circle cx="22" cy="18" r="5.5" fill="currentColor" stroke="none"/><circle cx="23.5" cy="16.5" r="1.5" fill="#fff" stroke="none"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h11m5 0h2M3 12h9m5 0h4"/><circle cx="9.5" cy="6" r="2.2"/><circle cx="14.5" cy="12" r="2.2"/><circle cx="16.5" cy="18" r="2.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17h.01"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 1 8M4 3v6h6"/><path d="m10 10 5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-aid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs></svg>
+<header>
+  <div class="brand"><svg><use href="#logo"/></svg><span>DeepSnooker</span></div>
+  <h1>中袋走位</h1>
+  <div class="score"><span>杆数 <b id="shots">0</b></span><span>得分 <b id="points">0</b></span></div>
+  <button id="help" class="icon" aria-label="操作说明" title="操作说明"><svg><use href="#i-info"/></svg></button>
+  <button id="settings" class="icon" aria-label="球桌设置" title="球桌设置"><svg><use href="#i-more"/></svg></button>
+</header>
+<main>
+  <div class="status">
+    <i id="light"></i><span role="status" id="message">正在连接球桌…</span>
+    <button id="skip" hidden>跳至落点</button>
+    <button id="recover" hidden>重新连接</button>
+  </div>
+  <div id="stage">
+    <div class="surface">
+      <canvas id="cloth" aria-hidden="true"></canvas>
+      <canvas id="table" tabindex="0" aria-label="俯视球桌。点选目标或左右拖动瞄准，方向键微调。"></canvas>
+      <canvas id="loupe" width="360" height="360" hidden aria-hidden="true"></canvas>
+    </div>
+    <div id="powerArea">
+      <span id="powerLabel">回拉</span>
+      <button id="power" disabled aria-label="向下回拉，松手出杆。回推到顶或横移取消。键盘上下调节，回车出杆。">
+        <span class="ruler" id="track">
+          <span id="fill"></span><span id="previous" hidden></span>
+          <span id="grip"><i></i><i></i><i></i></span>
+        </span>
+      </button>
+      <button id="cancel" hidden>取消</button>
+      <span id="pullHint" aria-hidden="true">↓</span>
+    </div>
+  </div>
+  <div id="footer">
+    <div id="launch" hidden>
+      <span id="intro">点按球桌瞄准，向下回拉球杆，松手出杆</span>
+      <button class="primary" id="start">开始练习</button>
+    </div>
+    <div id="controls" hidden>
+      <div class="actions">
+        <button id="undo" title="撤销上一杆" disabled><svg><use href="#i-undo"/></svg><span>撤销</span></button>
+        <button id="reset" title="恢复初始球形"><svg><use href="#i-retry"/></svg><span>重试</span></button>
+      </div>
+      <div id="fine">
+        <button id="left" aria-label="向左微调"><svg><use href="#i-left"/></svg></button>
+        <button id="wheel" aria-label="左右拖动微调方向"><span></span><i></i><em>微调</em></button>
+        <button id="right" aria-label="向右微调"><svg><use href="#i-left"/></svg></button>
+      </div>
+      <div class="actions">
+        <button id="aid" title="切换辅助线" aria-pressed="true"><svg><use href="#i-aid"/></svg><span>辅助</span></button>
+        <button id="replay" title="回放上一杆" disabled><svg><use href="#i-replay"/></svg><span>回放</span></button>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="panelTitle"><h2 id="heading">操作说明</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+  <div id="how" hidden>
+    <p>将红球打进亮起的中袋，让母球球心停在金圈内。金圈只评价走位，得分由球桌引擎计算。之后可继续击打余下彩球。</p>
+    <p><strong>瞄准</strong>　点球对准球心，或点台面选方向。横拖调整角度。底部滚轮和箭头用于微调，开启辅助时会放大接触区域。虚线只表示几何方向。</p>
+    <p><strong>出杆</strong>　从金色杆把下拉，松手击球。首次可试约 45%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
+    <p><strong>键盘</strong>　← → 调方向，↑ ↓ 调行程，回车或空格出杆，Esc 取消。本阶段使用中杆，球杆会自动抬起避开库边和障碍球。</p>
+  </div>
+  <div id="options" hidden>
+    <label>左手出杆<input type="checkbox" id="southpaw"></label>
+    <label>击球音效<input type="checkbox" id="sound" checked></label>
+    <p>以下视图与当前页面共用球局。</p>
+    <div class="row"><a href="/">3D Studio</a><a href="/flat">原版 2D</a></div>
+  </div>
+  <div id="replace" hidden>
+    <p id="warning"></p>
+    <div class="row"><button id="keep">保留原局</button><button id="confirm" class="primary">开始新练习</button></div>
+  </div>
+</dialog>
+<noscript>球桌需要启用 JavaScript。</noscript>
+</body></html>
