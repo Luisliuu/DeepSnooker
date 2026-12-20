@@ -1,6 +1,7 @@
 // Pure, deterministic input and display tests. No running server required.
 import assert from 'node:assert/strict';
-import {blend,delta,rear,planCamera,during,followThrough} from './play/camera.js';
+import {impacts,sample} from './play/sound.js';
+import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,fixedView,position} from './play/camera.js';
 import {layout,aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,currentDrill,feedback,zone} from './play/stroke.js';
 
 const table={width:1.778,length:3.569,radius:.02619375};
@@ -62,7 +63,7 @@ const action=pose(aim(layout)),from=rear(layout.cue,action,12,1.9);
 assert.equal(blend({...from,yaw:359},{...from,yaw:1},.5).yaw,0);
 const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,546,2500],duration:2500,
   paths:{cue:[layout.cue,[.94,1.57],zone.center],red1:[layout.red1,layout.red1,[1.78,1.7845]]},
-  events:[{ms:1,time_ms:1,kind:'contact',support:true},{ms:546,time_ms:545.7,kind:'contact'},
+  events:[{ms:1,time_ms:1,kind:'contact',support:true},{ms:546,time_ms:545.7,kind:'contact',balls:['cue','red1']},
     {ms:2499,time_ms:2499,kind:'pot',ball:'red1'}]};
 for(const aspect of [.4,.7,1,1.9,3.2]){
   for(const elevation_deg of [1.5,4.4,26,55,69,85]){
@@ -83,4 +84,48 @@ const gap=(time,p)=>followThrough({playing:result,time,shot:action},{cue:p},resu
 assert.equal(gap(0,layout.cue),0);
 assert.ok(gap(40,[.425,1.445])<0&&gap(40,[.425,1.445])>=-.00851);
 assert.ok(gap(230,[.75,1.53])>0);
-console.log('PASS input curves, spin limits, cue motion, camera hand-off, drill isolation and feedback');
+const saved=JSON.stringify(result);
+for(const aspect of [.4,.8,1.25,1.9,3.2]){
+  const base=walk(table,action.azimuth_deg,aspect);
+  for(const mode of ['top','side','wide','pocket','impact']){
+    const fixed=fixedView(mode,table,result,aspect);
+    assert.ok(Object.values(fixed).every(Number.isFinite));
+    assert.ok(fixed.dist>0&&fixed.fov<90);
+    if(mode==='top')assert.ok(fixed.pitch>89);
+    if(mode==='impact')assert.ok(Math.abs(fixed.x-.94)<1e-6);
+    if(mode==='pocket')assert.ok(fixed.x>1.77);
+  }
+  assert.ok(Math.abs(delta(base.yaw,inspect(base,720,0).yaw))<1e-9);
+  assert.equal(inspect(base,35,200).pitch,89.85);
+  assert.equal(inspect(base,20,-45,.0001).dist,.24);
+  assert.equal(inspect(base,12,-22,100).dist,5.8);
+  const follow=planCamera(result,from,aspect);
+  assert.notEqual(during(follow,1300).x,during(follow,1900).x);
+  const frame=during(follow,1932);
+  during(follow,217);during(follow,2470);
+  assert.deepEqual(during(follow,1932),frame);
+  for(let t=0;t<=2500;t+=16){
+    const a=during(follow,t),b=during(follow,t+16);
+    assert.ok(Math.hypot(b.x-a.x,b.y-a.y)<.055);
+    assert.ok(Math.abs(a.pitch-b.pitch)<1.25);
+  }
+}
+assert.deepEqual(position(result,'cue',-40),layout.cue);
+assert.deepEqual(position(result,'blue',420),layout.blue);
+const sequence=impacts(result);
+assert.deepEqual(sequence.map(h=>h.kind),['cue','contact','pot']);
+assert.equal(sequence[1].time,545.7);
+const chain={...result,events:[...result.events.slice(0,2),{...result.events[1],time_ms:547},
+  {time_ms:850,kind:'rail',ball:'cue'},result.events[2]]};
+assert.deepEqual(impacts(chain).map(e=>e.kind),['cue','contact','rail','pot']);
+for(const kind of ['cue','contact','rail','pot']){
+  const soft=sample({kind,speed:.2},0),firm=sample({kind,speed:2.2},0);
+  assert.ok(soft.volume<firm.volume&&firm.volume<=1);
+  assert.ok(soft.filter<firm.filter);
+  for(let i=0;i<20;i++){
+    const snd=sample({kind,speed:i/5},i);
+    assert.ok(snd.slot>=0&&snd.slot<=12&&snd.rate>.9&&snd.rate<1.1);
+  }
+}
+assert.equal(JSON.stringify(result),saved);
+console.log('PASS stroke and aim, replay framing, seeking, free orbit, contact timing and sound dynamics');

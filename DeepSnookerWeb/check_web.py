@@ -255,6 +255,7 @@ class WebTest(unittest.TestCase):
 
     def test_assets(self):
         for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',
+                         '/play/review.css','/play/review.js','/play/sound.js',
                          '/play/play.css','/play/controls.css','/play/stroke.js','/play/view.js',
                          '/play/play.js','/play/tools.js','/play/views.js','/play/camera.js',
                          '/play/spatial.js','/scene.js',
@@ -262,6 +263,16 @@ class WebTest(unittest.TestCase):
             data, headers = self.call(resource, HTTP_ACCEPT_ENCODING='gzip')
             self.assertNotIn('Set-Cookie', headers)
             self.assertTrue(data)
+        bank, headers = self.call('/play/table.wav', HTTP_ACCEPT_ENCODING='gzip')
+        self.assertEqual(headers['Content-Type'], 'audio/wav')
+        self.assertNotIn('Set-Cookie', headers)
+        import wave
+        with wave.open(BytesIO(bank)) as wav:
+            self.assertEqual((wav.getnchannels(), wav.getframerate(), wav.getsampwidth()), (1, 48000, 2))
+            self.assertEqual(wav.getnframes(), 216000)
+            for start in [n * 12000 for n in range(13)] + [180000]:
+                wav.setpos(start)
+                self.assertTrue(any(wav.readframes(960)))
         self.assertEqual(self.call('/healthz')[0]['studio'], STUDIO)
         self.assertFalse(self.app.rooms.seats)
 

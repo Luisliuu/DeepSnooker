@@ -402,7 +402,7 @@ export function makeStage(canvas,spec,asset,player=null){
       ball.visible=true;ball.quaternion.identity();
       if(carried)ball.position.fromArray(p);else ball.position.copy(world(p));
       if(id==='cue'){
-        ball.material.uniforms.spots.value=options.dots?1:0;
+        ball.material.uniforms.spots.value=options.dots?(options.smallDots?2:1):0;
         if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
         if(player&&input.restSpin)ball.quaternion.multiply(input.restSpin);
         ball.quaternion.multiply(markings)
@@ -424,7 +424,7 @@ export function makeStage(canvas,spec,asset,player=null){
     // interaction, so a returning ball never crosses a stationary cue.
     const start=playing?playing.start:b;
     const first=playing?.events.find(ev=>!ev.support&&['contact','rail','pot','out'].includes(ev.kind));
-    const finish=playing&&time<Math.min(player?255:190,first?.ms??Infinity);
+    const finish=!!playing&&time<Math.min(player?255:190,first?.ms??Infinity);
     cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
     const handView=motion?.from&&motion.t<.5?motion.from:options;
     bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');

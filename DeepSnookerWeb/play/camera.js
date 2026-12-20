@@ -27,40 +27,104 @@ export function rear(origin,shot,height,aspect){
     yaw,pitch,fov,dist:d*Math.sin(tilt*rad)/Math.sin(pitch*rad)};
 }
 
-// Use one fixed landing composition per stroke, including the first object
-// ball and the full cue-ball route. Do not chase the fastest ball frame by frame.
+// Interpolate recorded table coordinates. A potted ball stays at its last
+// visible location as a subject, even when its game state has been respotted.
+export function position(r,id,ms){
+  const path=r.paths[id];
+  if(!path)return r.start[id]||r.start.cue;
+  const ts=r.ticks;
+  let i=0,j=ts.length-1;
+  while(j-i>1){const m=(i+j)>>1;if(ts[m]<=ms)i=m;else j=m}
+  const u=clamp((ms-ts[i])/(ts[j]-ts[i]||1),0,1);
+  return [mix(path[i][0],path[j][0],u),mix(path[i][1],path[j][1],u)];
+}
+
+export function inspect(frame,dx,dy,factor=1){
+  const pitch=clamp(frame.pitch+dy,5,89.85);
+  const dist=clamp(frame.dist*factor,.24,5.8);
+  return {...frame,pitch,dist,yaw:wrap(frame.yaw+dx)};
+}
+export function walk(table,angle,aspect){
+  const yaw=wrap(angle-36),pitch=19;
+  return {x:table.width/2,y:table.length/2,yaw,pitch,dist:2.89,fov:aspect<1?57:48};
+}
+export function fixedView(mode,table,r,aspect){
+  const yaw=r.action.azimuth_deg;
+  const centre={x:table.width/2,y:table.length/2};
+  const contact=r.events.find(e=>e.kind==='contact'&&!e.support);
+  const pocket=r.events.find(e=>e.kind==='pot');
+  const [x,y]=position(r,'cue',contact?.ms??r.duration);
+  if(mode==='impact')return {x,y,yaw:wrap(yaw+49),pitch:24,dist:.59,fov:40};
+  if(mode==='pocket'){
+    const [a,b]=position(r,pocket.ball,pocket.ms);
+    // Look towards the pocket from the playing surface.
+    return {x:a,y:b,yaw:wrap(Math.atan2(b-centre.y,a-centre.x)/rad),pitch:30,dist:.8,fov:46};
+  }
+  if(mode==='top'){
+    const width=aspect<1?table.width:table.length;
+    const height=aspect<1?table.length:table.width;
+    const dist=Math.max(height+.38,(width+.38)/aspect)*.5/Math.tan(24*rad);
+    return {...centre,yaw:aspect<1?90:0,pitch:89.85,dist,fov:48};
+  }
+  if(mode==='side'){
+    const [a,b]=r.start.cue;
+    return {x:(x+a)/2,y:(y+b)/2,yaw:wrap(yaw+90),pitch:12,
+      dist:clamp((Math.hypot(a-x,b-y)+.42)/aspect*1.38,1.24,4.1),fov:48};
+  }
+  return {...centre,yaw:aspect<1?90:0,pitch:43,dist:aspect<1?3.7:3.36,fov:aspect<1?65:52};
+}
+
+// Keep one continuous tracking path on the replay clock. A symmetric filter
+// looks just ahead of turns and spreads changes of direction over several
+// frames. Seeking to the same time yields exactly the same composition.
 export function planCamera(r,from,aspect){
   const event=r.events.find(e=>!e.support&&['contact','rail','pot','out'].includes(e.kind));
+  const hold=event?event.time_ms+16:150;
+  const duration=clamp((r.duration-hold)*.51,490,1020);
+  const finish=id=>r.events.find(e=>e.ball===id&&['pot','out'].includes(e.kind))?.ms??r.duration;
+  const cueEnd=finish('cue'),otherEnd=finish(r.first);
   const yaw=from.yaw,c=Math.cos(yaw*rad),s=Math.sin(yaw*rad);
-  let near=Infinity,far=-Infinity,lo=Infinity,hi=-Infinity;
-  for(const id of ['cue',r.first]){
-    if(!id||!r.paths[id])continue;
-    const end=r.events.find(e=>e.ball===id&&['pot','out'].includes(e.kind))?.ms??Infinity;
-    for(let i=0;i<r.ticks.length&&r.ticks[i]<=end;i++){
-      const [x,y]=r.paths[id][i];
-      const a=x*c+y*s,b=y*c-x*s;
-      near=Math.min(near,a);far=Math.max(far,a);
-      lo=Math.min(lo,b);hi=Math.max(hi,b);
-    }
-  }
-  const along=(near+far)/2,side=(hi+lo)/2;
-  const half=Math.max(.32,(far-near)/2+.15),span=Math.max(.18,(hi-lo)/2+.12);
-  const pitch=clamp(Math.max(32,from.pitch+6)+half*5,32,68);
-  // Widen the lens for a long cross-table path on a phone. The camera
-  // stays below the room ceiling even after a full-power break.
-  const depth=half*Math.cos(pitch*rad);
-  const room=Math.min(4.15,2.44/Math.sin(pitch*rad));
-  const projected=Math.max(half*Math.sin(pitch*rad)/.79,span/aspect/.83);
-  const fov=clamp(Math.max(40+(1.45-aspect)*12,2*Math.atan2(projected,room-depth)/rad),37,82);
-  const dist=Math.min(room,depth+projected/Math.tan(fov*rad/2));
-  const end={x:along*c-side*s,y:along*s+side*c,yaw:from.yaw,pitch,fov,dist:Math.max(1.4,dist)};
   const travel=Math.hypot(r.start.cue[0]-r.paths.cue.at(-1)[0],r.start.cue[1]-r.paths.cue.at(-1)[1]);
-  const hold=event?event.time_ms+60:180;
-  const duration=clamp(r.duration-hold,420,840);
-  return {from,end,hold,duration,weight:!event?ease((travel-.08)/.65):1};
+  const weight=event?1:ease((travel-.08)/.65);
+  function target(t){
+    const [a,b]=position(r,'cue',Math.min(cueEnd,t));
+    const [u,v]=r.first?position(r,r.first,Math.min(otherEnd,t)):[a,b];
+    const dx=u-a,dy=v-b;
+    const forward=dx*c+dy*s,cross=dy*c-dx*s;
+    // Rise like a standing player, favouring the white as the other ball drops.
+    const share=.48-.22*ease((t-otherEnd-100)/530);
+    const x=a+share*dx,y=b+share*dy;
+    const pitch=clamp(Math.max(22,from.pitch*.89)+4*Math.abs(forward)+7*Math.abs(cross),22,60);
+    const fov=clamp(42+(1.3-aspect)*10,40,56);
+    const span=Math.max((Math.abs(cross)*.6+.17)/aspect,(Math.abs(forward)*.57+.22)*Math.sin(pitch*rad));
+    const dist=clamp(span/Math.tan(fov*rad/2)+Math.abs(forward)*.51+.2,1.24,
+      Math.min(4.15,2.44/Math.sin(pitch*rad)));
+    return {x,y,pitch,fov,dist,yaw};
+  }
+  const frames=[],step=60;
+  for(let t=0;t<=r.duration+step;t+=step){
+    const f={x:0,y:0,dist:0,fov:0,pitch:0,yaw};
+    for(let j=-6;j<=6;j++){
+      const p=target(t+step*j+80);
+      for(const k of ['x','y','dist','pitch','fov'])f[k]+=p[k]*(7-Math.abs(j))/49;
+    }
+    frames.push(f);
+  }
+  const plan={from,hold,duration,frames,step,weight,length:r.duration};
+  plan.end=during(plan,r.duration);
+  return plan;
 }
 export function during(plan,ms){
-  return blend(plan.from,plan.end,plan.weight*ease((ms-plan.hold)/plan.duration));
+  if(ms<=plan.hold||!plan.weight)return plan.from;
+  if(ms>=plan.length&&plan.end)return plan.end;
+  const index=clamp(ms/plan.step,0,plan.frames.length-1),i=Math.floor(index);
+  const focus=blend(plan.frames[i],plan.frames[i+1]||plan.frames[i],index-i);
+  const u=clamp((ms-plan.hold)/plan.duration,0,1);
+  // Advance the sight line sooner than the eye rises to avoid a crane-like zoom.
+  const w=plan.weight*ease(u);
+  const at=blend(plan.from,focus,w);
+  const lead=plan.weight*ease(1.21*u);
+  return {...at,x:mix(plan.from.x,focus.x,lead),y:mix(plan.from.y,focus.y,lead)};
 }
 
 // Signed longitudinal gap in metres. Stop at the first interaction and

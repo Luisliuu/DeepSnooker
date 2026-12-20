@@ -151,7 +151,10 @@ export function porcelain(pigment,field){
         vec3 base=pigment;
         if(spots>.5){
           vec3 a=abs(normalize(local));
-          base=mix(base,vec3(.58,.003,.008),smoothstep(.971,.975,max(a.x,max(a.y,a.z))));
+          float axis=max(a.x,max(a.y,a.z));
+          float edge=spots>1.5 ? .9962 : .973;
+          float aa=spots>1.5?max(.00016,.52*fwidth(axis)):.002;
+          base=mix(base,vec3(.58,.003,.008),smoothstep(edge-aa,edge+aa,axis));
         }
         float ndv=max(0.,dot(N,V));
         float fresnel=.043+.957*pow(1.-ndv,5.);

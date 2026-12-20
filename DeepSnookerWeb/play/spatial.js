@@ -6,7 +6,7 @@ import {clamp,guide,zone} from './stroke.js';
 import {followThrough} from './camera.js';
 
 const rad=Math.PI/180;
-export function createSpatial(canvas,table){
+export function createSpatial(canvas,table,prefs){
   const {width,length,radius}=table;
   const world=([x,y],h=radius)=>new T.Vector3(y-length/2,h,x-width/2);
   const marks=new T.Group();
@@ -53,7 +53,7 @@ export function createSpatial(canvas,table){
     }
   }
   const stage=makeStage(canvas,table,null,{compose,followThrough});
-  Object.assign(stage.options,{camera:'cue',trail:false,hand:false,dots:true});
+  Object.assign(stage.options,{camera:'cue',trail:false,hand:false,smallDots:true});
   let density=1,slow=0;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -78,16 +78,18 @@ export function createSpatial(canvas,table){
       spin(frame.result,restSpin);
       restSpin=rotations.get(frame.result).base;
     }
+    const {venue,cueModel,baize,finish,dots}=prefs;
+    Object.assign(stage.options,{venue,cueModel,baize,finish,dots});
     stage.paint({...frame,restSpin,obstruction:frame.focus,hideCue:!frame.showCue,pull:frame.offset});
     if(performance.now()-before>32)slow++;else slow=Math.max(0,slow-1);
     if(slow>=5&&density>.64){density*=.8;slow=0;resize()}
   }
-  function point(e,balls){
+  function point(e,balls,observe=false){
     if(!camera)return null;
     const r=canvas.getBoundingClientRect();
     let pick=null,best=Infinity;
     for(const [id,p] of Object.entries(balls)){
-      if(id==='cue')continue;
+      if(!observe&&id==='cue')continue;
       const v=world(p),projected=v.clone().project(camera);
       if(Math.abs(projected.z)>1)continue;
       const px=r.left+r.width*(1+projected.x)/2,py=r.top+r.height*(1-projected.y)/2;
@@ -100,5 +102,10 @@ export function createSpatial(canvas,table){
     return x>=-.11&&x<=width+.11&&y>=-.11&&y<=length+.11?[clamp(x,0,width),clamp(y,0,length)]:null;
   }
   resize();
-  return {draw,point,resize,duration:stage.duration};
+  function soundPosition(p){
+    if(!camera||!p)return {pan:0,attenuation:1};
+    const v=world(p),d=v.distanceTo(camera.position);
+    return {pan:clamp(v.project(camera).x*.68,-.85,.85),attenuation:clamp(1.13/(.98+.115*d),.62,1)};
+  }
+  return {draw,point,resize,duration:stage.duration,soundPosition};
 }

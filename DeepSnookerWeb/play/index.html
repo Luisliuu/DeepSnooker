@@ -8,6 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/play/play.css">
 <link rel="stylesheet" href="/play/controls.css">
+<link rel="stylesheet" href="/play/review.css">
 <script src="/client.js"></script>
 <script src="/board.js"></script>
 <script type="module" src="/play/play.js"></script>
@@ -28,6 +29,7 @@
   <div class="brand"><svg><use href="#logo"/></svg><span>DeepSnooker</span></div>
   <h1>中袋走位</h1>
   <button id="mode" disabled>杆后</button>
+  <button id="orbit" disabled title="绕台观察 · O">绕台</button>
   <div class="score"><span>杆数 <b id="shots">0</b></span><span>得分 <b id="points">0</b></span></div>
   <button id="help" class="icon" aria-label="操作说明" title="操作说明"><svg><use href="#i-info"/></svg></button>
   <button id="settings" class="icon" aria-label="球桌设置" title="球桌设置"><svg><use href="#i-more"/></svg></button>
@@ -35,6 +37,8 @@
 <main>
   <div class="status">
     <i id="light"></i><span role="status" id="message">正在连接球桌…</span>
+    <button id="watch" hidden><svg><use href="#i-replay"/></svg>回放</button>
+    <button id="pinView" hidden>保存机位</button>
     <button id="skip" hidden>跳至落点</button>
     <button id="recover" hidden>重新连接</button>
   </div>
@@ -63,6 +67,10 @@
       </div>
       <div id="toolNote" role="status"></div>
     </section>
+    <div id="zoom" hidden>
+      <button id="near" aria-label="拉近镜头">＋</button>
+      <button id="far" aria-label="拉远镜头">−</button>
+    </div>
     <div id="powerArea">
       <span id="powerLabel">回拉</span>
       <button id="power" disabled aria-label="向下回拉，松手出杆。回推到顶或横移取消。键盘上下调节，回车出杆。">
@@ -79,6 +87,34 @@
     <div id="launch" hidden>
       <span id="intro">点按球桌瞄准，向下回拉球杆，松手出杆</span>
       <button class="primary" id="start">开始练习</button>
+    </div>
+    <div id="walkBar" hidden>
+      <span>点选观察中心 · 拖动绕台 · 双指或滚轮缩放</span>
+      <button id="homeView">全景</button>
+      <button id="returnAim" class="primary">返回杆后</button>
+    </div>
+    <div id="transport" hidden>
+      <div class="timeBar">
+        <output id="now" aria-live="off">0.00</output>
+        <div id="timeline"><input type="range" id="seek" aria-label="回放进度" min="0" max="100" step="1" value="0"><div id="marks" aria-hidden="true"></div></div>
+        <output id="total">0.00</output>
+      </div>
+      <div class="reviewActions">
+        <button id="playPause">暂停</button>
+        <button id="restart" aria-label="从头回放" title="从头回放"><svg><use href="#i-replay"/></svg></button>
+        <button id="nextEvent" title="跳到下一次碰撞或落袋">下一事件</button>
+        <select id="speed" aria-label="回放速度">
+          <option value=".25">0.25×</option><option value=".5">0.5×</option>
+          <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+        </select>
+        <select id="cameraPreset" aria-label="回放机位">
+          <option value="follow">跟随球路</option><option value="rear">固定杆后</option>
+          <option value="impact">首碰特写</option><option value="pocket">袋口特写</option>
+          <option value="side">侧面低机位</option><option value="wide">斜上全景</option>
+          <option value="top">垂直俯视</option><option value="free">自由镜头</option>
+        </select>
+        <button id="leave">退出回放</button>
+      </div>
     </div>
     <div id="controls" hidden>
       <div class="actions">
@@ -107,17 +143,29 @@
   <div id="how" hidden>
     <p>将红球打进正对面的中袋，让母球球心停在金圈内。金圈只评价走位，得分由球桌引擎计算。之后可继续击打余下彩球。</p>
     <p><strong>瞄准</strong>　横拖调方向，竖拖调视线。点球可对准球心，底部滚轮微调。点「全台」切换俯视，点「杆后」返回。辅助线仅表示几何方向，带塞的实际球路由引擎计算。</p>
+    <p><strong>绕台</strong>　点「绕台」或按 O，横拖环绕，竖拖升降，滚轮或双指缩放，轻点切换观察中心。点「返回杆后」保留原来的瞄准和杆法。</p>
+    <p><strong>回放</strong>　击球后点得分旁的「回放」。可暂停、拖动进度、慢放、切换机位。直接拖动进入自由镜头，点球跟随它。「保存机位」把当前角度存到本杆的机位菜单，再选中它后可删除。时间轴上短线为碰撞，金点为落袋。空格暂停，方向键逐步查看，Esc 退出。</p>
     <p><strong>打点</strong>　拖动母球上的圆点，上为高杆，下为低杆，左右为加塞。抬杆时拖动球杆尾部，绿色弧段为可用角度。白线表示手动设定，球杆会自动避开库边和障碍球。</p>
     <p><strong>出杆</strong>　从金色杆把下拉，松手击球。默认力度可试 45%，线性力度可试 12%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
     <p><strong>键盘</strong>　← → 调方向，↑ ↓ 调行程，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车关闭面板。重试保留首杆设置，接续击球默认回中。</p>
   </div>
   <div id="options" hidden>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
+    <div class="look">
+      <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
+      <label>球杆<select id="cueModel"><option value="ebony">黑檀通杆</option><option value="olive">橄榄木</option><option value="rose">红花梨</option></select></label>
+      <label>台呢<select id="baize"><option value="classic">经典绿呢</option><option value="brushed">拉绒绿呢</option><option value="teal">蓝绿台呢</option></select></label>
+      <label>台框<select id="finish"><option value="walnut">胡桃木</option><option value="mahogany">红木</option><option value="graphite">石墨灰</option></select></label>
+    </div>
+    <label>绕台时显示球杆<input type="checkbox" id="showStick"></label>
+    <label>母球旋转标点<input type="checkbox" id="dots"></label>
     <label>线性力度<input type="checkbox" id="linear"></label>
     <p id="calibration">默认曲线便于轻推，首杆建议回拉 45%。</p>
     <label>击球后跟随球路<input type="checkbox" id="follow" checked></label>
     <label>左手出杆<input type="checkbox" id="southpaw"></label>
     <label>击球音效<input type="checkbox" id="sound" checked></label>
+    <div class="volume"><label>音量<input type="range" min="0" max="100" value="80" id="volume"></label>
+      <button id="audition">试听</button></div>
     <p>以下视图与当前页面共用球局。</p>
     <div class="row"><a href="/">3D Studio</a><a href="/flat">原版 2D</a></div>
   </div>

@@ -1,5 +1,5 @@
 import {tableView} from './view.js';
-import {rear,blend,ease,delta,planCamera,during} from './camera.js';
+import {rear,blend,ease,delta,planCamera,during,inspect,walk,fixedView,position} from './camera.js';
 import {clamp} from './stroke.js';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7,6 +7,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   const $=id=>document.getElementById(id),gl=$('perspective');
   const flat=tableView(canvas,$('cloth'),$('loupe'),geometry);
   let stage,spatial=false,last=null,shown=null,transition=null,track=null,tail=null;
+  let rig=null,subject=null,preset='follow',walking=false;
   let raf=0,height=12,failed=false;
   const aspect=()=>Math.max(.25,gl.clientWidth/Math.max(1,gl.clientHeight));
   function resize(){
@@ -27,14 +28,14 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     $('mode').textContent=spatial?'全台':'杆后';
     $('mode').title=spatial?'切换到 2D 俯视图':'切换到 3D 杆后视角';
     canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，竖拖改变观察高度。':'全台俯视。点选目标或横拖瞄准。');
-    shown=transition=track=tail=null;
+    shown=transition=track=tail=rig=subject=null;walking=false;preset='follow';
     resize();
   }
   async function select(value){
     if(value&&!stage&&!failed){
       try{
         const {createSpatial}=await import('./spatial.js');
-        stage=createSpatial(gl,geometry);
+        stage=createSpatial(gl,geometry,prefs);
       }catch(e){
         console.warn('无法创建杆后视图',e);
         fallback();return;
@@ -67,14 +68,25 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     let goal=rear((r?.start||last.balls).cue,shot,height,aspect());
     if(r){
       tail=null;
-      if(!track)track=planCamera(r,goal,aspect());
-      if(prefs.follow&&!reduced())goal=during(track,time);
+      if(!track||track.clip!==r)track={clip:r,plan:planCamera(r,goal,aspect())};
+      if(last.replay&&preset!=='follow'){
+        if(!rig&&preset!=='rear')goal=fixedView(preset,geometry,r,aspect());
+      }else if(last.replay||prefs.follow&&!reduced())goal=during(track.plan,time);
     }else if(tail){
       const elapsed=now-tail.start;
       if(elapsed<tail.remaining){
         frame.returnClip=tail.r;frame.returnTime=tail.r.duration+elapsed;
         request();
       }else tail=null;
+    }
+    if(rig){
+      goal=rig;
+      if(r&&subject){
+        const stop=r.events.find(e=>e.ball===subject&&(e.kind==='out'||e.kind==='pot'))?.ms??r.duration;
+        const [x,y]=position(r,subject,Math.min(stop,Math.max(0,time)));
+        goal={...rig,x,y};
+      }
+      if(!r){frame.showCue=!!prefs.showStick&&last.showCue;frame.showGuide=false}
     }
     if(transition){
       const t=clamp((now-transition.start)/transition.duration,0,1);
@@ -88,14 +100,53 @@ export async function playerViews(canvas,geometry,prefs,onChange){
         frame.showGuide=t>.9&&last.showGuide;
         frame.offset=last.offset+108*(1-ease((t-.77)/.23));
       }
-      if(t===1){transition=null;onChange()}else if(!r)request();
+      if(t===1){transition=null;onChange()}else if(!r||last.paused)request();
     }
     shown=goal;
     try{stage.draw({...frame,framing:goal})}
     catch(e){console.warn('3D 渲染失败',e);fallback()}
   }
+  function observe(on,angle){
+    walking=on;
+    rig=on?walk(geometry,angle,aspect()):null;
+    subject=null;
+    glide(on?680:660);
+    if(!on&&transition)transition.hide=true;
+    request();
+  }
+  function pin(){return shown&&{...shown}}
+  function recall(name,frame){
+    if(!frame)return;
+    preset=name;subject=null;rig={...frame};glide(400);request();
+  }
+  function replayCamera(mode,id=null){
+    preset=mode;subject=id;rig=null;
+    if(mode==='free')rig=shown||walk(geometry,90,aspect());
+    if(mode==='ball')rig={...shown,dist:1.05,pitch:26,fov:42};
+    glide(380);request();
+  }
+  function adjust(dx,dy,factor=1){
+    if(!shown)return;
+    if(!subject)preset='free';
+    if(!rig||transition)rig=shown;
+    rig=inspect(rig,dx,dy,factor);
+    transition=null;request();
+  }
+  function focus(e){
+    const balls=last.balls;
+    const p=stage.point(e,balls,true);
+    if(!p)return;
+    const id=Object.keys(balls).find(k=>balls[k]===p);
+    if(last.replay&&id){replayCamera('ball',id);return}
+    preset='free';subject=null;
+    rig={...shown,x:p[0],y:p[1]};
+    glide(315);request();
+  }
+  function resetRig(){
+    rig=subject=null;preset='follow';walking=false;track=transition=tail=null;
+  }
   function settle(result,nextAngle,skip){
-    track=transition=tail=null;
+    resetRig();
     if(!spatial||skip||reduced()||!shown)return;
     const remaining=stage.duration(result)-result.duration;
     if(remaining>0)tail={r:result,remaining,start:performance.now()};
@@ -103,11 +154,18 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     if(transition)transition.hide=true;
   }
   await select(prefs.three);
-  return {draw,resize,glide,settle,select,
+  return {draw,resize,glide,settle,select,observe,adjust,focus,replayCamera,pin,recall,
+    get walking(){return walking},get preset(){return preset},get subject(){return subject},
+    soundPosition(p){
+      if(!p)return {pan:0,attenuation:1};
+      if(spatial)return stage.soundPosition(p);
+      const pan=canvas.clientHeight>canvas.clientWidth?1-2*p[0]/geometry.width:2*p[1]/geometry.length-1;
+      return {pan:clamp(pan*.68,-.85,.85),attenuation:1};
+    },
     get spatial(){return spatial},get failed(){return failed},get moving(){return !!transition},
     get height(){return height},
     set height(value){height=clamp(value,6,54);request()},
-    stop(){transition=track=tail=null},
+    stop:resetRig,
     point(e,balls){return (spatial?stage:flat).point(e,balls)},
     magnify(balls,angle){if(!spatial)flat.magnify(balls,angle)}
   };

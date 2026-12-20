@@ -79,7 +79,8 @@ def read_assets():
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
     paths['/play'] = (HERE / 'play/index.html', 'text/html')
-    for name in ('play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
+    paths['/play/table.wav'] = (HERE / 'play/table.wav', 'audio/wav')
+    for name in ('review.css', 'review.js', 'sound.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
                  'spatial.js', 'views.js', 'tools.js', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
