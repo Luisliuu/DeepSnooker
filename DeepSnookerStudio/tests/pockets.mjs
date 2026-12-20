@@ -1,15 +1,25 @@
 // Check the actual procedural meshes independently of WebGL and DOM state.
 import assert from 'node:assert/strict';
-import {pocketIron,ironJoint} from '../studio/pockets.js';
+import {pocketIron,ironJoint,railFit,slateArc,pocketNet} from '../studio/pockets.js';
 import {V,cushionSection,coveredRail,jawPath} from '../studio/interior.js';
-import {radius} from '../studio/returns.js';
+import {radius,chute,netTop,hoopY} from '../studio/returns.js';
 
 const L=1.7845,W=.889;
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' vs '+y);
+// Use the metric stations sent by /api/table. Test the actual swept
+// vertices, including both orientations, independently of room lighting.
+const table={
+  profile:[[.019,-.004],[.001,.026],[0,.032],[.003,.038],[.038,.049],[.056,.049],[.056,0]],
+  end:[[.034,.068],[.041,.044],[.055,.023],[.077,.008],[.100,.001],[.129,0]],
+  corner:[[.008,.065],[.024,.039],[.043,.020],[.064,.007],[.092,.001],[.116,0]]
+};
+const fit=railFit(table.profile);
+near(fit.wood,.0425);
 const mirrors=new Map();
 for(const s of [-1,1])for(const i of [-1,0,1]){
   const x=i*1.8095,z=s*(i?.91414:.95978),r=i?.067:.067095;
-  const {skin,arch}=pocketIron([x,z,r,i,s],L,W);
+  const spec=[x,z,r,i,s];
+  const {skin,arch,tieAt}=pocketIron(spec,L,W,fit);
   const {position,normal,uv,alongArch}=skin.attributes;
   for(const attr of [position,normal,uv,alongArch]){
     assert.equal(attr.count,position.count);
@@ -38,7 +48,53 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
     crown=Math.max(crown,y);
     lowest=Math.min(lowest,y);
   }
-  assert.ok(crown>.051&&crown<=.0525);
+  // Both shoulders must be flush with the wooden caps. Bound any
+  // rise above the wood at the centre, even if the rail height changes.
+  near(crown,fit.wood+(i?.00065:.00045));
+  const changed=table.profile.map(([d,h],n)=>[d,n===3?h+.001:h]);
+  const higher=pocketIron(spec,L,W,railFit(changed));
+  near(Math.max(...higher.skin.attributes.position.array.filter((_,n)=>n%3===1))-crown,.001);
+  higher.skin.dispose();
+  for(const t of [0,1]){
+    const inner=arch(t,0,fit.wood),outer=arch(t,1,fit.wood);
+    const depth=q=>(!i||t)?s*q.z-W:i*q.x-L;
+    near(depth(outer),fit.outside);
+    near(depth(inner),i?fit.inside:Math.abs(z)-W);
+    const flange=arch(t,.5,fit.wood);
+    near(flange.y,fit.wood);
+    const overlap=i?(t?L-i*flange.x:W-s*flange.z):Math.abs(flange.x);
+    assert.ok(overlap>half&&overlap-half<.001);
+  }
+  const arc=slateArc(spec,L,W,fit);
+  for(let j=0;j<=64;j++){
+    const p=arc(j/64,0,0);
+    near(Math.hypot(p.x-x,p.z-z),r);
+    assert.ok(i*(p.x-x)+s*(p.z-z)<0,'cloth crosses the rear of the bag');
+  }
+  const c=chute([z,x,r,i,s]);
+  const {N,K,strand,lace}=pocketNet(c,i,s,fit,L,W,tieAt);
+  let ties=0;
+  for(let j=0;j<N;j++)for(const sign of [-1,1]){
+    const upper=lace(j,sign);
+    if(upper.length){
+      const shared=lace(j-2*sign,-sign);
+      near(upper[0].distanceTo(shared[0]),0);
+      near(upper.at(-1).distanceTo(strand(j,0,sign)),0);
+      near(upper.at(-1).y,netTop);
+      for(const p of upper)assert.ok(Math.hypot(p.x-x,p.z-z)>radius);
+      ties++;
+    }
+    for(let k=0;k<=2*K;k++){
+      const p=strand(j,k/2,sign);
+      if(k===2*K)near(p.y,hoopY);
+      if(p.y<-.058)continue;
+      const extent=i?Math.hypot(i*p.x-L+half,s*p.z-W+half)-half:s*p.z-W;
+      assert.ok(extent<fit.outside-.010,'cotton penetrates the leather apron');
+      const [cx,cz]=c.center(k/(2*K));
+      assert.ok(Math.hypot(p.x-cx,p.z-cz)>radius+.002,'net blocks the ball path');
+    }
+  }
+  assert.ok(ties>=20&&ties<=28);
   assert.ok(lowest<-.05);
   const key=!!i;
   if(mirrors.has(key)){
@@ -48,15 +104,8 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
   }else mirrors.set(key,points);
   skin.dispose();
 }
-console.log('PASS six pocket meshes, seams, mirrored profiles, open throats and crown height');
+console.log('PASS six flush pocket joints, mirrored lips, clear openings and attached nets');
 
-// Use the metric stations sent by /api/table. Test the actual swept
-// vertices, including both orientations, independently of room lighting.
-const table={
-  profile:[[.019,-.004],[.001,.026],[0,.032],[.003,.038],[.038,.049],[.056,.049],[.056,0]],
-  end:[[.034,.068],[.041,.044],[.055,.023],[.077,.008],[.100,.001],[.129,0]],
-  corner:[[.008,.065],[.024,.039],[.043,.020],[.064,.007],[.092,.001],[.116,0]]
-};
 for(const side of [false,true]){
   const stations=side?table.end:table.corner;
   const path=jawPath(stations,side);

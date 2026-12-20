@@ -10,6 +10,16 @@ const V=(...p)=>new T.Vector3(...p),TAU=Math.PI*2;
 // the extended nose lines. These offsets never move a contact point.
 export const ironJoint={middle:.058,corner:.018};
 
+// Dimensions common to the wooden cap, the folded cloth and each pocket
+// iron. The cap is seated on the flat part of the cushion, in metres.
+export function railFit(profile){
+  const cloth=profile[3][1],wood=cloth+.0045,thickness=.007;
+  const inside=.046,outside=.154;
+  return {cloth,wood,thickness,inside,outside,seat:wood-thickness,
+    centre:(inside+outside)/2,width:outside-inside,
+    sideLimit:outside-.012,cornerLimit:outside+ironJoint.corner-.016}
+}
+
 // Sweep a section in order, with metric UVs across the roll and along its arch.
 function sweep(rows,section,point){
   const xyz=[],uv=[],indices=[],width=section.length;
@@ -105,25 +115,25 @@ export function hideGrain(hide,texture,receivers){
     hide.onBeforeCompile=s=>{
       previous(s);
       Object.assign(s.uniforms,{centers:receivers.centers,count:receivers.count});
-      s.vertexShader='attribute vec2 alongArch; varying vec2 archCoord;\n'+
+      s.vertexShader='attribute vec3 alongArch; varying vec3 archCoord;\n'+
         s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\narchCoord=alongArch;');
-      s.fragmentShader='varying vec2 archCoord;\n'+pocketContact+s.fragmentShader.replace('#include <opaque_fragment>',`
+      s.fragmentShader='varying vec3 archCoord;\n'+pocketContact+s.fragmentShader.replace('#include <opaque_fragment>',`
         float grain=texture2D(bumpMap,vBumpMapUv).r;
         float marbling=texture2D(bumpMap,vBumpMapUv*.113).r;
         vec2 metres=vBumpMapUv/22.;
         float rimCos=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
         vec3 n=inverseTransformDirection(normal,viewMatrix);
-        float crown=smoothstep(.036,.052,roomPoint.y);
+        float crown=smoothstep(-.005,.008,archCoord.z);
         float top=max(0.,n.y);
         // Twin impressions from the edge tool. Subtle raised ridges catch
         // the overhead strip and the unsealed edge darkens towards the bag.
-        float groove=min(abs(metres.y-.0795),abs(metres.y-.0817));
-        float aa=max(.00010,.54*fwidth(metres.y));
+        float groove=min(abs(archCoord.z+.0018),abs(archCoord.z+.0039));
+        float aa=max(.00010,.54*fwidth(archCoord.z));
         float pressed=(1.-smoothstep(.00015,.00048+aa,groove))*min(1.,.00059/aa);
         float ridge=(1.-smoothstep(0.,.00053+aa,abs(groove-.00065)))*min(1.,.00042/aa);
-        float rubbed=1.-smoothstep(.003,.016,abs(metres.y-.065));
+        float rubbed=1.-smoothstep(.002,.012,abs(archCoord.z+.009));
         float folds=texture2D(bumpMap,metres*vec2(6.4,1.4)).r-.72;
-        float face=max(1.-smoothstep(.07,.10,metres.y),archCoord.y);
+        float face=max(1.-smoothstep(-.0005,.010,archCoord.z),archCoord.y);
         float shoulder=1.-smoothstep(.0,.027,min(archCoord.x,1.-archCoord.x));
         float age=.51*(grain-.72)+.35*(marbling-.72)+folds*(.16+.24*face);
         float glint=pow(rimCos,3.);
@@ -132,12 +142,13 @@ export function hideGrain(hide,texture,receivers){
         outgoingLight+=vec3(.105,.061,.037)*rubbed*(.21+grain);
         outgoingLight+=vec3(.067,.050,.031)*crown*top*(.21+grain);
         outgoingLight+=vec3(.082,.071,.052)*glint;
-        float underRoll=1.-smoothstep(.0,.012,abs(roomPoint.y-.019));
+        float underRoll=1.-smoothstep(.0,.009,abs(roomPoint.y-.019));
         outgoingLight*=1.-.21*underRoll*(1.-face);
         outgoingLight*=1.-.32*shoulder;
         float sides=1.-smoothstep(.018,.29,min(archCoord.x,1.-archCoord.x));
-        outgoingLight*=1.-sides*face*(.85-.80*crown);
-        outgoingLight*=mix(1.,.026+.974*smoothstep(-.023,.050,roomPoint.y),face);
+        outgoingLight*=1.-sides*face*(.78-.69*crown);
+        outgoingLight*=mix(1.,.041+.959*smoothstep(.004,.043,roomPoint.y),face);
+        outgoingLight*=1.-.93*face*(1.-smoothstep(.006,.011,roomPoint.y));
         outgoingLight*=1.-.96*archCoord.y;
         outgoingLight*=localShade(roomPoint,n);
         #include <opaque_fragment>
@@ -150,65 +161,139 @@ const {smoothstep:smooth,lerp}=T.MathUtils;
 
 // World space, X down the long side. Expose this construction separately
 // so symmetry, height and clearance can be checked without a renderer.
-export function pocketIron([x,z,r,i,s],L,W){
+export function pocketIron([x,z,r,i,s],L,W,fit){
   const corner=i!==0;
-  // The leather fits between two butt joints. The centre iron returns
-  // on itself with a pair of swept shoulders. The corner turns 90 degrees.
+  const {wood,inside,outside}=fit;
+  const joint=(corner?ironJoint.corner:ironJoint.middle)+.00065;
+  const cx=Math.abs(x)-L,cz=Math.abs(z)-W,radius=r-(corner?.009:.011);
+  const a0=corner?-Math.asin((cz+joint)/radius):0;
+  const a1=corner?Math.PI/2+Math.asin((cx+joint)/radius):Math.PI;
+  // The long edges of the cap are at 'inside' and 'outside'. The two
+  // ends of the leather are tucked under the rounded end grain by 0.65 mm.
+  const edge=t=>{
+    if(!corner){
+      const a=Math.PI*t;
+      // The side iron turns back into the straight rail, behind the
+      // green cheeks. Leave the exposed part of the rear band narrow.
+      return [joint*Math.cos(a),cz+radius*Math.sin(a),
+        joint*(1-2*t),outside+.003*Math.sin(a)**2]
+    }
+    const a=lerp(a0,a1,t);
+    // The corner strap is tangent to both outside rails. Bring the two
+    // inside corners back to the wood exactly over the cloth returns.
+    const ix=cx+radius*Math.cos(a)-(cx+radius*Math.cos(a0)-inside)*(1-smooth(t,0,.19));
+    const iz=cz+radius*Math.sin(a)-(cz+radius*Math.sin(a1)-inside)*(1-smooth(1-t,0,.19));
+    const b=t*Math.PI/2;
+    return [ix,iz,(outside+joint)*Math.cos(b)-joint,(outside+joint)*Math.sin(b)-joint]
+  };
   const arch=(t,k,y)=>{
-    const end=Math.min(t,1-t);
-    const gather=1-smooth(end,0,.055);
+    const [ix,iz,ox,oz]=edge(t);
+    // Keep the inner roll a constant physical width even where the
+    // band flares into the end of a rail. The outer stitch stays put.
+    const w=Math.hypot(ox-ix,oz-iz);
+    const roll=.0096/w;
+    const u=k<.24?k*roll/.24:k<.76?lerp(roll,.76,(k-.24)/.52):k;
+    const gather=1-smooth(Math.min(t,1-t),0,.055);
     const skirt=1-smooth(y,-.059,-.048);
     const scallop=.00125*(1-Math.cos(TAU*(corner?22:17)*t));
-    // The iron sits proud of the horizontal cushion tops. Set the
-    // flanges flush with the rebated wood and crown the centre gently.
-    const seat=1-smooth(end,0,.39);
-    const raised=y-(.0096*seat+.00072)*smooth(y,.016,.052)
-      +skirt*(scallop+.009*gather);
-    if(corner){
-      const cx=Math.abs(x)-L,cz=Math.abs(z)-W;
-      const joint=ironJoint.corner+.0008;
-      const radius=r-.009;
-      const a=lerp(-Math.asin((cz+joint)/radius),Math.PI/2+Math.asin((cx+joint)/radius),t);
-      // The hide closes over each tucked end of the green cover. The
-      // central opening and outer flange keep their original radii.
-      const overlap=.017;
-      const ix=cx+radius*Math.cos(a)-overlap*(1-smooth(t,0,.19));
-      const iz=cz+radius*Math.sin(a)-overlap*(1-smooth(1-t,0,.19));
-      const span=Math.asin(joint/.153);
-      const angle=lerp(-span,Math.PI/2+span,t);
-      const ox=.153*Math.cos(angle),oz=.153*Math.sin(angle);
-      return V(i*(L+lerp(ix,ox,k)),raised,s*(W+lerp(iz,oz,k)))
-    }
-    // At a middle pocket the leather starts BEHIND the green returns.
-    // Its ends are almost tangent to the two parallel timber cheeks.
-    const depth=Math.abs(z)-W,radius=r-.011;
-    const a=Math.PI*t;
-    const ix=(radius+.006*gather)*Math.cos(a),iz=depth+radius*Math.sin(a);
-    const ox=(ironJoint.middle+.001)*Math.sin(1.09*(1-2*t))/Math.sin(1.09);
-    const oz=.153+.012*Math.sin(a);
-    return V(lerp(ix,ox,k),raised,s*(W+lerp(iz,oz,k)))
+    const rise=(corner?.00065:.00045)*Math.sin(Math.PI*t)**2;
+    const h=y+rise*smooth(y,.020,wood)+skirt*(scallop+.009*gather);
+    return V(corner?i*(L+lerp(ix,ox,u)):lerp(ix,ox,u),h,s*(W+lerp(iz,oz,u)))
   };
-  // Crown with a rolled inner rim, a narrow undercut at the lacing
-  // and a thinner hanging skirt. Press marks and tooling follow the UVs.
-  const section=[[.047,-.033],[.022,-.029],[.010,-.020],[.002,-.008],[0,.017],
-    [.003,.030],[.010,.036],[.025,.040],[.05,.0438],[.087,.0468],[.128,.0489],
-    [.165,.0499],[.203,.0505],[.253,.0511],[.34,.0516],[.52,.05195],
-    [.68,.05165],[.796,.051],[.854,.0502],[.905,.0488],[.948,.0462],
-    [.978,.0428],[.994,.0387],[1,.034],[1.001,.024],[.994,.0216],[.976,.0202],
-    [.954,.0197],[.951,.0184],[.955,.014],[.964,.008],[.969,-.017],
-    [.95,-.039],[.929,-.055],[.923,-.061],[.911,-.062],[.879,-.062],
-    [.866,-.061],[.869,-.057],[.89,-.036],[.901,-.019],[.78,-.015],[.39,-.017],[.047,-.033]];
+  // A short turned-under inner lip, a level top, the outer binding and
+  // the hanging skirt. The inner raw edge sits clear of the net below.
+  const section=[[.088,.0062],[.043,.006],[.018,.0066],[.004,.00765],[0,.0093],
+    [0,.015],[0,wood-.014],[.002,wood-.0105],[.006,wood-.0082],
+    [.014,wood-.0065],[.028,wood-.0048],[.049,wood-.0033],[.078,wood-.0021],
+    [.117,wood-.0011],[.166,wood-.00042],[.207,wood-.0001],[.24,wood],
+    [.40,wood],[.58,wood],[.72,wood],[.79,wood-.00013],[.87,wood-.00057],
+    [.925,wood-.00145],[.965,wood-.00295],[.988,wood-.0049],[1,wood-.008],
+    [1.001,.024],[.994,.0216],[.976,.0202],[.954,.0197],[.951,.0184],
+    [.955,.014],[.964,.008],[.969,-.017],[.95,-.039],[.929,-.055],
+    [.923,-.061],[.911,-.062],[.879,-.062],[.866,-.061],[.869,-.057],
+    [.89,-.036],[.901,-.019],[.90,.001],[.78,.004],[.39,.005],[.088,.0062]];
   const rows=112,skin=sweep(rows,section,arch);
-  const coords=[];
-  for(let j=0;j<=rows;j++)for(let k=0;k<section.length;k++){
-    coords.push(j/rows,smooth(k,section.length-9,section.length-6))
+  const coords=[],uv=skin.attributes.uv;
+  const rim=section.findIndex(([u])=>u===.014);
+  for(let j=0;j<=rows;j++){
+    const offset=j*section.length,zero=uv.getY(offset+rim);
+    for(let k=0;k<section.length;k++){
+      // Signed distance over the rolled lip, independent of skirt length.
+      coords.push(j/rows,smooth(k,section.length-10,section.length-6),uv.getY(offset+k)-zero)
+    }
   }
-  skin.setAttribute('alongArch',new T.Float32BufferAttribute(coords,2));
-  return {skin,arch}
+  skin.setAttribute('alongArch',new T.Float32BufferAttribute(coords,3));
+  // Locate the holes on the inner return itself, so the attachment
+  // points follow changes to the opening and mirrored handedness.
+  const tieAt=delta=>{
+    if(Math.abs(delta)>1.08)return null;
+    const t=.5+(delta+.012*Math.sin(7*delta+.42))*(i||1)*s/(a1-a0);
+    return arch(t,.031,.0076)
+  };
+  return {skin,arch,tieAt}
 }
 
-export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold}){
-  const lining=lit(0x25160d,.92),wire=lit(0x191920,.32,.28);
+// Only the slate-facing part of each opening is covered with baize.
+// Leave a small overlap behind each jaw, never a green wall at the rear.
+export function slateArc([x,z,r,i,s],L,W,fit){
+  const end=fit.inside+.011;
+  const reach=i?Math.PI/4+Math.asin((end-Math.max(Math.abs(x)-L,Math.abs(z)-W))/r)
+    :Math.acos((Math.abs(z)-W-end)/r);
+  const inward=Math.atan2(-s,-i);
+  return (t,d,h)=>{
+    const a=inward+(2*t-1)*reach;
+    return V(x+Math.cos(a)*(r+d),h,z+Math.sin(a)*(r+d))
+  }
+}
+
+// The top of the cotton bag runs beneath the leather apron. Draw in
+// the back of the weave until it has cleared the skirt, then leave the
+// existing centre line and the rolling outlet untouched.
+export function pocketNet(c,i,s,fit,L,W,tieAt){
+  const N=36,K=10,angle=Math.atan2(s,i);
+  const strand=(j,k,sign)=>{
+    const f=k/K,theta=TAU*(j+sign*k*.5)/N;
+    const offset=Math.sin(Math.PI*f),slack=Math.sin(k*Math.PI)**2;
+    const a=theta+offset*(.029*Math.sin(7*theta+f*4)+.018*Math.sin(13*theta-k));
+    const d=.00103*sign*Math.cos(k*Math.PI)+.0011*offset*Math.sin(11*a+f);
+    const rear=smooth(Math.cos(a-angle),-.23,.70);
+    const radius=c.r+.001-(c.r+.001-.035)*f+.007*offset+d
+      +(.012-.019*rear)*(1-smooth(f,.06,.49));
+    const [cx,cz]=c.center(f);
+    const y=netTop+(hoopY-netTop)*f+offset*(.0022*Math.cos(5*a+f*6)-.0011*slack);
+    const p=V(cx+Math.cos(a)*radius,y,cz+Math.sin(a)*radius);
+    const shield=smooth(y,-.087,-.058);
+    if(i){
+      const dx=i*p.x-L+ironJoint.corner,dz=s*p.z-W+ironJoint.corner;
+      const r=Math.hypot(dx,dz),bound=fit.cornerLimit;
+      if(r>bound){
+        p.x-=i*dx*(1-bound/r)*shield;
+        p.z-=s*dz*(1-bound/r)*shield;
+      }
+    }else{
+      p.z-=s*shield*Math.max(0,s*p.z-W-fit.sideLimit);
+    }
+    return p
+  };
+  // Lace the fixed top row through the return of the leather. Each
+  // pair of adjacent diagonals shares a hole and meets the moving net
+  // at netTop, where the deformation field is zero.
+  const lace=(j,turn)=>{
+    const a=TAU*(j-turn)/N-angle;
+    const end=tieAt(Math.atan2(Math.sin(a),Math.cos(a)));
+    if(!end)return [];
+    const start=strand(j,0,turn),bend=end.clone().lerp(start,.50);
+    const inward=V(c.x-bend.x,0,c.z-bend.z).normalize();
+    bend.addScaledVector(inward,.0029+.00085*turn);
+    const loop=end.clone().addScaledVector(inward,.0019);
+    loop.y-=.00195;
+    return [end,loop,bend,start]
+  };
+  return {N,K,strand,lace}
+}
+
+export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold}){
+  const lining=lit(0x130c07,.92),wire=lit(0x191920,.32,.28);
   lining.side=T.DoubleSide;
   wire.userData.pocket=previous=>{
     wire.customProgramCacheKey=()=>'return-wire';
@@ -267,6 +352,18 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
           transformed+=sways[which]*vec3(1.,-.94,1.)*freeSpan;
           press(transformed,loadA[which],freeSpan);
           press(transformed,loadB[which],freeSpan);
+          // The upper net cannot push through the stiff leather apron.
+          // It can swing freely again below the apron and at the outlet.
+          float shield=smoothstep(-.087,-.062,transformed.y);
+          if(abs(position.x)>1.){
+            vec2 arm=abs(transformed.xz)-vec2(${L-ironJoint.corner},${W-ironJoint.corner});
+            float reach=length(arm);
+            if(reach>${fit.cornerLimit}){
+              transformed.xz-=sign(position.xz)*arm*(1.-${fit.cornerLimit}/reach)*shield;
+            }
+          }else{
+            transformed.z-=sign(position.z)*max(0.,abs(transformed.z)-${W+fit.sideLimit})*shield;
+          }
         }
       `);
       s.fragmentShader=pocketContact+'varying float stress;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -283,6 +380,8 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
         // than the freely hanging net on the outside of the table.
         float incident=localShade(roomPoint,inverseTransformDirection(normal,viewMatrix));
         outgoingLight*=incident*incident;
+        float tie=smoothstep(-.027,-.006,height)*(1.-smoothstep(.011,.017,height));
+        outgoingLight*=1.-(.948-.185*inner)*tie;
         float skylight=smoothstep(.33,.72,sight)*(1.-.81*well);
         outgoingLight*=1.-inner*(.77+.17*well-.34*skylight)*(1.-smoothstep(-.01,.011,height));
         #include <opaque_fragment>
@@ -290,20 +389,25 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
     }
   };
   // The cloth rolls over the edge of the slate, exposing a dark undercut.
-  for(const [index,[x,z,r,i,s]] of mouths.entries()){
-    const c=nets[index];
+  for(const [index,mouth] of mouths.entries()){
+    const c=nets[index],i=mouth[3],s=mouth[4];
     const corner=i!==0;
-    const point=(a,radius,y)=>V(x+Math.cos(a)*radius,y,z+Math.sin(a)*radius);
-    const collar=(t,d,h)=>point(TAU*t,r+d,h);
+    const collar=slateArc(mouth,L,W,fit);
     // Draped baize follows the slate cut, then turns under a recessed
     // skirt. No opaque floor across the mouth or the path of the ball.
-    mesh(sweep(112,[[.002,-.00001],[.0001,-.00006],[-.0013,-.00055],[-.0025,-.0017],
+    mesh(sweep(60,[[.002,-.00001],[.0001,-.00006],[-.0013,-.00055],[-.0025,-.0017],
       [-.0032,-.0035],[-.0034,-.006],[-.0033,-.015],[-.003,-.024],[-.002,-.03],
       [-.001,-.0325],[.001,-.0334],[.004,-.034]],collar),rubber);
-    mesh(sweep(96,[[.001,-.025],[0,-.033],[.001,-.035],[.005,-.037]],collar),lining);
+    mesh(sweep(52,[[.001,-.025],[0,-.033],[.001,-.035],[.005,-.037]],collar),lining);
 
-    const {skin,arch}=pocketIron([x,z,r,i,s],L,W);
+    const {skin,arch,tieAt}=pocketIron(mouth,L,W,fit);
     mesh(skin,leather);
+    // Close the two exposed cut ends under the wood. The pocket itself
+    // remains open. This masks the rail support behind the last stitch.
+    for(const t of [0,1]){
+      const cheek=(u,k,y)=>arch(t,lerp(.003,.95,u),y);
+      mesh(sweep(1,[[0,fit.seat],[0,-.054]],cheek),lining)
+    }
     const seam=Array.from({length:65},(_,j)=>arch(j/64,.971,.01975));
     tube(seam,.00095,brim,72);
     const n=corner?13:8;
@@ -322,21 +426,13 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
     // Shift the bottom hoop towards the outside so it clears the apron.
     // The net fans across the underside of the iron before drawing in.
     const base=V(c.baseX,hoopY,c.baseZ);
-    const N=36,K=10;
-    const strand=(j,k,sign)=>{
-      // Both strands share a slightly uneven knot lattice. The half
-      // step between crossings has a little extra hanging length.
-      const f=k/K,theta=TAU*(j+sign*k*.5)/N;
-      const offset=Math.sin(Math.PI*f),slack=Math.sin(k*Math.PI)**2;
-      const a=theta+offset*(.029*Math.sin(7*theta+f*4)+.018*Math.sin(13*theta-k));
-      const d=.00103*sign*Math.cos(k*Math.PI)+.0011*offset*Math.sin(11*a+f);
-      const radius=c.r+.001-(c.r+.001-.035)*f+.007*offset+d+.012*(1-smooth(f,.06,.49));
-      const [cx,cz]=c.center(f);
-      const y=netTop+(hoopY-netTop)*f+offset*(.0022*Math.cos(5*a+f*6)-.0011*slack);
-      return V(cx+Math.cos(a)*radius,y,cz+Math.sin(a)*radius)
-    };
+    const {N,K,strand,lace}=pocketNet(c,i,s,fit,L,W,tieAt);
+    const binding=Array.from({length:49},(_,k)=>arch(.10+.8*k/48,.004,.0072));
+    tube(binding,.00095,lining,52,6);
     for(let j=0;j<N;j++)for(const turn of [-1,1]){
+      const upper=lace(j,turn);
       const knots=Array.from({length:K*2+1},(_,k)=>strand(j,k*.5,turn));
+      if(upper.length)tube(upper,.00086,rope,9,5);
       tube(knots,.00114,rope,K*3,5)
     }
     // Pin the cord crossings with compressed knots. Reuse the small

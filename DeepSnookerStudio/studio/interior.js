@@ -1,7 +1,7 @@
 // Original table and room, metres. X down the long rail, Y up, Z towards the player.
 import {installVenues} from './venues.js';
 import {cloth} from './cloth.js';
-import {fitPockets,hideGrain,pocketShade,ironJoint} from './pockets.js';
+import {fitPockets,hideGrain,pocketShade,ironJoint,railFit} from './pockets.js';
 import {finishes} from './finishes.js';
 import * as T from './vendor/three.js';
 import {RoundedBoxGeometry} from './vendor/rounded.js';
@@ -51,7 +51,7 @@ export function cushionSection(profile){
 // A cubic joins the straight bank with zero slope and never interpolates
 // across the full length of a cushion.
 export function jawPath(stations,side){
-  const folds=side?[[.060,.100],[.042,.090],[.0345,.079]]:[[-.010,.087],[.000,.077]];
+  const folds=side?[[.061,.098],[.044,.087],[.036,.078]]:[[-.010,.087],[.000,.077]];
   const pts=[...folds,...stations].map(p=>new T.Vector2(...p));
   const tangents=pts.map((p,k)=>{
     const incoming=k?p.clone().sub(pts[k-1]).normalize():new T.Vector2();
@@ -81,7 +81,7 @@ export function jawPath(stations,side){
 }
 
 export function coveredRail(spec,origin,tangent,normal,span,middle){
-  const corner=jawPath(spec.corner,false);
+  const fit=railFit(spec.profile),corner=jawPath(spec.corner,false);
   const path=[...(middle?jawPath(spec.end,true):corner),
     ...corner.map(([u,d])=>[span-u,d]).reverse()];
   const sections=cushionSection(spec.profile);
@@ -112,7 +112,7 @@ export function coveredRail(spec,origin,tangent,normal,span,middle){
       const depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
       const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
       // Roll the end into the leather, keeping the underside open for the net.
-      const fold=side?back:T.MathUtils.smoothstep(depth,.046,.076);
+      const fold=side?T.MathUtils.smoothstep(d,.063,.095):T.MathUtils.smoothstep(depth,fit.inside,.076);
       const dip=.022*fold*T.MathUtils.smoothstep(y,-.009,.045);
       const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
       const point=origin.clone().addScaledVector(tangent,along)
@@ -161,6 +161,7 @@ export function build(scene,spec){
   const {felt,bank:green,facing:rubber,cover,receivers,select}=cloth(texture,spec,L,W);
   hideGrain(leather,texture,receivers);
   const wellLighting=pocketShade(spec);
+  const fit=railFit(spec.profile);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
   }));
@@ -200,31 +201,32 @@ export function build(scene,spec){
       // The cap and its support have different stop lines. The upright
       // below the cover must stay behind the entire cloth-covered jaw.
       for(const crown of [true,false]){
-        const g=new RoundedBoxGeometry(length,crown?.007:.083,.108,3,crown?.0027:.002);
+        const height=crown?fit.thickness:.083;
+        const g=new RoundedBoxGeometry(length,height,fit.width,3,crown?.0022:.002);
         const pos=g.attributes.position;
         for(let k=0;k<pos.count;k++){
           const u=pos.getX(k),v=pos.getZ(k);
           const corner=short||u*s*x>0;
-          const inset=crown?(corner?0:.002):(corner?.057:.043);
-          const inside=1-T.MathUtils.smoothstep(v,-.054,.054);
+          const inset=crown?0:(corner?.057:.043);
+          const inside=1-T.MathUtils.smoothstep(v,-fit.width/2,fit.width/2);
           pos.setX(k,u-Math.sign(u)*inside*inset)
         }
-        const o=mesh(g,short?woodEnd:wood,x,crown?.039:-.006,z);
+        const o=mesh(g,short?woodEnd:wood,x,(crown?fit.wood:fit.seat)-height/2,z);
         o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
       }
     }
     for(const j of [-1,1]){
-      const x=j*(L-setback+gap)*.5,z=s*(W+.10),len=L-setback-gap;
+      const x=j*(L-setback+gap)*.5,z=s*(W+fit.centre),len=L-setback-gap;
       cap(len,x,z,false);
       box(x,-.053,z,len-.088,.015,.112,dark,.003);
       box(x,-.063,z,len-.088,.004,.110,gold);
-      box(x,.0382,s*(W+.0462),len-.034,.0011,.0012,dark,.00040)
+      box(x,fit.cloth+.0002,s*(W+fit.inside+.0002),len-.034,.0011,.0012,dark,.00040)
     }
     const len=2*(W-setback);
-    cap(len,s*(L+.10),0,true);
+    cap(len,s*(L+fit.centre),0,true);
     box(s*(L+.1),-.053,0,.112,.015,len-.088,dark,.003);
     box(s*(L+.1),-.063,0,.110,.004,len-.088,gold);
-    box(s*(L+.0462),.0382,0,.0012,.0011,len-.034,dark,.00040)
+    box(s*(L+fit.inside+.0002),fit.cloth+.0002,0,.0012,.0011,len-.034,dark,.00040)
   }
   const mouths=spec.pockets.map(([z,x,r,i,s])=>[x,z,r,i,s]);
   // The shader clips the exact six circles. Triangulating a metre-long
@@ -239,7 +241,7 @@ export function build(scene,spec){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
     cushion(V(s*L,0,-W),V(0,0,1),V(s,0,0),W*2,false)
   }
-  receivers.load=fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
+  receivers.load=fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
   for(const side of [-1,1]){
     const x=side*.89;
     box(x,-.147,.972,.34,.066,.008,trim,.003);

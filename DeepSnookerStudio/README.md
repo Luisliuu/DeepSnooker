@@ -31,7 +31,8 @@
 - studio/venues.js 按需生成阶梯看台与多桌球房，按 8 查看。导演接口可独立发送 `cueModel`（ebony、olive、rose）和 `venue`（club、theatre、hall）。切换外观不会修改球局或物理参数。
 - studio/cloth.js 绘制台呢、包库和接触阴影，studio/pockets.js 生成底袋、中袋和接球轨，studio/finishes.js 生成木纹、漆层和表面配色，工具菜单内可独立切换三种木饰和三款台呢。纹理由程序离线生成，项目没有打包网页照片。
 - studio/returns.js 根据落袋事件以 2 毫秒步长演算袋内下落、网绳阻尼形变、双轨滚动与排队停靠。渲染、拖动时间轴和导出视频共用同一条记录。Studio 在独立的球局历史中保留进球顺序，不改变台面求解和判分。
-- 六段直库的绿呢平顶距台面 38 毫米，横向宽 38.5 毫米。朝球一侧过渡到高 32 毫米的库鼻，袋肩沿控制点平滑弯入袋内。尺寸是本模型的设计值。外形参考 [L77 胶边截面](https://discountpooltables.ca/shop/snooker-table-l77-cushion-rubber-set-6/) 和 [星牌球台的袋口近照](https://store.snookerpot.com/products/star-xing-pai-xw105-12s-professional-snooker-table-usa)。运行 `node tests/pockets.mjs` 可核对直库平面、袋肩、开口和皮革衔接。
+- 六段直库的绿呢平顶距台面 38 毫米，横向宽 38.5 毫米。朝球一侧过渡到高 32 毫米的库鼻，袋肩沿控制点平滑弯入袋内。尺寸是本模型的设计值。外形参考 [L77 胶边截面](https://discountpooltables.ca/shop/snooker-table-l77-cushion-rubber-set-6/) 和 [星牌球台的袋口近照](https://store.snookerpot.com/products/star-xing-pai-xw105-12s-professional-snooker-table-usa)。
+- 中袋和底袋的皮革接缝与木框共用高度基准。台呢只沿台板切面翻下，袋网的后排系在皮革内侧。木框上表面距台面 42.5 毫米，中袋、底袋的皮革中央分别高出木框 0.45 和 0.65 毫米。运行 `node tests/pockets.mjs` 可核对平顶、接缝高度、开口和网绳位置。`node tests/returns.mjs` 检查落袋后的接球和回放。
 - studio/rig.js 根据实际杆轴、库边、袋口和各球位置选择手架距离与腕姿，求解各指的屈伸和张角。studio/hand.js 把左手绑定到掌骨根节点和 15 段指骨，更新蒙皮、指甲、袖口和接触阴影。
 - 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
 - studio/director.js、capture.js 处理教学图层、交互与视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
