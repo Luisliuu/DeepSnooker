@@ -96,7 +96,7 @@ async function exportAudioCheck(){
   for(const v of right.subarray((contact+400)*48,(contact+850)*48))
     if(Math.abs(v)>.001)throw Error('Repeated sound during hold');
   if(Math.abs(pos-clock.length)>2048)throw Error('Truncated audio');
-  return {codec:format.mux.codec,seconds:encoded/1e6,cue,contact,drop};
+  return {codec:format.mux.codec,primingSamples:track.delay,seconds:encoded/1e6,cue,contact,drop};
 }
 
 function bundledHost(app){

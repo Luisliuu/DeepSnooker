@@ -89,6 +89,7 @@ async function mixBlock(track,bank,venue,offset,size){
 export async function audioFormat(){
   if(!globalThis.AudioEncoder||!globalThis.AudioData||!globalThis.OfflineAudioContext)return null;
   for(const [codec,mp4,packet] of [['mp4a.40.2','aac',1024],['opus','opus',960]]){
+    if(mp4==='aac'&&!globalThis.AudioDecoder)continue;
     const config={codec,sampleRate:hz,numberOfChannels:2,bitrate:160000};
     try{
       if((await AudioEncoder.isConfigSupported(config)).supported)
@@ -98,6 +99,59 @@ export async function audioFormat(){
   return null;
 }
 
+function send(encoder,data,packet,start){
+  const part=new AudioData({format:'f32-planar',sampleRate:hz,numberOfChannels:2,
+    numberOfFrames:packet,timestamp:microseconds(start),data});
+  try{encoder.encode(part)}finally{part.close()}
+}
+
+// Native AAC encoders may put priming samples in the first packets even
+// when the first timestamp is zero. Measure the full local codec path using
+// an isolated impulse. Nothing from this probe is routed to speakers or MP4.
+let aacDelay;
+async function priming({config,packet,mux}){
+  if(mux.codec!=='aac')return 0; // Opus carries its pre-skip in the dOps box.
+  if(aacDelay!==undefined)return aacDelay;
+  const marker=4*packet;
+  let failure,position=0,peak=0,index=-1;
+  const decoder=new AudioDecoder({error:e=>failure=e,output:frame=>{
+    try{
+      const wave=new Float32Array(frame.numberOfFrames);
+      frame.copyTo(wave,{planeIndex:0,format:'f32-planar'});
+      for(let i=0;i<wave.length;i++){
+        const level=Math.abs(wave[i]);
+        if(level>peak){index=position+i;peak=level}
+      }
+      position+=wave.length;
+    }finally{frame.close()}
+  }});
+  const encoder=new AudioEncoder({error:e=>failure=e,output:(chunk,meta)=>{
+    try{
+      if(decoder.state==='unconfigured')decoder.configure(meta?.decoderConfig||config);
+      decoder.decode(chunk);
+    }catch(e){failure=e}
+  }});
+  try{
+    encoder.configure(config);
+    for(let i=0;i<14;i++){
+      const frame=new Float32Array(2*packet);
+      if(i*packet===marker)frame[0]=frame[packet]=.9;
+      send(encoder,frame,packet,i*packet);
+    }
+    await encoder.flush();
+    if(failure)throw failure;
+    await decoder.flush();
+    if(failure)throw failure;
+    if(peak<.02||index<marker-8||index>marker+8*packet)
+      throw Error('无法校准 AAC 音频时间，请更换浏览器或取消勾选音效。');
+    aacDelay=Math.max(0,index-marker);
+    return aacDelay;
+  }finally{
+    if(encoder.state!=='closed')encoder.close();
+    if(decoder.state!=='closed')decoder.close();
+  }
+}
+
 export async function soundtrack(record,clock,venue,format){
   if(!format)throw Error('浏览器没有可用的音频编码器。请取消勾选音效，或使用新版 Chrome 或 Edge。');
   const response=await fetch('/play/table.wav');
@@ -105,50 +159,62 @@ export async function soundtrack(record,clock,venue,format){
   const bank=await new OfflineAudioContext(1,1,hz).decodeAudioData(await response.arrayBuffer());
   const track=scoreShot(record,clock);
   const {packet,config,mux}=format;
+  const delay=await priming(format);
   async function encode(writer,progress,cancel){
-    let failed=null,written=0;
+    // Align the first real sample with a packet boundary, discard only
+    // complete priming packets, then drain the encoder past the last frame.
+    const skip=Math.ceil(delay/packet);
+    let failed=null,written=0,discard=skip,description;
     const encoder=new AudioEncoder({error:e=>failed=e,output:(chunk,meta)=>{
       try{
-        if(written>=clock.length||chunk.timestamp<=-microseconds(packet))return;
+        if(meta?.decoderConfig)description=meta;
+        if(discard){discard--;return}
+        if(written>=clock.length)return;
         const next=Math.min(clock.length,written+packet);
         const bytes=new Uint8Array(chunk.byteLength);
         chunk.copyTo(bytes);
         writer.addAudioChunkRaw(bytes,chunk.type,microseconds(written),
-          microseconds(next)-microseconds(written),meta);
+          microseconds(next)-microseconds(written),written===0?description||meta:meta);
         written=next;
       }catch(e){failed=e}
     }});
     try{
       encoder.configure(config);
+      const data=new Float32Array(2*packet);
+      let filled=skip*packet-delay,submitted=0;
+      function submit(){
+        send(encoder,data,packet,submitted);
+        submitted+=packet;filled=0;data.fill(0);
+      }
       for(let at=0;at<clock.length;at+=block){
         if(cancel())return;
         const size=Math.min(block,clock.length-at);
         const channels=await mixBlock(track,bank,venue,at,size);
-        for(let i=0;i<size;i+=packet){
+        for(let i=0;i<size;){
           if(cancel())return;
           while(encoder.encodeQueueSize>16&&!failed){
             await new Promise(r=>setTimeout(r,4));
             if(cancel())return;
           }
           if(failed)throw failed;
-          const data=new Float32Array(2*packet);
+          const n=Math.min(packet-filled,size-i);
           for(let k=0;k<2;k++){
-            const n=Math.min(packet,size-i);
             for(let j=0;j<n;j++){
               const v=channels[k][i+j],a=Math.abs(v);
-              data[k*packet+j]=a<=.85?v:Math.sign(v)*(.85+.15*Math.tanh((a-.85)/.15));
+              data[k*packet+filled+j]=a<=.85?v:Math.sign(v)*(.85+.15*Math.tanh((a-.85)/.15));
             }
           }
-          const part=new AudioData({format:'f32-planar',sampleRate:hz,numberOfChannels:2,
-            numberOfFrames:packet,timestamp:microseconds(at+i),data});
-          try{encoder.encode(part)}finally{part.close()}
+          i+=n;filled+=n;
+          if(filled===packet)submit();
         }
         progress((at+size)/clock.length);
       }
+      if(filled)submit();
+      for(let i=0;i<skip;i++)submit();
       await encoder.flush();
       if(failed)throw failed;
       if(written!==clock.length)throw Error('音轨编码不完整。请重试或取消勾选音效。');
     }finally{if(encoder.state!=='closed')encoder.close()}
   }
-  return {mux,encode,capture:track.capture};
+  return {mux,encode,capture:track.capture,delay};
 }
