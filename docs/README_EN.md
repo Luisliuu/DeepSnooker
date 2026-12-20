@@ -4,6 +4,10 @@
 
 **DeepSnooker is a 3D snooker room built around realistic shot physics.** Play a frame against the AI or study your own position play in slow motion. Keep the tip 6 mm left of centre and compare a gentle shot with a firm one. The cue ball follows a different curve each time. Even a ball rolling straight into a cushion can rebound at an angle. The 2D table, 3D Studio and AI trial shots all use the same physics engine.
 
+[**Play online at deepsnookerstudio.com**](https://deepsnookerstudio.com/) · [Match](https://deepsnookerstudio.com/match) · [Practice](https://deepsnookerstudio.com/practice) · [Studio](https://deepsnookerstudio.com/studio) · [Web controls (中文)](https://deepsnookerstudio.com/docs)
+
+Open the game on a phone or computer without signing in. Drag across the cloth to aim, pull the gold cue handle down and release to strike. In practice, place the balls, adjust spin and elevation, then watch the shot in slow motion from a pocket. Play against six AI levels or take turns on one device. The server keeps each table in memory until it has been idle for 60 minutes or the service restarts.
+
 [**Windows 3D download**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [**60-second demo**](../preview/DeepSnooker-Studio.mp4?raw=1) · [Releases](https://github.com/Luisliuu/DeepSnooker/releases) · [中文](../README.md)
 
 **Mac prerelease · macOS 14+**　[**Apple silicon ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip) · [**Intel ZIP**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip) · [Installation guide](MACOS.md)
@@ -24,7 +28,7 @@ Go to **工具 → 球杆与球房**, select the club, arena or hall and press *
 
 Pair classic green, brushed green or teal cloth with any wood finish. These visual choices leave the cloth friction unchanged. The interface and video captions are in Chinese. [Studio changelog](../DeepSnookerStudio/CHANGELOG.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
 
-## Play a frame
+## Desktop quick start
 
 1. Extract the ZIP. On macOS 14 or later, open `DeepSnooker Studio.app`. On Windows 10 or 11 x64, run `DeepSnookerStudio.exe` for 3D or `DeepSnooker.exe` for standalone 2D. Keep the launcher open. The runtime and weights are bundled.
 2. Select **人机对战 · 我先** to break or **人机对战 · AI 先** to let the computer open. Starting from free practice sets up a standard frame. There are six levels, from **入门** to **精控连杆**.
@@ -161,6 +165,8 @@ python DeepSnookerStudio/studio/serve.py --no-open
 Open the loopback address printed by the server. The default [3D page](http://127.0.0.1:8790/) and [2D page](http://127.0.0.1:8790/flat) share a session. Run automated play from one page at a time.
 
 ## Development and scope
+
+[DeepSnooker Web](../DeepSnookerWeb/README.md) supports touch and mouse controls and keeps browser sessions separate. The [web development guide](../DeepSnookerWeb/DEVELOPMENT.md) covers local setup, browser tests and optional Cloudflare Tunnel hosting.
 
 [Core](../DeepSnooker/README.md) handles physics, rules and planning. [Studio](../DeepSnookerStudio/README.md) renders the scene and exports clips. The [Room API](../DeepSnooker/docs/ROOM.md) supports headless Python and HTTP clients. Run `python preview/check.py` to verify the tables and replay the two examples. See [contributing](CONTRIBUTING.md) for the full tests, including Chrome and Node.js. One middle-pocket regression is skipped when private input data is unavailable.
 

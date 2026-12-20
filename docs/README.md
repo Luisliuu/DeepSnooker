@@ -6,6 +6,7 @@
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
+| 用手机或电脑浏览器试打 | [网页版](https://deepsnookerstudio.com/) · [操作指南](https://deepsnookerstudio.com/docs) · [自行部署](../DeepSnookerWeb/DEVELOPMENT.md) |
 | 摆球、击球或与 AI 对战 | [Studio 操作指南](../DeepSnookerStudio/studio/README.md) · [2D 球房](../DeepSnooker/README.md) |
 | 在 Mac 上使用球房 | [选择芯片版本、安装与自检](MACOS.md) |
 | 制作教学视频 | [分镜与拍摄示例](../DeepSnookerStudio/studio/LESSONS.md) · [实机演示](../preview/README.md) |

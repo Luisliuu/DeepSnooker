@@ -4,9 +4,11 @@
 
 **DeepSnooker 是一间以拟真物理为核心的 3D 斯诺克球房。** 和 AI 打一局，或逐帧拆解自己的走位。杆头同样偏左 6 mm，轻推和发力会让母球走出不同的弧线。即使正对库边，带塞的母球也能斜着弹回。2D 球桌、3D 球房和 AI 试杆共用同一套物理引擎。
 
-[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
+[**在线体验 · deepsnookerstudio.com**](https://deepsnookerstudio.com/)　·　[对战模式](https://deepsnookerstudio.com/match)　·　[训练模式](https://deepsnookerstudio.com/practice)　·　[仿真分析](https://deepsnookerstudio.com/studio)　·　[网页版操作指南](https://deepsnookerstudio.com/docs)
 
-[**Web 本地预览**](DeepSnookerWeb/README.md)　项目首页提供对战模式、训练模式和仿真分析。Windows 电脑可托管网站，浏览器支持杆后回拉出杆、自由摆球和同局回放。[源码启动](DeepSnookerWeb/DEVELOPMENT.md)
+手机和电脑浏览器均可免登录试打。横拖台面瞄准，向下回拉金色杆把，松手出杆。训练时可以自由摆球、调整打点和仰角，再切到袋口机位慢放上一杆。对战可选六档 AI 或两人在同一台设备上轮流出杆。球局仅保存在服务器内存中，空闲 60 分钟或服务重启后会清空。
+
+[**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
 **Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip)　·　[安装与自检](docs/MACOS.md)
 
@@ -26,7 +28,7 @@
 
 三款台呢「经典绿呢」「拉绒绿呢」「蓝绿台呢」可以搭配任意木饰。它们只改变画面，台面摩擦参数保持不变。[查看更新记录](DeepSnookerStudio/CHANGELOG.md) · [拍摄与回放指南](DeepSnookerStudio/studio/README.md)
 
-## 先打一局
+## 桌面版快速开始
 
 1. 完整解压 ZIP。Mac 打开 `DeepSnooker Studio.app`。Windows 双击 `DeepSnookerStudio.exe`，独立 2D 版双击 `DeepSnooker.exe`。保留启动窗口，程序包自带运行时和模型。
 2. 左上角选「人机对战 · 我先」或「人机对战 · AI 先」。从自由练习进入会开标准球局。六档水平从「入门」到「精控连杆」。
@@ -171,6 +173,7 @@ python DeepSnookerStudio/studio/serve.py --no-open
 
 - [核心](DeepSnooker/README.md)负责物理求解、规则与选杆。[Room 接口](DeepSnooker/docs/ROOM.md)支持 Python 和 HTTP，训练与对弈可脱离浏览器运行。
 - [Studio](DeepSnookerStudio/README.md)负责 Three.js 场景、相机、手架和视频导出。两套界面共用同一个引擎。
+- [DeepSnooker Web](DeepSnookerWeb/README.md)提供触屏和鼠标操作，为每位访客分配独立球桌。[源码启动、浏览器测试与 Cloudflare Tunnel 部署](DeepSnookerWeb/DEVELOPMENT.md)
 - [项目文档](docs/README.md) · [开发规范](AGENTS.md) · [测试与贡献](docs/CONTRIBUTING.md) · [版本清单](versions.toml) · [发布验收](DeepSnooker/docs/RELEASE.md)
 
 ```powershell
