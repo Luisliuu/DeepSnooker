@@ -2,9 +2,9 @@
 
 [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
 
-[下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1)
+[下载 Windows x64 完整版 0.7.1](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1)
 
-**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)
+**Mac 0.7.1 Beta 1 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)
 
 三维斯诺克对战、训练、AI 分析和教学视频制作。Windows 源码版双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。
 

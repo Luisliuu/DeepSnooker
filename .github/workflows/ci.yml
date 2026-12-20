@@ -27,6 +27,10 @@ jobs:
           node-version: '24'
       - name: Validate release labels
         run: python DeepSnooker/ds_versions.py
+      - name: Check local documentation links
+        run: python docs/check_links.py
+      - name: Reproduce README examples
+        run: python preview/check.py
       - name: Core, referee, provenance and weight checks
         working-directory: DeepSnooker
         run: python -m unittest discover -s tests -v
@@ -46,9 +50,22 @@ jobs:
       - run: node DeepSnooker/tests/check_room_ui.cjs
       - run: node DeepSnookerStudio/tests/rig.mjs
       - run: node DeepSnookerStudio/tests/returns.mjs
+      - name: Studio audio timing
+        run: node DeepSnookerStudio/tests/soundtrack.mjs
+      - name: Install pinned Web dependency
+        run: 'python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt'
+      - name: Web API and isolated sessions
+        run: python DeepSnookerWeb/check_web.py
+      - name: Web controls and replay
+        run: node DeepSnookerWeb/test_play.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
       - name: Chrome 3D gestures and 2D integration
         shell: pwsh
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source
           node DeepSnookerStudio/tests/controls.cjs
+      - name: Chrome Web session isolation and room handoff
+        shell: pwsh
+        run: |
+          $env:STUDIO_PYTHON=(Get-Command python).Source
+          node DeepSnookerWeb/test_browser.cjs

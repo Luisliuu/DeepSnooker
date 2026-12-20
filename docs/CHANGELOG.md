@@ -3,7 +3,7 @@
 ## 2026-12-21 · Studio 0.7.1
 
 - 教学视频可选立体声音轨。首碰切镜、定格、慢放、裁剪和高低杆对照共用成片时间轴。详见 [Studio 导出指南](../DeepSnookerStudio/studio/README.md#素材规格与数据含义)。
-- Windows x64 和 macOS 两种架构沿用核心 0.14.1。
+- [Windows x64 正式版与源码](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1)及 [macOS Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1) 均使用核心 0.14.1。Mac 提供 Apple 芯片和 Intel 两种版本。
 
 ## 2026-12-20 · Studio 0.7.0
 

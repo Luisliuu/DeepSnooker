@@ -1,26 +1,29 @@
-# DeepSnooker 项目文档
+# DeepSnooker 文档
 
-[中文首页](../README.md) · [English overview](README_EN.md) · [下载与发布](https://github.com/Luisliuu/DeepSnooker/releases)
+[中文首页](../README.md) · [English overview](README_EN.md) · [官方下载与校验文件](https://github.com/Luisliuu/DeepSnooker/releases) · [已知问题](KNOWN_ISSUES.md)
 
-## 使用球房
+## 体验与教学
 
-| 想做什么 | 从这里开始 |
+| 目标 | 入口 |
 | --- | --- |
-| 用手机或电脑浏览器试打 | [网页版](https://deepsnookerstudio.com/) · [操作指南](https://deepsnookerstudio.com/docs) · [自行部署](../DeepSnookerWeb/DEVELOPMENT.md) |
-| 摆球、击球或与 AI 对战 | [Studio 操作指南](../DeepSnookerStudio/studio/README.md) · [2D 球房](../DeepSnooker/README.md) |
-| 在 Mac 上使用球房 | [选择芯片版本、安装与自检](MACOS.md) |
-| 制作教学视频 | [分镜与拍摄示例](../DeepSnookerStudio/studio/LESSONS.md) · [实机演示](../preview/README.md) |
-| 用代码操控球桌 | [Python 与 HTTP 接口](../DeepSnooker/docs/ROOM.md) |
-| 训练和比较 AI 球手 | [球手与训练](../DeepSnooker/docs/PLAYER.md) · [配对评测](../DeepSnooker/docs/BENCHMARKS.md) |
+| 浏览器直接试打 | [人机或双人对战](https://deepsnookerstudio.com/match) · [摆球练习](https://deepsnookerstudio.com/practice) · [操作指南](https://deepsnookerstudio.com/docs) |
+| 在电脑上离线使用 | [Studio 下载与启动](../DeepSnookerStudio/README.md) · [Mac 安装与自检](MACOS.md) · [独立 2D 球房](../DeepSnooker/README.md) |
+| 看懂球路和判罚 | [球房手册](../DeepSnooker/docs/ROOM.md) · [AI 选杆](../DeepSnooker/docs/PLAYER.md) · [实机球例](../preview/README.md) |
+| 拍摄教学视频 | [机位与逐帧回放](../DeepSnookerStudio/studio/README.md) · [分镜示例](../DeepSnookerStudio/studio/LESSONS.md) · [MP4 与音轨](../DeepSnookerStudio/studio/README.md#素材规格与数据含义) |
 
-## 开发与维护
+## 代码与实验
 
-- [项目架构](ARCHITECTURE.md)介绍一杆球从选杆、物理计算到判罚的调用路径。[设计决策](DECISIONS.md)记录模块划分和兼容策略。
-- [贡献指南](CONTRIBUTING.md)说明如何准备环境、运行测试和提交改动。使用编程助手时请先读[开发规范](../AGENTS.md)。
-- [版本清单](../versions.toml)记录应用、模型和接口版本。[构建与验收](../DeepSnooker/docs/RELEASE.md)说明如何验证 Windows 便携包。
+| 目录 | 职责 | 从哪里读起 |
+| --- | --- | --- |
+| [DeepSnooker](../DeepSnooker/) | 物理、规则、AI、球局状态与 2D 界面 | [核心文档索引](../DeepSnooker/docs/README.md) · [Room 接口](../DeepSnooker/docs/ROOM.md) · [模型与评测](../DeepSnooker/docs/BENCHMARKS.md) |
+| [DeepSnookerStudio](../DeepSnookerStudio/) | 3D 球房、相机、音效与视频导出 | [拍摄与脚本控制](../DeepSnookerStudio/studio/README.md) · [录音来源](../DeepSnookerStudio/SOUND.md) |
+| [DeepSnookerWeb](../DeepSnookerWeb/) | 网页操作、独立会话与服务部署 | [托管指南](../DeepSnookerWeb/README.md) · [本地开发和测试](../DeepSnookerWeb/DEVELOPMENT.md) |
+| [preview](../preview/) | 首页实机图片、视频与可复算球例 | [数据说明](../preview/README.md) · [复核脚本](../preview/check.py) |
 
-## 版本与计划
+从[项目架构](ARCHITECTURE.md)追踪一杆球的计算过程。[设计决策](DECISIONS.md)说明模块划分和接口兼容策略。修改代码前请阅读[开发规范](../AGENTS.md)和[测试与提交指南](CONTRIBUTING.md)。
 
-[网页版游戏体验改造计划](PLAY.md) · 玩家入口、手机布局、出杆手感和分阶段验收
+## 版本与维护
 
-[更新记录](CHANGELOG.md) · [已知问题](KNOWN_ISSUES.md) · [开发路线图](ROADMAP.md)
+- [版本清单](../versions.toml)对应当前源码。[项目更新记录](CHANGELOG.md)与 [Studio 更新记录](../DeepSnookerStudio/CHANGELOG.md)按版本列出变化。
+- [项目路线图](ROADMAP.md) · [网页操作改造计划](PLAY.md) · [构建与验收](../DeepSnooker/docs/RELEASE.md)
+- [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权](../COMMERCIAL.md) · [第三方声明](../THIRD_PARTY_LICENSES.md)

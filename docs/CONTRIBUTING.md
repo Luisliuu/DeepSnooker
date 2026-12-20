@@ -1,27 +1,57 @@
 # 开发与提交
 
-使用 Python 3.12、NumPy 2.3.5 和 Node.js 22 或更高版本。在仓库根目录执行以下命令。Windows 用户也可用 DeepSnooker 下的 start.cmd setup 准备独立环境。
+## 开发环境
+
+从仓库根目录运行以下命令。推荐 Python 3.12 和 Node.js 24。Windows 也可以用 `DeepSnooker\start.cmd setup` 准备核心环境。请在同一 Python 环境中安装依赖并执行测试。
 
 ```sh
 python -m pip install -r DeepSnooker/requirements.txt
 python DeepSnooker/ds_versions.py
+python docs/check_links.py
+python preview/check.py
 ```
 
-按以下顺序运行核心、接口与浏览器测试。
+链接检查按 Git 索引核对相对文件路径和大小写。新文档请先加入暂存区。检查不访问外网，也不验证页内锚点。首页球例由 `preview/check.py` 复算。
+
+## 按模块验证
+
+### 核心与 Studio
 
 ```sh
 cd DeepSnooker
 python -m unittest discover -s tests
-node tests/check_room_ui.cjs
-cd ../DeepSnookerStudio
+cd ..
+node DeepSnooker/tests/check_room_ui.cjs
+python DeepSnooker/tools/benchmark.py --profile smoke
+cd DeepSnookerStudio
 python -m studio.check
 node tests/rig.mjs
 node tests/returns.mjs
-npm install --no-save --ignore-scripts playwright-core@1.54.2
-STUDIO_PYTHON="$(python -c 'import sys;print(sys.executable)')" node tests/controls.cjs
+node tests/soundtrack.mjs
+cd ..
 ```
 
-上面的浏览器命令使用 POSIX shell。PowerShell 请先执行 `$env:STUDIO_PYTHON=(Get-Command python).Source`，再运行 `node tests/controls.cjs`。浏览器测试需要 Chrome。开发环境可设置 STUDIO_PYTHON 为 Python 可执行文件的绝对路径，PLAYWRIGHT_CORE 为依赖目录。中袋实测数据未随仓库公开，缺失时跳过一项私有回归。CI 仍检查其余公开用例。
+快速评测用于检查流程。缺失私有中袋数据时，仅跳过依赖该输入的回归。物理与选杆变动另按[架构说明](ARCHITECTURE.md)复核 36 项行为快照。
+
+### Web 服务与操作
+
+```sh
+python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt
+python DeepSnookerWeb/check_web.py
+node DeepSnookerWeb/test_play.mjs
+```
+
+### Chrome 集成与 MP4 验收
+
+在仓库根目录运行 `npm install --no-save --ignore-scripts playwright-core@1.54.2`，或设置 `PLAYWRIGHT_CORE` 指向现有依赖目录。使用已安装的 Chrome。PowerShell 先执行 `$env:STUDIO_PYTHON=(Get-Command python).Source`，POSIX shell 执行 `export STUDIO_PYTHON="$(python -c 'import sys; print(sys.executable)')"`。
+
+```sh
+node DeepSnookerStudio/tests/controls.cjs
+node DeepSnookerWeb/test_browser.cjs
+node DeepSnookerStudio/tests/export.cjs
+```
+
+最后一项为本机完整导出验收，覆盖首碰切镜、静音、裁剪和双画面对照。需要浏览器提供 H.264 和 AAC 或 Opus 编码器。软件渲染可能耗时数分钟。其余 Web 验收与部署步骤见[开发指南](../DeepSnookerWeb/DEVELOPMENT.md)。
 
 ## Git
 
@@ -41,7 +71,7 @@ STUDIO_PYTHON="$(python -c 'import sys;print(sys.executable)')" node tests/contr
 
 ## 自动验证
 
-- [CI](../.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、[36 项跨版本行为检查](ARCHITECTURE.md)、快速配对评测、Studio 接口、落袋和滑道、手架姿态与 Chrome 交互。
+- [CI](../.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、[36 项跨版本行为检查](ARCHITECTURE.md)、快速配对评测、Studio 接口、落袋和滑道、手架姿态、音轨时序、Web 会话隔离、Chrome 交互、相对链接与首页球例。
 - [配对评测](../.github/workflows/benchmark.yml) 每月 1 日 03:17 UTC 运行完整档 24 个种子。修改核心包、基准配置、正式权重、评测脚本或该工作流时先用 1 个种子试跑。手动支持 1、4 或 24 组。[指标定义](../DeepSnooker/docs/BENCHMARKS.md)说明了样本限制和失败处理。仅上传合成测试的选定文件，保留 14 天。
 - [源码包验收](../.github/workflows/release.yml) 推送时核对版本、单独导出核心源码包并从解压目录运行测试，核对整个仓库 ZIP。手动触发或推送标签时保存源码构建产物 14 天。工作流无发布权限。
 - [Windows 便携包](../DeepSnooker/docs/RELEASE.md)仍使用本机固定的运行时、依赖安装包与编译器构建。发版前另做核心完整离线验收与 Studio 打包自检。
