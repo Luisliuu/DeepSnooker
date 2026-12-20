@@ -1,23 +1,12 @@
 // The engine takes metres across/along the cloth, and clockwise degrees from +x.
-// These are a layout and input policy, never a substitute for Room.step.
-export const layout = {
-  cue:[.415,1.445], red1:[.99,1.585],
-  yellow:[1.1854,.737], green:[.5926,.737], brown:[.889,.737],
-  blue:[.889,1.7845], pink:[.889,2.67675], black:[.889,3.245]
-};
-export const zone = {center:[1.205,1.64], radius:.13};
 export const names = {red1:'红球',yellow:'黄球',green:'绿球',brown:'棕球',blue:'蓝球',pink:'粉球',black:'黑球'};
+for(let n=2;n<=15;n++)names['red'+n]='红球';
 export const clamp = (n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const wrap = a=>(a%360+360)%360;
 export const bearing = (p,q)=>wrap(Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI);
 export const distance = (p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
-export const nextTarget = balls=>['red1','blue','yellow','green','brown','pink','black'].find(k=>balls[k]);
+export const nextTarget = balls=>Object.keys(balls).find(k=>k.startsWith('red'))||['blue','yellow','green','brown','pink','black'].find(k=>balls[k]);
 
-export function currentDrill(state){
-  const initial=state?.setup;
-  return state?.mode==='practice' && initial && Object.keys(initial).length===Object.keys(layout).length &&
-    Object.entries(layout).every(([k,p])=>initial[k] && distance(initial[k],p)<1e-7);
-}
 export function aim(balls){
   const k=nextTarget(balls);
   return k?bearing(balls.cue,balls[k]):90;
@@ -82,18 +71,53 @@ export function guide(balls,angle,table){
   return {contact,hit,exit:[a+vx*len,b+vy*len]};
 }
 
+// Measure draw along the actual stroke line only between first contact and
+// the next cue-ball impact. A cushion rebound is not backspin.
+export function drawDistance(result){
+  const rad=result.action.azimuth_deg*Math.PI/180;
+  const impacts=result.events.filter(e=>e.kind==='rail'&&e.ball==='cue'||
+    e.kind==='contact'&&e.balls.includes('cue')&&!e.support);
+  const hit=impacts.find(e=>e.kind==='contact');
+  if(!hit)return 0;
+  const end=impacts.find(e=>e.ms>hit.ms)?.ms??result.duration;
+  let ahead=-Infinity,back=0;
+  for(const [i,t] of result.ticks.entries()){
+    if(t<hit.ms)continue;
+    if(t>end)break;
+    const [x,y]=result.paths.cue[i];
+    const projected=x*Math.cos(rad)+y*Math.sin(rad);
+    ahead=Math.max(ahead,projected);
+    back=Math.max(back,ahead-projected);
+  }
+  return back;
+}
+
 export function feedback(result){
   const {pots,state,start,first,points,foul}=result;
   if(foul)return foul+' · 可撤销重打';
-  if(start.red1 && first==='red1' && pots.red1==='RM'){
-    const inside=distance(state.balls.cue,zone.center)<=zone.radius;
-    return '红球进中袋  +'+points+(inside?'　走位成功':'　母球未停进目标区');
+  if(!nextTarget(start)){
+    const count=result.events.filter(e=>e.kind==='rail'&&e.ball==='cue').length;
+    return '母球初速 '+result.initial_speed_m_s.toFixed(2)+' m/s · 触库 '+count+' 次';
+  }
+  if(state.preset==='jump')return '母球腾空高度 '+Math.max(...result.paths.cue.map(p=>(p[2]||0)*1000)).toFixed(1)+' mm';
+  if(state.preset==='rail'||state.preset==='bridge'){
+    const angle=result.clearance.effective_deg.toFixed(1);
+    return '实际仰角 '+angle+'° · '+(first==='red1'?'先碰红球':'未先碰红球');
+  }
+  if(state.preset==='line')return '台面剩余 '+Object.keys(state.balls).filter(k=>k.startsWith('red')).length+' 颗红球';
+  if(state.preset==='pack'){
+    const spread=Object.keys(start).filter(k=>k.startsWith('red')&&(!state.balls[k]||distance(start[k],state.balls[k])>.2));
+    return spread.length+' 颗红球移动超过 20 厘米或入袋';
+  }
+  if(state.preset==='freeball'||state.preset==='masse')return first==='red1'?'解球成功 · 首碰红球':'未先碰红球 · 可重试';
+  if(state.preset==='draw'&&first==='red1'&&result.paths?.cue){
+    const back=drawDistance(result);
+    return back>.001?'沿击球方向回拉约 '+(back*100).toFixed(1)+' 厘米':'母球未回拉 · 试试更低的打点';
   }
   if(points){
     const label=Object.keys(pots).map(k=>names[k]).join('、');
     return label+'入袋  +'+points+(nextTarget(state.balls)?'':'　清台');
   }
   if(!first)return '未碰到目标球';
-  if(start.red1&&first!=='red1')return '先碰到'+names[first]+' · 可撤销重打';
   return '未进球 · 可继续或重试';
 }

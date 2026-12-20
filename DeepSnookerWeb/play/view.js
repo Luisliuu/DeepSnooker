@@ -1,13 +1,15 @@
-import {guide,zone,clamp} from './stroke.js';
+import {guide,clamp} from './stroke.js';
 
-const {AW,AH,B,R,at,color,build,circle,sphere,cue}=SnookerBoard;
 export function tableView(canvas,bed,loupe,table){
+  const {AW,AH,B,R,at,color,build,circle,sphere,cue}=SnookerBoard;
   const ctx=canvas.getContext('2d');
   let vertical=false,ratio=1,scale=1,surface=null;
 
   function resize(){
     const width=canvas.clientWidth,height=canvas.clientHeight;
-    if(!width||!height)return;
+    // Dialog opening/closing and rotation can transiently report a 1px
+    // box. Do not build a negative table scale or use the stale projection.
+    if(width<24||height<24){scale=0;return}
     vertical=height>width;
     ratio=clamp(window.devicePixelRatio||1,1.5,3);
     const margin=Math.max(6,Math.min(width,height)*.025);
@@ -30,6 +32,7 @@ export function tableView(canvas,bed,loupe,table){
   }
 
   function point(e,balls){
+    if(!scale)return null;
     const box=canvas.getBoundingClientRect();
     const x=(e.clientX-box.left-box.width/2)/scale,y=(e.clientY-box.top-box.height/2)/scale;
     const px=AW/2+(vertical?-y:x),py=AH/2+(vertical?x:y);
@@ -44,19 +47,6 @@ export function tableView(canvas,bed,loupe,table){
       if(d<nearest){result=pos;nearest=d}
     }
     return result;
-  }
-  function target(){
-    const [x,y]=at(zone.center),r=zone.radius*1000;
-    const ink=ctx.createRadialGradient(x,y,r*.15,x,y,r);
-    ink.addColorStop(0,'#f9d99408');ink.addColorStop(1,'#ffe0a233');
-    circle(ctx,x,y,r,ink);
-    ctx.save();ctx.setLineDash([19,13]);
-    circle(ctx,x,y,r,'#ffe1a8e3',1.25/scale);
-    ctx.restore();circle(ctx,x,y,2/scale,'#ffdc8b');
-    // RM is the +x middle pocket, on the left in portrait orientation.
-    ctx.save();ctx.shadowColor='#ffcd64';ctx.shadowBlur=8*ratio;
-    ctx.strokeStyle='#ffdc93';ctx.lineWidth=2/scale;
-    ctx.beginPath();ctx.arc(AW/2,65,59,.06,Math.PI-.06);ctx.stroke();ctx.restore();
   }
   function aiming(c,balls,g,unit){
     function line(p,q,col,dashed){
@@ -74,6 +64,7 @@ export function tableView(canvas,bed,loupe,table){
     }
   }
   function magnify(balls,angle){
+    if(!scale||!loupe)return;
     const g=guide(balls,angle,table);
     const center=g.hit?balls[g.hit].map((v,i)=>(v+g.contact[i])/2):g.contact;
     const [x,y]=at(center);
@@ -97,9 +88,9 @@ export function tableView(canvas,bed,loupe,table){
     }
     if(g.hit)circle(lens,x,y,2.8,'#ffde9c');
   }
-  function draw({balls,shot,offset=0,showCue=false,showGuide=false,goal=false,focus=null}){
+  function draw({balls,shot,offset=0,showCue=false,showGuide=false,focus=null}){
+    if(!scale)return;
     ctx.save();ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();
-    if(goal)target();
     if(showGuide&&balls.cue)aiming(ctx,balls,guide(balls,shot.azimuth_deg,table),scale);
     if(showCue&&balls.cue)cue(ctx,balls.cue,shot.azimuth_deg,offset,shot);
     for(const [id,p] of Object.entries(balls)){

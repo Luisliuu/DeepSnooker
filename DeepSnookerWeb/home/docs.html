@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page="PAGE_NAME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091210">
+<link rel="icon" href="/home/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/home/site.css">
+<title>项目文档 · DeepSnooker</title>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="DeepSnooker 首页"><img src="/home/mark.svg" alt="" width="42" height="42"><span>DeepSnooker</span></a>
+  <nav aria-label="项目资料">
+    <a href="/" class="back">返回首页</a>
+    <a href="/docs" class="guide">项目文档</a>
+    <a href="https://github.com/Luisliuu/DeepSnooker" rel="noopener noreferrer" target="_blank">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+  </nav>
+</header>
+<main><article>
+  <h1>项目文档</h1>
+  <p>DeepSnooker 的对战、训练和仿真分析共用一张球桌。回到首页后，可以从对应模式继续本局。开新局或更换练习球形前，请先确认是否保留当前进度。</p>
+  <h2>瞄准与出杆</h2>
+  <p>进入训练模式，选择自由练习。点「摆球」打开俯视球桌，拖动球改变位置，点下方的球再点台面空位即可添加。点「应用球形」会重新计分。「取消」会丢弃本次摆球改动。</p>
+  <p>低杆、贴库、红球排阵等专项练习有各自的初始球形和击后反馈。「重试」恢复本项初始球形，「换球形」返回训练选择。</p>
+  <a href="/practice">选择练习</a>
+  <p>点选台面粗瞄，左右拖动转向，用下方刻度微调。上下拖动台面调整视角高度。「打点」控制高低杆和左右塞，「抬杆」控制球杆仰角。回拉时推回起点或横向移开即可取消。</p>
+  <p>点「绕台」观察球形，回到杆后继续瞄准。击球后打开「回放」，可拖动时间轴、切换镜头或自由环绕。键盘左右微调方向，上下调节力度，回车出杆，Esc 取消。</p>
+  <h2>比赛与球局</h2>
+  <p>人机对战可选开球方和六档 AI。同桌双人使用同一台设备。按「球局」调整 D 区母球位置、指定彩球或自由球、处理判罚。轮到 AI 时，停留在球桌页面观看它的选择。</p>
+  <p>同一浏览器中的标签页共用球位和比分。关闭页面后，服务器在默认空闲期内保留球桌。超过 60 分钟未操作或服务重启，内存中的球局会清空。自定义球形请在仿真分析中另行保存。</p>
+  <a href="/match">对战模式</a><a href="/studio">仿真分析</a><a href="/flat">2D 球房</a>
+  <h2>物理模型与训练</h2>
+  <p>引擎根据出杆速度、杆头偏移和仰角计算母球运动，处理滑动、滚动、旋转、多球碰撞和袋口接触。网页中的辅助线表示几何瞄准方向，实际曲线和停点由引擎计算。</p>
+  <p>Python 接口、批量试杆与 AI 训练在本地开发环境使用。以下技术文档来自 GitHub，需要联网查看。</p>
+  <a href="https://github.com/Luisliuu/DeepSnooker/blob/main/DeepSnooker/docs/ENGINE.md">物理引擎 ↗</a>
+  <a href="https://github.com/Luisliuu/DeepSnooker/blob/main/DeepSnooker/docs/ROOM.md">Python 接口 ↗</a>
+  <a href="https://github.com/Luisliuu/DeepSnooker/blob/main/DeepSnooker/docs/TRAINING.md">训练环境 ↗</a>
+  <a href="https://github.com/Luisliuu/DeepSnooker/releases">版本说明 ↗</a>
+</article></main>
+</body>
+</html>

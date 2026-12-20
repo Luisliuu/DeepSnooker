@@ -55,13 +55,15 @@ class Rooms:
             if not seat.users and now - seat.touched >= self.idle:
                 del self.seats[key]
 
-    def enter(self, key, source):
+    def enter(self, key, source, *, existing_only=False):
         with self.lock:
             now = self.clock()
             self._expire(now)
             if key in self.seats:
                 self.seats[key].touched = now
                 return key, self.seats[key].nonce
+            if existing_only:
+                return None
             if len(self.seats) >= self.capacity:
                 raise Reject(503, '球桌已满，请稍后刷新。')
             # Bound the number of client addresses as well as the number of tables.
@@ -75,6 +77,23 @@ class Rooms:
             key = secrets.token_urlsafe(32)
             self.seats[key] = seat = Seat(now)
             return key, seat.nonce
+
+    def summary(self, key):
+        """Read the lobby scoreboard without reserving a seat or renewing it."""
+        with self.lock:
+            self._expire(self.clock())
+            seat = self.seats.get(key)
+            if seat is None:
+                return None
+            game = seat.game
+            if not game.lock.acquire(blocking=False):
+                raise Reject(503, '正在计算上一杆，请稍后重试。')
+            try:
+                state = game.room.observe()
+                return {k: state[k] for k in ('version', 'mode', 'preset', 'cpu', 'scores',
+                                               'turn', 'shots', 'done', 'break_score')}
+            finally:
+                game.lock.release()
 
     @contextmanager
     def lease(self, key, nonce, cmd, active):

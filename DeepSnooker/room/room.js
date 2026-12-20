@@ -109,10 +109,10 @@ function aiChoice(p){
 }
 function scheduleCPU(){
   clearTimeout(cpuTimer);
-  if(!computerTurn()||busy||playing||!online||cpuPaused||$('dialog').open)return;
+  if(!computerTurn()||busy||playing||!online||cpuPaused||$('dialog').open||(webTable&&document.hidden))return;
   const version=state.version;
   cpuTimer=setTimeout(()=>{
-    if(computerTurn()&&!cpuPaused&&state.version===version&&!$('dialog').open)execute('cpu')
+    if(computerTurn()&&!cpuPaused&&state.version===version&&!$('dialog').open&&(!webTable||!document.hidden))execute('cpu')
   },680)
 }
 function pauseCPU(){
@@ -800,13 +800,17 @@ try{
   if(typeof ResizeObserver==='function')new ResizeObserver(draw).observe(table);
   else window.addEventListener('resize',draw);
   if(webTable){
+    const home=$('home');
+    home.title='返回项目首页';
+    home.setAttribute('aria-label','返回项目首页');
+    home.onclick=()=>location.assign('/');
     const tab=$('api');
     tab.replaceChildren();
     if(location.pathname==='/flat'){
-      tab.textContent='切回 3D 球房';tab.onclick=()=>location.assign('/')
+      tab.textContent='切回 3D 球房';tab.onclick=()=>location.assign('/studio')
     }else tab.hidden=true;
     $('status').title='同一浏览器的 3D 和 2D 共用球桌。需要保留球形时，请在工具里保存。';
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll().then(scheduleCPU);else clearTimeout(cpuTimer)})
   }
   fields();buttons();poll();setInterval(poll,webTable?3000:700)
 }catch(error){renderingFailure(error)}

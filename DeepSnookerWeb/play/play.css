@@ -20,7 +20,7 @@ button:active:not(:disabled),a:active{background-color:#ffffff12}
 @media(hover:hover){button:enabled:hover,a:hover{color:var(--gold);background-color:#ffffff0b}}
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px;flex-shrink:0}
 .icons{position:absolute;width:0;height:0}
-header,.brand,.score,.status,#stage,#launch,#controls,.actions,#fine,.row,.panelTitle{display:flex;align-items:center}
+header,.brand,.score,.status,#stage,#controls,.actions,#fine,.row,.panelTitle{display:flex;align-items:center}
 header{height:var(--header);padding:0 var(--side);background:#0f1b19d9;border-bottom:1px solid var(--line)}
 .brand{font:bold 24px Georgia,serif;letter-spacing:-.6px;gap:10px}
 .brand svg{color:#d7a15a;width:31px;height:31px}
@@ -73,8 +73,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webki
 #cancel{font-size:13px;width:100%}
 .southpaw #stage{flex-direction:row-reverse}
 #footer{width:100%;display:grid;place-items:center;padding:0 var(--side)}
-#launch,#controls{gap:24px;justify-content:center;width:100%;max-width:980px}
-#intro{color:var(--muted);font-size:14px}
+#controls{gap:24px;justify-content:center;width:100%;max-width:980px}
 button.primary{background:var(--gold);color:#14211c;padding:0 29px;font-size:15px;font-weight:600;letter-spacing:.04em;flex:none}
 button.primary:hover:enabled{background:#f7dcab;color:#111}
 .actions{gap:8px}
@@ -122,7 +121,6 @@ input{accent-color:var(--gold);width:20px;height:20px}
  #light{width:9px;height:9px}
  #powerArea{width:56px;font-size:12px}#power{width:54px}
  .ruler{inset:30px 11px}#grip{width:46px;height:44px}
- #launch{gap:12px;justify-content:space-evenly}#intro{font-size:13px;max-width:16em}
  button.primary{padding:0 18px;font-size:14px}
  #controls{gap:5px;max-width:480px}
  .actions button{width:44px;flex-direction:column;padding:0;font-size:11px;gap:3px;min-height:50px}

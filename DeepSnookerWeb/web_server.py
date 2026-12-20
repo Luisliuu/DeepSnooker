@@ -23,10 +23,14 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+from deepsnooker.environment.presets import preset
 
 ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
+PORTAL = ('/', '/match', '/practice', '/docs')
+TABLE_PAGES = ('/studio', '/flat', '/game')
+TRAINING = ('practice', 'solo', 'draw', 'rail', 'line', 'pack', 'freeball', 'bridge', 'masse', 'jump')
 PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
@@ -78,19 +82,34 @@ def read_assets():
     assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
-    paths['/play'] = (HERE / 'play/index.html', 'text/html')
+    paths['/studio'] = paths.pop('/')
+    for url in PORTAL:
+        paths[url] = (HERE / 'home' / ('docs.html' if url == '/docs' else 'index.html'), 'text/html')
+    for name, mime in (('site.css', 'text/css'), ('site.js', 'text/javascript'),
+                       ('arena.jpg', 'image/jpeg'), ('mark.svg', 'image/svg+xml')):
+        paths['/home/' + name] = (HERE / 'home' / name, mime)
+    paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/play/table.wav'] = (HERE / 'play/table.wav', 'audio/wav')
     for name in ('review.css', 'review.js', 'sound.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
-                 'spatial.js', 'views.js', 'tools.js', 'play.js'):
+                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
     for url, (path, mime) in paths.items():
         raw = path.read_bytes()
-        if mime == 'text/html':
+        if url in PORTAL:
+            raw = raw.replace(b'PAGE_NAME', (url[1:] or 'home').encode(), 1)
+            scripts = b''
+            if url == '/practice':
+                scripts += b'<script defer src="/board.js"></script>'
+            if url in ('/practice', '/match'):
+                scripts += (b'<script defer src="/client.js"></script>'
+                            b'<script type="module" src="/home/site.js"></script>')
+            raw = raw.replace(b'<!--SETUP_SCRIPTS-->', scripts, 1)
+        elif url in TABLE_PAGES:
             if b'<html ' not in raw:
                 raise RuntimeError('Missing HTML root element')
             raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
-        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime != 'text/html' else None
+        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg') else None
         etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
         assets[url] = (mime, raw, compressed, etag)
     return assets
@@ -122,6 +141,17 @@ class WebApp:
         self.site = site
         self.rooms = rooms or Rooms()
         self.assets = read_assets()
+        self.layouts = encoded({name: preset(name) for name in TRAINING})
+
+    def enter(self, key, source, *, existing_only=False):
+        entry = self.rooms.enter(key, source, existing_only=existing_only)
+        if entry is None:
+            return None
+        sid, nonce = entry
+        cookie = f'{self.site.cookie}={sid}; Path=/; HttpOnly; SameSite=Lax'
+        if self.site.secure:
+            cookie += '; Secure'
+        return sid, nonce, [('Set-Cookie', cookie)]
 
     def route(self, env):
         site = self.site
@@ -144,6 +174,8 @@ class WebApp:
         get = method in ('GET', 'HEAD')
         if not get and method != 'POST':
             raise Reject(405, '请求方法不支持。')
+        if get and path == '/play':
+            return 303, 'text/html', b'', [('Location', '/practice')]
         if get and path == '/healthz':
             return 200, JSON, encoded(dict(ok=True, studio=STUDIO)), []
         key = cookie_value(env.get('HTTP_COOKIE', ''), site.cookie)
@@ -160,21 +192,27 @@ class WebApp:
                 return 200, mime, raw, headers
             if method == 'HEAD':
                 return 200, mime, b'', []
-            sid, nonce = self.rooms.enter(key, source)
-            cookie = f'{site.cookie}={sid}; Path=/; HttpOnly; SameSite=Lax'
-            if site.secure:
-                cookie += '; Secure'
-            return 200, mime, raw.replace(b'ROOM_NONCE', nonce.encode(), 1), [('Set-Cookie', cookie)]
+            if path in PORTAL:
+                return 200, mime, raw, []
+            entry = self.enter(key, source, existing_only=path == '/game')
+            if entry is None:
+                return 303, 'text/html', b'', [('Location', '/practice?expired')]
+            _, nonce, headers = entry
+            return 200, mime, raw.replace(b'ROOM_NONCE', nonce.encode(), 1), headers
 
         if env.get('HTTP_SEC_FETCH_SITE', 'same-origin') not in ('same-origin', 'none'):
             raise Reject(403, '只接受本站请求。')
+        if get and path == '/api/layouts':
+            return 200, JSON, self.layouts, []
+        if get and path == '/api/session':
+            return 200, JSON, encoded(self.rooms.summary(key)), []
         if get and path in ('/api/versions', '/api/table'):
             return 200, JSON, encoded(VERSIONS if path == '/api/versions' else TABLE), []
         data, since = None, None
         if get and path == '/api/state':
             cmd = 'state'
             since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
-        elif method == 'POST' and path.startswith('/api/') and path[5:] in ALLOWED:
+        elif method == 'POST' and path.startswith('/api/') and (path[5:] in ALLOWED or path == '/api/enter'):
             if origin != site.origin:
                 raise Reject(403, '不接受缺少本站来源的写操作。')
             cmd = path[5:]
@@ -184,6 +222,13 @@ class WebApp:
             if not 0 < length <= 16384:
                 raise Reject(413, '请求大小无效。')
             data = json.loads(env['wsgi.input'].read(length).decode('utf8'))
+            if cmd == 'enter':
+                # A deliberate start obtains the same credentials as entering
+                # a table page. Only /api/reset can replace the observed lie.
+                if data != {}:
+                    raise Reject(400, '进入球房不接受球局参数。')
+                sid, nonce, headers = self.enter(key, source)
+                return 200, JSON, encoded(dict(nonce=nonce, table=self.rooms.summary(sid))), headers
             if not isinstance(data, dict) or type(data.get('version')) is not int:
                 raise Reject(400, '缺少球局版本。')
         else:
@@ -208,10 +253,10 @@ class WebApp:
         except Exception:
             logging.exception('Web request failed')
             code, mime, raw, headers = 500, JSON, encoded(dict(error='处理失败，请刷新重试。')), []
-        if code in (429, 503) and env['PATH_INFO'] in ('/', '/flat', '/play'):
+        if code in (429, 503) and env['PATH_INFO'] in TABLE_PAGES:
             raw = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>DeepSnooker</title>'
                    '<body><h1>DeepSnooker</h1><p>' + json.loads(raw)['error'] + '</p>'
-                   '<a href="">刷新球房</a></body></html>').encode()
+                   '<a href="">刷新球房</a>　<a href="/">返回首页</a></body></html>').encode()
             mime = 'text/html'
         if not any(k == 'Cache-Control' for k, _ in headers):
             headers.append(('Cache-Control', 'private, no-store'))
@@ -243,7 +288,9 @@ def main():
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--lan', nargs='?', const='ask', metavar='PRIVATE_IP')
     modes.add_argument('--origin', help='External HTTPS origin served by a local reverse proxy')
-    p.add_argument('--open-play', action='store_true', help='本机服务就绪后打开中袋练习')
+    opening = p.add_mutually_exclusive_group()
+    opening.add_argument('--open-site', action='store_true', help='本机服务就绪后打开项目首页')
+    opening.add_argument('--open-play', action='store_true', help='本机服务就绪后打开训练选择')
     p.add_argument('--tables', type=int, default=32)
     p.add_argument('--idle-minutes', type=int, default=60)
     p.add_argument('--jobs', type=int, default=2)
@@ -257,8 +304,8 @@ def main():
         site = site_for(args.port, address, args.origin)
     except ValueError as exc:
         p.error(str(exc))
-    if args.open_play and (args.lan or args.origin):
-        p.error('--open-play 只用于本机试打。')
+    if (args.open_play or args.open_site) and (args.lan or args.origin):
+        p.error('自动打开浏览器只用于本机试打。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs))
     try:
         server = create_server(app, host=site.bind, port=site.port, threads=args.jobs + 6,
@@ -268,12 +315,13 @@ def main():
     except OSError as exc:
         p.error(f'无法监听 {site.bind}:{site.port}。请检查网卡地址及端口是否被占用。{exc}')
     print(f'DeepSnooker Web  ·  Studio {STUDIO}\n'
-          f'3D   {site.origin}/\n2D   {site.origin}/flat\n训练 {site.origin}/play\n'
+          f'首页 {site.origin}/\n对战 {site.origin}/match\n训练 {site.origin}/practice\n'
+          f'3D   {site.origin}/studio\n2D   {site.origin}/flat\n'
           f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  空闲 {args.idle_minutes} 分钟回收\n'
           '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
-    if args.open_play:
+    if args.open_play or args.open_site:
         import webbrowser
-        webbrowser.open(site.origin + '/play')
+        webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))
     try:
         server.run()
     finally:

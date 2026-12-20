@@ -48,7 +48,7 @@ async function run(){
     }
     const connected=()=>typeof state!=='undefined'&&!!state&&!!limitNow()&&document.getElementById('status').textContent==='在线球房';
     const click=(page,id)=>page.evaluate(id=>document.getElementById(id).click(),id);
-    await Promise.all([a.goto(url+'/'),b.goto(url+'/flat')]);
+    await Promise.all([a.goto(url+'/studio'),b.goto(url+'/flat')]);
     await ready(a,connected);await ready(b,connected);
     assert.ok(await a.evaluate(()=>RoomArt.canvas.width>400&&document.getElementById('api').hidden));
     assert.notEqual((await a.context().cookies())[0].value,(await b.context().cookies())[0].value);

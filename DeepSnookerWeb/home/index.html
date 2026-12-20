@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page="PAGE_NAME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091210">
+<link rel="icon" href="/home/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/home/site.css">
+<meta name="description" content="DeepSnooker 斯诺克物理仿真与人机对战。使用 3D 杆后视角或 2D 俯视球桌进行对战、球形训练和仿真分析。">
+<title>DeepSnooker · 斯诺克物理仿真与人机对战</title>
+<!--SETUP_SCRIPTS-->
+</head>
+<body>
+<img class="arena" src="/home/arena.jpg" fetchpriority="high" alt="DeepSnooker 3D 比赛场实机画面">
+<header>
+  <a class="brand" href="/" aria-label="DeepSnooker 首页"><img src="/home/mark.svg" alt="" width="42" height="42"><span>DeepSnooker</span></a>
+  <nav aria-label="项目资料">
+    <a href="/" class="back">返回首页</a>
+    <a href="/docs" class="guide">项目文档</a>
+    <a href="https://github.com/Luisliuu/DeepSnooker" rel="noopener noreferrer" target="_blank">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+  </nav>
+</header>
+<main>
+  <section id="home">
+    <h1>DeepSnooker</h1>
+    <h2>斯诺克物理仿真与人机对战</h2>
+    <p>2D 与 3D 球桌共用物理引擎和比赛规则。引擎模拟旋转、碰撞、库边反弹与落袋，AI 根据球形和比分规划进攻、防守与解球。</p>
+    <nav class="links" aria-label="项目功能">
+      <a class="primary" href="/match">对战模式</a>
+      <a href="/practice">训练模式</a>
+      <a href="/studio">仿真分析</a>
+    </nav>
+  </section>
+  <section id="setup">
+    <h1 id="title"></h1>
+    <a id="resume" href="/game" hidden><span></span><strong></strong></a>
+    <section id="match">
+      <fieldset>
+        <legend>对战方式</legend>
+        <div class="split">
+          <label><input type="radio" name="opponent" value="human" checked><span>人机对战</span></label>
+          <label><input type="radio" name="opponent" value="local"><span>同桌双人</span></label>
+        </div>
+      </fieldset>
+      <label class="setting" id="levelBox">AI 水平
+        <select id="level">
+          <option value="club">入门</option><option value="standard" selected>标准</option>
+          <option value="expert">高手</option><option value="master">大师</option>
+          <option value="century">连杆</option><option value="precise">精控连杆</option>
+        </select>
+      </label>
+      <label class="setting" id="openerBox">开球方
+        <select id="opener"><option value="1">我先开球</option><option value="0">AI 先开球</option></select>
+      </label>
+      <p id="localNote" hidden>两位选手在同一台设备上轮流出杆，选手 A 开球。</p>
+    </section>
+    <section id="practice">
+      <fieldset>
+        <legend>练习球形</legend>
+        <div id="drills" class="split drills"></div>
+      </fieldset>
+      <p id="description" aria-live="polite"></p>
+    </section>
+    <button class="primary" id="start" disabled>开始</button>
+    <p id="notice" role="status"></p>
+    <noscript>请启用 JavaScript 以进入球桌。</noscript>
+  </section>
+  <figure id="preview" hidden>
+    <canvas id="diagram" width="1420" height="756" aria-label="练习初始球形俯视图"></canvas>
+    <figcaption></figcaption>
+  </figure>
+</main>
+<dialog id="replace" aria-labelledby="warning" aria-describedby="detail">
+  <h2 id="warning">替换当前球局？</h2>
+  <p id="detail"></p>
+  <div class="links"><button id="keep" autofocus>保留原局</button><button id="confirm" class="primary">确认替换</button></div>
+</dialog>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // pocket return and the spin integrator all come from Studio.
 import * as T from '../vendor/three.js';
 import {makeStage,orientation} from '../scene.js';
-import {clamp,guide,zone} from './stroke.js';
+import {clamp,guide} from './stroke.js';
 import {followThrough} from './camera.js';
 
 const rad=Math.PI/180;
@@ -16,9 +16,6 @@ export function createSpatial(canvas,table,prefs){
     }));
     mesh.rotation.x=-Math.PI/2;marks.add(mesh);return mesh;
   }
-  const target=decal(new T.RingGeometry(zone.radius-.004,zone.radius,96),0xffdc8b,.78);
-  const pool=decal(new T.CircleGeometry(zone.radius,96),0xffdd88,.13);
-  target.position.copy(world(zone.center,.0018));pool.position.copy(world(zone.center,.0012));
   const cueLine=decal(new T.PlaneGeometry(1,1),0xfffceb,.65);
   const redLine=decal(new T.PlaneGeometry(1,1),0xffd18e,.69);
   const ghost=decal(new T.RingGeometry(radius-.002,radius,64),0xfefbee,.85);
@@ -31,7 +28,7 @@ export function createSpatial(canvas,table,prefs){
   let camera=null;
   function compose(scene,cam,input){
     if(!camera){scene.add(marks);camera=cam}
-    const {framing:f,balls,shot,showGuide,goal}=input;
+    const {framing:f,balls,shot,showGuide}=input;
     const focus=world([f.x,f.y]);
     const arm=f.dist*Math.cos(f.pitch*rad);
     cam.position.set(focus.x-arm*Math.sin(f.yaw*rad),focus.y+f.dist*Math.sin(f.pitch*rad),
@@ -39,7 +36,6 @@ export function createSpatial(canvas,table,prefs){
     cam.near=Math.max(.027,f.dist-2.55);cam.far=Math.max(26,f.dist+16);
     cam.fov=f.fov;cam.lookAt(focus);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     scene.userData.fixture.visible=cam.position.y<1.26;
-    target.visible=pool.visible=goal;
     cueLine.visible=!!showGuide;
     ghost.visible=redLine.visible=false;
     if(showGuide){

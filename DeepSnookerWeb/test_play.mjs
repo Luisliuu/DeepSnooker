@@ -2,17 +2,49 @@
 import assert from 'node:assert/strict';
 import {impacts,sample} from './play/sound.js';
 import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
-import {layout,aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,currentDrill,feedback,zone} from './play/stroke.js';
+import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
 
+import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPrompt,initialAim} from './play/game.js';
+import {available,fits} from './play/editor.js';
+
+// Reference lie for geometry, camera and sound tests only.
+const layout = {
+  cue:[.415,1.445], red1:[.99,1.585],
+  yellow:[1.1854,.737], green:[.5926,.737], brown:[.889,.737],
+  blue:[.889,1.7845], pink:[.889,2.67675], black:[.889,3.245]
+};
+const zone = {center:[1.205,1.64], radius:.13};
 const table={width:1.778,length:3.569,radius:.02619375};
+assert.equal(Object.keys(drills).length,10);
+assert.throws(()=>practiceRequest('middle'));
+for(const key of Object.keys(drills)){
+  const request=practiceRequest(key);
+  assert.equal(request.preset,key);
+  assert.deepEqual(retryRequest(request),request);
+}
+assert.deepEqual(retryRequest({mode:'practice',setup:layout}).balls,layout);
+assert.throws(()=>retryRequest({mode:'match'}));
+assert.equal(available(layout,'red'),'red2');
+assert.equal(available(layout,'blue'),null);
+assert.ok(fits(table,layout,'red1',[1,2]));
+assert.ok(!fits(table,layout,'red1',layout.blue));
+assert.ok(!fits(table,layout,'red1',[0,1]));
+const match={turn:1,cpu:0,mode:'match',balls:layout,on:'red',free_ball:true};
+assert.ok(playing(match));
+assert.ok(!playing({...match,pending:{}}));
+assert.ok(!playing({...match,done:true}));
+assert.ok(!playing({...match,tie_choice:true}));
+assert.ok(computer({...match,turn:0}));
+assert.ok(!computer({...match,turn:0,done:true}));
+assert.match(matchPrompt(match),/自由球/);
+assert.equal(nominations(match).length,6);
+assert.equal(initialAim({...match,on:'black',free_ball:false},table),bearing(layout.cue,layout.black));
+assert.equal(aim({cue:layout.cue,red2:[.2,.2]}),bearing(layout.cue,[.2,.2]));
 assert.equal(aim(layout),bearing(layout.cue,layout.red1));
 assert.equal(pose(-.05).azimuth_deg,359.95);
 assert.equal(guide(layout,aim(layout),table).hit,'red1');
 assert.ok(Math.abs(guide(layout,aim(layout),table).exit[1]-1.7845)<.01);
 assert.equal(guide(layout,aim(layout)+30,table).hit,undefined);
-assert.ok(currentDrill({mode:'practice',setup:layout}));
-assert.ok(!currentDrill({mode:'match',setup:layout}));
-assert.ok(!currentDrill({mode:'practice',setup:{...layout,cue:[.6,.8]}}));
 assert.equal(power(0,8),0);
 assert.ok(Math.abs(power(.45,8)-.9894903125)<1e-7);
 for(const max of [1,4,8]){
@@ -32,11 +64,21 @@ for(const touch of [true,false]){
   assert.equal(pullDistance(168,168,touch),1);
   assert.equal(pullDistance(220,168,touch),1);
 }
-const shot={start:layout,pots:{red1:'RM'},points:1,first:'red1',state:{balls:{cue:zone.center}}};
-assert.match(feedback(shot),/走位成功/);
-assert.doesNotMatch(feedback({...shot,pots:{red1:'LM'}}),/走位成功/);
-assert.doesNotMatch(feedback({...shot,foul:'母球落袋'}),/走位成功/);
-assert.doesNotMatch(feedback({...shot,state:{balls:layout}}),/走位成功/);
+const shot={start:layout,pots:{red1:'RM'},points:1,first:'red1',state:{mode:'practice',setup:layout,balls:{cue:zone.center}}};
+assert.match(feedback(shot),/红球入袋/);
+assert.match(feedback({...shot,foul:'母球落袋'}),/母球落袋/);
+const soloShot={start:{cue:[.5,1]},state:{preset:'custom'},events:[{kind:'rail',ball:'cue'}],initial_speed_m_s:1.25};
+assert.match(feedback(soloShot),/1.25 m.s · 触库 1 次/);
+assert.match(feedback({...soloShot,events:[]}),/触库 0 次/);
+const draw={action:{azimuth_deg:90},ticks:[0,35,40,100,150],duration:150,
+  events:[{ms:35,kind:'contact',balls:['red1','cue']},{ms:100,kind:'rail',ball:'cue'}],
+  paths:{cue:[[1,1],[1,1.3],[1,1.31],[1,1.2],[1,.9]]}};
+assert.ok(Math.abs(drawDistance(draw)-.11)<1e-6);
+assert.equal(drawDistance({...draw,events:[]}),0);
+assert.match(feedback({...shot,...draw,state:{preset:'draw'}}),/11.0 厘米/);
+assert.match(feedback({...shot,state:{preset:'rail'},clearance:{effective_deg:22}}),/22.0°/);
+assert.match(feedback({...shot,state:{preset:'freeball'}}),/解球成功/);
+assert.match(feedback({...shot,state:{preset:'line',balls:layout}}),/1 颗红球/);
 // Input coordinates use cue-left and cue-up, independent of the camera.
 assert.deepEqual(pose(19,{...tipAt(4,-7,13),elevation_deg:24}),
   {azimuth_deg:19,left_mm:4,up_mm:-7,elevation_deg:24});
@@ -138,4 +180,4 @@ for(const kind of ['cue','contact','rail','pot']){
   }
 }
 assert.equal(JSON.stringify(result),saved);
-console.log('PASS stroke and aim, replay framing, seeking, free orbit, contact timing and sound dynamics');
+console.log('PASS drills, placement, match states, stroke and aim, replay framing, seeking, free orbit, contact timing and sound dynamics');

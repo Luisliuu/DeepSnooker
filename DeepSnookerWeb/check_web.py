@@ -43,13 +43,97 @@ class WebTest(unittest.TestCase):
             raw = json.loads(raw)
         return raw, fields
 
-    def join(self, path='/', prior=None):
+    def join(self, path='/studio', prior=None):
         body, headers = self.call(path, seat=prior)
         sid = headers['Set-Cookie']
         self.assertIn('HttpOnly', sid)
         self.assertIn('SameSite=Lax', sid)
         self.assertNotIn(sid.split(';')[0].encode(), body)
         return sid.split(';')[0], re.search(rb'data-web="([^"]+)"', body)[1].decode()
+
+    def test_portal_is_seatless(self):
+        for page in ('/', '/match', '/practice', '/docs'):
+            body, fields = self.call(page)
+            self.assertNotIn('Set-Cookie', fields)
+            self.assertNotIn(b'data-web=', body)
+            self.assertNotIn(b'ROOM_NONCE', body)
+            self.assertNotIn(b'PAGE_NAME', body)
+            self.assertNotIn(b'three.js', body)
+            self.assertIn('no-store', fields['Cache-Control'])
+        home = self.call('/')[0]
+        self.assertNotIn(b'<script', home)
+        self.assertIn(b'/home/site.js', self.call('/match')[0])
+        self.assertIn(b'/board.js', self.call('/practice')[0])
+        for url in ('/docs', '/match', '/practice', '/studio'):
+            self.assertIn(('href="' + url + '"').encode(), home)
+        for url in ('/home/site.js', '/home/site.css', '/home/arena.jpg', '/home/mark.svg',
+                    '/play/match.css', '/play/game.js', '/play/ruling.js'):
+            self.call(url)
+        self.assertEqual(self.call('/play', 303)[1]['Location'], '/practice')
+        self.assertNotIn('中袋走位', home.decode())
+        for path in ('/practice','/docs','/play/game.js','/play/play.js','/play/stroke.js'):
+            self.assertNotIn('中袋走位', self.call(path)[0].decode())
+        self.call('/game', REQUEST_METHOD='HEAD')
+        self.assertEqual(self.call('/game', 303)[1]['Location'], '/practice?expired')
+        self.assertEqual(len(self.call('/api/layouts')[0]), 10)
+        self.assertIsNone(self.call('/api/session')[0])
+        self.call('/api/session', 403, HTTP_SEC_FETCH_SITE='cross-site')
+        self.call('/api/enter', 403, data={}, HTTP_ORIGIN='')
+        self.call('/api/enter', 400, data={'mode': 'match'})
+        self.assertFalse(self.app.rooms.seats)
+
+    def test_real_training_layouts_and_custom_placement(self):
+        layouts = self.call('/api/layouts')[0]
+        seat = self.join('/studio')
+        version = 1
+        for key, balls in layouts.items():
+            state = self.call('/api/reset', seat=seat, data=dict(version=version,
+                              mode='practice', preset=key))[0]['state']
+            self.assertEqual(state['balls'], balls)
+            self.assertEqual(state['preset'], key)
+            version = state['version']
+        custom = dict(cue=[.45,.74], red1=[.8,1.7], red2=[1.12,1.74])
+        state = self.call('/api/reset', seat=seat, data=dict(version=version,mode='practice',
+                          balls=custom))[0]['state']
+        self.assertEqual(state['setup'], custom)
+        self.call('/api/reset', 400, seat, dict(version=state['version'],mode='practice',
+                  balls={**custom, 'red1': custom['cue']}))
+        self.assertEqual(self.call('/api/state', seat=seat)[0]['state'], state)
+        solo = self.call('/api/reset', seat=seat, data=dict(version=state['version'],
+                         mode='practice', preset='solo'))[0]['state']
+        result = self.call('/api/step', seat=seat, data=dict(version=solo['version'],
+                           action=dict(drive=1.25, azimuth_deg=90)))[0]
+        self.assertGreater(result['initial_speed_m_s'], 0)
+        self.assertEqual(result['state']['shots'], 1)
+
+    def test_lobby_resume_is_read_only_and_expires(self):
+        entry, headers = self.call('/api/enter', data={})
+        self.assertEqual(entry['table']['version'], 1)
+        a = (headers['Set-Cookie'].split(';')[0], entry['nonce'])
+        started = self.call('/api/reset', seat=a, data=dict(version=1, mode='match',
+                            preset='rack', level='expert', cpu=1))[0]['state']
+        self.assertEqual(self.join('/game', a), a)
+        self.assertEqual(self.call('/api/enter', seat=a, data={})[0]['nonce'], a[1])
+        self.assertEqual(self.call('/api/state', seat=a)[0]['state'], started)
+        self.assertTrue(started['in_hand'])
+        self.assertEqual(len(started['balls']), 22)
+        placed = self.call('/api/decision', seat=a, data=dict(version=2,decision='place',
+                           position=[.78,.62]))[0]['state']
+        self.call('/api/reset', 409, a, dict(version=2, mode='practice'))
+        self.assertEqual(self.call('/api/state', seat=a)[0]['state'], placed)
+        self.now = 59
+        self.assertIsNone(self.call('/api/session')[0])
+        preview, fields = self.call('/api/session', HTTP_COOKIE=a[0])
+        self.assertNotIn('Set-Cookie', fields)
+        self.assertEqual(preview['version'], 3)
+        self.assertEqual(preview['cpu'], 1)
+        self.assertEqual(preview['scores'], [0,0])
+        for key in ('nonce', 'balls', 'last', 'pending'):
+            self.assertNotIn(key, preview)
+        self.now = 61
+        self.assertIsNone(self.call('/api/session', seat=a)[0])
+        self.call('/game', 303, seat=a)
+        self.assertFalse(self.app.rooms.seats)
 
     def test_rooms_and_views(self):
         a, b = self.join(), self.join('/flat')
@@ -84,13 +168,13 @@ class WebTest(unittest.TestCase):
         a = self.join()
         before = self.call('/api/reset', seat=a, data=dict(
             version=1, preset='rack', mode='match', cpu=1))[0]['state']
-        self.assertEqual(self.join('/play', a), a)
+        self.assertEqual(self.join('/game', a), a)
         self.assertEqual(self.call('/api/state', seat=a)[0]['state'], before)
         self.call('/api/reset', 409, a, dict(version=1, mode='practice'))
         self.assertEqual(self.call('/api/state', seat=a)[0]['state'], before)
 
-    def test_play_middle_drill(self):
-        a = self.join('/play')
+    def test_reference_stroke(self):
+        a = self.join('/studio')
         balls = dict(cue=[.415, 1.445], red1=[.99, 1.585], blue=[.889, 1.7845],
                      yellow=[1.1854, .737], green=[.5926, .737], brown=[.889, .737],
                      pink=[.889, 2.67675], black=[.889, 3.245])
@@ -113,7 +197,7 @@ class WebTest(unittest.TestCase):
         self.assertEqual(result['ticks'][-1], result['duration'])
         self.assertEqual(len(result['paths']['cue']), len(result['ticks']))
         self.call('/api/step', 409, a, req)
-        for page in ('/flat', '/', '/play'):
+        for page in ('/flat', '/studio', '/game'):
             view = self.join(page, a)
             self.assertEqual(self.call('/api/state', seat=view)[0]['last'], result)
         restored = self.call('/api/undo', seat=a, data=dict(version=3))[0]['state']
@@ -124,7 +208,7 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.call('/api/reset', seat=a, data=dict(data, version=5))[0]['state']['balls'], balls)
 
     def test_play_3d_strokes(self):
-        seat = self.join('/play')
+        seat = self.join('/studio')
         version = 1
 
         def stroke(balls, angle=0, drive=1, left=0, up=0, elevation=0):
@@ -197,14 +281,17 @@ class WebTest(unittest.TestCase):
         self.join()
         self.join()
         self.join()
-        self.call('/', 503)
-        self.assertIn('text/html', self.call('/play', 503)[1]['Content-Type'])
-        self.assertEqual(a, self.join('/', a))
+        self.call('/studio', 503)
+        self.call('/')
+        self.call('/docs')
+        self.assertIn('text/html', self.call('/flat', 503)[1]['Content-Type'])
+        self.call('/api/enter', 503, data={})
+        self.assertEqual(a, self.join('/studio', a))
         self.now = 59
         self.call('/api/state?since=1', 204, a)
         self.now = 61
         self.call('/api/state', 410, a)
-        self.assertNotEqual(self.join('/', a), a)
+        self.assertNotEqual(self.join('/studio', a), a)
         self.assertEqual(len(self.app.rooms.seats), 1)
 
     def test_busy_table_is_never_recycled(self):
@@ -212,7 +299,7 @@ class WebTest(unittest.TestCase):
         with self.app.rooms.lease(a[0].split('=')[1], a[1], 'step', True):
             self.now = 75
             self.join()
-            self.assertEqual(self.join('/', a), a)
+            self.assertEqual(self.join('/studio', a), a)
         self.call('/api/state', seat=a)
 
     def test_rate_limits_are_per_browser(self):
@@ -238,7 +325,7 @@ class WebTest(unittest.TestCase):
         self.app.site = site_for(8791, origin='https://play.example.org')
         self.assertEqual(self.app.site.bind, '127.0.0.1')
         self.call('/', 403, HTTP_HOST='play.example.org')
-        _, headers = self.call('/', HTTP_HOST='play.example.org', HTTP_X_REAL_IP='203.0.113.3')
+        _, headers = self.call('/studio', HTTP_HOST='play.example.org', HTTP_X_REAL_IP='203.0.113.3')
         self.assertIn('__Host-',headers['Set-Cookie'])
         self.assertIn('Secure',headers['Set-Cookie'])
 
@@ -249,7 +336,7 @@ class WebTest(unittest.TestCase):
         self.call('/room.js', 304, HTTP_IF_NONE_MATCH=etag)
         _, nozip = self.call('/room.js', HTTP_ACCEPT_ENCODING='gzip;q=0')
         self.assertNotIn('Content-Encoding', nozip)
-        _, fresh = self.call('/', HTTP_IF_NONE_MATCH=etag)
+        _, fresh = self.call('/studio', HTTP_IF_NONE_MATCH=etag)
         self.assertIn('Set-Cookie', fresh)
         self.assertNotIn('ETag', fresh)
 

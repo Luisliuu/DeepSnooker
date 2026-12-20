@@ -1,4 +1,7 @@
-import {layout,aim,pose,centered,currentDrill,power,travel,backswing,wrap,clamp,bearing,distance,pullDistance,feedback,nextTarget} from './stroke.js';
+import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,pullDistance,feedback} from './stroke.js';
+import {computer,playing,matchPrompt,practicePrompt,titleOf,initialAim,player,retryRequest,drills} from './game.js';
+import {ballEditor} from './editor.js';
+import {ruling} from './ruling.js';
 import {shotAudio} from './sound.js';
 import {reviewControls,lookAround} from './review.js';
 import {playerViews} from './views.js';
@@ -7,7 +10,10 @@ import {poseTools} from './tools.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
-const task='红球进中袋，母球停在金圈内';
+let geometry,cpuTimer,match=false;
+const canAim=()=>playing(state);
+const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
+const hasChoice=()=>match&&!computer(state)&&(state.pending||state.tie_choice||state.done);
 const prefs={southpaw:false,sound:true,aid:true,three:true,follow:true,linear:false,dots:false,showStick:false};
 for(const key of Object.keys(prefs)){
   try{
@@ -43,27 +49,44 @@ function paintOptions(){
   $('dotPreview').style.setProperty('--mark',100*prefs.dotSize/52.3875+'%');
   $('volume').disabled=$('audition').disabled=!prefs.sound;
   $('linear').checked=prefs.linear;
-  $('calibration').textContent=prefs.linear?'力度随行程均匀增加，首杆建议回拉 12%。':'默认曲线便于轻推，首杆建议回拉 45%。';
+  $('calibration').textContent=prefs.linear?'力度随回拉行程均匀增加。':'前段方便轻推，后段逐渐加力。';
   $('southpaw').checked=prefs.southpaw;$('sound').checked=prefs.sound;
 }
 paintOptions();
 
 let tip=centered(),firstTip=centered(),displayPose=null;
-let view,state,last=null,angle=aim(layout),firstAngle=angle;
+let view,state,last=null,angle=90,firstAngle;
 let preStroke=0;
-let phase='loading',active=false,gesture=null,amount=0,film=null;
+let phase='loading',gesture=null,amount=0,film=null;
 let clearance=null,poseTimer,poseSerial=0,checking=false,polling=false;
 let previous=0,previousDrive=0,lensTimer,readyToRetry=false;
+const editor=ballEditor(async(version,balls)=>{
+  if(phase!=='ready'||!editable()||version!==state.version)return;
+  phase='saving';buttons();
+  try{
+    const data=await api('reset',{version,balls,mode:'practice',cloth:state.cloth,cue_profile:state.cue_profile});
+    previousDrive=0;
+    view.stop();adopt(data,undefined,'球形已应用 · 可重试这一布局');
+  }catch(e){
+    if(e.status===400){phase='ready';buttons();throw e}
+    editor.cancel();recover(e);
+  }
+});
+$('arrange').onclick=()=>{
+  if(!ready()||held()||gesture||!editable())return;
+  tools.close();hideLens();
+  editor.openFor(state,geometry);
+};
 const observing=()=>view?.walking||film?.replay&&view?.spatial;
-const ready=()=>phase==='ready'&&active&&!panel.open&&!view.walking;
+const ready=()=>phase==='ready'&&!!state&&!panel.open&&!editor.open&&!view.walking;
 const review=reviewControls({view:()=>view,film:()=>film,render:paint,close:()=>finish(),
   audio,allowSound:()=>prefs.sound});
 const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.open,
   changed:()=>{if(film?.replay)review.select()}});
-const canStrike=()=>ready()&&clearance?.allowed&&!view.moving&&!tools.open&&nextTarget(state.balls);
+const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
 const held=()=>gesture?.kind==='pull'||amount>0;
 const tools=poseTools({
-  read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&!amount&&!!nextTarget(state.balls),
+  read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&!amount&&canAim(),
   change(values){
     if(Object.keys(values).every(k=>tip[k]===values[k]))return;
     if(Math.abs(values.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
@@ -78,15 +101,15 @@ function say(text,tone='info'){
   $('message').parentElement.dataset.tone=tone;
 }
 function hint(){
-  if(!active)return task;
-  return state.balls.red1?task:nextTarget(state.balls)?'自由击球 · 点选下一颗彩球':'已清台 · 可重试';
+  if(computer(state))return state.pending?'AI 正在选择判罚':'轮到 AI';
+  return match?matchPrompt(state):practicePrompt(state);
 }
 function buttons(){
   const busy=phase!=='ready',locked=busy||!!gesture||amount>0;
   const replay=!!film?.replay,walking=!!view?.walking;
   document.body.classList.toggle('reviewing',replay);
   document.body.classList.toggle('walking',walking);
-  $('controls').hidden=!active||replay||walking;
+  $('controls').hidden=!state||replay||walking;
   $('transport').hidden=!replay;
   $('pinView').hidden=!replay||!view?.spatial;
   $('walkBar').hidden=!walking;
@@ -97,22 +120,29 @@ function buttons(){
   $('orbit').setAttribute('aria-pressed',String(walking));
   $('watch').hidden=busy||!last||walking;
   $('watch').disabled=locked;
-  $('launch').hidden=active||!state||phase==='error'||walking;
-  $('start').disabled=busy;
+  $('arrange').hidden=busy||walking||!editable();
+  $('arrange').disabled=locked;
+  $('chooseDrill').hidden=busy||walking||match;
   $('settings').disabled=$('help').disabled=busy||!!gesture;
   $('mode').disabled=(locked&&!replay)||walking||!view||view.failed;
-  $('tip').disabled=$('lift').disabled=locked||!active||!nextTarget(state.balls);
+  $('tip').disabled=$('lift').disabled=locked||!canAim();
+  $('undo').hidden=$('reset').hidden=match;
+  $('manage').hidden=$('pauseGame').hidden=!match;
+  $('manage').disabled=$('pauseGame').disabled=locked;
+  $('resolve').hidden=busy||walking||!hasChoice();
+  $('resolve').textContent=state?.done?'本局结果':state?.tie_choice?'选择开球方':'处理判罚';
   $('skip').hidden=!film||replay;
   $('recover').hidden=phase!=='error';
   $('reset').disabled=locked;
   $('undo').disabled=locked||!state?.shots||!state?.can_undo;
   $('replay').disabled=locked||!last;
   $('aid').disabled=locked;
-  $('left').disabled=$('right').disabled=$('wheel').disabled=busy||!!amount||!active;
+  $('left').disabled=$('right').disabled=$('wheel').disabled=busy||!!amount||!canAim();
   bar.disabled=!canStrike()||!!gesture&&gesture.kind!=='pull';
   $('cancel').hidden=!amount||!!gesture||busy;
   $('pullHint').hidden=!$('cancel').hidden;
   bar.classList.toggle('busy',held()||film!==null);
+  scheduleCPU();
 }
 function paint(){
   if(!view||!state)return;
@@ -122,10 +152,10 @@ function paint(){
     const pull=film.preroll?back*ease((time+film.preroll+film.send)/film.preroll):back;
     const offset=pull-(pull+14)*clamp(1+time/film.send,0,1)**2;
     view.draw({result,time,balls,replay:film.replay,paused:film.paused,rest:film.replay?null:last,shot:result.action,offset,showCue:time<0,
-      goal:!!result.start.red1,caught:result.caught_start});
+      caught:result.caught_start});
     return;
   }
-  const balls=active?state.balls:layout;
+  const balls=state.balls;
   const shot=pose(angle,tip);
   const preview=clearance||displayPose;
   if(preview?.allowed){
@@ -136,8 +166,8 @@ function paint(){
   }
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
     effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg});
-  view.draw({balls,shot,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:!!nextTarget(balls),
-    showGuide:prefs.aid&&!!nextTarget(balls),goal:!!balls.red1,focus:clearance?.ball,caught:active?state.caught:[]});
+  view.draw({balls,shot,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:canAim(),
+    showGuide:prefs.aid&&canAim(),focus:clearance?.ball,caught:state.caught});
 }
 function setAmount(value,redraw=true){
   hideLens();
@@ -150,20 +180,20 @@ function hideLens(){
   clearTimeout(lensTimer);$('loupe').hidden=true;
 }
 function turn(a,fine=false){
-  if(!ready()||held()||!nextTarget(state.balls))return;
+  if(!ready()||held()||!canAim())return;
   hideLens();
   angle=wrap(a);
   $('wheel').style.setProperty('--dial',(-angle*100)%40+'px');
   say(hint(),state.balls.red1?'target':'info');
   checkPose();paint();
-  if(fine&&prefs.aid&&nextTarget(state.balls)){
+  if(fine&&prefs.aid){
     view.magnify(state.balls,angle);
     lensTimer=setTimeout(hideLens,1450);
   }
 }
 async function api(path,data){
   const abort=new AbortController();
-  const timeout=setTimeout(()=>abort.abort(),15000);
+  const timeout=setTimeout(()=>abort.abort(),path==='cpu'?90000:15000);
   try{return await SnookerClient.request(path,data,abort.signal)}
   finally{clearTimeout(timeout)}
 }
@@ -171,11 +201,11 @@ async function api(path,data){
 // Coalesce aim updates. A response for an older angle may never arm the cue.
 function checkPose(){
   poseSerial++;clearance=null;clearTimeout(poseTimer);buttons();
-  if(!active||phase!=='ready'||!nextTarget(state.balls))return;
+  if(phase!=='ready'||!canAim())return;
   poseTimer=setTimeout(resolvePose,45);
 }
 async function resolvePose(){
-  if(checking||phase!=='ready'||!active||!nextTarget(state.balls))return;
+  if(checking||phase!=='ready'||!canAim())return;
   const serial=poseSerial;
   checking=true;
   try{
@@ -191,10 +221,73 @@ async function resolvePose(){
     if(serial===poseSerial&&phase==='ready')recover(e);
   }finally{
     checking=false;
-    if(serial!==poseSerial&&phase==='ready'&&active&&!clearance){
+    if(serial!==poseSerial&&phase==='ready'&&canAim()&&!clearance){
       clearTimeout(poseTimer);poseTimer=setTimeout(resolvePose,50);
     }
   }
+}
+
+function setScoreboard(){
+  document.body.classList.toggle('competing',match);
+  const title=titleOf(state);
+  $('tableTitle').textContent=title;
+  document.title=title+' · DeepSnooker';
+  $('drillScore').hidden=match;
+  $('matchScore').hidden=!match;
+  $('lesson').textContent=match?'在「球局」中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
+    (drills[state.preset]||drills.practice).guide;
+  if(!match)return;
+  for(const i of [0,1]){
+    $('p'+i).textContent=state.cpu===null?(i?'B':'A'):player(state,i);
+    $('s'+i).textContent=state.scores[i];
+    $('s'+i).parentElement.classList.toggle('turn',!state.done&&state.turn===i);
+  }
+  $('run').textContent=state.break_score;
+}
+
+function showRuling(paused=false){
+  if(!ready()||!match||gesture||held())return;
+  ruling($('ruling'),state,decide,()=>panel.close(),paused);
+  dialog('ruling',state.done?'本局结果':paused?'比赛暂停':state.pending?'犯规判罚':'球局');
+}
+async function decide(choice){
+  if(!panel.open||$('ruling').hidden||phase!=='ready'||!match||computer(state))return;
+  const version=state.version;
+  panel.close();phase='saving';buttons();
+  try{
+    const data=await api('decision',{version,...choice});
+    view.stop();view.glide(300);
+    adopt(data);
+    if(choice.decision==='miss'||choice.decision==='free')showRuling();
+  }catch(e){recover(e)}
+}
+$('resolve').onclick=$('manage').onclick=()=>showRuling();
+$('pauseGame').onclick=()=>showRuling(true);
+
+// At most one CPU operation per observed turn. In particular, browsing the
+// lobby or leaving a tab hidden must not silently advance a game.
+function scheduleCPU(){
+  if(!match||!ready()||!computer(state)||document.hidden){
+    clearTimeout(cpuTimer);cpuTimer=null;
+    return;
+  }
+  if(cpuTimer)return;
+  const version=state.version;
+  cpuTimer=setTimeout(async()=>{
+    cpuTimer=null;
+    if(!ready()||state.version!==version||!computer(state)||document.hidden)return;
+    phase='saving';buttons();say('AI 正在选杆…');
+    try{
+      const result=await api('cpu',{version});
+      if(!result.action){adopt({state:result.state});return}
+      const u=travel(result.action.drive,state.max_drive,prefs.linear);
+      view.glide(280);
+      playback(result,false,u);
+    }catch(e){
+      if(e.status===409)recover(e);
+      else failure(e);
+    }
+  },1150);
 }
 
 function showPrevious(){
@@ -204,23 +297,27 @@ function showPrevious(){
 }
 function adopt(data,preferred,text,saved=centered()){
   release();orbit.clear();if(view.walking)view.stop();tools.close();tip=saved;displayPose=null;
-  if(panel.open&& !$('replace').hidden)panel.close();
-  state=data.state;active=!!currentDrill(state);
-  last=active&&data.last?.state?.version===state.version?data.last:null;
+  if(panel.open&&!$('ruling').hidden)panel.close();
+  if(editor.open)editor.cancel();
+  clearTimeout(cpuTimer);cpuTimer=null;
+  state=data.state;
+  match=state.mode==='match';
+  last=data.last?.action&&data.last.state?.version===state.version?data.last:null;
+  setScoreboard();
   if(last)previousDrive=last.action.drive;
   phase='ready';
-  angle=active?(preferred??aim(state.balls)):aim(layout);
-  if(!active){firstAngle=angle;firstTip=centered();previousDrive=0}
-  $('shots').textContent=active?state.shots:0;
-  $('points').textContent=active?state.scores[0]:0;
-  $('intro').textContent=state.version===1?'点按球桌瞄准，向下回拉球杆，松手出杆':'当前为练习预览，原球局尚未更改';
-  $('start').textContent=state.version===1?'开始练习':'新建练习';
+  angle=preferred??initialAim(state,geometry);
+  if(!state.shots){firstAngle=angle;firstTip=saved}
+  if(match&&!last)previousDrive=0;
+  $('shots').textContent=state.shots;
+  $('points').textContent=state.scores[0];
   showPrevious();
   $('wheel').style.setProperty('--dial',(-angle*100)%40+'px');
   checkPose();setAmount(0);
   if(text)say(text);
+  else if(match)say(hint(),state.pending?'bad':'info');
   else if(last)say(feedback(last),last.points?'ok':'info');
-  else say(hint(),state.balls.red1||!active?'target':'info');
+  else say(hint(),state.balls.red1?'target':'info');
 }
 function failure(error){
   phase='error';tools.close();view?.stop();orbit.clear();clearTimeout(poseTimer);poseSerial++;
@@ -233,7 +330,7 @@ async function sync(text){
   phase='loading';buttons();
   try{
     if(!view){
-      const geometry=await api('table');
+      geometry=await api('table');
       if(prefs.three)say('正在载入 3D 球桌…');
       view=await playerViews(canvas,geometry,prefs,()=>{
         if(view?.failed){cancelInput();if(film?.replay)review.select()}
@@ -254,29 +351,29 @@ async function recover(error){
     error.status===400?error.message:'已同步当前球位，请核对上一杆');
 }
 async function poll(){
-  if(polling||phase!=='ready'||document.hidden||!state)return;
+  if(polling||phase!=='ready'||document.hidden||editor.open||!state)return;
   const version=state.version;
   polling=true;
   try{
     const data=await api('state?since='+version);
-    if(data&&state.version===version&&phase==='ready'){
-      previousDrive=0;firstAngle=aim(layout);firstTip=centered();view.stop();adopt(data,undefined,'球局已变化，已同步最新球位');
+    if(data&&state.version===version&&phase==='ready'&&!editor.open){
+      previousDrive=0;firstAngle=undefined;firstTip=centered();view.stop();adopt(data,undefined,'球局已变化，已同步最新球位');
     }
   }catch(e){
-    if(phase==='ready'&&state.version===version)failure(e);
+    if(phase==='ready'&&!editor.open&&state.version===version)failure(e);
   }finally{polling=false}
 }
 async function change(cmd){
-  if(phase!=='ready'||gesture||amount||panel.open)return;
-  if(cmd==='undo'&&(!active||!state.shots||!state.can_undo))return;
+  if(phase!=='ready'||gesture||amount||panel.open||editor.open||match)return;
+  if(cmd==='undo'&&(!state.shots||!state.can_undo))return;
   tools.close();phase='saving';buttons();
   const version=state.version,reset=cmd==='reset';
   try{
-    const data=await api(cmd,reset?{version,balls:layout,mode:'practice',cloth:'standard',cue_profile:'auto'}:{version});
+    const data=await api(cmd,reset?{version,...retryRequest(state)}:{version});
     const restore=reset?firstTip:last?{left_mm:last.action.left_mm,up_mm:last.action.up_mm,
       elevation_deg:last.clearance.requested_deg}:centered();
     view.stop();
-    if(active)view.glide(430);
+    view.glide(430);
     adopt(data,reset?firstAngle:last?.action?.azimuth_deg,undefined,restore);
   }catch(e){recover(e)}
 }
@@ -287,9 +384,9 @@ function finish(skip=false){
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
   // If the user inspected a shot in 2D, return to the original address.
   if(replay&&initial3D!==view.spatial&&!view.failed)view.select(initial3D);
-  view.settle(result,replay?angle:aim(result.state.balls),skip);
+  view.settle(result,replay?angle:initialAim(result.state,geometry),skip);
   if(replay){
-    phase='ready';setAmount(0);say(feedback(result),result.points?'ok':'info');
+    phase='ready';setAmount(0);say(match?hint():feedback(result),result.points?'ok':'info');
     if(!clearance)checkPose();
   }else{
     adopt({state:result.state,last:result});
@@ -299,7 +396,7 @@ function finish(skip=false){
 function playback(result,replay,u,advance=0){
   hideLens();tools.close();
   phase='playing';
-  const send=95+55*u,preroll=replay&&view.spatial?390:0;
+  const send=95+55*u,preroll=(replay||match&&computer(state))&&view.spatial?390:0;
   if(preroll)view.glide(320);
   const back=backswing(u,result.action.elevation_deg)-advance;
   const f=film={result,replay,initial3D:view.spatial,send,preroll,time:-send-preroll,back,frame:0,
@@ -370,7 +467,7 @@ function cancelInput(){
   if(pulling)say('已收杆，未击球');
 }
 function begin(e,kind){
-  if(!ready()||gesture||!e.isPrimary||e.button!==0||amount||tools.dragging)return;
+  if(!ready()||!canAim()||gesture||!e.isPrimary||e.button!==0||amount||tools.dragging)return;
   if(kind!=='pull')tools.close();
   if(kind==='pull'){
     if(!canStrike())return;
@@ -417,7 +514,7 @@ function end(e){
     if(amount)shoot();else say('已收杆，未击球');
   }else if(!g.moved&&g.kind==='aim'){
     const point=view.point(e,state.balls);
-    if(point&&distance(point,state.balls.cue)>.035&&nextTarget(state.balls)){
+    if(point&&distance(point,state.balls.cue)>.035){
       view.glide(265,0,!view.moving);
       turn(bearing(state.balls.cue,point));
     }
@@ -436,11 +533,11 @@ document.addEventListener('pointerdown',e=>{
   if(gesture&&gesture.id!==e.pointerId)cancelInput();
 },true);
 function walk(on){
-  if(phase!=='ready'||gesture||amount||!view?.spatial||panel.open||tools.dragging)return;
+  if(phase!=='ready'||gesture||amount||!view?.spatial||panel.open||editor.open||tools.dragging)return;
   tools.close();hideLens();orbit.clear();
   view.observe(on,angle);buttons();paint();
   if(on)say('绕台观察 · 瞄准已锁定');
-  else say(hint(),state.balls.red1||!active?'target':'info');
+  else say(hint(),state.balls.red1?'target':'info');
 }
 async function switchView(){
   if(film?.replay&&view&&!view.failed){
@@ -462,18 +559,18 @@ async function switchView(){
   phase='ready';buttons();paint();
   if(!clearance)checkPose();
   if(view.failed)say('3D 暂不可用 · 已切换至全台');
-  else say(hint(),state.balls.red1||!active?'target':'info');
+  else say(hint(),state.balls.red1?'target':'info');
 }
 function nudge(dx){tools.close();turn(angle+dx*(view.spatial?-1:1),true)}
 document.addEventListener('keydown',e=>{
-  if(panel.open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
   if(review.key(e))return;
   if(e.key==='Escape'){if(view?.walking)walk(false);else{cancelInput();tools.close()}return}
   if(e.key.toLowerCase()==='o'&&!e.repeat){walk(!view?.walking);return}
   if(gesture||tools.dragging)return;
   const k=e.key;
   if(k.toLowerCase()==='v'){if(!e.repeat)switchView();return}
-  if(!ready()||(!amount&&tools.key(e)))return;
+  if(!ready()||!canAim()||(!amount&&tools.key(e)))return;
   if(k==='ArrowLeft'||k==='ArrowRight'){
     e.preventDefault();nudge((k==='ArrowLeft'?-1:1)*(e.shiftKey ? .01:.05));
   }else if(k==='ArrowUp'||k==='ArrowDown'){
@@ -499,17 +596,18 @@ document.addEventListener('visibilitychange',()=>{
     if(film?.replay)review.pause();else finish(true);
   }
   else poll();
+  scheduleCPU();
 });
 
 function dialog(name,title){
   hideLens();cancelInput();tools.close();
-  for(const id of ['how','options','replace'])$(id).hidden=id!==name;
+  for(const id of ['how','options','ruling'])$(id).hidden=id!==name;
   $('heading').textContent=title;
   panel.showModal();panel.scrollTop=0;buttons();
 }
 $('help').onclick=()=>dialog('how','操作说明');
 $('settings').onclick=()=>dialog('options','球桌设置');
-$('close').onclick=$('keep').onclick=()=>panel.close();
+$('close').onclick=()=>panel.close();
 panel.addEventListener('close',()=>{
   prefs.audition=false;audio.stop();buttons();
 });
@@ -524,14 +622,6 @@ for(const id of ['cornerView','middleView'])$(id).onclick=()=>{
 $('showStick').onchange=e=>preference('showStick',e.target.checked);
 $('dots').onchange=e=>preference('dots',e.target.checked);
 $('audition').onclick=()=>{prefs.audition=true;audio.audition()};
-$('start').onclick=()=>{
-  if(phase!=='ready'||active)return;
-  if(state.version===1){change('reset');return}
-  $('warning').textContent='当前'+(state.mode==='match'?'比赛':'练习')+'已击球 '+state.shots+
-    ' 杆。开始新练习将替换当前球位、比分和回放，其他标签页也会同步。';
-  dialog('replace','替换当前球局？');
-};
-$('confirm').onclick=()=>{panel.close();change('reset')};
 $('reset').onclick=()=>change('reset');
 $('undo').onclick=()=>change('undo');
 $('skip').onclick=()=>finish(true);
