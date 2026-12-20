@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import socket
 import sys
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE if (HERE / 'studio').is_dir() else HERE.parent / 'DeepSnookerStudio'))
@@ -49,6 +49,7 @@ class Site:
     bind: str
     port: int
     origin: str
+    cloudflare: bool = False
 
     @property
     def secure(self):
@@ -59,15 +60,17 @@ class Site:
         return '__Host-DeepSnooker' if self.secure else 'DeepSnookerWeb' + str(self.port)
 
 
-def site_for(port, lan=None, origin=None):
+def site_for(port, lan=None, origin=None, *, cloudflare=False):
     if not 1024 <= port <= 65535:
         raise ValueError('请选择 1024 至 65535 之间的端口。')
+    if cloudflare and not origin:
+        raise ValueError('--cloudflare 需要用 --origin 指定外部 HTTPS 站点。')
     if origin:
         host = urlsplit(origin).hostname
         if (lan or not host or len(host) > 253 or origin != 'https://' + host or
                 not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', host)):
             raise ValueError('反向代理需要单一 HTTPS 站点，例如 https://play.example.com')
-        return Site('127.0.0.1', port, origin)
+        return Site('127.0.0.1', port, origin, cloudflare)
     if lan and not private_ip(lan):
         raise ValueError('局域网模式只接受本机的私有 IPv4 地址。')
     bind = lan or '127.0.0.1'
@@ -164,14 +167,27 @@ class WebApp:
         origin = env.get('HTTP_ORIGIN')
         if origin is not None and origin != site.origin:
             raise Reject(403, '请求来源不符。')
+        get = method in ('GET', 'HEAD')
         if site.secure:
-            # Only a same-machine gateway can reach this listener. It must
-            # overwrite X-Real-IP, never append untrusted forwarded values.
+            # Only trust the header written by the configured local gateway.
+            # Never fall back to a client-supplied forwarding chain.
+            if source != '127.0.0.1':
+                raise Reject(403, '仅接受本机网关的请求。')
+            header = 'HTTP_CF_CONNECTING_IP' if site.cloudflare else 'HTTP_X_REAL_IP'
+            client = env.get(header, '')
             try:
-                source = str(ipaddress.ip_address(env.get('HTTP_X_REAL_IP', '')))
+                if '%' in client:
+                    raise ValueError
+                source = str(ipaddress.ip_address(client))
             except ValueError:
                 raise Reject(403, '未收到网关写入的客户端地址。') from None
-        get = method in ('GET', 'HEAD')
+            if site.cloudflare:
+                proto = env.get('HTTP_X_FORWARDED_PROTO')
+                if proto == 'http' and get:
+                    target = site.origin + '/' + quote(path.encode('latin-1')).lstrip('/')
+                    return 308, 'text/plain', b'', [('Location', target)]
+                if proto != 'https' or env.get('wsgi.url_scheme') != 'https':
+                    raise Reject(403, '请通过配置的 HTTPS 站点访问。')
         if not get and method != 'POST':
             raise Reject(405, '请求方法不支持。')
         if get and path == '/play':
@@ -288,6 +304,7 @@ def main():
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--lan', nargs='?', const='ask', metavar='PRIVATE_IP')
     modes.add_argument('--origin', help='External HTTPS origin served by a local reverse proxy')
+    p.add_argument('--cloudflare', action='store_true', help='Use --origin with cloudflared on this host')
     opening = p.add_mutually_exclusive_group()
     opening.add_argument('--open-site', action='store_true', help='本机服务就绪后打开项目首页')
     opening.add_argument('--open-play', action='store_true', help='本机服务就绪后打开训练选择')
@@ -301,17 +318,21 @@ def main():
         address = choose_ip() if args.lan == 'ask' else args.lan
         if args.lan is not None and not address:
             raise ValueError('请选择有效的网卡编号或输入局域网地址。')
-        site = site_for(args.port, address, args.origin)
+        site = site_for(args.port, address, args.origin, cloudflare=args.cloudflare)
     except ValueError as exc:
         p.error(str(exc))
     if (args.open_play or args.open_site) and (args.lan or args.origin):
         p.error('自动打开浏览器只用于本机试打。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs))
+    proxy = {}
+    if site.cloudflare:
+        proxy = dict(trusted_proxy=site.bind, trusted_proxy_headers={'x-forwarded-proto'},
+                     clear_untrusted_proxy_headers=True)
     try:
         server = create_server(app, host=site.bind, port=site.port, threads=args.jobs + 6,
                                connection_limit=128, max_request_header_size=16384,
                                max_request_body_size=16385, channel_timeout=45,
-                               expose_tracebacks=False, ident='DeepSnooker')
+                               expose_tracebacks=False, ident='DeepSnooker', **proxy)
     except OSError as exc:
         p.error(f'无法监听 {site.bind}:{site.port}。请检查网卡地址及端口是否被占用。{exc}')
     print(f'DeepSnooker Web  ·  Studio {STUDIO}\n'

@@ -56,6 +56,20 @@ $env:WEB_PACKAGE=(Resolve-Path .cache/web-build/DeepSnookerWeb).Path
 node DeepSnookerWeb/test_browser.cjs
 ```
 
+## 通过同机 Cloudflare Tunnel 提供 HTTPS
+
+在已安装上述依赖的主机上启动单个 Web 进程。将示例域名替换成自己配置的站点。
+
+```powershell
+python -B DeepSnookerWeb/web_server.py --port 8791 --origin https://play.example.com --cloudflare
+```
+
+1. 在同一台受信任的主机上运行 `cloudflared`。将公开主机名 `play.example.com` 的服务指向 `http://127.0.0.1:8791`，保留原始 Host。应用只监听回环地址，无需向公网转发 8791。
+2. 保留访客协议和客户端地址头。此模式只使用 `CF-Connecting-IP` 统计请求来源。HTTP 的 GET 和 HEAD 会跳转至配置的 HTTPS 域名，明文写请求会被拒绝。仅使用 `--origin` 时仍由本机反向代理覆盖 `X-Real-IP`。
+3. 禁止缓存 HTML、`/api/` 和带 `Set-Cookie` 的响应。通过公开域名访问 `/healthz`，再用普通窗口和隐私窗口分别进入训练，确认两桌的球位相互独立。直接访问本机端口缺少网关请求头时会返回 403。
+
+隧道和域名由站点维护者单独配置。请将令牌、证书、主机配置及运行日志放在仓库和分发目录之外。运行 `python -B DeepSnookerWeb/check_web.py` 可在离线环境验证域名、转发头、重定向和会话隔离。
+
 ## 面向独立主机的 Windows 部署包
 
 先阅读[部署指南](deploy/START.md)。直连包适用于单域名和单公网 IPv4。它基于已验证的 Web ZIP 和 [Caddy 2.11.9 的 Windows amd64 ZIP](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) 构建。将原版 Caddy ZIP 保存在 .cache 目录，先与官方校验文件核对。部署构建器再次校验两份输入。不要使用已运行过的服务器目录作为输入。

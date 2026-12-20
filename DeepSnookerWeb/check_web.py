@@ -329,6 +329,39 @@ class WebTest(unittest.TestCase):
         self.assertIn('__Host-',headers['Set-Cookie'])
         self.assertIn('Secure',headers['Set-Cookie'])
 
+    def test_tunnel_only_accepts_the_configured_local_gateway(self):
+        with self.assertRaises(ValueError):
+            site_for(8791, cloudflare=True)
+        with self.assertRaises(ValueError):
+            site_for(8791, lan='192.168.5.23', cloudflare=True)
+        self.app.site = site_for(8791, origin='https://play.example.org', cloudflare=True)
+        self.assertEqual(self.app.site.bind, '127.0.0.1')
+        headers = {'HTTP_HOST': 'play.example.org', 'HTTP_CF_CONNECTING_IP': '2001:db8::2',
+                   'HTTP_X_REAL_IP': '203.0.113.10', 'HTTP_X_FORWARDED_FOR': '203.0.113.11',
+                   'HTTP_X_FORWARDED_PROTO': 'https', 'wsgi.url_scheme': 'https'}
+        for bad in ({'HTTP_HOST': 'other.example.org'}, {'REMOTE_ADDR': '198.51.100.10'},
+                    {'HTTP_CF_CONNECTING_IP': ''}, {'HTTP_CF_CONNECTING_IP': 'fe80::1%3'},
+                    {'HTTP_CF_CONNECTING_IP': 'bad'}, {'HTTP_X_FORWARDED_PROTO': ''},
+                    {'wsgi.url_scheme': 'http'}, {'HTTP_ORIGIN': 'https://other.example.org'}):
+            self.call('/studio', 403, **(headers | bad))
+        self.assertFalse(self.app.rooms.seats)
+        _, fields = self.call('/studio', **headers)
+        self.assertEqual(list(self.app.rooms.sources), ['2001:db8::2'])
+        self.assertIn('__Host-DeepSnooker=', fields['Set-Cookie'])
+        self.assertIn('Secure', fields['Set-Cookie'])
+
+    def test_tunnel_http_redirect_never_opens_a_table_or_forwards_a_write(self):
+        self.app.site = site_for(8791, origin='https://play.example.org', cloudflare=True)
+        http = dict(HTTP_HOST='play.example.org', HTTP_CF_CONNECTING_IP='203.0.113.1',
+                    HTTP_X_FORWARDED_PROTO='http')
+        for method, path in (('GET', '/studio'), ('HEAD', '//other.example.org/foo bar')):
+            _, fields = self.call(path, 308, REQUEST_METHOD=method, **http)
+            self.assertEqual(fields['Location'], 'https://play.example.org/' +
+                             path.lstrip('/').replace(' ', '%20'))
+            self.assertIn('no-store', fields['Cache-Control'])
+        self.call('/api/enter', 403, data={}, HTTP_ORIGIN=self.app.site.origin, **http)
+        self.assertFalse(self.app.rooms.seats)
+
     def test_cache_only_static_files(self):
         _, headers = self.call('/room.js', HTTP_ACCEPT_ENCODING='gzip')
         self.assertEqual(headers['Content-Encoding'], 'gzip')
