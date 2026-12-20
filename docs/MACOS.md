@@ -1,6 +1,6 @@
 # DeepSnooker Studio for macOS
 
-**[0.7.0 Beta 1 · 预发布版](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0-macos-beta.1)**　需要 macOS 14 或更新版本。同一个应用包含 3D Studio、同局 2D 球房、物理引擎、规则裁判和两套 AI 权重。无需另装 Python。
+**[0.7.1 Beta 1 · 预发布版](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)**　需要 macOS 14 或更新版本。同一个应用包含 3D Studio、同局 2D 球房、物理引擎、规则裁判和两套 AI 权重。无需另装 Python。
 
 ## 下载与安装
 
@@ -8,12 +8,12 @@
 
 | 关于本机 | 下载 |
 | --- | --- |
-| 芯片为 Apple M 系列 | [Apple 芯片版 · arm64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-arm64.zip) |
-| 处理器为 Intel | [Intel 版 · x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-x86_64.zip) |
+| 芯片为 Apple M 系列 | [Apple 芯片版 · arm64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) |
+| 处理器为 Intel | [Intel 版 · x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) |
 
-1. 如需校验文件，在终端进入下载目录，运行 `shasum -a 256 DeepSnookerStudio-0.7.0-macOS-*.zip`，将结果与 [SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/SHA256SUMS.txt) 中同名文件的值比较。
+1. 如需校验文件，在终端进入下载目录，运行 `shasum -a 256 DeepSnookerStudio-0.7.1-macOS-*.zip`，将结果与 [SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/SHA256SUMS.txt) 中同名文件的值比较。
 2. 用 Finder 完整解压应用 ZIP，将 `DeepSnooker Studio.app` 拖入「应用程序」。软件包采用临时签名，未使用 Developer ID 签名，未经 Apple 公证。系统可能阻止打开，请按 [Apple 的安全说明](https://support.apple.com/zh-cn/102445) 和设备管理要求操作。
-3. 双击应用，浏览器会打开 3D 球房。窗口会显示这次启动的实际地址。若浏览器无法显示球桌，点「复制地址」，用支持 WebGL 2 的 Chrome 打开。导出 MP4 还需浏览器支持 H.264 编码。
+3. 双击应用，浏览器会打开 3D 球房。窗口会显示这次启动的实际地址。若浏览器无法显示球桌，点「复制地址」，用支持 WebGL 2 的 Chrome 打开。导出 MP4 还需浏览器支持 H.264 编码。要保留击球声，还需 AAC 或 Opus 音频编码器。
 4. 点「同局 2D」可以在平面视图继续当前球局。只从一个页面启动 AI 连打。关闭浏览器标签页后，控制窗口仍可重新打开球房。退出应用会结束本局，请先保存球形。
 
 ## 操作

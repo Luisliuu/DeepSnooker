@@ -1,18 +1,22 @@
-# DeepSnooker Studio　0.7.0
+# DeepSnooker Studio　0.7.1
 
 [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
 
-[下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0)
+[下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1)
 
-**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0-macos-beta.1)
+**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)
 
 三维斯诺克对战、训练、AI 分析和教学视频制作。Windows 源码版双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。
 
 从「对战」开始一局人机比赛，右侧「AI 分析」可查看试打得分、犯规与候选评价。练习时可摆球、拖动打点，制作时可组合机位、图层和导出。切换面板保留当前球局。
 
-## 0.7.0 · 球桌和击球音效
+## 0.7.1 · 教学视频音效
 
-杆后视角能看到水平库顶、弧形袋角和台呢包边。中袋与底袋的袋口铁件、网兜和阴影随新库边调整。进入回放，切换机位听同一杆的碰球、碰库和落袋声。Studio 与网页版共用[现场录音和混音逻辑](SOUND.md)。导出视频仍为静音。
+导出 MP4 时默认勾选「保留击球音效」。取消勾选可生成没有音轨的视频。慢放保留撞击声原有的音高，首碰定格只响一次。先保存一个机位，再切换到另一个机位，可在首碰时直接切镜，也可平滑过渡。高低杆对照可单独选上画面或下画面作为声源。
+
+### 球桌和击球音效
+
+杆后视角能看到水平库顶、弧形袋角和台呢包边。中袋与底袋的袋口铁件、网兜和阴影随新库边调整。进入回放，切换机位听同一杆的碰球、碰库和落袋声。Studio 与网页版共用[现场录音和混音逻辑](SOUND.md)。
 
 ## 球房实机画面（0.6.0）
 
@@ -39,7 +43,7 @@
 - 中袋和底袋的皮革接缝与木框共用高度基准。台呢只沿台板切面翻下，袋网的后排系在皮革内侧。木框上表面距台面 42.5 毫米，中袋、底袋的皮革中央分别高出木框 0.45 和 0.65 毫米。运行 `node tests/pockets.mjs` 可核对平顶、接缝高度、开口和网绳位置。`node tests/returns.mjs` 检查落袋后的接球和回放。
 - studio/rig.js 根据实际杆轴、库边、袋口和各球位置选择手架距离与腕姿，求解各指的屈伸和张角。studio/hand.js 把左手绑定到掌骨根节点和 15 段指骨，更新蒙皮、指甲、袖口和接触阴影。
 - 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
-- studio/director.js、capture.js 处理教学图层、交互与视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
+- studio/director.js、capture.js 和 soundtrack.js 处理教学图层、交互、运镜与音视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
 - studio/Launcher.cs、host.py 和 pack.py 属于 Studio。打包时从根目录 versions.toml 读取版本。程序包包含一份匹配的物理引擎与 2D 球房，运行时不要求安装开发环境。
 - 开发时使用同级目录 DeepSnooker 的引擎、共享控件和权重。可通过 DEEPSNOOKER_ROOT 指定其他兼容源码目录。当前对应核心版本 0.14.1。物理改动集中在核心目录，Studio 只显示已校验的杆姿。独立发布前重新验证两者。
 - 保留旧 DeepSnooker/studio.cmd 和 Python 模块导入入口，旧发布包不受影响。
