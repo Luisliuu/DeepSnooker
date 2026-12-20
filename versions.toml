@@ -2,7 +2,7 @@
 version = "0.14.1"
 
 [studio]
-version = "0.6.0"
+version = "0.7.0"
 compatible_core = "0.14.1"
 
 [models]

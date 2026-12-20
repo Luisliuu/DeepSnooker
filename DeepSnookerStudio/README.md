@@ -1,16 +1,20 @@
-# DeepSnooker Studio　0.6.0
+# DeepSnooker Studio　0.7.0
 
 [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
 
-[下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.6.0)
+[下载 Windows x64 完整版](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0)
 
-**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.6.0-macos-beta.1)
+**Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-x86_64.zip)　·　[安装与自检](../docs/MACOS.md)　·　[预发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0-macos-beta.1)
 
 三维斯诺克对战、训练、AI 分析和教学视频制作。Windows 源码版双击 [studio.cmd](studio.cmd) 启动。使用方式和导演接口见[拍摄指南](studio/README.md)，另有[分镜和旁白](studio/LESSONS.md)及[更新记录](CHANGELOG.md)。
 
 从「对战」开始一局人机比赛，右侧「AI 分析」可查看试打得分、犯规与候选评价。练习时可摆球、拖动打点，制作时可组合机位、图层和导出。切换面板保留当前球局。
 
-## 0.6.0 实机画面
+## 0.7.0 · 球桌和击球音效
+
+杆后视角能看到水平库顶、弧形袋角和台呢包边。中袋与底袋的袋口铁件、网兜和阴影随新库边调整。进入回放，切换机位听同一杆的碰球、碰库和落袋声。Studio 与网页版共用[现场录音和混音逻辑](SOUND.md)。导出视频仍为静音。
+
+## 球房实机画面（0.6.0）
 
 | 克鲁斯堡风格 · 球员入口 | 公共球房 · 吧台方向 |
 | --- | --- |

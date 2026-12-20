@@ -1,9 +1,14 @@
 # 更新记录
 
+## 2026-12-20 · Studio 0.7.0
+
+- Windows 和 Mac 同步网页版的台呢、水平库顶、中袋与底袋建模。出杆、碰撞、滚动和落袋采用随包的现场录音。
+- 核心保持 0.14.1。详见 [Studio 更新记录](../DeepSnookerStudio/CHANGELOG.md) 和 [Mac 安装说明](MACOS.md)。
+
 ## DeepSnooker Web · 在线预览
 
 - [网页版](https://deepsnookerstudio.com/)提供对战、训练和仿真分析。手机和电脑可用同一套回拉操作，支持自由摆球、调节打点与抬杆、绕台观察和多机位回放。
-- 更新台呢和水平库顶，调整中袋、底袋与库边的衔接。碰球、碰库和落袋音效随击球过程播放。[录音来源](../DeepSnookerWeb/SOUND.md)
+- 更新台呢和水平库顶，调整中袋、底袋与库边的衔接。碰球、碰库和落袋音效随击球过程播放。[录音来源](../DeepSnookerStudio/SOUND.md)
 - 不同浏览器各有独立球桌。可在本机或局域网运行，也可通过同机网关提供 HTTPS 访问。[部署与验收](../DeepSnookerWeb/DEVELOPMENT.md)
 
 ## 2026-12-18 · Studio 0.6.0
