@@ -1,6 +1,7 @@
 // Dimensions and texture coordinates in metres. The long axis of the cloth is +X.
 // All materials are local, repeatable and independent of the room's random stream.
 import * as T from './vendor/three.js';
+import {pocketContact} from './pockets.js';
 
 function baize(texture,rand){
   return texture(3072,1536,(c,w,h)=>{
@@ -106,14 +107,19 @@ const pile=`
   }
 `;
 
-const mouths=`
+export const mouths=`
   uniform vec3 cornerHole,sideHole;
+  float jawShade(vec2 p){
+    vec2 q=abs(p),u=q-cornerHole.xy;
+    float across=q.x<.7?q.x:abs(u.x-u.y)*.7071;
+    return smoothstep(.022,.056,across);
+  }
   float lipDistance(vec2 p){
     vec2 q=abs(p);
     return min(length(q-cornerHole.xy)-cornerHole.z,length(q-sideHole.xy)-sideHole.z);
   }
 `;
-function openings(spec){
+export function openings(spec){
   const hole=side=>{
     const [z,x,r]=spec.pockets.find(p=>side?!p[3]:p[3]);
     return {value:new T.Vector3(Math.abs(x),Math.abs(z),r)}
@@ -163,7 +169,11 @@ export function cloth(texture,spec,L,W){
       float part=smoothstep(0.,.009,dist);
       float under=1.-.94*shade;
       float throat=smoothstep(.0,.076,dist);
-      float shadow=under*(.53+.47*throat)*(.48+.52*part);
+      // Fibre catches the strip light on the rounded shelf before
+      // folding into shadow. The centre stays brighter than the jaws.
+      float rim=1.-smoothstep(.0004,.006,abs(dist-.004));
+      float shadow=under*(.61+.39*throat)*(.73+.27*part+.17*rim);
+      shadow*=1.-.43*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
       if(classic){
         vec2 metres=vec2(pos.x,-pos.y);
         vec3 base=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb*diffuseColor.rgb;
@@ -208,11 +218,11 @@ export function cloth(texture,spec,L,W){
     mat.onBeforeCompile=s=>{
       previous(s);
       Object.assign(s.uniforms,uniforms);
-      if(!turn)Object.assign(s.uniforms,receivers);
+      Object.assign(s.uniforms,{centers:receivers.centers,count:receivers.count});
       s.vertexShader='varying vec2 cutUv;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ncutUv=uv;');
-      s.fragmentShader=pile+mouths+'varying vec2 cutUv;\n'+
-        (turn?'':'uniform vec3 centers[22]; uniform int count;\n')+
+      s.fragmentShader=pile+mouths+'uniform sampler2D napMap; varying vec2 cutUv;\n'+
+        pocketContact+
         s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eyeDir=normalize(cameraPosition-roomPoint);
         vec3 normalW=inverseTransformDirection(normal,viewMatrix);
@@ -225,19 +235,20 @@ export function cloth(texture,spec,L,W){
         outgoingLight=mix(outgoingLight,diffuseColor.rgb,.135);
         outgoingLight*=nap*(.325+.77*bounce)*(.58+.42*tip);
         outgoingLight+=diffuseColor.rgb*(.047+.113*grazing)*bounce;
-        ${turn?'outgoingLight*=.09+.70*smoothstep(-.019,.001,height);':`
-          float occlusion=0.;
-          for(int i=0;i<22;i++){
-            if(i>=count)break;
-            vec3 delta=centers[i]-roomPoint;
-            float d2=dot(delta,delta);
-            if(d2<.0064){
-              float contact=1.-smoothstep(.026,.071,sqrt(d2));
-              float face=max(0.,dot(normalW,normalize(delta)));
-              occlusion=max(occlusion,.74*contact*contact*face);
-            }
-          }
-          outgoingLight*=1.-occlusion;
+        outgoingLight*=localShade(roomPoint,normalW);
+        ${turn?`
+          float edgeLight=smoothstep(-.035,.0008,height);
+          outgoingLight*=.15+1.36*edgeLight;
+          outgoingLight+=diffuseColor.rgb*(.037+.27*edgeLight)*nap;
+          float folded=texture2D(napMap,cutUv*vec2(2.7,.37)).r-.5;
+          outgoingLight*=.84+.23*folded+.18*max(0.,normalW.y);
+          outgoingLight*=1.-.87*jawShade(roomPoint.xz);
+        `:`
+          float recess=1.-smoothstep(-.032,.008,depth);
+          float toe=1.-smoothstep(-.015,.028,height);
+          outgoingLight*=1.-.65*recess*toe;
+          outgoingLight*=1.-.31*recess*(1.-smoothstep(.01,.046,height));
+          outgoingLight*=.16+.84*smoothstep(-.035,.003,height);
           float line=abs(cutUv.y-.091);
           outgoingLight*=.71+.29*smoothstep(.0,.005,line);
         `}

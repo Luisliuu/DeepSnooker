@@ -66,7 +66,7 @@ check.cmd 在临时端口验证接口、试杆和摄像机指令。骨骼和滑�
 
 ## 造型参考
 
-[世界斯诺克巡回赛的手部特写](https://www.wst.tv/news/2024/october/29/guess-the-hands/)和 [Sporza 的俯视手架照片](https://sporza.be/nl/2023/04/18/wat-doe-je-met-de-nachtmerrie-van-elke-snookerspeler-een-kapot-laken~1681820534042/)用于对照虎口、指根与手腕的相对位置。[GCL 的袋口维修图](https://gclbilliards.com/enlarge-to-template-size-snooker-table-pockets-on-riley-aristocrat-in-derby/)和[球桌侧面照片](https://www.ricardo.ch/de/a/8ft-riley-aristocrat-snooker-table-1284817878/)用于对照木库、皮革、网套和球道的层次。球房几何、衣料和木纹均在代码中构造，未做单台实物的尺寸反求。
+[世界斯诺克巡回赛的手部特写](https://www.wst.tv/news/2024/october/29/guess-the-hands/)和 [Sporza 的俯视手架照片](https://sporza.be/nl/2023/04/18/wat-doe-je-met-de-nachtmerrie-van-elke-snookerspeler-een-kapot-laken~1681820534042/)用于对照虎口、指根与手腕的相对位置。[GCL 的袋口维修图](https://gclbilliards.com/enlarge-to-template-size-snooker-table-pockets-on-riley-aristocrat-in-derby/)和[球桌侧面照片](https://www.ricardo.ch/de/a/8ft-riley-aristocrat-snooker-table-1284817878/)用于对照木库、皮革、网套和球道的层次。从台面检查袋口时，参照[伦敦大师赛角袋俯拍](https://www.sportphotogallery.com/snooker/snooker-table-corner-pocket-view-masters-final-london-2023-42922/)判断木框与绿呢的位置，参照[GCL 中袋维修照](https://gclbilliards.com/wp-content/uploads/2013/08/Derby-AC-middle-pocket-610x457.jpg)和[全尺寸球台中袋](https://www.abcsnooker.co.uk/images/virtuemart/product/bw5.jpg)调整两侧库嘴、皮革和网结的可见比例。球房几何、衣料和木纹均在代码中构造，未做单台实物的尺寸反求。
 
 ### 球杆与场地参考
 

@@ -1,5 +1,6 @@
 // Materials viewed from the actual tabletop. World axes are X along the long rail, Y up.
 import * as T from './vendor/three.js';
+import {openings,mouths} from './cloth.js';
 
 // Cache the static surroundings once. Nearby balls are reflected analytically per frame.
 export function reflectionField(renderer,scene,{centers,count}){
@@ -130,9 +131,9 @@ export function polishedBrass(field,tooling){
   return brass
 }
 
-export function porcelain(pigment,field){
+export function porcelain(pigment,field,spec){
   return new T.ShaderMaterial({
-    uniforms:{...field.uniforms,pigment:{value:new T.Color(pigment)},spotRatio:{value:0}},
+    uniforms:{...openings(spec),...field.uniforms,pigment:{value:new T.Color(pigment)},spotRatio:{value:0}},
     vertexShader:`
       varying vec3 normalW,local,point;
       void main(){
@@ -140,7 +141,7 @@ export function porcelain(pigment,field){
         point=p.xyz;normalW=mat3(modelMatrix)*normal;local=normal;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:mouths+`
       uniform vec3 pigment,centers[22],tints[22];
       uniform int count;
       uniform float spotRatio;
@@ -186,6 +187,15 @@ export function porcelain(pigment,field){
         // The apron cuts off the overhead panels. A softer side light and
         // reflected wire highlights take over as the ball leaves the net.
         float height=point.y-.026194*N.y;
+        // The lip progressively blocks green bounce and the reflection
+        // of the ceiling, beginning on the underside before the centre drops.
+        float lip=lipDistance(point.xz);
+        float inside=(1.-smoothstep(-.024,.034,lip))*smoothstep(-.158,-.096,height);
+        float recess=inside*(1.-smoothstep(-.041,.041,point.y));
+        float around=inside*(1.-smoothstep(-.027,.030,height));
+        diffuse*=1.-recess*.70;
+        refl*=1.-around*.72;
+        refl=mix(refl,vec3(.025,.017,.011),inside*(1.-smoothstep(-.36,.20,H.y))*.94);
         float below=1.-smoothstep(-.064,.009,height);
         float outside=smoothstep(-.174,-.085,height);
         vec3 windowDir=normalize(vec3(-.57,.68,sign(point.z)));
@@ -221,6 +231,7 @@ export function porcelain(pigment,field){
         vec3 radiance=diffuse*(1.-fresnel)*ao+refl*fresnel;
         radiance+=vec3(.082,.087,.085)*pow(1.-ndv,2.4)*(.45+.55*N.y);
         radiance*=mix(.042,1.,foot)*bounce;
+        radiance*=1.-.54*recess-.14*around;
         gl_FragColor=vec4(radiance,1.);
         #include <colorspace_fragment>
       }`

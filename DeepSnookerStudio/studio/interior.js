@@ -1,7 +1,7 @@
 // Original table and room, metres. X down the long rail, Y up, Z towards the player.
 import {installVenues} from './venues.js';
 import {cloth} from './cloth.js';
-import {fitPockets,hideGrain} from './pockets.js';
+import {fitPockets,hideGrain,pocketShade,ironJoint} from './pockets.js';
 import {finishes} from './finishes.js';
 import * as T from './vendor/three.js';
 import {RoundedBoxGeometry} from './vendor/rounded.js';
@@ -41,13 +41,14 @@ export function build(scene,spec){
   };
   const box=(x,y,z,a,b,d,m,r=0)=>mesh(r?new RoundedBoxGeometry(a,b,d,2,r):new T.BoxGeometry(a,b,d),m,x,y,z);
   const cone=(x,y,z,a,b,h,m,n=24)=>mesh(new T.CylinderGeometry(a,b,h,n),m,x,y,z);
-  const tube=(pts,r,m,n=16)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),n,r,8,false),m);
+  const tube=(pts,r,m,n=16,sides=8)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),n,r,sides,false),m);
   const {timber,finishShader,palette}=finishes(texture,rand);
   const dark=lit(0x191611,.43),gold=lit(0xd6a461,.29,.58),trim=lit(0xa97a40,.41,.39),
     leather=lit(0xd5ac82,.55),brim=lit(0x925936,.56),rope=lit(0xf5f3ea,.88),
     wood=timber(),woodEnd=timber(),apron=timber(false,true),oak=lit(0x341c16,.44);
   const {felt,bank:green,facing:rubber,cover,receivers,select}=cloth(texture,spec,L,W);
-  hideGrain(leather,texture);
+  hideGrain(leather,texture,receivers);
+  const wellLighting=pocketShade(spec);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
   }));
@@ -82,33 +83,36 @@ export function build(scene,spec){
     // the central break for the two straight flanges of the side iron.
     // Undercut the inside faces of the wooden caps behind the jaws.
     // The playing-side corner of a rectangular block would show in the throat.
-    const gap=.084;
+    const {middle:gap,corner:setback}=ironJoint;
     function cap(length,x,z,short){
-      const g=new RoundedBoxGeometry(length,.099,.108,3,.004);
-      const pos=g.attributes.position;
-      for(let k=0;k<pos.count;k++){
-        const u=pos.getX(k),v=pos.getZ(k),height=pos.getY(k);
-        const end=length/2-Math.abs(u);
-        const d=(short||u*s*x>0) ? .048 : .052;
-        const cut=(1-T.MathUtils.smoothstep(height,.038,.049))*d;
-        const inside=1-T.MathUtils.smoothstep(v,-.054,.054);
-        pos.setX(k,u-Math.sign(u)*inside*cut*(1-T.MathUtils.smoothstep(end,0,.026)))
+      // The cap and its support have different stop lines. The upright
+      // below the cover must stay behind the entire cloth-covered jaw.
+      for(const crown of [true,false]){
+        const g=new RoundedBoxGeometry(length,crown?.007:.092,.108,3,crown?.0027:.002);
+        const pos=g.attributes.position;
+        for(let k=0;k<pos.count;k++){
+          const u=pos.getX(k),v=pos.getZ(k);
+          const corner=short||u*s*x>0;
+          const inset=crown?(corner?0:.008):(corner?.057:.043);
+          const inside=1-T.MathUtils.smoothstep(v,-.054,.054);
+          pos.setX(k,u-Math.sign(u)*inside*inset)
+        }
+        const o=mesh(g,short?woodEnd:wood,x,crown?.048:-.0015,z);
+        o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
       }
-      g.computeVertexNormals();
-      const o=mesh(g,short?woodEnd:wood,x,.002,z);
-      o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
     }
     for(const j of [-1,1]){
-      const x=j*(L+gap)*.5,z=s*(W+.10);
-      cap(L-gap,x,z,false);
-      box(x,-.053,z,L-gap-.064,.015,.112,dark,.003);
-      box(x,-.063,z,L-gap-.064,.004,.110,gold);
-      box(x,.0465,s*(W+.0463),L-gap-.024,.004,.0019,dark,.00072)
+      const x=j*(L-setback+gap)*.5,z=s*(W+.10),len=L-setback-gap;
+      cap(len,x,z,false);
+      box(x,-.053,z,len-.088,.015,.112,dark,.003);
+      box(x,-.063,z,len-.088,.004,.110,gold);
+      box(x,.0465,s*(W+.0463),len-.034,.004,.0019,dark,.00072)
     }
-    cap(2*W,s*(L+.10),0,true);
-    box(s*(L+.1),-.053,0,.112,.015,2*W-.064,dark,.003);
-    box(s*(L+.1),-.063,0,.110,.004,2*W-.064,gold);
-    box(s*(L+.0463),.0465,0,.0019,.004,2*W-.024,dark,.00072)
+    const len=2*(W-setback);
+    cap(len,s*(L+.10),0,true);
+    box(s*(L+.1),-.053,0,.112,.015,len-.088,dark,.003);
+    box(s*(L+.1),-.063,0,.110,.004,len-.088,gold);
+    box(s*(L+.0463),.0465,0,.0019,.004,len-.034,dark,.00072)
   }
   const mouths=spec.pockets.map(([z,x,r,i,s])=>[x,z,r,i,s]);
   // The shader clips the exact six circles. Triangulating a metre-long
@@ -117,10 +121,11 @@ export function build(scene,spec){
   const slate=new T.PlaneGeometry(2*(L+.12),2*(W+.12));
   mesh(slate,felt).rotation.x=-Math.PI/2;
   function cushion(origin,tangent,normal,span,middle){
-    // Use small fillets along the sampled profile and at the rolled nose.
-    // Carry the side jaws up the throat, behind the turned leather.
-    const ends=middle?[[.061,.097],[.039,.080],...spec.end]:spec.corner;
-    const raw=[...ends,...spec.corner.map(([d,v])=>[span-d,v]).reverse()];
+    // Continue the back of each jaw until it buries into the wrapped iron.
+    // The actual nose still passes through the contact profile.
+    const corner=[[-.009,.088],[.001,.077],...spec.corner];
+    const ends=middle?[[.062,.096],[.044,.088],[.034,.078],...spec.end]:corner;
+    const raw=[...ends,...corner.map(([d,v])=>[span-d,v]).reverse()];
     function soften(points,limit){
       const path=[points[0]];
       for(let j=1;j<points.length-1;j++){
@@ -137,34 +142,46 @@ export function build(scene,spec){
       }
       path.push(points.at(-1));return path
     }
-    const rounded=soften(raw,.012),path=[rounded[0]];
+    const rounded=soften(raw,.017),path=[rounded[0]];
     for(const [x,z] of rounded.slice(1)){
       const [u,d]=path.at(-1);
       const steps=Math.max(1,Math.ceil(Math.abs(d-z)/.0016));
       for(let j=1;j<=steps;j++)path.push([u+(x-u)*j/steps,d+(z-d)*j/steps])
     }
-    const sections=soften(spec.profile,.0036);
+    const sections=soften(spec.profile,.005);
+    // Return the fleece down the slate wall instead of leaving air visible
+    // below the final few centimetres of cushion.
+    sections.unshift([.022,-.034],[.020,-.026],[.019,-.012]);
     const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
     const width=sections.length;
     let length=0;
     for(let j=0;j<path.length;j++){
       const [u,d]=path[j];
       if(j)length+=Math.hypot(u-path[j-1][0],d-path[j-1][1]);
+      // Sweep across the local normal rather than shearing one fixed
+      // section. Keep the upper cloth tucked beneath the wood and hide.
+      const a=path[Math.max(0,j-1)],b=path[Math.min(path.length-1,j+1)];
+      const du=b[0]-a[0],dd=b[1]-a[1],len=Math.hypot(du,dd)||1;
+      const middleEnd=middle&&u<span*.5;
+      const back=T.MathUtils.smoothstep(d,middleEnd?.032:.034,middleEnd?.107:.095);
+      const tuck=middleEnd?0:T.MathUtils.smoothstep(d,.015,.063);
+      const lip=middleEnd?.025:.022;
+      const skirt=T.MathUtils.smoothstep(d,.011,.061);
       let wrap=0;
       for(let k=0;k<width;k++){
         const [r,y]=sections[k];
         if(k)wrap+=Math.hypot(r-sections[k-1][0],y-sections[k-1][1]);
-        // Turn the cloth towards the butt joint. A constant width offset
-        // would poke the ends through the top of the pocket iron.
-        const t=r/spec.profile.at(-1)[0];
-        const end=Math.min(u,span-u),turn=1-T.MathUtils.smoothstep(end,.012,.108);
-        const depth=d+t*Math.max(.014,.056-d);
-        const centreJaw=middle&&u<.12;
-        const offset=centreJaw?t*turn*.049:-t*turn*.006;
-        const fold=centreJaw ? .022*T.MathUtils.smoothstep(d,.014,.089) : .0011*turn;
-        const point=origin.clone().addScaledVector(tangent,u+(u<span*.5?offset:-offset))
-          .addScaledVector(normal,depth).add(V(0,y-fold*T.MathUtils.smoothstep(y,.001,.05),0));
-        vertices.push(...point.toArray());uv.push(length,wrap);
+        const under=1-T.MathUtils.smoothstep(y,-.003,.028);
+        const radius=r*(1-.32*back)*(1-.69*skirt*under);
+        // Once the roll has turned into the iron, a backwards offset
+        // would double the fleece over itself on the inner lip.
+        const depth=d+radius*T.MathUtils.lerp(Math.max(.075,du/len),.28,tuck);
+        const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
+        const dip=lip*back*T.MathUtils.smoothstep(y,-.004,.050);
+        const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
+        const point=origin.clone().addScaledVector(tangent,along)
+          .addScaledVector(normal,depth).add(V(0,hem-dip,0));
+        vertices.push(...point.toArray());uv.push(length,wrap-.030);
         if(j&&k){
           const a=j*width+k;
           index.push(a-width-1,a-1,a,a-width-1,a,a-width)
@@ -285,6 +302,7 @@ export function build(scene,spec){
         float under=1.-smoothstep(-.3,0.,roomPoint.y);
         light*=1.-under*(.32+.26*smoothstep(1.85,3.63,edge));
         outgoingLight*=light;
+        ${wellLighting}
         #include <opaque_fragment>
       `)
     };

@@ -96,8 +96,8 @@ function cameraLens(renderer,spec){
       }
       void main(){
         float d=distanceAt(at);
-        float defocus=max(0.,abs(d-focus)-.063);
-        float radius=aperture*min(.0085,.018*defocus/d);
+        float defocus=max(0.,abs(d-focus)-.050);
+        float radius=aperture*min(.010,.022*defocus/d);
         // The venue lens only softens surfaces beyond the farthest
         // possible ball. Keep the cloth, balls, cue and markers sharp.
         if(farFocus>0.)radius=max(radius,.0031*smoothstep(farFocus,farFocus+5.5,d));
@@ -110,7 +110,7 @@ function cameraLens(renderer,spec){
             ray=mat2(-.73737,.67549,-.67549,-.73737)*ray;
             vec2 q=at+delta*ray*sqrt((float(i)+.5)/18.);
             // A distant surface must not drag the sharp foreground into it.
-            float weight=smoothstep(-.11,-.018,distanceAt(q)-d);
+            float weight=smoothstep(-.060,-.009,distanceAt(q)-d);
             result+=texture2D(image,q).rgb*weight;total+=weight;
           }
           result/=total;
@@ -123,13 +123,15 @@ function cameraLens(renderer,spec){
   plane.add(new T.Mesh(new T.PlaneGeometry(2,2),blur));
   return (scene,cam,view,w,h,options)=>{
     const {centre,dist}=view;
-    const edge=options.camera==='orbit'&&dist<1.14?Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
-    const aperture=(1-T.MathUtils.smoothstep(edge,.24,.47))*(1-T.MathUtils.smoothstep(dist,.68,1.14));
-    const room=options.venue!=='club'&&(['club','cue'].includes(options.camera)||
+    const edge=centre&&options.camera==='orbit'&&dist<1.14?
+      Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
+    const macro=view.macro??(1-T.MathUtils.smoothstep(edge,.24,.47));
+    const aperture=macro*(1-T.MathUtils.smoothstep(dist,.72,1.16));
+    const room=!!centre&&options.venue!=='club'&&(['club','cue'].includes(options.camera)||
       (options.camera==='orbit'&&dist>3&&cam.position.y<2.5));
     uniforms.farFocus.value=room?cam.position.length()+2.08:0;
     if(!room&&aperture<.005){renderer.render(scene,cam);return}
-    const samples=w*h>2200000?0:4;
+    const samples=w*h>2200000?0:Math.min(4,renderer.capabilities.maxSamples);
     if(!target||target.samples!==samples){
       target?.dispose();
       target=new T.WebGLRenderTarget(w,h,{samples,depthTexture:new T.DepthTexture(w,h),
@@ -155,7 +157,7 @@ export function makeStage(canvas,spec,asset,player=null){
   const receivers=build(scene,spec),returns=collection(spec,L,W);
   let returnFrame;
   const field=reflectionField(renderer,scene,receivers);
-  const showData=player?null:readout(renderer),render=player?null:cameraLens(renderer,spec);
+  const showData=player?null:readout(renderer),render=cameraLens(renderer,spec);
   const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
   const bridge=player?null:openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
@@ -395,7 +397,7 @@ export function makeStage(canvas,spec,asset,player=null){
       const carried=!b[id];
       if(!objects[id]){
         const k=id.startsWith('red')?'red':id;
-        mat[k]??=porcelain(color(id),field);
+        mat[k]??=porcelain(color(id),field,spec);
         objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec));scene.add(shadows[id])
       }
       const ball=objects[id],shadow=shadows[id],h=p[2]||0;
@@ -447,7 +449,10 @@ export function makeStage(canvas,spec,asset,player=null){
 
     if(player){
       player.compose(scene,cam,input);
-      renderer.render(scene,cam);
+      // Regular aiming bypasses the offscreen target. Only the pocket
+      // close-up and its free-orbit derivatives request a depth pass.
+      if(input.framing.macro)render(scene,cam,input.framing,w,h,options);
+      else renderer.render(scene,cam);
       return
     }
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
