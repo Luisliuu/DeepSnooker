@@ -7,16 +7,16 @@
 | 使用方式 | 入口 | 说明 |
 | --- | --- | --- |
 | 浏览器 | [对战](https://deepsnookerstudio.com/match) · [训练](https://deepsnookerstudio.com/practice) · [仿真分析](https://deepsnookerstudio.com/studio) | 手机和电脑免登录，[查看操作指南](https://deepsnookerstudio.com/docs) |
-| Windows x64 | [**Studio 0.7.0 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-win-x64.zip) · [独立 2D 版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | 完整版含同局 3D 和 2D，解压后可离线使用 |
-| macOS 14+ | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/DeepSnookerStudio-0.7.0-macOS-x86_64.zip) | 0.7.0 Beta 1 预发布版，[安装与自检](docs/MACOS.md) |
+| Windows x64 | [**Studio 0.7.1 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [独立 2D 版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | 完整版含同局 3D 和 2D，解压后可离线使用 |
+| macOS 14+ | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | 0.7.1 Beta 1 预发布版，[安装与自检](docs/MACOS.md) |
 
 **第一次试打**　网页版横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人在同一设备上轮流出杆。球局仅保存在服务器内存中，空闲 60 分钟或服务重启后清空。
 
 [桌面版快速开始](#桌面版快速开始) · [击球物理](#哪些击球细节更接近实战) · [AI 选杆](#ai-怎样决定下一杆) · [评测结果](#ai-评测) · [源码与校验](#安装和开发) · [模型权重许可](DeepSnooker/weights/MODEL_LICENSE.md)
 
-## Studio 0.7.1 源码预览 · 带球声的教学视频
+## Studio 0.7.1 · 带球声的教学视频
 
-以下导出功能可从本分支[源码启动](#安装和开发)体验。上方的 0.7.0 便携包仅支持无声视频导出。
+[Windows 发布说明与源码](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1) · [macOS Beta 1 发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)
 
 打开 **导出**，勾选 **保留击球音效**，即可把现场录音随画面写入 MP4。需要另配旁白时可取消勾选。慢放会拉开两次碰撞的间隔，保持录音原有音高。先保存杆后机位，再切到俯视，在运镜中选择「首碰时从已存机位切到当前」，可在撞球瞬间切镜并定格一秒。[导出设置](DeepSnookerStudio/studio/README.md#素材规格与数据含义)
 
@@ -51,7 +51,7 @@
 | 对战 | 双人计分或与 AI 对局，处理手中球、自由球、让杆和复位 |
 | 练习 | 选择预设、拖球摆位、调整打点，查看力度百分比和母球初速 |
 | AI 分析 | 对比试打次数、犯规和评价。点可用候选的「瞄准」预览线路，球位和比分保持不变 |
-| 制作 | 3D 中切换八个机位，首碰暂停，逐帧查看，导出 PNG 和 MP4 |
+| 制作 | 3D 中切换八个机位，首碰暂停，逐帧查看，导出 PNG 或 MP4。视频可保留击球音效 |
 
 <details>
 <summary>展开完整 Studio 界面与拍摄快捷键</summary>
@@ -152,16 +152,16 @@ for power in (1.0, 1.5, 2.5):
 
 ## 安装和开发
 
-**[Mac 预发布版 0.7.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0-macos-beta.1)**　从苹果菜单打开「关于本机」，根据芯片或处理器选择上方的下载链接。应用含 3D、同局 2D 和 AI，采用临时签名，未经 Apple 公证。[SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0-macos-beta.1/SHA256SUMS.txt) · [安装说明](docs/MACOS.md)
+**[Mac 预发布版 0.7.1 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)**　从苹果菜单打开「关于本机」，根据芯片或处理器选择上方的下载链接。应用含 3D、同局 2D 和 AI，采用临时签名，未经 Apple 公证。[SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/SHA256SUMS.txt) · [安装说明](docs/MACOS.md)
 
-Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 的 Chrome 或 Edge，视频导出还需 H.264 编码支持。源码版 0.7.1 导出带声音的 MP4 时优先使用 AAC，其次使用 Opus。
+Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 的 Chrome 或 Edge，视频导出还需 H.264 编码支持。导出带声音的 MP4 时优先使用 AAC，其次使用 Opus。
 
 | 发布说明 | Windows x64 | 源码 | SHA-256 |
 | --- | --- | --- | --- |
-| [Studio 0.7.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.0) | [3D 与同局 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-win-x64.zip) | [完整仓库](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/DeepSnookerStudio-0.7.0-source.zip) | [Studio 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.0/SHA256SUMS.txt) |
+| [Studio 0.7.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1) | [3D 与同局 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) | [完整仓库](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-source.zip) | [Studio 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/SHA256SUMS.txt) |
 | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1) | [独立 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | [核心与 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) | [核心校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) |
 
-在下载目录运行 `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.7.0-win-x64.zip`，将输出与对应校验表里的同名条目比对。其他 ZIP 请替换文件名。启动器未作数字签名。[查看所有版本](https://github.com/Luisliuu/DeepSnooker/releases)
+在下载目录运行 `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.7.1-win-x64.zip`，将输出与对应校验表里的同名条目比对。其他 ZIP 请替换文件名。启动器未作数字签名。[查看所有版本](https://github.com/Luisliuu/DeepSnooker/releases)
 
 从完整源码运行时推荐 Python 3.12，保留两个源码目录的相对位置。在仓库根目录运行以下命令。
 
