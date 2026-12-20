@@ -69,6 +69,21 @@ python -I -B -X utf8 DeepSnookerWeb/deploy/pack_server.py --web $web.FullName --
 
 构建过程中验证 Caddy 配置并检查首页、球桌隔离和击球。验证使用同一组代理路由，向 127.0.0.1 的临时端口发送带目标域名的请求，临时签发机构只被自检客户端信任。构建成功不能证明公网 443 可达。LAN 与公网入口分别启动，公网入口还需管理员在本地确认 WAN 地址与公开托管条件。将部署目录、证书和用户自己的具体配置保留在代码仓库外。
 
+## Windows 防火墙只读检查
+
+在受检电脑上运行 `deploy/firewall_audit.py`，使用系统自带的 Windows PowerShell 5.1。程序读取同目录的 `audit.json`。本机配置示例为 `{"target":"192.168.1.23"}`，请换成服务器的局域网地址。请勿提交具体配置、检查结果或带有临时回传信息的包。常规 Web 包不包含诊断入口。
+
+```powershell
+python -I -B -X utf8 DeepSnookerWeb/deploy/test_firewall.py
+python -I -B -X utf8 DeepSnookerWeb/deploy/firewall_audit.py
+```
+
+检查范围为当前网卡、Windows 防火墙的活动策略、TCP 8798、18443、443 的程序和监听方式。按端口、程序路径、当前网络类型、远端范围和其他条件区分候选规则。对已停止的临时接收器，按安装目录推断的规则单列，不能据此认定实际生效。当前没有监听时，规则统计仍可供排查。
+
+程序不启动接收器，不变更日志配置。若现有权限允许，会统计最近两小时到目标地址 TCP 18443 的 Windows 筛选平台 5152 / 5157 事件（至多 200 条）和默认防火墙日志目录中当前日志末尾 5000 行内的 DROP。空白或未开启的日志无法证明流量已被允许。Windows 下权限不足时可查看部分结果，或在本机以管理员身份再次检查。请参阅 [Windows 防火墙规则优先级](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules) 和 [防火墙日志](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-logging)。
+
+默认只保存脱敏 TXT。仅附带临时回传配置的专用诊断包会提供可选的发送提示，需先确认报告，再输入 Y 才会向所示的内网接收器传送状态和计数。此方式使用明文 HTTP，仅限可信局域网。请保护临时下载包，使用完毕后停止接收器。
+
 ## 运行边界
 
 - 网站只开放项目导航、玩家、2D 和 Studio 的静态文件白名单。单独的 Web 入口复用 StudioSession 处理所有击球和判罚。桌面端的 Host、Origin 和回环监听限制保持原样。
