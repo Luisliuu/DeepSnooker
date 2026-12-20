@@ -6,6 +6,8 @@
 
 [**下载 Windows 3D 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0/DeepSnookerStudio-0.6.0-win-x64.zip)　·　[2D 独立版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip)　·　[**60 秒实机演示**](preview/DeepSnooker-Studio.mp4?raw=1)　·　[操作指南](DeepSnookerStudio/studio/README.md)　·　[English](docs/README_EN.md)
 
+[**Web 本地预览**](DeepSnookerWeb/README.md)　项目首页提供对战模式、训练模式和仿真分析。Windows 电脑可托管网站，浏览器支持杆后回拉出杆、自由摆球和同局回放。[源码启动](DeepSnookerWeb/DEVELOPMENT.md)
+
 **Mac 预发布版 · macOS 14+**　[**Apple 芯片下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-arm64.zip)　·　[**Intel 下载**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.6.0-macos-beta.1/DeepSnookerStudio-0.6.0-macOS-x86_64.zip)　·　[安装与自检](docs/MACOS.md)
 
 ## Studio 0.6.0 · 换个球房，接着打这一杆
