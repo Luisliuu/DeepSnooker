@@ -6,11 +6,11 @@ import {pocketContact} from './pockets.js';
 function baize(texture,rand){
   return texture(3072,1536,(c,w,h)=>{
     const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
-    g.addColorStop(0,'#218c68');g.addColorStop(.63,'#147c58');g.addColorStop(1,'#0b5a43');
+    g.addColorStop(0,'#24984e');g.addColorStop(.63,'#16883f');g.addColorStop(1,'#116c31');
     c.fillStyle=g;c.fillRect(0,0,w,h);
     const b=c.getImageData(0,0,w,h),d=b.data;
     for(let i=0;i<d.length;i+=4){
-      const n=(rand()+rand()-1)*11;d[i]+=n;d[i+1]+=n;d[i+2]+=n
+      const n=(rand()+rand()-1)*6;d[i]+=n;d[i+1]+=n;d[i+2]+=n
     }
     c.putImageData(b,0,0);
   })
@@ -100,7 +100,7 @@ const pile=`
     vec3 hair=texture2D(wool,uv*10.25).rgb-.5;
     vec3 tuft=texture2D(wool,uv*vec2(4.27,6.93)+.413).rgb-.5;
     vec2 comb=texture2D(wool,uv*vec2(.51,1.06)+.32).rg-.5;
-    float fluff=.71*hair.r+.22*hair.b+.49*tuft.r+.14*tuft.g+.105*comb.g+.083*comb.r;
+    float fluff=.88*hair.r+.27*hair.b+.66*tuft.r+.23*tuft.b+.15*tuft.g+.115*comb.g+.085*comb.r;
     float back=grazing*grazing*(.48-.26*along);
     vec3 glint=vec3(.20,.11,.064)*back*(1.+hair.r+.39*tuft.g);
     return vec3(1.+fluff+.039*along)+glint;
@@ -167,34 +167,37 @@ export function cloth(texture,spec,L,W){
       if(dist<0. || edge.x+edge.y>.15 || max(edge.x,edge.y)>.103)discard;
       if(((edge.x>-.085&&edge.y>-.086)||abs(pos.x)<.086)&&max(edge.x,edge.y)>.043)discard;
       float part=smoothstep(0.,.009,dist);
-      float under=1.-.94*shade;
+      float under=1.-.74*shade;
       float throat=smoothstep(.0,.076,dist);
       // Fibre catches the strip light on the rounded shelf before
       // folding into shadow. The centre stays brighter than the jaws.
       float rim=1.-smoothstep(.0004,.006,abs(dist-.004));
-      float shadow=under*(.61+.39*throat)*(.73+.27*part+.17*rim);
-      shadow*=1.-.43*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
+      float shadow=under*(.68+.32*throat)*(.78+.22*part+.15*rim);
+      // The covered foot meets the bed just behind the ball-contact line.
+      // Use the straight runs only; bankAO follows the curved openings.
+      float shoulder=max(edge.x,edge.y);
+      float run=smoothstep(.10,.17,min(abs(pos.x),abs(edge.x-edge.y)));
+      shadow*=1.-.70*run*smoothstep(.005,.012,shoulder);
+      shadow*=1.-.35*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
       if(classic){
         vec2 metres=vec2(pos.x,-pos.y);
         vec3 base=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb*diffuseColor.rgb;
         diffuseColor.rgb=mix(base,vec3(.72,.74,.49),marks*.75);
-        float fine=texture2D(napMap,metres*11.74).r-.5;
-        float brush=texture2D(napMap,metres*vec2(3.43,5.67)+.17).r-.5;
-        float nap=pow(1.-abs(eye.y),3.)*(.91+.33*eye.x);
-        float sweep=texture2D(napMap,metres*vec2(.044,.233)+.41).r-.5;
+        // Woollen baize has a direction. Gloss broadens at table height,
+        // and reverses with the brush direction along the long axis.
+        float nap=pow(1.-abs(eye.y),2.6)*(.95-.34*eye.x);
+        float brush=texture2D(napMap,metres*vec2(2.91,4.17)+.17).r-.5;
+        float sweep=texture2D(napMap,metres*vec2(.051,.212)+.41).r-.5;
         // Integrated pools under the two rows of ceiling diffusers.
         vec2 nearPanel=abs(metres);
         float spread=exp(-1.18*pow(nearPanel.y,2.))*
           (.94*exp(-.86*metres.x*metres.x)+.74*exp(-1.27*pow(abs(nearPanel.x-1.08),2.)));
-        float beam=.69+.328*spread+.074*sweep;
-        beam*=1.-.12*smoothstep(-.14,-.005,max(edge.x,edge.y));
-        beam+=.007*sin(metres.y*41.9+.1*brush);
-        vec2 velour=metres*vec2(5.25,18.2)+vec2(.63,.12);
-        float lint=texture2D(napMap,velour).r-.5;
-        float weave=cos(metres.y*11300.+fine)*cos(metres.x*9200.+brush);
-        float fade=1.-smoothstep(.00015,.00042,length(fwidth(metres)));
-        diffuseColor.rgb*=beam*(1.+.55*fine+.21*brush+.22*lint+.044*weave*fade+.034*eye.x);
-        diffuseColor.rgb+=vec3(.015,.047,.027)*nap*(1.+fine);
+        float beam=.786+.251*spread+.094*sweep;
+        beam*=1.-.064*smoothstep(-.14,-.005,shoulder);
+        // Two metric scales with mip filtering keep the nap stable in motion.
+        float lint=texture2D(napMap,metres*vec2(6.3,13.1)+vec2(.63,.12)).r-.5;
+        diffuseColor.rgb*=beam*(1.+.29*brush+.24*lint)*mix(vec3(1.),fibre,.84);
+        diffuseColor.rgb+=vec3(.010,.040,.012)*nap*(1.+.52*brush+lint);
         diffuseColor.rgb*=shadow;
       }else{
         vec2 q=pos/halfBed;
@@ -232,9 +235,9 @@ export function cloth(texture,spec,L,W){
         float height=roomPoint.y;
         float bounce=smoothstep(-.003,.04,height);
         vec3 nap=fibres(cutUv,grazing,eyeDir.x);
-        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.135);
-        outgoingLight*=nap*(.325+.77*bounce)*(.58+.42*tip);
-        outgoingLight+=diffuseColor.rgb*(.047+.113*grazing)*bounce;
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.20);
+        outgoingLight*=nap*(.51+.51*bounce)*(.77+.23*tip);
+        outgoingLight+=diffuseColor.rgb*(.054+.106*grazing)*bounce;
         outgoingLight*=localShade(roomPoint,normalW);
         ${turn?`
           float edgeLight=smoothstep(-.035,.0008,height);
@@ -242,15 +245,22 @@ export function cloth(texture,spec,L,W){
           outgoingLight+=diffuseColor.rgb*(.037+.27*edgeLight)*nap;
           float folded=texture2D(napMap,cutUv*vec2(2.7,.37)).r-.5;
           outgoingLight*=.84+.23*folded+.18*max(0.,normalW.y);
-          outgoingLight*=1.-.87*jawShade(roomPoint.xz);
+          outgoingLight*=1.-.83*jawShade(roomPoint.xz);
         `:`
           float recess=1.-smoothstep(-.032,.008,depth);
           float toe=1.-smoothstep(-.015,.028,height);
           outgoingLight*=1.-.65*recess*toe;
           outgoingLight*=1.-.31*recess*(1.-smoothstep(.01,.046,height));
           outgoingLight*=.16+.84*smoothstep(-.035,.003,height);
-          float line=abs(cutUv.y-.091);
-          outgoingLight*=.71+.29*smoothstep(.0,.005,line);
+          // Metric distance around the section. The top lies between
+          // the roll of the nose and the joint under the woodwork.
+          float crown=smoothstep(.39,.97,normalW.y);
+          float nose=1.-smoothstep(.0,.0036,abs(cutUv.y-.0058));
+          float crease=smoothstep(.039,.049,cutUv.y);
+          float floorLight=smoothstep(-.001,.008,height);
+          float lint=texture2D(napMap,cutUv*vec2(4.11,7.2)).r-.5;
+          outgoingLight+=diffuseColor.rgb*nap*(.066+.112*crown+.114*nose)*(.64+.36*tip)*bounce;
+          outgoingLight*=(1.-.37*crease)*(.31+.69*floorLight)*(1.+.32*lint);
         `}
         #include <opaque_fragment>
       `)
@@ -259,7 +269,7 @@ export function cloth(texture,spec,L,W){
   // The look is independent of both the timber and the physical speed preset.
   function select(name){
     const [base,nose,fold]=({
-      classic:[0xffffd0,0x197446,0x155139],
+      classic:[0xffffff,0x208541,0x1d7439],
       brushed:[0x2e9046,0x2c833e,0x195936],
       teal:[0x236177,0x20556c,0x173d4d]
     })[name];

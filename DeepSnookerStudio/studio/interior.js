@@ -31,6 +31,118 @@ function grain(base,horizontal=true){
     }
   })
 }
+// Section of the covered rubber in metres. The table profile describes
+// the swept-shaft clearance envelope. Keep the playing nose and put a
+// level top under that envelope, with a small roll along each edge.
+export function cushionSection(profile){
+  const [,height]=profile[2],top=profile[3][1];
+  return [[.018,-.034],[.017,-.023],[.016,-.012],[.015,-.004],
+    [.012,.0002],[.011,.002],[.008,.017],[.0065,.022],
+    [.0047,.025],[.0023,.027],[.0012,.0285],[.00041,.0296],
+    [.00010,.0307],[0,height],[.00045,.03288],[.00105,.03408],
+    [.00166,.03525],[.00219,.03631],[.00268,.03718],
+    [.00315,.03766],[.00377,.03791],[.0045,top],[.007,top],
+    [.017,top],[.029,top],[.039,top],[.043,top],[.0445,top-.00012],
+    [.0455,top-.00046],[.0463,top-.001],[.048,top-.004],[.052,.028],
+    [profile.at(-1)[0],0]]
+}
+
+// Interpolate the jaw stations with the same tangent on either side.
+// A cubic joins the straight bank with zero slope and never interpolates
+// across the full length of a cushion.
+export function jawPath(stations,side){
+  const folds=side?[[.060,.100],[.042,.090],[.0345,.079]]:[[-.010,.087],[.000,.077]];
+  const pts=[...folds,...stations].map(p=>new T.Vector2(...p));
+  const tangents=pts.map((p,k)=>{
+    const incoming=k?p.clone().sub(pts[k-1]).normalize():new T.Vector2();
+    const outgoing=k+1<pts.length?pts[k+1].clone().sub(p).normalize():new T.Vector2();
+    if(k===0)return outgoing;
+    if(k===pts.length-1)return new T.Vector2(1,0);
+    // Limit each handle to half the change on either adjoining span.
+    // In particular, a 1 mm station before the straight must not send
+    // the curve through the nose line or back across the opening.
+    const t=incoming.clone().add(outgoing).normalize();
+    for(const axis of ['x','y']){
+      const a=incoming[axis],b=outgoing[axis];
+      const max=a*b>0?1.5*Math.min(Math.abs(a),Math.abs(b)):0;
+      t[axis]=T.MathUtils.clamp(t[axis],-max,max);
+    }
+    return t;
+  });
+  const path=[pts[0].toArray()];
+  for(let k=1;k<pts.length;k++){
+    const l=pts[k-1],r=pts[k],distance=l.distanceTo(r);
+    const curve=new T.CubicBezierCurve(l,l.clone().addScaledVector(tangents[k-1],distance/3),
+      r.clone().addScaledVector(tangents[k],-distance/3),r);
+    const steps=Math.ceil(distance/.00185);
+    for(let n=1;n<=steps;n++)path.push(curve.getPoint(n/steps).toArray());
+  }
+  return path
+}
+
+export function coveredRail(spec,origin,tangent,normal,span,middle){
+  const corner=jawPath(spec.corner,false);
+  const path=[...(middle?jawPath(spec.end,true):corner),
+    ...corner.map(([u,d])=>[span-u,d]).reverse()];
+  const sections=cushionSection(spec.profile);
+  const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
+  const width=sections.length;
+  const wrap=[0];
+  for(let k=1;k<width;k++){
+    const [x,y]=sections[k],p=sections[k-1];
+    wrap.push(wrap[k-1]+Math.hypot(x-p[0],y-p[1]));
+  }
+  const nose=wrap[sections.findIndex(([r])=>r===0)];
+  let length=0;
+  for(let j=0;j<path.length;j++){
+    const [u,d]=path[j];
+    if(j)length+=Math.hypot(u-path[j-1][0],d-path[j-1][1]);
+    const a=path[Math.max(0,j-1)],b=path[Math.min(path.length-1,j+1)];
+    const du=b[0]-a[0],dd=b[1]-a[1],len=Math.hypot(du,dd)||1;
+    const side=middle&&u<span*.5;
+    // Only turn down the hidden return into the iron. A dip along
+    // the approach would make the level crown look like a ramp.
+    const back=side?T.MathUtils.smoothstep(d,.068,.104):T.MathUtils.smoothstep(d,.048,.081);
+    const tuck=side?0:T.MathUtils.smoothstep(d,.019,.067);
+    const skirt=T.MathUtils.smoothstep(d,.007,.049);
+    for(let k=0;k<width;k++){
+      const [r,y]=sections[k];
+      const under=1-T.MathUtils.smoothstep(y,-.002,.027);
+      const radius=r*(1-.35*back)*(1-.63*skirt*under);
+      const depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
+      const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
+      // Roll the end into the leather, keeping the underside open for the net.
+      const fold=side?back:T.MathUtils.smoothstep(depth,.046,.076);
+      const dip=.022*fold*T.MathUtils.smoothstep(y,-.009,.045);
+      const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
+      const point=origin.clone().addScaledVector(tangent,along)
+        .addScaledVector(normal,depth).add(V(0,hem-dip,0));
+      vertices.push(...point.toArray());uv.push(length,wrap[k]-nose);
+      if(j&&k){
+        const at=j*width+k;
+        index.push(at-width-1,at-1,at,at-width-1,at,at-width);
+      }
+    }
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
+  g.computeVertexNormals();
+  const parts=[g];
+  const faces=T.ShapeUtils.triangulateShape(sections.map(p=>new T.Vector2(...p)),[]);
+  for(const j of [0,path.length-1]){
+    const end=new T.BufferGeometry(),v=[],coords=[];
+    for(const face of faces)for(const k of face){
+      const n=j*width+k;
+      v.push(...vertices.slice(n*3,n*3+3));
+      coords.push(...sections[k])
+    }
+    end.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    end.setAttribute('uv',new T.Float32BufferAttribute(coords,2));end.computeVertexNormals();
+    parts.push(end)
+  }
+  return parts
+}
+
 export function build(scene,spec){
   seed=43109;
   const root=new T.Group();scene.add(root);scene.userData.architecture=root;
@@ -88,16 +200,16 @@ export function build(scene,spec){
       // The cap and its support have different stop lines. The upright
       // below the cover must stay behind the entire cloth-covered jaw.
       for(const crown of [true,false]){
-        const g=new RoundedBoxGeometry(length,crown?.007:.092,.108,3,crown?.0027:.002);
+        const g=new RoundedBoxGeometry(length,crown?.007:.083,.108,3,crown?.0027:.002);
         const pos=g.attributes.position;
         for(let k=0;k<pos.count;k++){
           const u=pos.getX(k),v=pos.getZ(k);
           const corner=short||u*s*x>0;
-          const inset=crown?(corner?0:.008):(corner?.057:.043);
+          const inset=crown?(corner?0:.002):(corner?.057:.043);
           const inside=1-T.MathUtils.smoothstep(v,-.054,.054);
           pos.setX(k,u-Math.sign(u)*inside*inset)
         }
-        const o=mesh(g,short?woodEnd:wood,x,crown?.048:-.0015,z);
+        const o=mesh(g,short?woodEnd:wood,x,crown?.039:-.006,z);
         o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
       }
     }
@@ -106,13 +218,13 @@ export function build(scene,spec){
       cap(len,x,z,false);
       box(x,-.053,z,len-.088,.015,.112,dark,.003);
       box(x,-.063,z,len-.088,.004,.110,gold);
-      box(x,.0465,s*(W+.0463),len-.034,.004,.0019,dark,.00072)
+      box(x,.0382,s*(W+.0462),len-.034,.0011,.0012,dark,.00040)
     }
     const len=2*(W-setback);
     cap(len,s*(L+.10),0,true);
     box(s*(L+.1),-.053,0,.112,.015,len-.088,dark,.003);
     box(s*(L+.1),-.063,0,.110,.004,len-.088,gold);
-    box(s*(L+.0463),.0465,0,.0019,.004,len-.034,dark,.00072)
+    box(s*(L+.0462),.0382,0,.0012,.0011,len-.034,dark,.00040)
   }
   const mouths=spec.pockets.map(([z,x,r,i,s])=>[x,z,r,i,s]);
   // The shader clips the exact six circles. Triangulating a metre-long
@@ -120,87 +232,8 @@ export function build(scene,spec){
   // at camera-dependent subpixel positions on mobile and software GPUs.
   const slate=new T.PlaneGeometry(2*(L+.12),2*(W+.12));
   mesh(slate,felt).rotation.x=-Math.PI/2;
-  function cushion(origin,tangent,normal,span,middle){
-    // Continue the back of each jaw until it buries into the wrapped iron.
-    // The actual nose still passes through the contact profile.
-    const corner=[[-.009,.088],[.001,.077],...spec.corner];
-    const ends=middle?[[.062,.096],[.044,.088],[.034,.078],...spec.end]:corner;
-    const raw=[...ends,...corner.map(([d,v])=>[span-d,v]).reverse()];
-    function soften(points,limit){
-      const path=[points[0]];
-      for(let j=1;j<points.length-1;j++){
-        const p=points[j],a=points[j-1],b=points[j+1];
-        const inset=q=>{
-          const f=Math.min(.45,limit/Math.hypot(q[0]-p[0],q[1]-p[1]));
-          return p.map((v,i)=>v+(q[i]-v)*f)
-        };
-        const l=inset(a),r=inset(b);
-        for(let k=0;k<=6;k++){
-          const t=k/6;
-          path.push(p.map((v,i)=>l[i]*(1-t)**2+2*v*(1-t)*t+r[i]*t*t))
-        }
-      }
-      path.push(points.at(-1));return path
-    }
-    const rounded=soften(raw,.017),path=[rounded[0]];
-    for(const [x,z] of rounded.slice(1)){
-      const [u,d]=path.at(-1);
-      const steps=Math.max(1,Math.ceil(Math.abs(d-z)/.0016));
-      for(let j=1;j<=steps;j++)path.push([u+(x-u)*j/steps,d+(z-d)*j/steps])
-    }
-    const sections=soften(spec.profile,.005);
-    // Return the fleece down the slate wall instead of leaving air visible
-    // below the final few centimetres of cushion.
-    sections.unshift([.022,-.034],[.020,-.026],[.019,-.012]);
-    const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
-    const width=sections.length;
-    let length=0;
-    for(let j=0;j<path.length;j++){
-      const [u,d]=path[j];
-      if(j)length+=Math.hypot(u-path[j-1][0],d-path[j-1][1]);
-      // Sweep across the local normal rather than shearing one fixed
-      // section. Keep the upper cloth tucked beneath the wood and hide.
-      const a=path[Math.max(0,j-1)],b=path[Math.min(path.length-1,j+1)];
-      const du=b[0]-a[0],dd=b[1]-a[1],len=Math.hypot(du,dd)||1;
-      const middleEnd=middle&&u<span*.5;
-      const back=T.MathUtils.smoothstep(d,middleEnd?.032:.034,middleEnd?.107:.095);
-      const tuck=middleEnd?0:T.MathUtils.smoothstep(d,.015,.063);
-      const lip=middleEnd?.025:.022;
-      const skirt=T.MathUtils.smoothstep(d,.011,.061);
-      let wrap=0;
-      for(let k=0;k<width;k++){
-        const [r,y]=sections[k];
-        if(k)wrap+=Math.hypot(r-sections[k-1][0],y-sections[k-1][1]);
-        const under=1-T.MathUtils.smoothstep(y,-.003,.028);
-        const radius=r*(1-.32*back)*(1-.69*skirt*under);
-        // Once the roll has turned into the iron, a backwards offset
-        // would double the fleece over itself on the inner lip.
-        const depth=d+radius*T.MathUtils.lerp(Math.max(.075,du/len),.28,tuck);
-        const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
-        const dip=lip*back*T.MathUtils.smoothstep(y,-.004,.050);
-        const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
-        const point=origin.clone().addScaledVector(tangent,along)
-          .addScaledVector(normal,depth).add(V(0,hem-dip,0));
-        vertices.push(...point.toArray());uv.push(length,wrap-.030);
-        if(j&&k){
-          const a=j*width+k;
-          index.push(a-width-1,a-1,a,a-width-1,a,a-width)
-        }
-      }
-    }
-    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
-    g.computeVertexNormals();mesh(g,green);
-    for(const j of [0,path.length-1]){
-      const end=new T.BufferGeometry(),v=[],coords=[];
-      for(let k=1;k<width-1;k++)for(const i of [0,k,k+1]){
-        const n=j*width+i;
-        v.push(...vertices.slice(n*3,n*3+3));
-        coords.push(...sections[i])
-      }
-      end.setAttribute('position',new T.Float32BufferAttribute(v,3));
-      end.setAttribute('uv',new T.Float32BufferAttribute(coords,2));end.computeVertexNormals();mesh(end,green)
-    }
+  function cushion(...args){
+    for(const g of coveredRail(spec,...args))mesh(g,green)
   }
   for(const s of [-1,1]){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);

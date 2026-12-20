@@ -137,7 +137,7 @@ export function hideGrain(hide,texture,receivers){
         outgoingLight*=1.-.32*shoulder;
         float sides=1.-smoothstep(.018,.29,min(archCoord.x,1.-archCoord.x));
         outgoingLight*=1.-sides*face*(.85-.80*crown);
-        outgoingLight*=mix(1.,.018+.982*smoothstep(-.017,.055,roomPoint.y),face);
+        outgoingLight*=mix(1.,.026+.974*smoothstep(-.023,.050,roomPoint.y),face);
         outgoingLight*=1.-.96*archCoord.y;
         outgoingLight*=localShade(roomPoint,n);
         #include <opaque_fragment>
@@ -159,14 +159,21 @@ export function pocketIron([x,z,r,i,s],L,W){
     const gather=1-smooth(end,0,.055);
     const skirt=1-smooth(y,-.059,-.048);
     const scallop=.00125*(1-Math.cos(TAU*(corner?22:17)*t));
-    const raised=y+(.00043*gather-.00085*Math.sin(t*Math.PI))*smooth(y,.031,.052)
+    // The iron sits proud of the horizontal cushion tops. Set the
+    // flanges flush with the rebated wood and crown the centre gently.
+    const seat=1-smooth(end,0,.39);
+    const raised=y-(.0096*seat+.00072)*smooth(y,.016,.052)
       +skirt*(scallop+.009*gather);
     if(corner){
       const cx=Math.abs(x)-L,cz=Math.abs(z)-W;
       const joint=ironJoint.corner+.0008;
       const radius=r-.009;
       const a=lerp(-Math.asin((cz+joint)/radius),Math.PI/2+Math.asin((cx+joint)/radius),t);
-      const ix=cx+radius*Math.cos(a),iz=cz+radius*Math.sin(a);
+      // The hide closes over each tucked end of the green cover. The
+      // central opening and outer flange keep their original radii.
+      const overlap=.017;
+      const ix=cx+radius*Math.cos(a)-overlap*(1-smooth(t,0,.19));
+      const iz=cz+radius*Math.sin(a)-overlap*(1-smooth(1-t,0,.19));
       const span=Math.asin(joint/.153);
       const angle=lerp(-span,Math.PI/2+span,t);
       const ox=.153*Math.cos(angle),oz=.153*Math.sin(angle);
@@ -264,7 +271,8 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
       `);
       s.fragmentShader=pocketContact+'varying float stress;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         float height=roomPoint.y;
-        float inner=smoothstep(.015,.48,normalize(cameraPosition-roomPoint).y);
+        float sight=normalize(cameraPosition-roomPoint).y;
+        float inner=smoothstep(.015,.29,sight);
         float well=1.-smoothstep(-.117,-.024,height);
         float exposure=smoothstep(-.082,-.018,height);
         float braid=sin(2261.*roomPoint.y+950.*(roomPoint.x-roomPoint.z));
@@ -275,7 +283,8 @@ export function fitPockets(mouths,{L,W,receivers,mesh,box,tube,cone,lit,leather,
         // than the freely hanging net on the outside of the table.
         float incident=localShade(roomPoint,inverseTransformDirection(normal,viewMatrix));
         outgoingLight*=incident*incident;
-        outgoingLight*=1.-inner*(.775+.159*well)*(1.-smoothstep(-.01,.011,height));
+        float skylight=smoothstep(.33,.72,sight)*(1.-.81*well);
+        outgoingLight*=1.-inner*(.77+.17*well-.34*skylight)*(1.-smoothstep(-.01,.011,height));
         #include <opaque_fragment>
       `)
     }
