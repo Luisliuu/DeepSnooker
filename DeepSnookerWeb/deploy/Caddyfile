@@ -1,0 +1,35 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	skip_install_trust
+	storage file_system {
+		root ./private
+	}
+	servers {
+		protocols h1 h2
+		strict_sni_host
+		timeouts {
+			read_header 5s
+			read_body 10s
+			idle 30s
+		}
+	}
+}
+
+https://{$DS_HOST} {
+	bind {$DS_BIND}
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			disable_http_challenge
+		}
+	}
+	request_body {
+		max_size 16384
+	}
+	reverse_proxy 127.0.0.1:8792 {
+		header_up X-Real-IP {remote_host}
+		header_up -Forwarded
+	}
+}

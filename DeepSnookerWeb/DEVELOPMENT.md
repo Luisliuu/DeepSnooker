@@ -56,9 +56,22 @@ $env:WEB_PACKAGE=(Resolve-Path .cache/web-build/DeepSnookerWeb).Path
 node DeepSnookerWeb/test_browser.cjs
 ```
 
+## 面向独立主机的 Windows 部署包
+
+先阅读[部署指南](deploy/START.md)。直连包适用于单域名和单公网 IPv4。它基于已验证的 Web ZIP 和 [Caddy 2.11.9 的 Windows amd64 ZIP](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) 构建。将原版 Caddy ZIP 保存在 .cache 目录，先与官方校验文件核对。部署构建器再次校验两份输入。不要使用已运行过的服务器目录作为输入。
+
+```powershell
+python -I -B -X utf8 DeepSnookerWeb/deploy/test_host.py
+$web = Get-ChildItem .cache/web-build/DeepSnookerWeb-*-win-x64.zip
+$hash = ((Get-Content .cache/web-build/SHA256SUMS.txt -First 1) -split ' ')[0]
+python -I -B -X utf8 DeepSnookerWeb/deploy/pack_server.py --web $web.FullName --sha256 $hash --caddy .cache/caddy_2.11.9_windows_amd64.zip --host play.example.com --bind 192.168.1.23 --out .cache/web-direct
+```
+
+构建过程中验证 Caddy 配置并检查首页、球桌隔离和击球。验证使用同一组代理路由，向 127.0.0.1 的临时端口发送带目标域名的请求，临时签发机构只被自检客户端信任。构建成功不能证明公网 443 可达。LAN 与公网入口分别启动，公网入口还需管理员在本地确认 WAN 地址与公开托管条件。将部署目录、证书和用户自己的具体配置保留在代码仓库外。
+
 ## 运行边界
 
 - 网站只开放项目导航、玩家、2D 和 Studio 的静态文件白名单。单独的 Web 入口复用 StudioSession 处理所有击球和判罚。桌面端的 Host、Origin 和回环监听限制保持原样。
 - /studio、/flat 或同源 POST /api/enter 建立浏览器会话。/game 需要已有会话，过期后跳转至训练选择。读取和修改完整球局需同时校验随机标识及 HttpOnly Cookie。修改另需通过 Origin 和版本检查。网页不开放桌面导演接口和本机文件。
 - 全局锁只用于分配、回收、限频和引用计数。每张桌独立加锁。空闲轮询不延长寿命，处理中的球局不会被回收。读到过期版本、限流、算力暂满时分别返回 409、429、503。
-- 程序没有跨进程会话存储、持久化账户、独立任务沙箱或公网接入层。上公网前应按接入地址配置网关和 HTTPS，压测实际硬件的 AI 峰值延迟、内存及带宽，按结果调整限额。不要把 32 个会话的缺省上限当成并发实测值。
+- 默认 Web 包没有跨进程会话存储、持久化账户或独立任务沙箱。可选的直连包另带 HTTPS 网关。上公网前应按接入地址配置网关和 HTTPS，压测实际硬件的 AI 峰值延迟、内存及带宽，按结果调整限额。不要把 32 个会话的缺省上限当成并发实测值。
