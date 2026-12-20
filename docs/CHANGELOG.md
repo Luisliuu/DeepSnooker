@@ -1,6 +1,6 @@
 # 更新记录
 
-## 2026-12-21 · Studio 0.7.1
+## Studio 0.7.1 · 待发布
 
 - 教学视频可选立体声音轨。首碰切镜、定格、慢放、裁剪和高低杆对照共用成片时间轴。详见 [Studio 导出指南](../DeepSnookerStudio/studio/README.md#素材规格与数据含义)。
 - Windows x64 和 macOS 两种架构沿用核心 0.14.1。
