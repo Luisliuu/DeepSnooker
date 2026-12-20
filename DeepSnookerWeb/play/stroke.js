@@ -22,26 +22,43 @@ export function aim(balls){
   const k=nextTarget(balls);
   return k?bearing(balls.cue,balls[k]):90;
 }
-export function power(u,max){
+export function power(u,max,linearMode=false){
   u=clamp(u,0,1);
   if(!u)return 0;
+  if(linearMode)return .05+u*(max-.05);
   const linear=Math.min(1.5,max-.05);
   return Math.min(max,.05+linear*u+(max-.05-linear)*u**4);
 }
-export function travel(drive,max){
+export function travel(drive,max,linearMode=false){
   let lo=0,hi=1;
   for(let i=0;i<22;i++){
     const mid=(lo+hi)/2;
-    if(power(mid,max)<drive)lo=mid;else hi=mid;
+    if(power(mid,max,linearMode)<drive)lo=mid;else hi=mid;
   }
   return (lo+hi)/2;
+}
+// A vertical stroke has less visible backswing. Drive still uses full travel.
+export function backswing(u,elevation){
+  return 110*clamp(u,0,1)*(1-.4*clamp((elevation-28)/55,0,1));
 }
 export function pullDistance(delta,span,touch){
   const dead=touch?8:4;
   return clamp((delta-dead)/Math.max(1,span-dead),0,1);
 }
-export function pose(angle){
-  return {azimuth_deg:wrap(angle),left_mm:0,up_mm:0,elevation_deg:1.5};
+export function centered(){
+  return {left_mm:0,up_mm:0,elevation_deg:1.5};
+}
+export function pose(angle,tip=centered()){
+  return {azimuth_deg:wrap(angle),left_mm:tip.left_mm,up_mm:tip.up_mm,elevation_deg:tip.elevation_deg};
+}
+export function tipAt(left,up,limit){
+  const n=Math.hypot(left,up);
+  const scale=n<1e-8?0:Math.min(1,(limit-1e-6)/n);
+  return {left_mm:left*scale,up_mm:up*scale};
+}
+export function angleAt(x,y,limit){
+  const rad=Math.atan2(Math.max(0,116-y),Math.max(0,162-x));
+  return clamp(Math.round(rad*1800/Math.PI)/10,0,limit);
 }
 
 // A local centre-line construction for aiming only. It never decides a hit,

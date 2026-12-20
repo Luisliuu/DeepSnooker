@@ -121,18 +121,42 @@ export function shotAudio(){
       if(context.state==='suspended')context.resume().catch(()=>{});
     }catch{context=null}
   }
+  // A short filtered impact and two damped resonances for each material.
+  // Coalesce simultaneous contacts so the triangle of reds cannot clip.
+  const voices={
+    cue:     [2450,.019, 670,1170,.059],
+    contact: [4600,.010,1780,3180,.034],
+    rail:    [ 730,.033, 144, 365,.092],
+    pot:     [ 525,.056, 109, 246,.144]
+  };
+  const last={};
+  let burst;
   function sound(kind,level=1){
-    if(context?.state!=='running')return;
-    const spec={cue:[840,.07],contact:[1650,.045],rail:[300,.09],pot:[196,.18]}[kind];
-    if(!spec)return;
-    const [frequency,duration]=spec,t=context.currentTime;
-    const g=context.createGain(),o=context.createOscillator();
-    o.type=kind==='pot'?'sine':'triangle';
-    o.frequency.setValueAtTime(frequency,t);
-    o.frequency.exponentialRampToValueAtTime(.48*frequency,t+duration);
-    g.gain.setValueAtTime(.1*level,t);
-    g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    o.connect(g).connect(context.destination);o.start(t);o.stop(t+duration);
+    if(context?.state!=='running'||!voices[kind])return;
+    const t=context.currentTime;
+    if(t-(last[kind]??-1)<.012)return;
+    last[kind]=t;
+    if(!burst){
+      burst=context.createBuffer(1,Math.ceil(context.sampleRate*.08),context.sampleRate);
+      const a=burst.getChannelData(0);
+      for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1;
+    }
+    const [cut,attack,low,high,decay]=voices[kind];
+    function play(source,input,volume,duration){
+      const g=context.createGain();
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(volume*level,t+.0007);
+      g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      input.connect(g).connect(context.destination);
+      source.start(t);source.stop(t+duration);
+    }
+    const noise=context.createBufferSource(),band=context.createBiquadFilter();
+    noise.buffer=burst;band.type='bandpass';band.frequency.value=cut;band.Q.value=.68;
+    noise.connect(band);play(noise,band,.38,attack);
+    for(const [frequency,volume,life] of [[low,.109,decay],[high,.077,decay*.62]]){
+      const o=context.createOscillator();o.frequency.value=frequency;
+      play(o,o,volume,life);
+    }
   }
   return {unlock,sound};
 }

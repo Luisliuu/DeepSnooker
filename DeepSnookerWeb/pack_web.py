@@ -21,7 +21,7 @@ def build(out, wheel):
     expected = (HERE / 'requirements.txt').read_text(encoding='ascii').partition('--hash=sha256:')[2].strip()
     if base.sha(wheel) != expected:
         raise ValueError('Unexpected web dependency hash')
-    archive = out / f'{NAME}-{pack.VERSION}-preview2-win-x64.zip'
+    archive = out / f'{NAME}-{pack.VERSION}-preview3-win-x64.zip'
     if (out / NAME).exists() or archive.exists() or (out / 'SHA256SUMS.txt').exists():
         raise FileExistsError('Select a new output path to preserve previous builds')
     out.mkdir(parents=True, exist_ok=True)
@@ -40,7 +40,8 @@ def build(out, wheel):
             notice.write(f'Studio {pack.VERSION} Web preview. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n')
         for file in ('rooms.py','web_server.py','check_web.py','play/index.html','play/play.css',
-                     'play/stroke.js','play/view.js','play/play.js'):
+                     'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
+                     'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
             base.copy(HERE / file, dst / 'app' / file)
         for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Check.cmd'):
             base.copy(HERE / file, dst / file)

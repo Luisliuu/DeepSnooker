@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1816">
-<title>DeepSnooker · 中袋走位</title>
+<title>DeepSnooker · 杆后训练</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/play/play.css">
+<link rel="stylesheet" href="/play/controls.css">
 <script src="/client.js"></script>
 <script src="/board.js"></script>
 <script type="module" src="/play/play.js"></script>
@@ -26,6 +27,7 @@
 <header>
   <div class="brand"><svg><use href="#logo"/></svg><span>DeepSnooker</span></div>
   <h1>中袋走位</h1>
+  <button id="mode" disabled>杆后</button>
   <div class="score"><span>杆数 <b id="shots">0</b></span><span>得分 <b id="points">0</b></span></div>
   <button id="help" class="icon" aria-label="操作说明" title="操作说明"><svg><use href="#i-info"/></svg></button>
   <button id="settings" class="icon" aria-label="球桌设置" title="球桌设置"><svg><use href="#i-more"/></svg></button>
@@ -39,9 +41,28 @@
   <div id="stage">
     <div class="surface">
       <canvas id="cloth" aria-hidden="true"></canvas>
+      <canvas id="perspective" aria-hidden="true"></canvas>
       <canvas id="table" tabindex="0" aria-label="俯视球桌。点选目标或左右拖动瞄准，方向键微调。"></canvas>
       <canvas id="loupe" width="360" height="360" hidden aria-hidden="true"></canvas>
     </div>
+    <section id="posePanel" aria-label="调整杆法" hidden>
+      <div class="toolHeader"><button id="neutral">回中</button><strong id="toolTitle">母球打点</strong><button id="done">完成</button></div>
+      <div id="face" role="group" tabindex="0" aria-label="打点盘。拖动或按方向键选择高低杆和左右塞。" hidden>
+        <div id="disc"><i></i><b></b><span id="spot"></span></div>
+      </div>
+      <div id="angle" role="slider" tabindex="0" aria-label="拖动杆尾调整仰角" aria-valuemin="0" aria-valuemax="85" hidden>
+        <svg viewBox="0 0 200 140" id="arc">
+          <path d="M13 130H188" stroke="#698f7e"/>
+          <path id="blocked" stroke="#a3644e" stroke-width="7"/>
+          <path id="allowed" stroke="#85c7a3" stroke-width="7"/>
+          <circle cx="162" cy="116" r="13" fill="#fcf5e0" stroke="none"/>
+          <g id="shaft" stroke="#edd09d"><path d="M41 116H146" stroke-width="5"/><circle cx="43" cy="116" r="9" fill="#d8ae67"/></g>
+          <path id="asked" d="M33 116h21" stroke="#fff" stroke-width="3"/>
+          <text x="166" y="49" id="angleValue" text-anchor="middle"></text>
+        </svg>
+      </div>
+      <div id="toolNote" role="status"></div>
+    </section>
     <div id="powerArea">
       <span id="powerLabel">回拉</span>
       <button id="power" disabled aria-label="向下回拉，松手出杆。回推到顶或横移取消。键盘上下调节，回车出杆。">
@@ -61,17 +82,22 @@
     </div>
     <div id="controls" hidden>
       <div class="actions">
-        <button id="undo" title="撤销上一杆" disabled><svg><use href="#i-undo"/></svg><span>撤销</span></button>
-        <button id="reset" title="恢复初始球形"><svg><use href="#i-retry"/></svg><span>重试</span></button>
+        <button id="undo" aria-label="撤销" title="撤销上一杆" disabled><svg><use href="#i-undo"/></svg><span>撤销</span></button>
+        <button id="reset" aria-label="重试" title="恢复初始球形"><svg><use href="#i-retry"/></svg><span>重试</span></button>
       </div>
+      <button id="tip" class="tool" aria-expanded="false" aria-controls="posePanel"><i id="miniBall"><b></b></i>打点</button>
       <div id="fine">
         <button id="left" aria-label="向左微调"><svg><use href="#i-left"/></svg></button>
         <button id="wheel" aria-label="左右拖动微调方向"><span></span><i></i><em>微调</em></button>
         <button id="right" aria-label="向右微调"><svg><use href="#i-left"/></svg></button>
       </div>
+      <button id="lift" class="tool" aria-expanded="false" aria-controls="posePanel" title="调整球杆仰角">
+        <svg viewBox="0 0 24 24"><path d="M2 20h20M3 5l14 11"/><circle cx="20" cy="16" r="2.5"/></svg>
+        <span>抬杆</span><small id="degrees"></small>
+      </button>
       <div class="actions">
-        <button id="aid" title="切换辅助线" aria-pressed="true"><svg><use href="#i-aid"/></svg><span>辅助</span></button>
-        <button id="replay" title="回放上一杆" disabled><svg><use href="#i-replay"/></svg><span>回放</span></button>
+        <button id="aid" aria-label="辅助" title="切换辅助线" aria-pressed="true"><svg><use href="#i-aid"/></svg><span>辅助</span></button>
+        <button id="replay" aria-label="回放" title="回放上一杆" disabled><svg><use href="#i-replay"/></svg><span>回放</span></button>
       </div>
     </div>
   </div>
@@ -79,12 +105,17 @@
 <dialog id="panel" aria-labelledby="heading">
   <div class="panelTitle"><h2 id="heading">操作说明</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
   <div id="how" hidden>
-    <p>将红球打进亮起的中袋，让母球球心停在金圈内。金圈只评价走位，得分由球桌引擎计算。之后可继续击打余下彩球。</p>
-    <p><strong>瞄准</strong>　点球对准球心，或点台面选方向。横拖调整角度。底部滚轮和箭头用于微调，开启辅助时会放大接触区域。虚线只表示几何方向。</p>
-    <p><strong>出杆</strong>　从金色杆把下拉，松手击球。首次可试约 45%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
-    <p><strong>键盘</strong>　← → 调方向，↑ ↓ 调行程，回车或空格出杆，Esc 取消。本阶段使用中杆，球杆会自动抬起避开库边和障碍球。</p>
+    <p>将红球打进正对面的中袋，让母球球心停在金圈内。金圈只评价走位，得分由球桌引擎计算。之后可继续击打余下彩球。</p>
+    <p><strong>瞄准</strong>　横拖调方向，竖拖调视线。点球可对准球心，底部滚轮微调。点「全台」切换俯视，点「杆后」返回。辅助线仅表示几何方向，带塞的实际球路由引擎计算。</p>
+    <p><strong>打点</strong>　拖动母球上的圆点，上为高杆，下为低杆，左右为加塞。抬杆时拖动球杆尾部，绿色弧段为可用角度。白线表示手动设定，球杆会自动避开库边和障碍球。</p>
+    <p><strong>出杆</strong>　从金色杆把下拉，松手击球。默认力度可试 45%，线性力度可试 12%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
+    <p><strong>键盘</strong>　← → 调方向，↑ ↓ 调行程，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车关闭面板。重试保留首杆设置，接续击球默认回中。</p>
   </div>
   <div id="options" hidden>
+    <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
+    <label>线性力度<input type="checkbox" id="linear"></label>
+    <p id="calibration">默认曲线便于轻推，首杆建议回拉 45%。</p>
+    <label>击球后跟随球路<input type="checkbox" id="follow" checked></label>
     <label>左手出杆<input type="checkbox" id="southpaw"></label>
     <label>击球音效<input type="checkbox" id="sound" checked></label>
     <p>以下视图与当前页面共用球局。</p>

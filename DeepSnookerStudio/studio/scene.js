@@ -25,7 +25,7 @@ export function positions(r,ms){
   return {b,l,f}
 }
 const rotations=new WeakMap();
-function orientation(r,k,i,f){
+export function orientation(r,k,i,f){
   const a=r.omega?.[k];if(!a)return new T.Quaternion();
   if(!rotations.has(r))rotations.set(r,{});
   const cache=rotations.get(r);
@@ -145,8 +145,8 @@ function cameraLens(renderer,spec){
   }
 }
 
-export function makeStage(canvas,spec,asset){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+export function makeStage(canvas,spec,asset,player=null){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:!player,powerPreference:'high-performance'});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.003,28),ray=new T.Raycaster();
   scene.background=new T.Color(0x222521);scene.fog=new T.FogExp2(0x171613,.041);
   scene.add(new T.HemisphereLight(0xfff1db,0x90827a,1.48));
@@ -155,12 +155,12 @@ export function makeStage(canvas,spec,asset){
   const receivers=build(scene,spec),returns=collection(spec,L,W);
   let returnFrame;
   const field=reflectionField(renderer,scene,receivers);
-  const showData=readout(renderer),render=cameraLens(renderer,spec);
+  const showData=player?null:readout(renderer),render=player?null:cameraLens(renderer,spec);
   const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
-  const bridge=openBridge(scene,spec,asset);
+  const bridge=player?null:openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
-  const sphere=new T.SphereGeometry(R,80,56),mat={},objects={},shadows={};
+  const sphere=new T.SphereGeometry(R,player?48:80,player?32:56),mat={},objects={},shadows={};
   const foot=texture(128,128,c=>{
     const g=c.createRadialGradient(64,64,0,64,64,64);
     for(const [s,v] of [[0,.98],[.25,.85],[.47,.44],[.71,.098],[1,0]])g.addColorStop(s,'rgba(0,0,0,'+v+')');
@@ -386,7 +386,7 @@ export function makeStage(canvas,spec,asset){
     const b={...(pose?.b||input.balls)};
     if(ghost)b[ghost.id]=ghost.p;
     activeVenue.relay?.(b,color);
-    returnFrame=returns.sample(playing,time,input.caught);
+    returnFrame=input.returnClip?returns.sample(input.returnClip,input.returnTime):returns.sample(playing,time,input.caught);
     receivers.load(returnFrame);
     const returned=returnFrame.poses;
     D.visible=!!inHand;
@@ -404,6 +404,7 @@ export function makeStage(canvas,spec,asset){
       if(id==='cue'){
         ball.material.uniforms.spots.value=options.dots?1:0;
         if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
+        if(player&&input.restSpin)ball.quaternion.multiply(input.restSpin);
         ball.quaternion.multiply(markings)
       }
       if(carried){
@@ -423,24 +424,30 @@ export function makeStage(canvas,spec,asset){
     // interaction, so a returning ball never crosses a stationary cue.
     const start=playing?playing.start:b;
     const first=playing?.events.find(ev=>!ev.support&&['contact','rail','pot','out'].includes(ev.kind));
-    const finish=playing&&time<Math.min(190,first?.ms??Infinity);
+    const finish=playing&&time<Math.min(player?255:190,first?.ms??Infinity);
     cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
     const handView=motion?.from&&motion.t<.5?motion.from:options;
-    bridge.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
+    bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
     if(cue.visible){
       const a=shot.azimuth_deg*rad,el=shot.elevation_deg*rad;
       const dir=V(Math.sin(a)*Math.cos(el),-Math.sin(el),Math.cos(a)*Math.cos(el));
       const left=V(Math.cos(a),0,-Math.sin(a)),up=dir.clone().cross(left);
       const x=shot.left_mm*.001,y=shot.up_mm*.001;
       // Keep a short elevated stroke inside its guide during video preparation.
-      const stroke=clamp(((bridge.status?.axial_mm??193)-26)/110,0,1);
-      const gap=finish?.094*T.MathUtils.smoothstep(time,0,190):.014+Math.min(pull||0,(pull||0)*stroke)*.001;
+      const stroke=clamp(((bridge?.status?.axial_mm??193)-26)/110,0,1);
+      const gap=finish&&player?player.followThrough(input,b,first):
+        finish ? .094*T.MathUtils.smoothstep(time,0,190) : .014+Math.min(pull||0,(pull||0)*stroke)*.001;
       cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
       cue.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(left.negate(),dir,up));
       shade.position.copy(cue.position).addScaledVector(dir,-.64);shade.position.y=.0006;
       shade.scale.set(.073,1,1.75*Math.cos(el));shade.rotation.y=a;shade.material.opacity=.24*Math.max(0,1-el*3)
     }
 
+    if(player){
+      player.compose(scene,cam,input);
+      renderer.render(scene,cam);
+      return
+    }
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
     render(scene,cam,view,w,h,options);
@@ -461,5 +468,5 @@ export function makeStage(canvas,spec,asset){
     options.distance=view.dist*Math.tan(cam.fov*.5*rad)/Math.tan(18.5*rad);
     options.target=[view.centre.z+W,view.centre.x+L]
   }
-  return {duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge.status},get current(){return last},get view(){return view}}
+  return {duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge?.status},get current(){return last},get view(){return view}}
 }
