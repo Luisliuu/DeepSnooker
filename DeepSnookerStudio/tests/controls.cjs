@@ -50,6 +50,55 @@ async function checkBridgeMesh(){
   return {worst,cases,parts:solids.length}
 }
 
+// Run on the installed build as well. Decode the real browser's output so
+// silence, codec delay or a reset at the eight-second block boundary fails CI.
+async function exportAudioCheck(){
+  const {audioFormat,filmClock,soundtrack}=await import('/soundtrack.js');
+  const format=await audioFormat();
+  if(!format)throw Error('No supported audio encoder');
+  const hit=last.events.find(e=>e.kind==='contact'&&!e.support).ms;
+  const pot=last.events.find(e=>e.kind==='pot').ms;
+  const clock=filmClock({start:0,stop:pot+200,hit,fps:30,speed:.25,lead:620,hold:true});
+  const track=await soundtrack(last,clock,RoomArt.options.venue,format);
+  for(let i=0;i<clock.count;i++)track.capture(i,()=>({pan:clock.frame(i).afterHit ? .65 : -.65,attenuation:1}));
+  const left=new Float32Array(clock.length),right=new Float32Array(clock.length);
+  let pos=0,failure,encoded=0;
+  const decoder=new AudioDecoder({output:f=>{
+    for(const [i,out] of [left,right].entries()){
+      const data=new Float32Array(f.numberOfFrames);
+      f.copyTo(data,{planeIndex:i,format:'f32-planar'});
+      if(pos<out.length)out.set(data.subarray(0,out.length-pos),pos);
+    }
+    pos+=f.numberOfFrames;f.close();
+  },error:e=>failure=e});
+  try{
+    await track.encode({addAudioChunkRaw(data,type,timestamp,duration,meta){
+      if(timestamp!==encoded)throw Error('Discontinuous sound track');
+      encoded+=duration;
+      if(!timestamp)decoder.configure(meta?.decoderConfig||format.config);
+      decoder.decode(new EncodedAudioChunk({data,type,timestamp,duration}));
+    }},()=>{},()=>false);
+    await decoder.flush();if(failure)throw failure;
+  }finally{if(decoder.state!=='closed')decoder.close()}
+  function peak(ms,channel){
+    const from=Math.round(ms*48);
+    let t=-1,max=0;
+    for(let i=from-480;i<from+2400;i++){
+      if(Math.abs(channel[i])>max){max=Math.abs(channel[i]);t=i}
+    }
+    if(max<.01||Math.abs(t-from)>48*30)throw Error('Missing or late sound at '+ms+' ms, peak '+max+' at '+t/48);
+    return max;
+  }
+  const cue=clock.when(0),contact=clock.when(hit),drop=clock.when(pot);
+  if(!(peak(cue,left)>peak(cue,right)&&peak(contact,left)<peak(contact,right)))
+    throw Error('Camera pan did not follow the cut');
+  peak(drop,right);
+  for(const v of right.subarray((contact+400)*48,(contact+850)*48))
+    if(Math.abs(v)>.001)throw Error('Repeated sound during hold');
+  if(Math.abs(pos-clock.length)>2048)throw Error('Truncated audio');
+  return {codec:format.mux.codec,seconds:encoded/1e6,cue,contact,drop};
+}
+
 function bundledHost(app){
   // Only the Mac launcher supports --host. Use the same embedded Python
   // and arguments as Launcher.cs for Windows, with no interactive windows.
@@ -410,6 +459,8 @@ async function run(){
     assert.equal(at[0],'RM');assert.ok(at[2]>at[1]);assert.equal(at[3],at[2]);
     await click('#export');await ready(()=>$('dialog').open&&!!$('filmOut'));
     assert.equal(await query(()=>Math.round(+$('filmOut').value*1000)),at[2]);
+    assert.ok(await query(()=>$('filmAudio').checked));
+    console.log('PASS: decoded slow-motion export with freeze and pan',await query(exportAudioCheck));
     await click('#close');
     await click('#tableFinish');await click('[data-detail="slide"]');
     await ready(()=>RoomArt.options.targetY<0&&paused);

@@ -476,7 +476,7 @@ export function makeStage(canvas,spec,asset,player=null){
     options.target=[view.centre.z+W,view.centre.x+L]
   }
   function soundPosition(p){
-    if(!view||!p)return {pan:0,attenuation:1};
+    if((!view&&!player)||!p)return {pan:0,attenuation:1};
     const v=world(p),d=v.distanceTo(cam.position);
     const x=v.project(cam).x;
     return {pan:Number.isFinite(x)?clamp(x*.68,-.85,.85):0,attenuation:clamp(1.13/(.98+.115*d),.62,1)};

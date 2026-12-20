@@ -137,6 +137,10 @@ body.clean #restore:hover,body.clean #restore:focus{opacity:1}
 @media(max-width:840px){body{overflow:auto;height:auto;min-height:100dvh;display:block}header{flex-wrap:wrap;padding-block:9px}.layouts{order:5;width:100%}main{display:block}.viewer{height:72vh;min-height:420px}aside{border:none;max-width:none}.viewtools{top:55px}.stats{gap:7px;flex-wrap:wrap}.stats>div{gap:4px}footer{padding:9px}#viewHint,#history,#previous,#next{display:none}.layers{right:8px;bottom:10px}#ruling{top:99px}.transport{padding-inline:6px}.controls label{font-size:11px}#speed{margin:0;padding-inline:3px}.controls .grow{flex:none}#note,#time{flex:1}.choose select{max-width:100%;padding-left:6px;padding-right:17px}.choose svg{right:2px}}
 
 .clip #timeline[hidden]{display:block!important}
+#content .filmChecks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+#content .filmChecks .check{font-size:13px;padding:5px 0}
+#content .filmInfo{font-size:12px;line-height:1.6;color:#c0c7ca;margin-top:4px}
+#content .row[hidden]{display:none}
 #content .exportBtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-top:14px}
 #content .exportBtns button{padding:10px 16px;margin:0}
 #outputStatus{min-height:22px;font-size:13px;color:var(--accent)}

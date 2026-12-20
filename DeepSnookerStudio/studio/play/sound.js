@@ -27,10 +27,12 @@ export function impacts(r){
     const speed=e.kind==='contact'?Math.max(a.kick,motion(r,e.balls[1],time).kick)
       :e.kind==='rail'?a.kick*.56:a.speed;
     if(speed<.026&&e.kind!=='pot')continue;
-    const hit={kind:e.kind,time,point:a.point,speed};
+    const hit={kind:e.kind,time,tick:e.ms,point:a.point,speed};
     const prev=list.at(-1);
     if(prev.kind===hit.kind&&time-prev.time<12){
-      if(speed>prev.speed)list[list.length-1]=hit;
+      // A tight group has one onset. Keep that onset on the first frame
+      // even when a later, louder contact determines the mix level.
+      prev.speed=Math.max(prev.speed,speed);
     }else list.push(hit);
   }
   return list;
@@ -45,9 +47,54 @@ export function sample(hit,index){
     rate:.973+.047*force+(index%5-2)*.006,filter:3400+force*12500};
 }
 
+export function voice(ctx,bank,master){
+  const src=ctx.createBufferSource();
+  src.buffer=bank;
+  const gain=ctx.createGain(),pan=ctx.createStereoPanner?.()||ctx.createGain(),lp=ctx.createBiquadFilter();
+  lp.type='lowpass';lp.Q.value=-3;
+  src.connect(lp).connect(gain).connect(pan).connect(master);
+  return {src,lp,gain,pan};
+}
+
+// The live and offline graphs use identical cuts, filters and early reflections.
+export function playImpact(ctx,master,node,scene,hit,at,index,p){
+  const {slot,rate,filter,volume:level}=sample(hit,index);
+  const {src,lp,gain,pan}=node;
+  src.playbackRate.value=rate;
+  gain.gain.value=level*p.attenuation;
+  lp.frequency.value=Math.min(ctx.sampleRate*.45,filter*p.attenuation);
+  if(pan.pan)pan.pan.value=p.pan;
+  // The original recordings contain their room tails. Add one quiet reflection.
+  const echo=ctx.createDelay(.1),wet=ctx.createGain();
+  echo.delayTime.value={club:.024,hall:.044,theatre:.066}[scene];
+  wet.gain.value={club:.047,hall:.085,theatre:.06}[scene];
+  pan.connect(echo).connect(wet).connect(master);
+  src.start(at,slot*.25,slot===12 ? .704:.248);
+}
+
+export function sampleSeed(result){
+  return ((result.state?.version??0)*13+Math.round(result.initial_speed_m_s*17))%47;
+}
+
+export function rollSampler(clip){
+  const ids=Object.keys(clip.paths).map(id=>[id,clip.events.find(e=>
+    e.ball===id&&['out','pot'].includes(e.kind))?.ms??Infinity]);
+  return (t,project)=>{
+    let fastest={speed:0};
+    if(t>=0&&t<clip.duration)for(const [id,end] of ids){
+      if(t>=end)continue;
+      const a=motion(clip,id,t);
+      if(a.speed>fastest.speed&&!(a.point[2]>.002))fastest=a;
+    }
+    const amount=clamp((fastest.speed-.045)/2.5,0,1);
+    const p=fastest.point?project(fastest.point):{pan:0,attenuation:1};
+    return {speed:fastest.speed,pan:p.pan,gain:.058*amount**.7*p.attenuation,rate:.55+.6*amount};
+  };
+}
+
 export function shotAudio(prefs,project){
   let ctx,master,bank,fetching,cache,roll,volume=1;
-  let cursor=0,sequence=0,queue=[],clip=null,rollingIds=[],lastRoll=-100;
+  let cursor=0,sequence=0,queue=[],clip=null,readRoll=null,lastRoll=-100;
   const voices=new Set();
   function preload(){
     if(bank||fetching)return fetching;
@@ -86,30 +133,14 @@ export function shotAudio(prefs,project){
     }catch(e){console.warn('音频设备暂不可用',e)}
   }
   function source(){
-    const src=ctx.createBufferSource();
-    src.buffer=bank;
-    const gain=ctx.createGain(),pan=ctx.createStereoPanner?.()||ctx.createGain(),lp=ctx.createBiquadFilter();
-    lp.type='lowpass';lp.Q.value=-3;
-    src.connect(lp).connect(gain).connect(pan).connect(master);
+    const node=voice(ctx,bank,master),{src,lp,gain,pan}=node;
     voices.add(src);
     src.onended=()=>{voices.delete(src);src.disconnect();lp.disconnect();gain.disconnect();pan.disconnect()};
-    return {src,lp,gain,pan};
+    return node;
   }
   function play(hit,at,index){
     if(!bank||!volume||ctx.state!=='running'||voices.size>=14)return;
-    const {slot,rate,filter,volume:level}=sample(hit,index);
-    const {src,lp,gain,pan}=source(),p=project(hit.point);
-    src.playbackRate.value=rate;
-    gain.gain.value=level*p.attenuation;
-    lp.frequency.value=Math.min(ctx.sampleRate*.45,filter*p.attenuation);
-    if(pan.pan)pan.pan.value=p.pan;
-    // One quiet early reflection. The original recordings already contain
-    // their room tails. Avoid adding a long artificial reverberation.
-    const echo=ctx.createDelay(.1),wet=ctx.createGain(),scene=prefs.venue;
-    echo.delayTime.value={club:.024,hall:.044,theatre:.066}[scene];
-    wet.gain.value={club:.047,hall:.085,theatre:.06}[scene];
-    pan.connect(echo).connect(wet).connect(master);
-    src.start(at,slot*.25,slot===12 ? .704:.248);
+    playImpact(ctx,master,source(),prefs.venue,hit,at,index,project(hit.point));
   }
   function endRoll(){
     if(!roll)return;
@@ -124,9 +155,8 @@ export function shotAudio(prefs,project){
     stop();
     if(clip!==result){
       clip=result;queue=impacts(result);
-      rollingIds=Object.keys(result.paths).map(id=>[id,result.events.find(e=>
-        e.ball===id&&['out','pot'].includes(e.kind))?.ms??Infinity]);
-      sequence=(result.state.version*13+Math.round(result.initial_speed_m_s*17))%47;
+      readRoll=rollSampler(result);
+      sequence=sampleSeed(result);
     }
     cursor=0;
     while(cursor<queue.length&&queue[cursor].time<start)cursor++;
@@ -134,24 +164,18 @@ export function shotAudio(prefs,project){
   function rolling(t){
     if(t<0||t-lastRoll<35)return;
     lastRoll=t;
-    let fastest={speed:0};
-    for(const [id,end] of rollingIds){
-      if(t>=end)continue;
-      const a=motion(clip,id,t);
-      if(a.speed>fastest.speed&&!(a.point[2]>.002))fastest=a;
-    }
-    if(!roll&&fastest.speed>.08){
+    const info=readRoll(t,project);
+    if(!roll&&info.speed>.08){
       roll=source();
       roll.src.loop=true;roll.src.loopStart=3.75;roll.src.loopEnd=4.27;
       roll.gain.gain.value=0;roll.lp.frequency.value=1350;
       roll.src.start(0,3.75);
     }
     if(!roll)return;
-    const now=ctx.currentTime,amount=clamp((fastest.speed-.045)/2.5,0,1);
-    const p=fastest.point?project(fastest.point):{pan:0,attenuation:1};
-    roll.pan.pan?.setTargetAtTime(p.pan,now,.065);
-    roll.gain.gain.setTargetAtTime(.058*amount**.7*p.attenuation,now,.044);
-    roll.src.playbackRate.setTargetAtTime(.55+.6*amount,now,.08);
+    const now=ctx.currentTime;
+    roll.pan.pan?.setTargetAtTime(info.pan,now,.065);
+    roll.gain.gain.setTargetAtTime(info.gain,now,.044);
+    roll.src.playbackRate.setTargetAtTime(info.rate,now,.08);
   }
   function schedule(t,rate){
     if(!ctx||!bank||!volume||ctx.state!=='running')return;
