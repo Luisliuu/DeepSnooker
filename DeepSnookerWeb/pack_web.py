@@ -21,7 +21,7 @@ def build(out, wheel):
     expected = (HERE / 'requirements.txt').read_text(encoding='ascii').partition('--hash=sha256:')[2].strip()
     if base.sha(wheel) != expected:
         raise ValueError('Unexpected web dependency hash')
-    archive = out / f'{NAME}-{pack.VERSION}-preview4-win-x64.zip'
+    archive = out / f'{NAME}-{pack.VERSION}-preview5-win-x64.zip'
     if (out / NAME).exists() or archive.exists() or (out / 'SHA256SUMS.txt').exists():
         raise FileExistsError('Select a new output path to preserve previous builds')
     out.mkdir(parents=True, exist_ok=True)
