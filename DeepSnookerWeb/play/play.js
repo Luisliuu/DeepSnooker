@@ -15,15 +15,15 @@ for(const key of Object.keys(prefs)){
     if(v!==null)prefs[key]=v==='1';
   }catch{}
 }
-for(const key of ['venue','baize','finish','cueModel','volume']){
-  const el=$(key);
+for(const key of ['venue','baize','finish','cueModel','volume','dotSize']){
+  const el=$(key),numeric=el.type==='range';
   try{
     const v=localStorage.getItem('ds.play.'+key);
-    if(v!==null&&(key==='volume'?Number.isFinite(+v):Array.from(el.options).some(o=>o.value===v)))el.value=v;
+    if(v!==null&&(numeric?Number.isFinite(+v):Array.from(el.options).some(o=>o.value===v)))el.value=v;
   }catch{}
-  prefs[key]=key==='volume'?Number(el.value):el.value;
-  el.addEventListener(key==='volume'?'input':'change',()=>{
-    preference(key,key==='volume'?Number(el.value):el.value);
+  prefs[key]=numeric?Number(el.value):el.value;
+  el.addEventListener(numeric?'input':'change',()=>{
+    preference(key,numeric?Number(el.value):el.value);
   });
 }
 const audio=shotAudio(prefs,p=>view.soundPosition(p));
@@ -37,6 +37,10 @@ function paintOptions(){
   $('aid').setAttribute('aria-pressed',String(prefs.aid));
   $('follow').checked=prefs.follow;
   $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
+  $('dotControl').hidden=!prefs.dots;
+  $('dotValue').textContent=prefs.dotSize+' mm';
+  $('dotSize').setAttribute('aria-valuetext',prefs.dotSize+' 毫米');
+  $('dotPreview').style.setProperty('--mark',100*prefs.dotSize/52.3875+'%');
   $('volume').disabled=$('audition').disabled=!prefs.sound;
   $('linear').checked=prefs.linear;
   $('calibration').textContent=prefs.linear?'力度随行程均匀增加，首杆建议回拉 12%。':'默认曲线便于轻推，首杆建议回拉 45%。';

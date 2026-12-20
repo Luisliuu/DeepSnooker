@@ -402,7 +402,9 @@ export function makeStage(canvas,spec,asset,player=null){
       ball.visible=true;ball.quaternion.identity();
       if(carried)ball.position.fromArray(p);else ball.position.copy(world(p));
       if(id==='cue'){
-        ball.material.uniforms.spots.value=options.dots?(options.smallDots?2:1):0;
+        // Preserve Studio's original six markings when no player size is set.
+        const mm=options.dotSize??12.1;
+        ball.material.uniforms.spotRatio.value=options.dots?mm/(2000*R):0;
         if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
         if(player&&input.restSpin)ball.quaternion.multiply(input.restSpin);
         ball.quaternion.multiply(markings)

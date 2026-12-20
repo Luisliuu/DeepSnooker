@@ -132,7 +132,7 @@ export function polishedBrass(field,tooling){
 
 export function porcelain(pigment,field){
   return new T.ShaderMaterial({
-    uniforms:{...field.uniforms,pigment:{value:new T.Color(pigment)},spots:{value:0}},
+    uniforms:{...field.uniforms,pigment:{value:new T.Color(pigment)},spotRatio:{value:0}},
     vertexShader:`
       varying vec3 normalW,local,point;
       void main(){
@@ -143,18 +143,19 @@ export function porcelain(pigment,field){
     fragmentShader:`
       uniform vec3 pigment,centers[22],tints[22];
       uniform int count;
-      uniform float spots;
+      uniform float spotRatio;
       uniform samplerCube roomMap;
       varying vec3 normalW,local,point;
       void main(){
         vec3 N=normalize(normalW),V=normalize(cameraPosition-point),H=reflect(-V,N);
         vec3 base=pigment;
-        if(spots>.5){
-          vec3 a=abs(normalize(local));
-          float axis=max(a.x,max(a.y,a.z));
-          float edge=spots>1.5 ? .9962 : .973;
-          float aa=spots>1.5?max(.00016,.52*fwidth(axis)):.002;
-          base=mix(base,vec3(.58,.003,.008),smoothstep(edge-aa,edge+aa,axis));
+        if(spotRatio>0.){
+          // Distance to the nearest of the three ball-local axes in radii.
+          vec3 a=normalize(local);
+          float d=sqrt(max(0.,1.-max(a.x*a.x,max(a.y*a.y,a.z*a.z))));
+          float aa=max(.0002,.52*fwidth(d));
+          float ink=1.-smoothstep(spotRatio-aa,spotRatio+aa,d);
+          base=mix(base,vec3(.58,.003,.008),ink);
         }
         float ndv=max(0.,dot(N,V));
         float fresnel=.043+.957*pow(1.-ndv,5.);

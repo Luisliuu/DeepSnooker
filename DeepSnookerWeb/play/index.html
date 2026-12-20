@@ -159,6 +159,12 @@
     </div>
     <label>绕台时显示球杆<input type="checkbox" id="showStick"></label>
     <label>母球旋转标点<input type="checkbox" id="dots"></label>
+    <div id="dotControl" hidden>
+      <span id="dotPreview" aria-hidden="true"></span>
+      <label for="dotSize">红点直径</label>
+      <input type="range" min="4.5" max="12" step="0.5" value="8" id="dotSize">
+      <output for="dotSize" id="dotValue"></output>
+    </div>
     <label>线性力度<input type="checkbox" id="linear"></label>
     <p id="calibration">默认曲线便于轻推，首杆建议回拉 45%。</p>
     <label>击球后跟随球路<input type="checkbox" id="follow" checked></label>
