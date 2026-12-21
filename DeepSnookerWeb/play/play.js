@@ -1,5 +1,7 @@
-import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,pullDistance,feedback} from './stroke.js';
-import {computer,playing,matchPrompt,practicePrompt,titleOf,initialAim,player,retryRequest,drills} from './game.js';
+import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
+import {aimingDrag,powerDrag,holdToNudge} from './input.js';
+import {previewQueue,spread} from './guides.js';
+import {savedAid,aids,computer,playing,matchPrompt,practicePrompt,nameOf,titleOf,initialAim,player,retryRequest,drills} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
 import {shotAudio} from './sound.js';
@@ -14,13 +16,15 @@ let geometry,cpuTimer,match=false;
 const canAim=()=>playing(state);
 const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
 const hasChoice=()=>match&&!computer(state)&&(state.pending||state.tie_choice||state.done);
-const prefs={southpaw:false,sound:true,aid:true,three:true,follow:true,linear:false,dots:false,showStick:false};
+const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false};
 for(const key of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('ds.play.'+key);
     if(v!==null)prefs[key]=v==='1';
   }catch{}
 }
+const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
+prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
 for(const key of ['venue','baize','finish','cueModel','volume','dotSize']){
   const el=$(key),numeric=el.type==='range';
   try{
@@ -40,8 +44,12 @@ function preference(key,on){
 }
 function paintOptions(){
   document.body.classList.toggle('southpaw',prefs.southpaw);
-  $('aid').setAttribute('aria-pressed',String(prefs.aid));
-  $('follow').checked=prefs.follow;
+  $('aid').value=prefs.guide;
+  $('curve').querySelector('span').textContent=prefs.linear?'线性':'轻推';
+  $('curve').querySelector('use').setAttribute('href',prefs.linear?'#i-linear':'#i-curve');
+  $('curve').setAttribute('aria-pressed',String(prefs.linear));
+  $('curve').title=prefs.linear?'切至轻推力度':'切至线性力度';
+  $('follow').checked=prefs.follow;$('overview').checked=prefs.overview;
   $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
   $('dotControl').hidden=!prefs.dots;
   $('dotValue').textContent=prefs.dotSize+' mm';
@@ -60,6 +68,38 @@ let preStroke=0;
 let phase='loading',gesture=null,amount=0,film=null;
 let clearance=null,poseTimer,poseSerial=0,checking=false,polling=false;
 let previous=0,previousDrive=0,lensTimer,readyToRetry=false;
+const forecast=$('forecast'),map=$('routeMap');
+const trials=previewQueue(body=>api('preview',body),paint);
+function hideForecast(){
+  trials.clear();map.hidden=forecast.hidden=true;forecast.removeAttribute('data-state');
+}
+const defaultStrength=.2;
+const driveAt=u=>power(u,state.max_drive,prefs.linear);
+const strength=u=>u?Math.max(1,Math.round(100*(driveAt(u)-.05)/(state.max_drive-.05))):0;
+const percent=u=>strength(u)+'%';
+const reference=()=>travel(.05+defaultStrength*(state.max_drive-.05),state.max_drive,prefs.linear);
+function aimMarks(){
+  const aiming=phase==='ready'&&canAim()&&!view.walking&&!document.hidden;
+  if(!aiming||prefs.guide!=='full'||!clearance?.allowed){
+    hideForecast();
+    return aiming&&prefs.guide==='simple'?spread(state.balls,angle,geometry):null;
+  }
+  const u=amount||reference();
+  const job=trials.update({version:state.version,action:{...pose(angle,tip),drive:driveAt(u)}},geometry);
+  forecast.hidden=false;forecast.dataset.state=job.status;
+  forecast.disabled=!!gesture||job.status==='loading'||job.status==='ready'&&!!amount;
+  forecast.textContent=job.status==='failed'?'重试':percent(u);
+  forecast.title=job.status==='failed'?'重新试算':amount?'按当前力度试算':'点按采用 20% 预演力度';
+  forecast.setAttribute('aria-label',forecast.title);
+  map.hidden=!prefs.overview||!view.spatial||!job.marks;
+  if(!map.hidden&&map.clientWidth)view.overview(map,job.marks,state.balls);
+  return job.marks;
+}
+forecast.onclick=()=>{
+  if(!ready()||gesture)return;
+  if(forecast.dataset.state==='failed'){hideForecast();paint()}
+  else if(!amount)setAmount(reference());
+};
 const editor=ballEditor(async(version,balls)=>{
   if(phase!=='ready'||!editable()||version!==state.version)return;
   phase='saving';buttons();
@@ -84,9 +124,9 @@ const review=reviewControls({view:()=>view,film:()=>film,render:paint,close:()=>
 const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.open,
   changed:()=>{if(film?.replay)review.select()}});
 const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
-const held=()=>gesture?.kind==='pull'||amount>0;
+const held=()=>['pull','set'].includes(gesture?.kind)||amount>0;
 const tools=poseTools({
-  read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&!amount&&canAim(),
+  read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&canAim(),
   change(values){
     if(Object.keys(values).every(k=>tip[k]===values[k]))return;
     if(Math.abs(values.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
@@ -96,9 +136,19 @@ const tools=poseTools({
   },
   refresh(){hideLens();buttons();paint()}
 });
+// Preserve spoken feedback, but don't leave a second copy of the
+// turn or aim instructions over the player's sight line.
+let noticeTimer;
 function say(text,tone='info'){
-  $('message').textContent=text;
-  $('message').parentElement.dataset.tone=tone;
+  const label=$('message'),status=label.parentElement;
+  if(label.textContent!==text)label.textContent=text;
+  status.dataset.tone=tone;
+  const idle=state&&text===hint()&&!computer(state)&&!state.pending&&!(state.miss_count>=2);
+  status.classList.toggle('quiet',tone==='quiet'||!!idle);
+  clearTimeout(noticeTimer);
+  if(!idle&&tone!=='bad'&&phase==='ready'&&!computer(state)&&!(state?.miss_count>=2)){
+    noticeTimer=setTimeout(()=>status.classList.add('quiet'),2300);
+  }
 }
 function hint(){
   if(computer(state))return state.pending?'AI 正在选择判罚':'轮到 AI';
@@ -109,37 +159,44 @@ function buttons(){
   const replay=!!film?.replay,walking=!!view?.walking;
   document.body.classList.toggle('reviewing',replay);
   document.body.classList.toggle('walking',walking);
+  document.body.classList.toggle('waiting',!!state&&!canAim());
   $('controls').hidden=!state||replay||walking;
   $('transport').hidden=!replay;
   $('pinView').hidden=!replay||!view?.spatial;
   $('walkBar').hidden=!walking;
   $('zoom').hidden=!observing();
   $('orbit').hidden=!view?.spatial||replay;
-  $('orbit').disabled=locked;
+  $('orbit').disabled=busy||!!gesture;
   $('orbit').textContent=walking?'杆后':'绕台';
   $('orbit').setAttribute('aria-pressed',String(walking));
-  $('watch').hidden=busy||!last||walking;
-  $('watch').disabled=locked;
+  if(busy||walking||!canAim())hideForecast();
+  document.body.classList.toggle('inStroke',!!film&&!replay);
   $('arrange').hidden=busy||walking||!editable();
   $('arrange').disabled=locked;
-  $('chooseDrill').hidden=busy||walking||match;
+  $('chooseDrill').hidden=match;
   $('settings').disabled=$('help').disabled=busy||!!gesture;
-  $('mode').disabled=(locked&&!replay)||walking||!view||view.failed;
-  $('tip').disabled=$('lift').disabled=locked||!canAim();
-  $('undo').hidden=$('reset').hidden=match;
+  $('mode').disabled=((busy||!!gesture)&&!replay)||walking||!view||view.failed;
+  const fixed=busy||!!gesture||!canAim();
+  $('centerTip').disabled=$('lift').disabled=fixed;
+  $('face').setAttribute('aria-disabled',String(fixed));
+  $('face').tabIndex=fixed?-1:0;
+  $('reset').hidden=match;
+  $('undo').hidden=match||!state?.shots||!state?.can_undo;
+  $('replay').hidden=!last;
   $('manage').hidden=$('pauseGame').hidden=!match;
-  $('manage').disabled=$('pauseGame').disabled=locked;
+  $('manage').disabled=$('pauseGame').disabled=busy||!!gesture;
   $('resolve').hidden=busy||walking||!hasChoice();
   $('resolve').textContent=state?.done?'本局结果':state?.tie_choice?'选择开球方':'处理判罚';
   $('skip').hidden=!film||replay;
   $('recover').hidden=phase!=='error';
   $('reset').disabled=locked;
   $('undo').disabled=locked||!state?.shots||!state?.can_undo;
-  $('replay').disabled=locked||!last;
-  $('aid').disabled=locked;
-  $('left').disabled=$('right').disabled=$('wheel').disabled=busy||!!amount||!canAim();
-  bar.disabled=!canStrike()||!!gesture&&gesture.kind!=='pull';
-  $('cancel').hidden=!amount||!!gesture||busy;
+  $('replay').disabled=busy||!!gesture||!last;
+  $('aid').disabled=$('curve').disabled=busy||!!gesture;
+  $('left').disabled=$('right').disabled=$('wheel').disabled=busy||!canAim();
+  bar.disabled=!canStrike()||!!gesture&&!['pull','set'].includes(gesture.kind);
+  $('strike').disabled=!canStrike();
+  $('strike').hidden=$('cancel').hidden=!amount||!!gesture||busy||walking;
   $('pullHint').hidden=!$('cancel').hidden;
   bar.classList.toggle('busy',held()||film!==null);
   scheduleCPU();
@@ -151,7 +208,7 @@ function paint(){
     const balls=time<0?result.start:SnookerClient.positions(result,time);
     const pull=film.preroll?back*ease((time+film.preroll+film.send)/film.preroll):back;
     const offset=pull-(pull+14)*clamp(1+time/film.send,0,1)**2;
-    view.draw({result,time,balls,replay:film.replay,paused:film.paused,rest:film.replay?null:last,shot:result.action,offset,showCue:time<0,
+    view.draw({result,time,balls,scores:state.scores,turn:state.turn,replay:film.replay,paused:film.paused,rest:film.replay?null:last,shot:result.action,offset,showCue:time<0,
       caught:result.caught_start});
     return;
   }
@@ -166,27 +223,28 @@ function paint(){
   }
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
     effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg});
-  view.draw({balls,shot,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:canAim(),
-    showGuide:prefs.aid&&canAim(),focus:clearance?.ball,caught:state.caught});
+  view.draw({balls,shot,scores:state.scores,turn:state.turn,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:canAim(),
+    showGuide:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
 }
 function setAmount(value,redraw=true){
   hideLens();
   amount=clamp(value,0,1);
   bar.style.setProperty('--amount',amount*100+'%');
-  $('powerLabel').textContent=amount?Math.max(1,Math.round(amount*100))+'%':'回拉';
+  $('powerLabel').textContent=amount?percent(amount):'';
+  bar.setAttribute('aria-description',amount?'预设力度 '+percent(amount):'尚未预设力度');
   buttons();if(redraw)paint();
 }
 function hideLens(){
   clearTimeout(lensTimer);$('loupe').hidden=true;
 }
 function turn(a,fine=false){
-  if(!ready()||held()||!canAim())return;
+  if(!ready()||!canAim())return;
   hideLens();
   angle=wrap(a);
   $('wheel').style.setProperty('--dial',(-angle*100)%40+'px');
   say(hint(),state.balls.red1?'target':'info');
   checkPose();paint();
-  if(fine&&prefs.aid){
+  if(fine&&prefs.guide==='simple'){
     view.magnify(state.balls,angle);
     lensTimer=setTimeout(hideLens,1450);
   }
@@ -235,19 +293,29 @@ function setScoreboard(){
   document.title=title+' · DeepSnooker';
   $('drillScore').hidden=match;
   $('matchScore').hidden=!match;
-  $('lesson').textContent=match?'在「球局」中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
+  $('lesson').textContent=match?'在左下角的球局菜单中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
     (drills[state.preset]||drills.practice).guide;
   if(!match)return;
   for(const i of [0,1]){
-    $('p'+i).textContent=state.cpu===null?(i?'B':'A'):player(state,i);
+    $('p'+i).textContent=player(state,i);
     $('s'+i).textContent=state.scores[i];
     $('s'+i).parentElement.classList.toggle('turn',!state.done&&state.turn===i);
   }
   $('run').textContent=state.break_score;
+  const ball=state.nomination||state.on;
+  const note=state.in_hand?'D 区':state.free_ball?'自由球':state.touching?.length?'贴球':state.can_claim?'可认胜':'';
+  $('target').dataset.ball=ball?.startsWith('red')?'red':ball;
+  $('onBall').textContent=canAim()?[nameOf(ball),note].filter(Boolean).join(' · '):'';
+  $('manage').title=matchPrompt(state)+'，点按管理球局';
+  $('manage').setAttribute('aria-label','球局，'+matchPrompt(state));
+  const diff=Math.abs(state.scores[0]-state.scores[1]);
+  $('margin').textContent=diff?'分差 '+diff:'平分';
+  $('remaining').textContent='台面剩余 '+state.remaining;
+  $('matchScore').setAttribute('aria-label',state.done?'比赛结束':player(state,state.turn)+'出杆');
 }
 
 function showRuling(paused=false){
-  if(!ready()||!match||gesture||held())return;
+  if(!ready()||!match||gesture)return;
   ruling($('ruling'),state,decide,()=>panel.close(),paused);
   dialog('ruling',state.done?'本局结果':paused?'比赛暂停':state.pending?'犯规判罚':'球局');
 }
@@ -296,6 +364,10 @@ function showPrevious(){
   $('previous').hidden=!previous;
   $('previous').style.top=(previous*100)+'%';
 }
+function address(s){
+  // The unassisted camera starts along the table, never on a selected ball.
+  return prefs.guide==='off'?90:initialAim(s,geometry);
+}
 function adopt(data,preferred,text,saved=centered()){
   release();orbit.clear();if(view.walking)view.stop();tools.close();tip=saved;displayPose=null;
   if(panel.open&&!$('ruling').hidden)panel.close();
@@ -307,7 +379,7 @@ function adopt(data,preferred,text,saved=centered()){
   setScoreboard();
   if(last)previousDrive=last.action.drive;
   phase='ready';
-  angle=preferred??initialAim(state,geometry);
+  angle=preferred??address(state);
   if(!state.shots){firstAngle=angle;firstTip=saved}
   if(match&&!last)previousDrive=0;
   $('shots').textContent=state.shots;
@@ -385,13 +457,13 @@ async function change(cmd){
 
 function finish(skip=false){
   if(!film)return;
-  const {result,replay,frame,initial3D}=film;
+  const {result,replay,frame,initial3D,prepared}=film;
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
   // If the user inspected a shot in 2D, return to the original address.
   if(replay&&initial3D!==view.spatial&&!view.failed)view.select(initial3D);
-  view.settle(result,replay?angle:initialAim(result.state,geometry),skip);
+  view.settle(result,replay?angle:address(result.state),skip);
   if(replay){
-    phase='ready';setAmount(0);say(match?hint():feedback(result),result.points?'ok':'info');
+    phase='ready';setAmount(prepared);say(hint(),state.pending?'bad':'info');
     if(!clearance)checkPose();
   }else{
     adopt({state:result.state,last:result});
@@ -404,7 +476,7 @@ function playback(result,replay,u,advance=0){
   const send=95+55*u,preroll=(replay||match&&computer(state))&&view.spatial?390:0;
   if(preroll)view.glide(320);
   const back=backswing(u,result.action.elevation_deg)-advance;
-  const f=film={result,replay,initial3D:view.spatial,send,preroll,time:-send-preroll,back,frame:0,
+  const f=film={result,replay,initial3D:view.spatial,prepared:replay?amount:0,send,preroll,time:-send-preroll,back,frame:0,
     paused:false,rate:1,lastTime:performance.now(),tick};
   if(replay){
     tools.paint(result.clearance,result.action);
@@ -412,7 +484,7 @@ function playback(result,replay,u,advance=0){
   }
   audio.reset(result);
   if(document.hidden||(!replay&&matchMedia('(prefers-reduced-motion: reduce)').matches)){finish(true);return}
-  buttons();say(replay?'上一杆回放':'击球中');
+  buttons();say(replay?'上一杆回放':'击球中','quiet');
   function tick(now){
     if(film!==f||f.paused)return;
     const elapsed=Math.max(0,now-f.lastTime);
@@ -436,7 +508,7 @@ function playback(result,replay,u,advance=0){
 }
 async function shoot(){
   if(!canStrike()||!amount||gesture)return;
-  const u=amount,action={...pose(angle,tip),drive:power(u,state.max_drive,prefs.linear)};
+  const u=amount,action={...pose(angle,tip),drive:driveAt(u)};
   const version=state.version;
   phase='saving';buttons();
   if(prefs.sound)audio.unlock();
@@ -463,32 +535,58 @@ async function shoot(){
 // Pointer capture belongs to just one control, from down through up or cancel.
 function release(){
   const g=gesture;gesture=null;
+  clearTimeout(g?.sightTimer);
+  document.body.classList.remove('sighting');
   if(g&&g.element.hasPointerCapture(g.id))g.element.releasePointerCapture(g.id);
 }
+// Interruption rolls back the gesture. Only a deliberate cancel clears a
+// settled preset, so inspecting a shot or changing settings is reversible.
 function cancelInput(){
   orbit.clear();tools.release();
-  if(phase!=='ready'||(!gesture&&!amount))return;
-  const pulling=held();release();setAmount(0);
-  if(pulling)say('已收杆，未击球');
+  if(phase!=='ready'||!gesture)return;
+  const g=gesture;
+  release();
+  if(g.moved){
+    if(g.kind==='aim')view.height=g.height;
+    if(angle!==g.base)turn(g.base);
+  }
+  setAmount(g.prepared);
+  if(g.meter)say(g.prepared?'已恢复预设力度':'已收杆，未击球');
+}
+function clearPower(){
+  if(gesture){cancelInput();return}
+  if(phase==='ready'&&amount){setAmount(0);say(hint())}
 }
 function begin(e,kind){
-  if(!ready()||!canAim()||gesture||!e.isPrimary||e.button!==0||amount||tools.dragging)return;
+  if(!ready()||!canAim()||gesture||!e.isPrimary||e.button!==0||tools.dragging)return;
   if(kind!=='pull')tools.close();
+  let meter;
+  const touch=e.pointerType!=='mouse';
   if(kind==='pull'){
     if(!canStrike())return;
     hideLens();
-    const box=$('grip').getBoundingClientRect();
-    if(e.clientY<box.top-9||e.clientY>box.bottom+9){
-      say('请从金色杆把向下回拉');return;
-    }
+    const track=$('track').getBoundingClientRect();
+    meter=powerDrag({start:e.clientY,amount,touch,top:track.top,span:track.height,
+      handle:$('grip').getBoundingClientRect().height});
+    kind=meter.kind;
     if(prefs.sound)audio.unlock();
-    say('松手出杆 · 回推或横移取消');
+    say(kind==='set'?'点「击球」出杆 · 可继续调整瞄准和打点':'松手出杆 · 回推或横移取消','quiet');
   }
   e.preventDefault();
   const el=e.currentTarget;
   gesture={kind,element:el,id:e.pointerId,x:e.clientX,y:e.clientY,base:angle,height:view.height,version:state.version,
-           touch:e.pointerType!=='mouse',moved:false,span:$('track').getBoundingClientRect().height};
+    touch,moved:false,prepared:amount,meter,started:performance.now(),
+    drag:meter?null:aimingDrag({spatial:view.spatial,touch,dial:kind==='wheel',width:canvas.clientWidth})};
   el.setPointerCapture(e.pointerId);
+  if(kind==='aim'&&view.spatial){
+    const active=gesture;
+    active.sightTimer=setTimeout(()=>{
+      if(gesture!==active)return;
+      active.inspecting=true;
+      document.body.classList.add('sighting');
+    },320);
+  }
+  if(kind==='set')move(e);
   buttons();
 }
 function move(e){
@@ -496,28 +594,29 @@ function move(e){
   if(!g||g.id!==e.pointerId)return;
   const x=e.clientX-g.x,y=e.clientY-g.y;
   if(g.version!==state.version){cancelInput();return}
-  if(g.kind==='pull'){
-    if(Math.abs(x)>(g.touch?62:52)){cancelInput();return}
-    setAmount(pullDistance(y,g.span,g.touch));return;
+  if(g.meter){
+    const u=g.meter.value(x,y);
+    if(u===null){cancelInput();return}
+    if(u!==amount)setAmount(u);
+    return;
   }
-  if(!g.moved&&Math.hypot(x,y)<(g.touch?7:3))return;
-  // Lock the dominant axis for the whole gesture. Looking over the cue
-  // must never change its elevation or the line of aim.
-  if(!g.moved)g.vertical=view.spatial&&g.kind==='aim'&&Math.abs(y)>Math.abs(x);
+  const change=g.drag(x,y,e.shiftKey);
+  if(!change)return;
   g.moved=true;
-  if(g.vertical){view.height=g.height-y*(g.touch ? .16 : .12);return}
-  const fine=g.kind==='wheel'||e.shiftKey;
-  const rate=view.spatial?(fine ? .003 : g.touch ? .055 : .028):(fine ? .006 : g.touch ? .12 : .07);
-  turn(g.base+x*rate*(view.spatial?-1:1),fine);
+  if('pitch' in change)view.height=g.height+change.pitch;
+  else if(change.degrees)turn(angle+change.degrees,change.fine);
 }
 function end(e){
   move(e);
   const g=gesture;
   if(!g||g.id!==e.pointerId)return;
   release();buttons();
-  if(g.kind==='pull'){
+  if(g.kind==='set'){
+    if(!amount)say(hint());
+    paint();
+  }else if(g.kind==='pull'){
     if(amount)shoot();else say('已收杆，未击球');
-  }else if(!g.moved&&g.kind==='aim'){
+  }else if(!g.moved&&!g.inspecting&&g.kind==='aim'&&performance.now()-g.started<=(view.spatial?320:480)){
     const point=view.point(e,state.balls);
     if(point&&distance(point,state.balls.cue)>.035){
       view.glide(265,0,!view.moving);
@@ -538,7 +637,7 @@ document.addEventListener('pointerdown',e=>{
   if(gesture&&gesture.id!==e.pointerId)cancelInput();
 },true);
 function walk(on){
-  if(phase!=='ready'||gesture||amount||!view?.spatial||panel.open||editor.open||tools.dragging)return;
+  if(phase!=='ready'||gesture||!view?.spatial||panel.open||editor.open||tools.dragging)return;
   tools.close();hideLens();orbit.clear();
   view.observe(on,angle);buttons();paint();
   if(on)say('绕台观察 · 瞄准已锁定');
@@ -555,7 +654,7 @@ async function switchView(){
     buttons();paint();
     return;
   }
-  if(view?.walking||phase!=='ready'||gesture||amount||panel.open||view.failed||tools.dragging)return;
+  if(view?.walking||phase!=='ready'||gesture||panel.open||view.failed||tools.dragging)return;
   const to3d=!view.spatial;
   tools.close();hideLens();phase='switching';buttons();
   if(to3d)say('正在载入 3D 球桌…');
@@ -566,41 +665,77 @@ async function switchView(){
   if(view.failed)say('3D 暂不可用 · 已切换至全台');
   else say(hint(),state.balls.red1?'target':'info');
 }
-function nudge(dx){tools.close();turn(angle+dx*(view.spatial?-1:1),true)}
+// A wheel over the baize changes eye height only. Power belongs to
+// the rail, and both keyboard and wheel steps refer to visible percent.
+function bumpPower(points){
+  if(!canStrike()||gesture||tools.dragging)return;
+  const next=clamp(strength(amount)+points,0,100);
+  setAmount(next?travel(.05+next*.01*(state.max_drive-.05),state.max_drive,prefs.linear):0);
+  say(amount?'回车出杆 · Esc 取消':hint(),'quiet');
+}
+let wheelResidue=0,wheelTime=0;
+bar.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey||!canStrike()||gesture||tools.dragging)return;
+  e.preventDefault();
+  if(e.timeStamp-wheelTime>180||e.deltaY*wheelResidue<0)wheelResidue=0;
+  wheelTime=e.timeStamp;
+  wheelResidue+=e.deltaMode?Math.sign(e.deltaY)*60:clamp(e.deltaY,-60,60);
+  if(Math.abs(wheelResidue)<45)return;
+  bumpPower(Math.sign(wheelResidue)*(e.shiftKey?5:1));
+  wheelResidue=0;
+},{passive:false});
+canvas.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey||!ready()||!view.spatial||gesture||tools.open||tools.dragging)return;
+  e.preventDefault();
+  view.height+=clamp(e.deltaY*(e.deltaMode?25:1),-180,180)*.025;
+},{passive:false});
+function nudge(dx){
+  if(!ready()||!canAim()||gesture||tools.dragging)return;
+  tools.close();turn(angle+dx*(view.spatial?-1:1),true);
+}
 document.addEventListener('keydown',e=>{
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key.toLowerCase()==='f'){if(!e.repeat)toggleScreen();return}
+  if(e.target.closest('select'))return;
+  if(e.key==='Escape'&&document.body.classList.contains('immersive')&&!gesture&&!amount&&!tools.open&&!view?.walking&&!film){syncScreen();return}
   if(review.key(e))return;
-  if(e.key==='Escape'){if(view?.walking)walk(false);else{cancelInput();tools.close()}return}
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(view?.walking)walk(false);
+    else if(tools.open||tools.dragging||document.activeElement===$('face'))tools.close();
+    else clearPower();
+    return;
+  }
   if(e.key.toLowerCase()==='o'&&!e.repeat){walk(!view?.walking);return}
   if(gesture||tools.dragging)return;
   const k=e.key;
   if(k.toLowerCase()==='v'){if(!e.repeat)switchView();return}
-  if(!ready()||!canAim()||(!amount&&tools.key(e)))return;
+  if(!ready()||!canAim()||tools.key(e))return;
   if(k==='ArrowLeft'||k==='ArrowRight'){
     e.preventDefault();nudge((k==='ArrowLeft'?-1:1)*(e.shiftKey ? .01:.05));
   }else if(k==='ArrowUp'||k==='ArrowDown'){
     e.preventDefault();
     if(!canStrike())return;
-    setAmount(amount+(k==='ArrowDown'?1:-1)*(e.shiftKey ? .05:.01));
-    say(amount?'回车出杆 · Esc 取消':hint());
-  }else if((k==='Enter'||k===' ')&&amount&&e.target!==$('cancel')){
+    canvas.focus({preventScroll:true});
+    bumpPower((k==='ArrowDown'?1:-1)*(e.shiftKey?5:1));
+  }else if((k==='Enter'||k===' ')&&amount&&!e.target.closest('a,button:not(#power):not(#strike)')){
     e.preventDefault();if(!e.repeat)shoot();
   }
 });
 function resize(){
-  hideLens();cancelInput();view?.resize();paint();
+  hideLens();if(gesture)cancelInput();view?.resize();paint();
 }
 new ResizeObserver(resize).observe(canvas);
-window.addEventListener('resize',cancelInput);
+window.addEventListener('resize',()=>{if(gesture)cancelInput()});
 window.addEventListener('blur',cancelInput);
 window.addEventListener('pagehide',cancelInput);
 window.addEventListener('pageshow',e=>{if(e.persisted)poll()});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
-    cancelInput();prefs.audition=false;audio.stop();
+    cancelInput();hideForecast();prefs.audition=false;audio.stop();
     if(film?.replay)review.pause();else finish(true);
   }
-  else poll();
+  else{poll();paint()}
   scheduleCPU();
 });
 
@@ -624,6 +759,7 @@ for(const id of ['cornerView','middleView'])$(id).onclick=()=>{
   orbit.clear();
   say(view.visitPocket(id==='cornerView')+' · 再次点按切换');
 };
+$('overview').onchange=e=>preference('overview',e.target.checked);
 $('showStick').onchange=e=>preference('showStick',e.target.checked);
 $('dots').onchange=e=>preference('dots',e.target.checked);
 $('audition').onclick=()=>{prefs.audition=true;audio.audition()};
@@ -631,23 +767,60 @@ $('reset').onclick=()=>change('reset');
 $('undo').onclick=()=>change('undo');
 $('skip').onclick=()=>finish(true);
 $('mode').onclick=switchView;
-$('linear').onchange=e=>{preference('linear',e.target.checked);showPrevious()};
+function curve(linear){
+  const drive=amount?driveAt(amount):0;
+  if(drive)amount=travel(drive,state.max_drive,linear);
+  preference('linear',linear);showPrevious();setAmount(amount);
+}
+$('linear').onchange=e=>curve(e.target.checked);
+$('curve').onclick=()=>curve(!prefs.linear);
+$('strike').onclick=shoot;
 $('follow').onchange=e=>preference('follow',e.target.checked);
-$('cancel').onclick=cancelInput;
-$('left').onclick=()=>nudge(-.05);
-$('right').onclick=()=>nudge(.05);
-$('aid').onclick=()=>{hideLens();preference('aid',!prefs.aid)};
+$('cancel').onclick=clearPower;
+holdToNudge($('left'),()=>nudge(-.05));
+holdToNudge($('right'),()=>nudge(.05));
+$('aid').onchange=e=>{
+  hideLens();preference('guide',e.target.value);e.target.blur();
+};
 $('sound').onchange=e=>{
   preference('sound',e.target.checked);
   if(prefs.sound)audio.unlock();else{prefs.audition=false;audio.stop()}
 };
 $('southpaw').onchange=e=>preference('southpaw',e.target.checked);
 $('recover').onclick=()=>readyToRetry?sync():location.reload();
-$('watch').onclick=$('replay').onclick=()=>{
-  if(ready()&&!gesture&&!held()&&last){
+$('replay').onclick=()=>{
+  if(ready()&&!gesture&&last){
     if(prefs.sound)audio.unlock();
     playback(last,true,previous);
   }
 };
+function screenElement(){return document.fullscreenElement||document.webkitFullscreenElement}
+function syncScreen(fallback=false){
+  const active=!!screenElement()||fallback;
+  document.body.classList.toggle('immersive',fallback);
+  const btn=$('fullscreen'),label=active?'退出全屏':'全屏';
+  btn.querySelector('span').textContent=label;
+  btn.title=label+' · F';btn.setAttribute('aria-label',label);
+  btn.setAttribute('aria-pressed',String(active));
+  btn.querySelector('use').setAttribute('href',active?'#i-exit':'#i-full');
+  requestAnimationFrame(resize);
+}
+async function toggleScreen(){
+  if(gesture)cancelInput();
+  const root=document.documentElement;
+  if(screenElement()){
+    try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+    catch{say('请使用系统的退出全屏操作')}
+    syncScreen();
+  }else if(document.body.classList.contains('immersive'))syncScreen();
+  else{
+    const request=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(!request){syncScreen(true);return}
+    try{await request.call(root);if(screenElement())syncScreen()}
+    catch{syncScreen(true)}
+  }
+}
+$('fullscreen').onclick=toggleScreen;
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>syncScreen());
 sync();
 setInterval(poll,2600);

@@ -64,6 +64,18 @@
       </fieldset>
       <p id="description" aria-live="polite"></p>
     </section>
+    <fieldset id="guidance">
+      <legend>瞄准辅助</legend>
+      <div class="split guides">
+        <label><input type="radio" name="guide" value="full"><span>
+          <svg viewBox="0 0 84 32" aria-hidden="true"><circle cx="10" cy="23" r="5"/><circle cx="35" cy="14" r="5"/><path d="M15 21 30 16M39 12 60 3 76 20M31 19Q43 30 58 25"/><circle cx="61" cy="24" r="3"/></svg>完整模拟</span></label>
+        <label><input type="radio" name="guide" value="simple" checked><span>
+          <svg viewBox="0 0 84 32" aria-hidden="true"><circle cx="10" cy="23" r="5"/><circle cx="35" cy="14" r="5"/><path d="M15 21 30 16"/><path d="M40 13 71 2 72 10ZM31 19 57 23 54 30Z" fill="currentColor" fill-opacity=".26"/></svg>简易扩散</span></label>
+        <label><input type="radio" name="guide" value="off"><span>
+          <svg viewBox="0 0 84 32" aria-hidden="true"><circle cx="10" cy="23" r="5"/><circle cx="35" cy="14" r="5"/></svg>零辅助</span></label>
+      </div>
+      <p id="aidNote" aria-live="polite"></p>
+    </fieldset>
     <button class="primary" id="start" disabled>开始</button>
     <p id="notice" role="status"></p>
     <noscript>请启用 JavaScript 以进入球桌。</noscript>

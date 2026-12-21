@@ -11,14 +11,16 @@ export function aim(balls){
   const k=nextTarget(balls);
   return k?bearing(balls.cue,balls[k]):90;
 }
-export function power(u,max,linearMode=false){
+export function power(u,max,linearMode=true){
   u=clamp(u,0,1);
   if(!u)return 0;
-  if(linearMode)return .05+u*(max-.05);
-  const linear=Math.min(1.5,max-.05);
-  return Math.min(max,.05+linear*u+(max-.05-linear)*u**4);
+  // Start at the engine's minimum playable stroke. In fine mode the
+  // sensitivity rises gradually from 55% to 145% of the linear setting.
+  const strength=linearMode?u:u*(.55+.45*u);
+  return Math.min(max,.05+strength*(max-.05));
 }
-export function travel(drive,max,linearMode=false){
+export function travel(drive,max,linearMode=true){
+  if(!drive)return 0;
   let lo=0,hi=1;
   for(let i=0;i<22;i++){
     const mid=(lo+hi)/2;
@@ -56,7 +58,8 @@ export function guide(balls,angle,table){
   const [x,y]=balls.cue,rad=angle*Math.PI/180;
   const dx=Math.cos(rad),dy=Math.sin(rad),r=table.radius;
   const end=(v,a,max)=>Math.abs(a)<1e-9?Infinity:((a>0?max:0)-v)/a;
-  let along=Math.min(end(x,dx,table.width),end(y,dy,table.length)),hit;
+  const rail=(v,a,max)=>end(v-r,a,max-2*r);
+  let along=Math.max(0,Math.min(rail(x,dx,table.width),rail(y,dy,table.length))),hit;
   for(const [k,[u,v]] of Object.entries(balls)){
     if(k==='cue')continue;
     const forward=(u-x)*dx+(v-y)*dy,side=(u-x)*dy-(v-y)*dx;

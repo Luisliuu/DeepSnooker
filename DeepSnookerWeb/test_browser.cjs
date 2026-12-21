@@ -30,10 +30,11 @@ async function run(){
     assert.ok((await fetch(url+'/healthz')).ok);
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
       args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
-    const open=async()=>{
-      const ctx=await browser.newContext({viewport:{width:1366,height:768}});
+    const open=async(hasTouch=false)=>{
+      const ctx=await browser.newContext({hasTouch,viewport:{width:1366,height:768}});
       const page=await ctx.newPage();
       page.on('pageerror',e=>errors.push(e.message));
+      page.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,460))});
       page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
       page.on('request',r=>{if(r.url().includes('/api/director'))errors.push('Unnecessary camera polling')});
       return page
@@ -105,14 +106,15 @@ async function run(){
     assert.deepEqual(errors,[]);
     console.log('OK expired session requires a reload and creates a fresh room');
     await a.close();await b.close();
-    const player=await open(),requests=[];
+    const player=await open(true),requests=[];
     player.on('request',req=>requests.push(new URL(req.url()).pathname));
     await player.goto(url+'/');
     await player.locator('img.arena').evaluate(img=>img.decode());
     assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
     assert.ok(!requests.some(p=>p.endsWith('arena.jpg')));
     await player.goto(url+'/practice');
-    await player.locator('#start').click();
+    assert.equal(await player.locator('[name=guide]:checked').inputValue(),'simple');
+    await player.locator('#start').click();await player.waitForURL(url+'/game');
     const playable=()=>!!document.querySelector('body.spatial #power:enabled');
     await ready(player,playable);
     assert.ok(!requests.includes('/api/table'));
@@ -132,7 +134,160 @@ async function run(){
     await ready(player,()=>!!document.querySelector('#power:enabled'));
     assert.ok(!requests.some(p=>p.endsWith('/vendor/three.js')));
     assert.deepEqual(errors,[]);
-    console.log('OK versioned practice assets, 3D shot, restored state and 2D preference')
+    console.log('OK versioned practice assets, 3D shot, restored state and 2D preference');
+
+    const el=id=>player.locator('#'+id);
+    const armed=()=>!!document.querySelector('#power:enabled');
+    const previewed=()=>!!document.querySelector('#forecast[data-state="ready"]:not([hidden])');
+    const layoutCheck=async()=>{
+      const problems=await player.evaluate(()=>{
+        const rect=id=>document.getElementById(id).getBoundingClientRect();
+        const field=rect('table');
+        const ids=['mode','orbit','settings','fullscreen','help','matchScore','drillScore','message','curve',
+          'grip','face','lift','centerTip','aid','cancel','strike','fine','replay','arrange','chooseDrill','forecast','reset','undo','manage','pauseGame','powerLabel'];
+        const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&
+          Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;
+        const errors=[];
+        if(document.body.classList.contains('spatial')&&(field.width!==innerWidth||field.height!==innerHeight)){
+          errors.push('camera does not fill viewport');
+        }
+        for(const [i,id] of ids.entries()){
+          const b=rect(id);
+          if(!b.width||!b.height)continue;
+          if(b.x<-.5||b.y<-.5||b.right>innerWidth+.5||b.bottom>innerHeight+.5)errors.push(id+' clipped');
+          for(const other of ids.slice(0,i))if(overlaps(b,rect(other)))errors.push(id+' over '+other);
+        }
+        return errors;
+      });
+      assert.deepEqual(problems,[],JSON.stringify([player.viewportSize(),problems]));
+    };
+    const practiceSteps=requests.filter(p=>p==='/api/step').length;
+    await el('fullscreen').click();
+    await ready(player,()=>!!document.fullscreenElement);
+    await el('fullscreen').click();
+    await ready(player,()=>!document.fullscreenElement);
+    await el('aid').selectOption('full');await ready(player,previewed);
+    assert.equal(await el('shots').textContent(),'1');
+    const disc=await el('disc').boundingBox();
+    await player.touchscreen.tap(disc.x+.30*disc.width,disc.y+.72*disc.height);
+    await ready(player,armed);
+    assert.match(await el('spin').innerText(),/左.*低/);
+    assert.ok(!await el('posePanel').isVisible());
+    const set=async()=>{
+      const b=await el('track').boundingBox();
+      await player.touchscreen.tap(b.x+b.width/2,b.y+.36*b.height);
+      await el('strike').waitFor({state:'visible'});
+    };
+    await set();
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await el('curve').tap();
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    assert.equal(await el('curve').innerText(),'轻推');
+    // Changing the curve, inspecting settings, fine tuning or cancelling
+    // a drag should not commit the shot or discard its prepared drive.
+    await el('settings').click();await el('close').click();await ready(player,armed);
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await el('power').hover();await player.mouse.wheel(0,100);
+    await ready(player,()=>document.getElementById('powerLabel').textContent==='37%');
+    await player.keyboard.press('ArrowUp');
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    const planned=await el('grip').boundingBox();
+    const gx=planned.x+planned.width/2,gy=planned.y+planned.height/2;
+    await player.mouse.move(gx,gy);await player.mouse.down();
+    await player.mouse.move(gx,gy+40);await player.mouse.move(gx-90,gy+42);await player.mouse.up();
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await el('replay').click();await el('leave').click();await ready(player,armed);
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await ready(player,previewed);
+    await layoutCheck();
+    for(const [width,height] of [[390,844],[667,375],[844,390],[320,568]]){
+      await player.setViewportSize({width,height});
+      await layoutCheck();
+      const rail=await el('track').boundingBox();
+      assert.ok(rail.height>=height*(height>width ? .34:.46),JSON.stringify({width,height,rail}));
+    }
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await el('cancel').tap();
+    await el('settings').click();await el('southpaw').check();await el('close').click();
+    await layoutCheck();
+    assert.ok((await el('face').boundingBox()).x>(await el('grip').boundingBox()).x);
+    await el('settings').click();await el('southpaw').uncheck();await el('close').click();
+    await el('centerTip').tap();
+    await ready(player,armed);
+    assert.match(await el('spin').innerText(),/中杆/);
+    await el('curve').click();
+    await el('aid').selectOption('off');
+    await player.waitForTimeout(350);
+    const count=requests.filter(p=>p==='/api/preview').length;
+    await el('left').tap();await ready(player,armed);
+    assert.ok(!await el('loupe').isVisible());
+    await player.waitForTimeout(350);
+    assert.equal(requests.filter(p=>p==='/api/preview').length,count);
+    assert.equal(await el('shots').textContent(),'1');
+    await player.setViewportSize({width:390,height:844});
+    await el('aid').selectOption('full');
+    const simulated=player.waitForResponse(r=>r.url().endsWith('/api/preview')&&r.request().postDataJSON().action.drive>2.5);
+    await set();await ready(player,previewed);
+    const trial=await (await simulated).json();
+    const actual=player.waitForResponse(r=>r.url().endsWith('/api/step'));
+    await el('strike').tap();
+    const shot=await (await actual).json();
+    assert.deepEqual(shot.paths,trial.paths);
+    await el('skip').click();await ready(player,armed);
+    await el('replay').click();await el('leave').click();
+    await ready(player,armed);
+    assert.equal(requests.filter(p=>p==='/api/step').length,practiceSteps+1);
+    assert.equal(await el('shots').textContent(),'2');
+    console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
+
+    await player.evaluate(()=>localStorage.setItem('ds.play.outside','1'));
+    await player.goto(url+'/match');
+    await player.locator('[value=local]').check();
+    await player.locator('[name=guide][value=off]').check();
+    await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');await ready(player,armed);
+    assert.equal(await el('aid').inputValue(),'off');
+    assert.equal(await player.locator('#layout,#layoutChoice').count(),0);
+    assert.equal(await player.locator('.turn #p0').innerText(),'选手 A');
+    assert.match(await el('remaining').innerText(),/147/);
+    await layoutCheck();
+    await player.setViewportSize({width:844,height:390});await layoutCheck();
+    await el('mode').click();await ready(player,playable);await layoutCheck();
+    await el('aid').selectOption('full');await ready(player,previewed);
+    await player.setViewportSize({width:1366,height:768});await layoutCheck();
+    assert.ok(await el('routeMap').isHidden());
+    await el('settings').click();await el('overview').check();await el('close').click();
+    assert.ok(await el('routeMap').isVisible());
+    await el('aid').selectOption('simple');
+    const priorSteps=requests.filter(p=>p==='/api/step').length;
+    await set();
+    const dial=()=>el('wheel').evaluate(n=>n.style.getPropertyValue('--dial'));
+    const aim=await dial(),field=await el('table').boundingBox();
+    const mx=field.x+field.width/2,my=field.y+field.height/2;
+    await player.mouse.move(mx+40,my-40);await player.mouse.down();
+    await ready(player,()=>document.body.classList.contains('sighting'));
+    await player.mouse.up();
+    assert.equal(await dial(),aim);
+    assert.ok(await el('power').isVisible());
+    await player.mouse.move(mx,my);await player.mouse.down();
+    await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.mouse.up();
+    assert.equal(await dial(),aim);
+    await el('orbit').click();await el('returnAim').click();await ready(player,armed);
+    assert.equal(await dial(),aim);
+    assert.equal(await el('powerLabel').innerText(),'36%');
+    await player.keyboard.press('Escape');
+    assert.ok(await el('strike').isHidden());
+    assert.equal(requests.filter(p=>p==='/api/step').length,priorSteps);
+    const handle=await el('grip').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
+    const step=player.waitForResponse(r=>r.url().endsWith('/api/step'));
+    await player.mouse.move(x,y);await player.mouse.down();
+    await player.mouse.move(x,y+17);await player.mouse.up();
+    const played=await (await step).json();
+    await el('skip').click();
+    await ready(player,()=>!!document.querySelector('#resolve:not([hidden])'));
+    assert.equal(await el('s1').textContent(),String(played.state.scores[1]));
+    assert.equal(await player.locator('.turn #p1').innerText(),'选手 B');
+    assert.deepEqual(errors,[]);
+    console.log('OK local match, real pull, turn and foul scoreboard, desktop and mobile layouts')
   }finally{
     if(browser)await browser.close();
     host.kill()

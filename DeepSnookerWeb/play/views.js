@@ -17,7 +17,7 @@ function preloadScene(){
 }
 export async function playerViews(canvas,geometry,prefs,onChange){
   const $=id=>document.getElementById(id),gl=$('perspective');
-  const flat=tableView(canvas,$('cloth'),$('loupe'),geometry);
+  const flat=tableView(canvas,$('cloth'),$('loupe'),geometry,prefs);
   let stage,spatial=false,last=null,shown=null,transition=null,track=null,tail=null;
   let rig=null,subject=null,preset='follow',walking=false;
   let raf=0,height=12,failed=false;
@@ -177,7 +177,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     if(transition)transition.hide=true;
   }
   await select(prefs.three);
-  return {draw,resize,glide,settle,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
+  return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
     soundPosition(p){
       if(!p)return {pan:0,attenuation:1};
@@ -189,7 +189,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     get height(){return height},
     set height(value){height=clamp(value,6,54);request()},
     stop:resetRig,
-    point(e,balls){return (spatial?stage:flat).point(e,balls)},
+    point(e,balls){return spatial?stage.point(e,balls):flat.point(e,balls,prefs.guide!=='off')},
     magnify(balls,angle){if(!spatial)flat.magnify(balls,angle)}
   };
 }

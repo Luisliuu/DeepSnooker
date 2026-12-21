@@ -10,7 +10,14 @@ async function setup(match){
   const start=$('start'),resume=$('resume'),dialog=$('replace');
   const label=match?'开始比赛':'开始练习';
   start.textContent=label;
-  const {practiceRequest,drills,player}=await import('../play/game.js');
+  const {practiceRequest,drills,player,savedAid}=await import('../play/game.js');
+  document.querySelector('[name=guide][value='+savedAid()+']').checked=true;
+  function gameUrl(){
+    const mode=pick('guide');
+    try{localStorage.setItem('ds.play.guide',mode);return '/game'}
+    catch{return '/game#guide='+mode}
+  }
+  resume.onclick=()=>{resume.href=gameUrl()};
   let busy=false,revision=0,pending=null,layouts,bed;
   if(!match){
     for(const [key,drill] of Object.entries(drills)){
@@ -40,6 +47,11 @@ async function setup(match){
     $('preview').hidden=false;
   }
   function options(){
+    $('aidNote').textContent={
+      full:'按当前力度、打点和仰角试算球路及停点。',
+      simple:'显示母球入射线和首碰后的大致分离方向。',
+      off:'关闭路线、球心吸附和瞄准放大镜。'
+    }[pick('guide')];
     const local=pick('opponent')==='local';
     $('localNote').hidden=!local;
     $('levelBox').hidden=$('openerBox').hidden=local;
@@ -106,7 +118,7 @@ async function setup(match){
         localStorage.setItem('ds.play.match',JSON.stringify({local:body.cpu===null,
           level:$('level').value,opener:$('opener').value}));
       }catch{}
-      location.assign('/game');
+      location.assign(gameUrl());
     }catch(e){fail(e)}
   }
   start.onclick=async()=>{

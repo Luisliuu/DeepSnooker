@@ -167,6 +167,20 @@ class WebTest(unittest.TestCase):
             self.call('/api/state', seat=b)
         self.call('/api/preview', seat=b, data=shot)
 
+    def test_aiming_preview_preserves_match(self):
+        a = self.join()
+        self.call('/api/reset', seat=a, data=dict(version=1, mode='match', preset='rack', cpu=None))
+        before = self.call('/api/state', seat=a)[0]
+        for drive, side in [(1.2, 0), (2.7, 3)]:
+            shot = dict(version=2, action=dict(azimuth_deg=90, drive=drive,
+                        left_mm=side, up_mm=-2, elevation_deg=9))
+            preview = self.call('/api/preview', seat=a, data=shot)[0]
+            self.assertEqual(self.call('/api/state', seat=a)[0], before)
+        played = self.call('/api/step', seat=a, data=shot)[0]
+        self.assertEqual(played['paths'], preview['paths'])
+        self.assertEqual(played['state']['scores'], preview['state']['scores'])
+        self.call('/api/preview', 409, a, shot)
+
     def test_play_does_not_replace_an_existing_game(self):
         a = self.join()
         before = self.call('/api/reset', seat=a, data=dict(
@@ -534,7 +548,7 @@ class WebTest(unittest.TestCase):
                          '/play/review.css','/play/review.js','/play/sound.js',
                          '/play/play.css','/play/controls.css','/play/stroke.js','/play/view.js',
                          '/play/play.js','/play/tools.js','/play/views.js','/play/camera.js',
-                         '/play/spatial.js','/scene.js',
+                         '/play/spatial.js','/play/input.js','/play/guides.js','/scene.js',
                          '/theatre.js','/hall.js','/vendor/open-palm.glb'):
             data, headers = self.call(resource, HTTP_ACCEPT_ENCODING='gzip')
             self.assertNotIn('Set-Cookie', headers)

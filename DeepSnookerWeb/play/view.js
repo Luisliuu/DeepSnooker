@@ -1,9 +1,10 @@
 import {guide,clamp} from './stroke.js';
+import {spread} from './guides.js';
 
-export function tableView(canvas,bed,loupe,table){
-  const {AW,AH,B,R,at,color,build,circle,sphere,cue}=SnookerBoard;
+export function tableView(canvas,bed,loupe,table,prefs={}){
+  const {AW,AH,B,R,at,color,build,circle,bedShadow,sphere,cue}=SnookerBoard;
   const ctx=canvas.getContext('2d');
-  let vertical=false,ratio=1,scale=1,surface=null;
+  let vertical=false,ratio=1,scale=1,surface=null,baize;
 
   function resize(){
     const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -15,8 +16,9 @@ export function tableView(canvas,bed,loupe,table){
     const margin=Math.max(6,Math.min(width,height)*.025);
     scale=Math.min((width-margin*2)/(vertical?AH:AW),(height-margin*2)/(vertical?AW:AH));
     const px=scale*ratio;
-    if(!surface||surface.width<Math.min(AW,px*AW)*.85){
-      surface=build(clamp(px*1.15,.38,1));
+    if(!surface||baize!==prefs.baize||surface.width<Math.min(AW,px*AW)*.85){
+      baize=prefs.baize;
+      surface=build(clamp(px*1.15,.38,1),baize);
     }
     for(const layer of [bed,canvas]){
       layer.width=Math.round(width*ratio);layer.height=Math.round(height*ratio);
@@ -31,13 +33,14 @@ export function tableView(canvas,bed,loupe,table){
     g.drawImage(surface,0,0,AW,AH);
   }
 
-  function point(e,balls){
+  function point(e,balls,snap=true){
     if(!scale)return null;
     const box=canvas.getBoundingClientRect();
     const x=(e.clientX-box.left-box.width/2)/scale,y=(e.clientY-box.top-box.height/2)/scale;
     const px=AW/2+(vertical?-y:x),py=AH/2+(vertical?x:y);
     if(px<0||py<0||px>AW||py>AH)return null;
     const p=[(AH-B-py)/1000,(px-B)/1000];
+    if(!snap)return p;
     // A direct tap on a small ball selects its centre. Empty cloth stays exact.
     let nearest=Math.max(R,Math.min(70,(e.pointerType==='mouse'?5:11)/scale));
     let result=p;
@@ -48,20 +51,44 @@ export function tableView(canvas,bed,loupe,table){
     }
     return result;
   }
-  function aiming(c,balls,g,unit){
-    function line(p,q,col,dashed){
-      c.save();
-      c.lineWidth=(dashed?1.1:1.35)/unit;
-      if(dashed)c.setLineDash([5/unit,5/unit]);
-      c.strokeStyle=col;c.beginPath();c.moveTo(...at(p));c.lineTo(...at(q));c.stroke();
-      c.restore();
+  function aiming(c,marks,unit){
+    c.save();
+    c.beginPath();c.rect(B,B,AW-2*B,AH-2*B);c.clip();
+    c.lineJoin=c.lineCap='round';
+    for(const {points,ink,width,alpha,fan} of marks.lines){
+      const [x,y]=at(points[0]);
+      c.beginPath();c.moveTo(x,y);
+      if(fan){
+        const [u,v]=at(points[1]),d=Math.hypot(u-x,v-y);
+        const dx=(v-y)/d*fan*500,dy=(x-u)/d*fan*500;
+        const fade=c.createLinearGradient(x,y,u,v);
+        fade.addColorStop(0,ink);fade.addColorStop(1,ink+'18');
+        c.lineTo(u+dx,v+dy);c.lineTo(u-dx,v-dy);
+        c.globalAlpha=alpha;c.fillStyle=fade;c.fill();
+      }else{
+        for(let i=1;i<points.length;i++)c.lineTo(...at(points[i]));
+        c.globalAlpha=alpha;c.lineWidth=Math.max(1.25/unit,width*1000);
+        c.strokeStyle=ink;c.stroke();
+      }
     }
-    line(balls.cue,g.contact,'#fffff3bf',false);
-    if(g.hit){
-      circle(c,...at(g.contact),R,'#fffde224');
-      circle(c,...at(g.contact),R,'#fffde2cf',1.2/unit);
-      line(balls[g.hit],g.exit,'#ffe4a9c9',true);
+    for(const {p,r,ink,alpha} of marks.rings){
+      c.globalAlpha=alpha;
+      circle(c,...at(p),r*1000,ink+'22');
+      circle(c,...at(p),r*1000,ink,1.2/unit);
     }
+    c.restore();
+  }
+  // A low eye line can hide the entire outgoing path behind the target.
+  // Reuse the same simulation and cloth transform for a small plan view.
+  function overview(map,marks,balls){
+    const c=map.getContext('2d'),u=map.width/AW;
+    c.setTransform(u,0,0,u,0,0);
+    c.fillStyle='#071511';c.fillRect(0,0,AW,AH);
+    c.fillStyle=prefs.baize==='teal'?'#164852':'#19553d';c.fillRect(B,B,AW-2*B,AH-2*B);
+    c.fillStyle='#ffffff44';c.fillRect(B+737,B,9,AH-2*B);
+    for(const x of [B,AW/2,AW-B])for(const y of [B,AH-B])circle(c,x,y,68,'#04100f');
+    aiming(c,marks,Math.max(1,map.clientWidth)/AW);
+    for(const [id,p] of Object.entries(balls))sphere(c,...at(p),R*1.12,color(id),false);
   }
   function magnify(balls,angle){
     if(!scale||!loupe)return;
@@ -82,22 +109,26 @@ export function tableView(canvas,bed,loupe,table){
     if(vertical)lens.rotate(-Math.PI/2);
     lens.scale(zoom,zoom);lens.translate(-x,-y);
     lens.drawImage(surface,0,0,AW,AH);
-    aiming(lens,balls,g,loupe.clientWidth/280);
+    aiming(lens,spread(balls,angle,table),loupe.clientWidth/280);
     for(const [id,p] of Object.entries(balls)){
       if(Math.hypot(p[0]-center[0],p[1]-center[1])<.17)sphere(lens,...at(p),R,color(id));
     }
     if(g.hit)circle(lens,x,y,2.8,'#ffde9c');
   }
   function draw({balls,shot,offset=0,showCue=false,showGuide=false,focus=null}){
+    if(baize!==prefs.baize)resize();
     if(!scale)return;
     ctx.save();ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();
-    if(showGuide&&balls.cue)aiming(ctx,balls,guide(balls,shot.azimuth_deg,table),scale);
+    // Draw every shadow before any ball. In a tight rack the shadow
+    // of the last ball must not paint over its neighbours.
+    for(const p of Object.values(balls))bedShadow(ctx,...at(p),R,(p[2]||0)*1000);
+    if(showGuide&&balls.cue)aiming(ctx,showGuide,scale);
     if(showCue&&balls.cue)cue(ctx,balls.cue,shot.azimuth_deg,offset,shot);
     for(const [id,p] of Object.entries(balls)){
       const [x,y]=at(p),h=(p[2]||0)*1000;
       if(focus===id)circle(ctx,x,y,R+4/scale,'#ffe49cca',1.2/scale);
-      sphere(ctx,x,y,R*clamp(1+h/46,0,1.06),color(id));
+      sphere(ctx,x,y,R*clamp(1+h/46,0,1.06),color(id),false);
     }
   }
-  return {resize,point,draw,magnify};
+  return {resize,point,draw,magnify,overview};
 }

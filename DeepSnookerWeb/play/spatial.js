@@ -2,33 +2,57 @@
 // pocket return and the spin integrator all come from Studio.
 import * as T from '../vendor/three.js';
 import {makeStage,orientation} from '../scene.js';
-import {clamp,guide} from './stroke.js';
+import {clamp} from './stroke.js';
 import {followThrough} from './camera.js';
 
 const rad=Math.PI/180;
 export function createSpatial(canvas,table,prefs){
   const {width,length,radius}=table;
   const world=([x,y],h=radius)=>new T.Vector3(y-length/2,h,x-width/2);
-  const marks=new T.Group();
-  function decal(geometry,colour,opacity){
-    const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({
-      color:colour,opacity,transparent:true,depthWrite:false,side:T.DoubleSide
-    }));
-    mesh.rotation.x=-Math.PI/2;marks.add(mesh);return mesh;
-  }
-  const cueLine=decal(new T.PlaneGeometry(1,1),0xfffceb,.65);
-  const redLine=decal(new T.PlaneGeometry(1,1),0xffd18e,.69);
-  const ghost=decal(new T.RingGeometry(radius-.002,radius,64),0xfefbee,.85);
-  function line(mesh,p,q){
-    const a=world(p,.0022),b=world(q,.0022);
-    mesh.position.lerpVectors(a,b,.5);
-    mesh.scale.set(a.distanceTo(b),.003,1);
-    mesh.rotation.set(-Math.PI/2,0,Math.atan2(a.z-b.z,b.x-a.x),'XYZ');
+  // One depth-tested mesh so the lines follow the cloth, pass behind
+  // balls and rise with jumping tracks. No extra draw call per ball or tick.
+  const marks=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,vertexColors:true,toneMapped:false
+  }));
+  marks.renderOrder=2;
+  let painted=null;
+  function drawMarks(data){
+    marks.visible=!!data;
+    if(!data||painted===data)return;
+    painted=data;
+    const vertices=[],colours=[];
+    function strip(points,ink,size,alpha,fan){
+      const rgb=new T.Color(ink);
+      function vertex(p,x,z,a){
+        vertices.push(p[1]-length/2+x,.0015+Math.max(0,p[2]||0),p[0]-width/2+z);
+        colours.push(rgb.r,rgb.g,rgb.b,a);
+      }
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);
+        if(d<1e-6)continue;
+        const x=dx*size/(2*d),z=-dy*size/(2*d);
+        const scale=fan?fan/size:1,fade=fan ? .04:alpha;
+        vertex(a,x,z,alpha);vertex(a,-x,-z,alpha);vertex(b,-x*scale,-z*scale,fade);
+        vertex(a,x,z,alpha);vertex(b,-x*scale,-z*scale,fade);vertex(b,x*scale,z*scale,fade);
+      }
+    }
+    for(const m of data.lines)strip(m.points,m.ink,m.width,m.alpha,m.fan);
+    for(const {p,r,ink,alpha} of data.rings){
+      const points=Array.from({length:49},(_,i)=>{
+        const a=i*Math.PI/24;
+        return [p[0]+r*Math.cos(a),p[1]+r*Math.sin(a)];
+      });
+      strip(points,ink,.0026,alpha);
+    }
+    marks.geometry.dispose();
+    const geo=marks.geometry=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colours,4));
   }
   let camera=null;
   function compose(scene,cam,input){
     if(!camera){scene.add(marks);camera=cam}
-    const {framing:f,balls,shot,showGuide}=input;
+    const {framing:f,showGuide}=input;
     const focus=world([f.x,f.y]);
     const arm=f.dist*Math.cos(f.pitch*rad);
     cam.position.set(focus.x-arm*Math.sin(f.yaw*rad),focus.y+f.dist*Math.sin(f.pitch*rad),
@@ -36,17 +60,7 @@ export function createSpatial(canvas,table,prefs){
     cam.near=Math.max(.027,f.dist-2.55);cam.far=Math.max(26,f.dist+16);
     cam.fov=f.fov;cam.lookAt(focus);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     scene.userData.fixture.visible=cam.position.y<1.26;
-    cueLine.visible=!!showGuide;
-    ghost.visible=redLine.visible=false;
-    if(showGuide){
-      const a=guide(balls,shot.azimuth_deg,table);
-      line(cueLine,balls.cue,a.contact);
-      if(a.hit){
-        ghost.position.copy(world(a.contact,.002));
-        ghost.visible=redLine.visible=true;
-        line(redLine,balls[a.hit],a.exit);
-      }
-    }
+    drawMarks(showGuide);
   }
   const stage=makeStage(canvas,table,null,{compose,followThrough});
   Object.assign(stage.options,{camera:'cue',trail:false,hand:false});
@@ -85,7 +99,7 @@ export function createSpatial(canvas,table,prefs){
     const r=canvas.getBoundingClientRect();
     let pick=null,best=Infinity;
     for(const [id,p] of Object.entries(balls)){
-      if(!observe&&id==='cue')continue;
+      if(!observe&&(id==='cue'||prefs.guide==='off'))continue;
       const v=world(p),projected=v.clone().project(camera);
       if(Math.abs(projected.z)>1)continue;
       const px=r.left+r.width*(1+projected.x)/2,py=r.top+r.height*(1-projected.y)/2;

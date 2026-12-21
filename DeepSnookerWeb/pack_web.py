@@ -43,7 +43,7 @@ def build(out, wheel):
         for file in ('rooms.py','web_server.py','check_web.py','table_watch.py','table-use.js',
                      'home/index.html','home/docs.html','home/site.js','home/site.css',
                      'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
-                     'play/editor.js','play/ruling.js','play/index.html','play/play.css',
+                     'play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
                      'play/review.css','play/review.js',
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
                      'play/spatial.js','play/views.js','play/tools.js','play/play.js'):

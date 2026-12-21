@@ -6,6 +6,47 @@ import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance
 
 import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPrompt,initialAim} from './play/game.js';
 import {available,fits} from './play/editor.js';
+import {aimingDrag,powerDrag} from './play/input.js';
+import {spread,simulated,previewQueue} from './play/guides.js';
+
+// A slow nudge, a long sweep, Shift mid-drag and a pitch-only drag.
+for(const spatial of [true,false])for(const touch of [true,false]){
+  const start=()=>aimingDrag({spatial,touch,width:touch?390:1440});
+  const a=start();
+  assert.equal(a(2,1),null);
+  const p=a(21,0).degrees;
+  assert.equal(p<0,spatial);
+  assert.ok(Math.abs(p)<Math.abs(a(42,0).degrees));
+  assert.ok(Math.abs(a(42,0,true).degrees)<1e-12);
+  assert.ok(Math.abs(a(52,0,true).degrees-(spatial?-.03:.06))<1e-12);
+  assert.ok(Math.abs(a(52,0,false).degrees)<1e-12);
+  const smooth=start();
+  let sum=0;
+  for(let i=0;i<=160;i++)sum+=smooth(i,0)?.degrees??0;
+  assert.ok(Math.abs(sum-start()(160,0).degrees)<1e-9);
+  assert.ok(Math.abs(sum+smooth(0,0).degrees)<1e-9);
+  if(spatial){
+    const eye=start();
+    assert.ok(eye(1,-16).pitch>0);
+    assert.equal(eye(50,-16).pitch,eye(1,-16).pitch);
+    assert.equal(Math.abs(eye(12,0).pitch),0);
+  }
+  for(const span of [59,122,320]){
+    const rail={touch,span,top:61,amount:0,handle:38};
+    const tap=powerDrag({...rail,start:61+.25*span});
+    assert.equal(tap.kind,'set');
+    assert.equal(tap.value(0,0),.25);
+    const held=powerDrag({...rail,start:61+span*.38+4,amount:.38});
+    assert.equal(held.kind,'set');
+    assert.equal(held.value(0,0),.38);
+    assert.equal(held.value(64,12),null);
+    const pull=powerDrag({...rail,start:61});
+    assert.equal(pull.kind,'pull');
+    assert.equal(pull.value(0,2),0);
+    assert.equal(pull.value(0,span),1);
+    assert.equal(pull.value(0,-5),0);
+  }
+}
 
 // Reference lie for geometry, camera and sound tests only.
 const layout = {
@@ -46,7 +87,7 @@ assert.equal(guide(layout,aim(layout),table).hit,'red1');
 assert.ok(Math.abs(guide(layout,aim(layout),table).exit[1]-1.7845)<.01);
 assert.equal(guide(layout,aim(layout)+30,table).hit,undefined);
 assert.equal(power(0,8),0);
-assert.ok(Math.abs(power(.45,8)-.9894903125)<1e-7);
+assert.ok(Math.abs(power(.45,8)-(.05+.45*7.95))<1e-7);
 for(const max of [1,4,8]){
   assert.equal(power(1.2,max),max);
   let p=0;
@@ -97,8 +138,49 @@ for(const linear of [false,true]){
   assert.equal(power(0,8,linear),0);
   for(const u of [.1,.12,.45,.8,1])assert.ok(Math.abs(travel(power(u,8,linear),8,linear)-u)<1e-6);
 }
-assert.ok(Math.abs(power(.12,8,true)-power(.45,8))<.02);
-assert.ok(power(.22,8,true)>4*power(.22,8));
+assert.equal(power(.5,8),power(.5,8,true));
+assert.ok(Math.abs(power(.5,8,false)-(.05+.3875*7.95))<1e-8);
+for(let i=1;i<=100;i++){
+  const gain=power(i/100,8,false)-power((i-1)/100,8,false);
+  assert.ok(gain>0&&gain<.116);
+}
+const headOn=spread(layout,aim(layout),table);
+assert.equal(headOn.rings.length,1);
+assert.equal(headOn.lines.filter(l=>l.fan).length,1);
+const cut=spread(layout,aim(layout)+2,table);
+assert.equal(cut.lines.filter(l=>l.fan).length,2);
+const bank=spread({cue:[.55,1.2]},0,table);
+assert.equal(bank.lines[0].points[1][0],table.width-table.radius);
+assert.equal(bank.rings.length,0);
+assert.ok(bank.lines[1].points[1][0]<bank.lines[1].points[0][0]);
+const trial={
+  ticks:[0,24,40,96],first:'red1',pots:{red1:2},events:[{kind:'pot',ball:'red1',ms:40}],
+  paths:{cue:[[.4,.8,0],[.4,1,.04],[.41,1.2,0],[.6,1.9,0]],
+    red1:[[.41,1.2,0],[.41,1.2,0],[0,1.78,-.002],[9,9,-.09]],
+    blue:[[.45,2,0],[.45,2,0]]}
+};
+const marks=simulated(trial,table);
+assert.equal(marks.lines.length,2);
+assert.equal(marks.lines[0].points[1][2],.04);
+assert.deepEqual(marks.lines[1].points.at(-1),trial.paths.red1[2]);
+assert.equal(marks.rings.length,1);
+assert.deepEqual(marks.rings[0].p,trial.paths.cue.at(-1));
+// Delay the first response while angle and version change. Only the
+// newest pose may draw, and switching off invalidates an in-flight job.
+const calls=[];
+let draws=0;
+const queue=previewQueue(body=>new Promise(resolve=>calls.push({body,resolve})),()=>draws++,0);
+const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
+queue.update({version:1},table);await tick();
+queue.update({version:2},table);
+const fresh=queue.update({version:3},table);
+await tick();assert.equal(calls.length,1);
+calls[0].resolve(trial);await tick();
+assert.equal(draws,0);assert.equal(calls[1].body.version,3);
+calls[1].resolve(trial);await tick();
+assert.equal(draws,1);assert.equal(fresh.status,'ready');
+queue.update({version:4},table);await tick();queue.clear();
+calls[2].resolve(trial);await tick();assert.equal(draws,1);
 assert.equal(delta(359,1),2);
 assert.equal(delta(1,359),-2);
 const action=pose(aim(layout)),from=rear(layout.cue,action,12,1.9);
@@ -180,4 +262,4 @@ for(const kind of ['cue','contact','rail','pot']){
   }
 }
 assert.equal(JSON.stringify(result),saved);
-console.log('PASS drills, placement, match states, stroke and aim, replay framing, seeking, free orbit, contact timing and sound dynamics');
+console.log('PASS drills, placement, match states, stroke, aim, gesture cancellation, replay framing, seeking, free orbit, contact timing and sound dynamics');

@@ -111,7 +111,7 @@ def read_assets():
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
     for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
-                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
+                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
     files = {url: (mime, path.read_bytes()) for url, (path, mime) in paths.items()}
@@ -141,7 +141,7 @@ def read_assets():
             if url == '/game':
                 # Public geometry only. State and cue clearance still come from the live session.
                 table = escape(encoded(TABLE).decode()).encode()
-                hints = preload(('stroke', 'game', 'editor', 'ruling', 'sound', 'review',
+                hints = preload(('stroke', 'game', 'input', 'guides', 'editor', 'ruling', 'sound', 'review',
                                  'views', 'camera', 'tools', 'view'))
                 raw = raw.replace(b'</title>', b'</title><meta name="table" content="' + table + b'">' + hints, 1)
             raw = raw.replace(b'</head>', b'<script defer src="/table-use.js"></script></head>', 1)

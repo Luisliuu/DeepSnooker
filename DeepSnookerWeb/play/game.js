@@ -24,6 +24,15 @@ export function retryRequest(s){
 export const player=(s,i)=>s.cpu==null?(i?'选手 B':'选手 A'):(i===s.cpu?'AI':'你');
 export const computer=s=>s?.mode==='match'&&!s.done&&s.turn===s.cpu;
 export const playing=s=>!!s&&!s.done&&!s.pending&&!s.tie_choice&&!computer(s);
+export const aids=['full','simple','off'];
+export function savedAid(){
+  try{
+    const mode=localStorage.getItem('ds.play.guide');
+    if(aids.includes(mode))return mode;
+    if(localStorage.getItem('ds.play.aid')==='0')return 'off';
+  }catch{}
+  return 'simple';
+}
 export function titleOf(s){
   if(s.mode==='match')return s.cpu==null?'同桌双人':'人机对战';
   return drills[s.preset]?.name||'自由练习';
