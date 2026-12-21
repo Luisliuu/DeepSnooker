@@ -20,7 +20,7 @@ Start [practice](https://direct.deepsnookerstudio.com/practice) or a [match](htt
 
 - **Cue view**　Move up to 20 cm toward or away from the cue ball using the slider in table settings, Shift and the mouse wheel, or a two-finger pinch. Switch distance adjustment off to lock the view. Turn it back on to reset.
 - **Cloth and sound**　Look for directional nap and tighter contact shadows. Sliding, rolling, collisions, cushions and pocket returns respond to ball motion. [Sound design and sources](../DeepSnookerStudio/SOUND.md)
-- **Music**　Select one of three original pieces or play a local file using the music button. Personal tracks stay on your device. Video exports include game sounds only.
+- **Music**　Use the music button at the top right or open Table settings → Background music on narrow screens. Choose one of three original pieces or play a local file. Personal tracks stay on your device. Video exports include game sounds only.
 
 These controls apply to the updated Web player. Desktop downloads correspond to the releases below.
 
