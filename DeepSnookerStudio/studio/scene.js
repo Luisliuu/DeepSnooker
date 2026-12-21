@@ -1,6 +1,6 @@
 import {porcelain,reflectionField} from './materials.js';
 import {collection} from './returns.js';
-import {ballShadow} from './cloth.js';
+import {ballShadow,cueShadow} from './cloth.js';
 import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
 import {openBridge} from './hand.js';
@@ -163,23 +163,14 @@ export function makeStage(canvas,spec,asset,player=null){
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
   const sphere=new T.SphereGeometry(R,player?48:80,player?32:56),mat={},objects={},shadows={};
-  const foot=texture(128,128,c=>{
-    const g=c.createRadialGradient(64,64,0,64,64,64);
-    for(const [s,v] of [[0,.98],[.25,.85],[.47,.44],[.71,.098],[1,0]])g.addColorStop(s,'rgba(0,0,0,'+v+')');
-    c.fillStyle=g;c.fillRect(0,0,128,128)
-  });
   const flat=new T.PlaneGeometry(1,1);flat.rotateX(-Math.PI/2);
-  function disk(rgb){
-    const o=new T.Mesh(flat,new T.MeshBasicMaterial({color:rgb,map:foot,transparent:true,depthWrite:false}));
-    scene.add(o);return o
-  }
   const ring=new T.Mesh(new T.RingGeometry(.031,.033,64),new T.MeshBasicMaterial({color:0xffdf98,side:T.DoubleSide}));
   ring.rotation.x=-Math.PI/2;scene.add(ring);
   const stopRing=new T.Mesh(new T.RingGeometry(.025,.030,64),new T.MeshBasicMaterial({
     color:0xfff8da,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false
   }));
   stopRing.rotation.x=-Math.PI/2;scene.add(stopRing);
-  const shade=disk(0x0b1912);
+  const shade=new T.Mesh(flat,cueShadow(spec,L,W));scene.add(shade);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
   const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
@@ -368,7 +359,7 @@ export function makeStage(canvas,spec,asset,player=null){
     last=input;
     rack.select(options.cueModel);
     if(options.baize!==clothName||options.finish!==surfaceName||options.venue!==venueName){
-      clothName=options.baize;scene.userData.baize(clothName);
+      clothName=options.baize;scene.userData.baize(clothName,options.venue);
       surfaceName=options.finish;scene.userData.finish(surfaceName);
       venueName=options.venue;activeVenue=scene.userData.venue(venueName);
       const arena=venueName==='theatre',hall=venueName==='hall';
@@ -398,7 +389,7 @@ export function makeStage(canvas,spec,asset,player=null){
       if(!objects[id]){
         const k=id.startsWith('red')?'red':id;
         mat[k]??=porcelain(color(id),field,spec);
-        objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec));scene.add(shadows[id])
+        objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec,R));scene.add(shadows[id])
       }
       const ball=objects[id],shadow=shadows[id],h=p[2]||0;
       ball.visible=true;ball.quaternion.identity();
@@ -415,7 +406,7 @@ export function makeStage(canvas,spec,asset,player=null){
         ball.rotateOnWorldAxis(V(0,0,1),p[3]);
         continue
       }
-      shadow.visible=h>-.004;shadow.position.copy(world(p,.0005-h));
+      shadow.visible=h>-.004&&h<.24;shadow.position.copy(world(p,.0005-h));
       const s=.19+Math.min(.31,Math.max(h,0)*2.3);
       shadow.scale.set(s,1,s);shadow.material.uniforms.lift.value=Math.max(0,h)
     }
@@ -443,8 +434,10 @@ export function makeStage(canvas,spec,asset,player=null){
         finish ? .094*T.MathUtils.smoothstep(time,0,190) : .014+Math.min(pull||0,(pull||0)*stroke)*.001;
       cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
       cue.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(left.negate(),dir,up));
-      shade.position.copy(cue.position).addScaledVector(dir,-.64);shade.position.y=.0006;
-      shade.scale.set(.073,1,1.75*Math.cos(el));shade.rotation.y=a;shade.material.opacity=.24*Math.max(0,1-el*3)
+      shade.position.copy(cue.position).addScaledVector(dir,-.725);shade.position.y=.0006;
+      shade.scale.set(.24,1,1.64*Math.cos(el));shade.rotation.y=a;
+      shade.material.uniforms.tipHeight.value=cue.position.y;
+      shade.material.uniforms.slope.value=Math.sin(el);
     }
 
     if(player){

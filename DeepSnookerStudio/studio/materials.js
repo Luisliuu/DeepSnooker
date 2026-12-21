@@ -1,9 +1,9 @@
 // Materials viewed from the actual tabletop. World axes are X along the long rail, Y up.
 import * as T from './vendor/three.js';
-import {openings,mouths} from './cloth.js';
+import {openings,mouths,bedLight} from './cloth.js';
 
 // Cache the static surroundings once. Nearby balls are reflected analytically per frame.
-export function reflectionField(renderer,scene,{centers,count}){
+export function reflectionField(renderer,scene,{centers,count,diffuserTint,bedReflection}){
   const probe=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const camera=new T.CubeCamera(.004,18,probe);
   camera.position.set(0,.055,0);
@@ -12,7 +12,7 @@ export function reflectionField(renderer,scene,{centers,count}){
   scene.userData.fixture.visible=true;
   const cueBall={value:new T.Vector4(0,0,0,0)};
   const tints=Array.from({length:22},()=>new T.Color());
-  const uniforms={roomMap:{value:probe.texture},centers,tints:{value:tints},count};
+  const uniforms={diffuserTint,bedReflection,roomMap:{value:probe.texture},centers,tints:{value:tints},count};
   return {uniforms,cueBall,refresh(){
     const hidden=[];
     // Keep moving objects out of the static reflection probe.
@@ -141,8 +141,8 @@ export function porcelain(pigment,field,spec){
         point=p.xyz;normalW=mat3(modelMatrix)*normal;local=normal;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:mouths+`
-      uniform vec3 pigment,centers[22],tints[22];
+    fragmentShader:mouths+bedLight+`
+      uniform vec3 bedReflection,pigment,centers[22],tints[22];
       uniform int count;
       uniform float spotRatio;
       uniform samplerCube roomMap;
@@ -166,9 +166,10 @@ export function porcelain(pigment,field,spec){
         float foot=smoothstep(-1.01,-.21,N.y+air);
         // The diffuser is occluded below the equator. At shallow angles
         // retain the contact with the bed instead of a bright green halo.
-        float bounce=mix(.60,1.,smoothstep(-.88,.02,N.y+air));
+        float bounce=mix(.46,1.,smoothstep(-.90,.01,N.y+air));
         vec3 diffuse=base*(.215+.844*soft+.083*max(0.,dot(N,normalize(vec3(-.41,.47,.78)))));
-        diffuse+=vec3(.005,.043,.021)*max(0.,-N.y)*(.38+base.g);
+        diffuse*=diffuserTint*(.39+.61*lampField(point.xz));
+        diffuse+=bedReflection*.17*max(0.,-N.y)*(.38+base.g);
         // Parallax-correct the three ceiling softboxes at their actual height.
         vec2 uv=point.xz+H.xz*max(.001,1.336-point.y)/max(.002,H.y);
         float x=abs(uv.x);
@@ -180,10 +181,10 @@ export function porcelain(pigment,field,spec){
         lattice*=.76+.24*smoothstep(0.,.069,-border);
         vec3 refl=textureCube(roomMap,H,.6).rgb*1.7;
         refl+=vec3(.018,.021,.024);
-        refl+=vec3(1.,.98,.93)*(lamp*lattice*14.5+1.22*exp(-max(0.,border)*5.));
+        refl+=diffuserTint*(lamp*lattice*13.6+1.14*exp(-max(0.,border)*5.));
         refl+=vec3(.35,.52,.43)*pow(max(0.,dot(H,normalize(vec3(-1.,.19,.24)))),48.);
         // The shiny lower hemisphere picks up the green playing surface.
-        refl=mix(refl,vec3(.038,.27,.131),1.-smoothstep(-.24,-.02,H.y));
+        refl=mix(refl,bedReflection*1.17,1.-smoothstep(-.27,.018,H.y));
         // The apron cuts off the overhead panels. A softer side light and
         // reflected wire highlights take over as the ball leaves the net.
         float height=point.y-.026194*N.y;
@@ -232,6 +233,10 @@ export function porcelain(pigment,field,spec){
         radiance+=vec3(.082,.087,.085)*pow(1.-ndv,2.4)*(.45+.55*N.y);
         radiance*=mix(.042,1.,foot)*bounce;
         radiance*=1.-.54*recess-.14*around;
+        // Compress just the top of the highlights to keep the seams
+        // between the six diffusers on the ivory cue ball.
+        vec3 over=max(radiance-.78,vec3(0.));
+        radiance=min(radiance,vec3(.78))+.22*(1.-exp(-over/.22));
         gl_FragColor=vec4(radiance,1.);
         #include <colorspace_fragment>
       }`

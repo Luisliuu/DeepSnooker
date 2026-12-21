@@ -6,7 +6,7 @@ import {pocketContact} from './pockets.js';
 function baize(texture,rand){
   return texture(3072,1536,(c,w,h)=>{
     const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
-    g.addColorStop(0,'#24984e');g.addColorStop(.63,'#16883f');g.addColorStop(1,'#116c31');
+    g.addColorStop(0,'#208952');g.addColorStop(.63,'#137e4a');g.addColorStop(1,'#10673b');
     c.fillStyle=g;c.fillRect(0,0,w,h);
     const b=c.getImageData(0,0,w,h),d=b.data;
     for(let i=0;i<d.length;i+=4){
@@ -100,13 +100,32 @@ const pile=`
     vec3 hair=texture2D(wool,uv*10.25).rgb-.5;
     vec3 tuft=texture2D(wool,uv*vec2(4.27,6.93)+.413).rgb-.5;
     vec2 comb=texture2D(wool,uv*vec2(.51,1.06)+.32).rg-.5;
-    float fluff=.88*hair.r+.27*hair.b+.66*tuft.r+.23*tuft.b+.15*tuft.g+.115*comb.g+.085*comb.r;
+    // Most of the grain should be visible at the cue, then resolve
+    // into a low-contrast brushed nap across the far end of the bed.
+    float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
+    float fine=1.-smoothstep(.0018,.009,footprint);
+    float fluff=(.84*hair.r+.24*hair.b+.62*tuft.r+.18*tuft.b)*(.55+.45*fine)
+      +.23*tuft.g+.18*comb.g+.095*comb.r;
     float back=grazing*grazing*(.48-.26*along);
     vec3 glint=vec3(.20,.11,.064)*back*(1.+hair.r+.39*tuft.g);
     return vec3(1.+fluff+.039*along)+glint;
   }
 `;
 
+// Irradiance from the three ceiling panels. A proxy for each pair of
+// diffusers combines the two cosine terms with inverse-square falloff.
+// Shared by the cloth and the moving balls so the light stays in the room.
+export const bedLight=`
+  uniform vec3 diffuserTint;
+  float panelLight(vec2 p){
+    float cosine2=1./(1.+dot(p,p)/1.785);
+    return cosine2*cosine2;
+  }
+  float lampField(vec2 p){
+    vec2 offset=vec2(1.05,0.);
+    return .70+.222*(panelLight(p)+panelLight(p-offset)+panelLight(p+offset));
+  }
+`;
 export const mouths=`
   uniform vec3 cornerHole,sideHole;
   float jawShade(vec2 p){
@@ -130,14 +149,15 @@ export function openings(spec){
 export function cloth(texture,spec,L,W){
   let state=43109;
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
-  const uniforms={classic:{value:true},baizeMap:{value:baize(texture,rand)},napMap:{value:nap(texture,rand)},wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
+  const diffuserTint={value:new T.Color()},bedReflection={value:new T.Color()};
+  const uniforms={diffuserTint,classic:{value:true},baizeMap:{value:baize(texture,rand)},napMap:{value:nap(texture,rand)},wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
     halfBed:{value:new T.Vector2(L,W)},...openings(spec)};
   const felt=new T.MeshBasicMaterial({name:'Napped cloth'});
   felt.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms);
     s.vertexShader='varying vec3 textile;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ntextile=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader=pile+mouths+`
+    s.fragmentShader=pile+mouths+bedLight+`
       uniform sampler2D bankAO,baizeMap,napMap;
       uniform bool classic;
       uniform vec2 halfBed;
@@ -177,42 +197,36 @@ export function cloth(texture,spec,L,W){
       // Use the straight runs only; bankAO follows the curved openings.
       float shoulder=max(edge.x,edge.y);
       float run=smoothstep(.10,.17,min(abs(pos.x),abs(edge.x-edge.y)));
-      shadow*=1.-.70*run*smoothstep(.005,.012,shoulder);
+      // A broad low-contrast penumbra joins the softer woven edge to
+      // the contact strip. Let the jaw texture take over at the pockets.
+      shadow*=1.-.12*run*exp(30.*min(0.,shoulder));
+      shadow*=1.-.66*run*smoothstep(.005,.012,shoulder);
       shadow*=1.-.35*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
-      if(classic){
-        vec2 metres=vec2(pos.x,-pos.y);
-        vec3 base=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb*diffuseColor.rgb;
-        diffuseColor.rgb=mix(base,vec3(.72,.74,.49),marks*.75);
-        // Woollen baize has a direction. Gloss broadens at table height,
-        // and reverses with the brush direction along the long axis.
-        float nap=pow(1.-abs(eye.y),2.6)*(.95-.34*eye.x);
-        float brush=texture2D(napMap,metres*vec2(2.91,4.17)+.17).r-.5;
-        float sweep=texture2D(napMap,metres*vec2(.051,.212)+.41).r-.5;
-        // Integrated pools under the two rows of ceiling diffusers.
-        vec2 nearPanel=abs(metres);
-        float spread=exp(-1.18*pow(nearPanel.y,2.))*
-          (.94*exp(-.86*metres.x*metres.x)+.74*exp(-1.27*pow(abs(nearPanel.x-1.08),2.)));
-        float beam=.786+.251*spread+.094*sweep;
-        beam*=1.-.064*smoothstep(-.14,-.005,shoulder);
-        // Two metric scales with mip filtering keep the nap stable in motion.
-        float lint=texture2D(napMap,metres*vec2(6.3,13.1)+vec2(.63,.12)).r-.5;
-        diffuseColor.rgb*=beam*(1.+.29*brush+.24*lint)*mix(vec3(1.),fibre,.84);
-        diffuseColor.rgb+=vec3(.010,.040,.012)*nap*(1.+.52*brush+lint);
-        diffuseColor.rgb*=shadow;
-      }else{
-        vec2 q=pos/halfBed;
-        float roll=1.00-.139*q.x*q.x-.145*q.y*q.y;
-        float lights=exp(-.92*pos.x*pos.x)+.86*exp(-1.64*pow(abs(abs(pos.x)-1.07),2.));
-        float beam=roll*(.82+.194*lights*exp(-.85*q.y*q.y));
-        vec3 pigment=mix(diffuseColor.rgb,vec3(.78,.82,.69),marks*.84);
-        diffuseColor.rgb=pigment*fibre*beam*shadow;
-        diffuseColor.rgb+=vec3(.018,.027,.022)*pow(1.-abs(eye.y),3.)*(1.-.42*eye.x)*shadow;
-      }
+      vec2 metres=vec2(pos.x,-pos.y);
+      vec3 dye=diffuseColor.rgb;
+      if(classic)dye*=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb;
+      // Brushing aligns the wool along the length of the bed. In grazing
+      // light the pile catches a paler, less saturated return against the nap.
+      float grazing=clamp(1.-abs(eye.y),0.,1.);
+      float brush=texture2D(napMap,metres*vec2(2.91,4.17)+.17).r-.5;
+      float sweep=texture2D(napMap,metres*vec2(.051,.212)+.41).r-.5;
+      float lint=texture2D(napMap,metres*vec2(6.3,13.1)+vec2(.63,.12)).r-.5;
+      vec2 tuft=texture2D(wool,metres*vec2(.83,1.71)+.27).rg-.5;
+      float lay=.86-.32*eye.x+.23*tuft.y+.09*sweep;
+      float nap=pow(grazing,2.55)*lay;
+      float grain=(.28*brush+.20*lint+.09*sweep+.16*tuft.x+.12*tuft.y)*(classic ? .92 : 1.11);
+      vec3 pigment=mix(dye,vec3(.70,.75,.61),marks*.76);
+      vec3 light=diffuserTint*lampField(pos);
+      light*=1.-.08*smoothstep(-.14,-.005,shoulder);
+      vec3 woolLight=pigment*(1.+grain)*mix(vec3(1.),fibre,classic ? .82 : 1.);
+      vec3 sheen=mix(vec3(.023,.033,.030),dye*.22,.38);
+      woolLight+=sheen*nap*(1.+.56*brush+.35*lint+.45*tuft.y);
+      diffuseColor.rgb=woolLight*light*shadow;
     `)
   };
   // The same ball positions supply the specular reflections and the contact
   // shadows on the fabric. The probe is rendered with no moving balls.
-  const receivers={centers:{value:Array.from({length:22},()=>new T.Vector3())},count:{value:0}};
+  const receivers={diffuserTint,bedReflection,centers:{value:Array.from({length:22},()=>new T.Vector3())},count:{value:0}};
   const bank=new T.MeshStandardMaterial({name:'Covered cushion',roughness:.93,side:T.DoubleSide});
   const facing=new T.MeshStandardMaterial({name:'Slate turn',roughness:.98,side:T.DoubleSide,color:0x195936});
   function cover(mat,previous){
@@ -224,7 +238,7 @@ export function cloth(texture,spec,L,W){
       Object.assign(s.uniforms,{centers:receivers.centers,count:receivers.count});
       s.vertexShader='varying vec2 cutUv;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ncutUv=uv;');
-      s.fragmentShader=pile+mouths+'uniform sampler2D napMap; varying vec2 cutUv;\n'+
+      s.fragmentShader=pile+mouths+bedLight+'uniform sampler2D napMap; varying vec2 cutUv;\n'+
         pocketContact+
         s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eyeDir=normalize(cameraPosition-roomPoint);
@@ -238,7 +252,7 @@ export function cloth(texture,spec,L,W){
         outgoingLight=mix(outgoingLight,diffuseColor.rgb,.20);
         outgoingLight*=nap*(.51+.51*bounce)*(.77+.23*tip);
         outgoingLight+=diffuseColor.rgb*(.054+.106*grazing)*bounce;
-        outgoingLight*=localShade(roomPoint,normalW);
+        outgoingLight*=localShade(roomPoint,normalW)*diffuserTint*(.31+.69*lampField(roomPoint.xz));
         ${turn?`
           float edgeLight=smoothstep(-.035,.0008,height);
           outgoingLight*=.15+1.36*edgeLight;
@@ -267,12 +281,15 @@ export function cloth(texture,spec,L,W){
     }
   }
   // The look is independent of both the timber and the physical speed preset.
-  function select(name){
-    const [base,nose,fold]=({
-      classic:[0xffffff,0x208541,0x1d7439],
-      brushed:[0x2e9046,0x2c833e,0x195936],
-      teal:[0x236177,0x20556c,0x173d4d]
+  function select(name,venue='club'){
+    // Nearly neutral match lighting, a slightly warmer club and hall.
+    diffuserTint.value.setRGB(...(venue==='theatre'?[.964,1.,1.055]:venue==='hall'?[1.055,.993,.907]:[1.026,1.,.966]));
+    const [base,nose,fold,bounce]=({
+      classic:[0xffffff,0x1e7c4a,0x16643e,0x218951],
+      brushed:[0x2b8749,0x277a41,0x195936,0x2b8749],
+      teal:[0x236c79,0x20586a,0x173d4d,0x236c79]
     })[name];
+    bedReflection.value.setHex(bounce);
     uniforms.classic.value=name==='classic';
     felt.color.setHex(base);bank.color.setHex(nose);facing.color.setHex(fold)
   }
@@ -282,10 +299,10 @@ export function cloth(texture,spec,L,W){
 
 // The footprints of three broad panels spread away from the light at the
 // rail. Only the local disk is drawn. Neither the net nor the air is a receiver.
-export function ballShadow(spec){
+export function ballShadow(spec,radius){
   return new T.ShaderMaterial({
     name:'Bed contact',transparent:true,depthWrite:false,
-    uniforms:{...openings(spec),lift:{value:0}},
+    uniforms:{...openings(spec),lift:{value:0},ballRadius:{value:radius}},
     vertexShader:`
       varying vec2 local,centre;
       void main(){
@@ -296,7 +313,7 @@ export function ballShadow(spec){
       }
     `,
     fragmentShader:mouths+`
-      uniform float lift;
+      uniform float lift,ballRadius;
       varying vec2 local,centre;
       float panel(vec2 offset,vec2 width){
         vec2 q=offset/width;
@@ -304,16 +321,62 @@ export function ballShadow(spec){
       }
       void main(){
         if(lipDistance(centre+local)<0.)discard;
-        float h=lift+.026194;
-        vec2 width=vec2(.029,.024)+lift*vec2(.46,.36);
-        vec2 shift=(centre*.49)*min(.085,h/(1.336-h));
+        // Three panels cast a wider penumbra along the length of the
+        // table. Their projections move outwards towards the cushions.
+        float airborne=smoothstep(0.,.045,lift);
+        float h=lift+ballRadius;
+        float scale=h/max(.82,1.336-h);
+        vec2 shift=centre*mix(.22,.52,airborne)*scale;
+        vec2 width=ballRadius*vec2(.83,.76)+lift*vec2(.55,.44);
         vec2 offset=local-shift;
-        vec2 span=vec2(.016+min(.043,lift*.61),.0);
-        float area=.46*panel(offset,width)+.27*(panel(offset-span,width)+panel(offset+span,width));
-        float contact=panel(local,vec2(.021+.56*lift));
-        float core=panel(local,vec2(.010+.18*lift));
-        float occlusion=1.-(1.-.67*area/(1.+17.*lift))*(1.-.85*contact/(1.+115.*lift))*(1.-.71*core/(1.+320.*lift));
-        gl_FragColor=vec4(.0007,.003,.001,occlusion*(1.-smoothstep(.085,.19,lift)));
+        vec2 span=vec2(mix(.53,.81,airborne)*scale,0.);
+        float area=.38*panel(offset,width)+.31*(panel(offset-span,width)+panel(offset+span,width));
+        float fill=panel(local-shift*.48,width*vec2(1.52,1.38));
+        // The dense part is attached to the point directly below the
+        // sphere, not to any of the displaced light projections. Scale it
+        // with the actual mesh radius and release it as the ball lifts.
+        vec2 q=local/ballRadius;
+        float d2=dot(q,q);
+        float contact=exp(-d2*(.34+.80*d2));
+        float ambient=1.-.96*contact/(1.+218.*lift);
+        float transmitted=(1.-.82*area/(1.+18.*lift))*(1.-.235*fill/(1.+24.*lift));
+        float footprint=1.-smoothstep(1.62*ballRadius+lift,2.32*ballRadius+lift,length(local));
+        gl_FragColor=vec4(.00028,.0013,.00082,(1.-ambient*transmitted)*footprint*(1.-smoothstep(.11,.24,lift)));
+        #include <colorspace_fragment>
+      }
+    `
+  })
+}
+
+// Evaluate the penumbra along the shaft. A raised butt must not erase the
+// shadow underneath the tip. The same pocket cutouts mask both receivers.
+export function cueShadow(spec,L,W){
+  return new T.ShaderMaterial({
+    name:'Cue over bed',transparent:true,depthWrite:false,
+    uniforms:{...openings(spec),halfBed:{value:new T.Vector2(L,W)},tipHeight:{value:0},slope:{value:0}},
+    vertexShader:`
+      varying vec2 local,bed;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        local=vec2(position.x*.24,.725-position.z*1.64);
+        bed=p.xz;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }
+    `,
+    fragmentShader:mouths+`
+      uniform vec2 halfBed;
+      uniform float tipHeight,slope;
+      varying vec2 local,bed;
+      void main(){
+        if(any(greaterThan(abs(bed),halfBed))||lipDistance(bed)<0.)discard;
+        float d=local.y;
+        float h=max(.003,tipHeight+slope*max(d,0.));
+        float width=min(.06,.005+.006*d+h*.34);
+        float x=local.x/width;
+        float ends=smoothstep(-width,width,d)*(1.-smoothstep(1.45-width,1.45+width,d));
+        float shade=(.29*exp(-x*x)+.12*exp(-.31*x*x))*ends/(1.+13.*h);
+        shade*=1.-smoothstep(.09,.12,abs(local.x));
+        gl_FragColor=vec4(.001,.005,.003,shade*(1.-smoothstep(.11,.30,h)));
         #include <colorspace_fragment>
       }
     `

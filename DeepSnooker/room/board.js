@@ -27,7 +27,7 @@ const SnookerBoard = (() => {
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();
   }
   function gradient(g,colors){colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
-  function build(scale=1){
+  function build(scale=1,baize='classic'){
     const buf=document.createElement('canvas');
     buf.width=Math.round(AW*scale);buf.height=Math.round(AH*scale);
     const g=buf.getContext('2d');
@@ -53,15 +53,33 @@ const SnookerBoard = (() => {
     rect(g,26,25,AW-52,AH-56,108,'#c6925655');
     rect(g,30,29,AW-60,AH-64,104,gradient(g.createLinearGradient(0,0,0,AH),['#643822','#361d18','#4d2a20']));
     rect(g,69,69,AW-138,AH-138,92,'#16130f');
-    const felt=gradient(g.createRadialGradient(AW*.48,AH*.42,50,AW*.48,AH*.45,AW*.58),
-      ['#247852','#206f4a','#1b6845','#134f37']);
+    const [pigment,cushion]=({
+      classic:[['#218451','#1c7b4b','#166c42','#105736'],['#174831','#378354','#25714a','#215f3c','#103f29']],
+      brushed:[['#298445','#267d40','#1e6e3a','#12522f'],['#17422b','#418853','#297746','#20653c','#113922']],
+      teal:[['#256f7d','#226574','#1a5868','#164852'],['#123540','#327385','#255d71','#184d5d','#103540']]
+    })[baize];
+    const felt=gradient(g.createRadialGradient(AW/2,AH/2,50,AW/2,AH/2,AW*.57),pigment);
     rect(g,81,81,AW-162,AH-162,72,felt);
+    // Same spacing as the three pairs of diffusers in the player's view.
+    g.save();rounded(g,81,81,AW-162,AH-162,72);g.clip();
+    for(const x of [AW/2-1050,AW/2,AW/2+1050]){
+      const light=g.createRadialGradient(x,AH/2,20,x,AH/2,1040);
+      light.addColorStop(0,'#f6f9dd0e');light.addColorStop(1,'#e4f6eb00');
+      g.fillStyle=light;g.fillRect(0,0,AW,AH);
+    }
+    g.restore();
     // Pixel readback is optional. The felt gradient already covers the table.
     try{
       const inset=Math.ceil(85*scale);
       const pixels=g.getImageData(inset,inset,buf.width-inset*2,buf.height-inset*2), data=pixels.data;
+      // Correlated fibres lie along the length of the table. Use a
+      // fixed sequence and a lower contrast at small render scales.
+      const contrast=(baize==='brushed'?11:8)*Math.sqrt(scale);
+      let tuft=0;
       for(let i=0;i<data.length;i+=4){
-        const t=(rand()+rand()-1)*15;
+        const grain=rand()+rand()-1;
+        tuft=tuft*.82+grain*.18;
+        const t=(grain+1.65*tuft)*contrast;
         data[i]+=t;data[i+1]+=t;data[i+2]+=t
       }
       g.putImageData(pixels,inset,inset);
@@ -72,9 +90,12 @@ const SnookerBoard = (() => {
       g.save();g.translate(x,y);g.rotate(rot);
       g.beginPath();g.moveTo(a-38,-48);g.quadraticCurveTo(a-24,-2,a+17,0);
       g.lineTo(length-b-17,0);g.quadraticCurveTo(length-b+24,-2,length-b+38,-48);g.closePath();
-      g.shadowBlur=20;g.shadowColor='#001912cf';g.shadowOffsetY=7;
-      g.fillStyle=gradient(g.createLinearGradient(0,-49,0,3),['#164530','#37815c','#26744e','#226843','#113e2b']);
-      g.fill();g.shadowBlur=g.shadowOffsetY=0;
+      // Keep the rail footprint tied to the cushion even on rotated
+      // rails. Canvas shadow offsets otherwise stay in screen pixels.
+      g.shadowBlur=22*scale;g.shadowColor='#001912bc';
+      g.shadowOffsetX=-Math.sin(rot)*6*scale;g.shadowOffsetY=Math.cos(rot)*6*scale;
+      g.fillStyle=gradient(g.createLinearGradient(0,-49,0,3),cushion);
+      g.fill();g.shadowBlur=g.shadowOffsetX=g.shadowOffsetY=0;
       stroke(g,a-22,-42,length-b+22,-42,'#56bf8747',3);
       g.restore()
     }
@@ -115,15 +136,36 @@ const SnookerBoard = (() => {
       circle(g,...p,5,'#d5f3dfad');
     return buf
   }
+  function bedShadow(ctx,x,y,r,height=0){
+    if(r<.1||height< -4||height>=240)return;
+    const h=Math.max(height,0),flight=Math.min(1,h/45);
+    const shift=(26+h)*(.22+.30*flight*flight*(3-2*flight))/Math.max(820,1310-h);
+    // Match the 3D panel shadow. Only the cast component moves towards
+    // the rails. Keep the dark contact patch under the ball itself.
+    ctx.save();
+    ctx.translate(x+(x-AW/2)*shift,y+(y-AH/2)*shift);
+    ctx.scale(1.14,1);
+    const spread=r*1.63+h*.70;
+    ctx.globalAlpha*=Math.min(1,(240-h)/130)/(1+h*.019);
+    const fade=ctx.createRadialGradient(0,0,0,0,0,spread);
+    fade.addColorStop(0,'#010504e0');fade.addColorStop(.62,'#01060550');
+    fade.addColorStop(.82,'#020a0819');fade.addColorStop(1,'#01070600');
+    circle(ctx,0,0,spread,fade);
+    ctx.restore();
+    if(h>45)return;
+    ctx.save();
+    ctx.globalAlpha*=(1-flight)/(1+h*.218);
+    const radius=r*1.38;
+    const core=ctx.createRadialGradient(x,y,0,x,y,radius);
+    core.addColorStop(0,'#010302fc');core.addColorStop(.56,'#010302e6');
+    core.addColorStop(.72,'#010302c3');core.addColorStop(.86,'#0103023b');core.addColorStop(1,'#01030200');
+    circle(ctx,x,y,radius,core);
+    ctx.restore();
+  }
   function sphere(ctx,x,y,r,col,shadow=true){
     if(r<.1)return;
     ctx.save();
-    if(shadow){
-      const m=ctx.getTransform?.();
-      const scale=m?Math.hypot(m.a,m.b||0):1;
-      ctx.shadowColor='#0108059c';ctx.shadowBlur=r*.45*scale;ctx.shadowOffsetY=r*.36*scale;
-      circle(ctx,x,y,r,'#0a120b');ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-    }
+    if(shadow)bedShadow(ctx,x,y,r);
     circle(ctx,x,y,r,col);
     circle(ctx,x,y,r,gradient(ctx.createRadialGradient(x-.32*r,y-.45*r,r*.04,x,y,r),
       ['#ffffff80','#ffffff14','#ffffff00','#00000022','#0000007f']));
@@ -150,5 +192,5 @@ const SnookerBoard = (() => {
     rect(c,-32,-6.5,27,13,1,'#fff4ca');rect(c,-6,-6.6,7,13.2,2,'#6497a4');
     c.restore()
   }
-  return {W,L,B,R,AW,AH,at,color,circle,stroke,gradient,build,sphere,cue};
+  return {W,L,B,R,AW,AH,at,color,circle,stroke,gradient,build,bedShadow,sphere,cue};
 })();
