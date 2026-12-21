@@ -40,7 +40,7 @@ def build(out, wheel):
             notice.write(f'Studio {pack.VERSION} Web preview. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
-        for file in ('rooms.py','web_server.py','check_web.py',
+        for file in ('rooms.py','web_server.py','check_web.py','table_watch.py','table-use.js',
                      'home/index.html','home/docs.html','home/site.js','home/site.css',
                      'home/arena.jpg','home/mark.svg','play/game.js','play/match.css',
                      'play/editor.js','play/ruling.js','play/index.html','play/play.css',
@@ -48,7 +48,7 @@ def build(out, wheel):
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
                      'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
             base.copy(HERE / file, dst / 'app' / file)
-        for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Start-Site.cmd','Check.cmd'):
+        for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Start-Site.cmd','Check.cmd','Monitor.html'):
             base.copy(HERE / file, dst / file)
         for src, name in [(HERE / 'README.md','README.txt'),(pack.HERE / 'README.md','Studio-Guide.txt')]:
             (dst / name).write_text(src.read_text(encoding='utf8'),encoding='utf-8-sig')

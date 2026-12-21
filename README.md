@@ -10,7 +10,7 @@
 | Windows x64 | [**Studio 0.7.1 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [独立 2D 版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | 完整版含同局 3D 和 2D，解压后可离线使用 |
 | macOS 14+ | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | 0.7.1 Beta 1 预发布版，[安装与自检](docs/MACOS.md) |
 
-**第一次试打**　网页版横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人在同一设备上轮流出杆。球局仅保存在服务器内存中，空闲 60 分钟或服务重启后清空。
+**第一次试打**　网页版横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人在同一设备上轮流出杆。闲置桌位会自动释放，原球局最多暂存 60 分钟，容量不足时可能提前清除。服务重启后球局清空。
 
 [桌面版快速开始](#桌面版快速开始) · [击球物理](#哪些击球细节更接近实战) · [AI 选杆](#ai-怎样决定下一杆) · [评测结果](#ai-评测) · [源码与校验](#安装和开发) · [模型权重许可](DeepSnooker/weights/MODEL_LICENSE.md)
 

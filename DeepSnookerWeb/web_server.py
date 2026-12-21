@@ -23,6 +23,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+from table_watch import TableWatch
 from deepsnooker.environment.presets import preset
 
 ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
@@ -92,6 +93,7 @@ def read_assets():
                        ('arena.jpg', 'image/jpeg'), ('mark.svg', 'image/svg+xml')):
         paths['/home/' + name] = (HERE / 'home' / name, mime)
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
+    paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
     for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
                  'spatial.js', 'views.js', 'tools.js', 'game.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
@@ -111,6 +113,7 @@ def read_assets():
             if b'<html ' not in raw:
                 raise RuntimeError('Missing HTML root element')
             raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
+            raw = raw.replace(b'</head>', b'<script defer src="/table-use.js"></script></head>', 1)
         compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg') else None
         etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
         assets[url] = (mime, raw, compressed, etag)
@@ -227,7 +230,7 @@ class WebApp:
         if get and path == '/api/state':
             cmd = 'state'
             since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
-        elif method == 'POST' and path.startswith('/api/') and (path[5:] in ALLOWED or path == '/api/enter'):
+        elif method == 'POST' and path.startswith('/api/') and (path[5:] in ALLOWED or path in ('/api/enter', '/api/activity')):
             if origin != site.origin:
                 raise Reject(403, '不接受缺少本站来源的写操作。')
             cmd = path[5:]
@@ -244,7 +247,10 @@ class WebApp:
                     raise Reject(400, '进入球房不接受球局参数。')
                 sid, nonce, headers = self.enter(key, source)
                 return 200, JSON, encoded(dict(nonce=nonce, table=self.rooms.summary(sid))), headers
-            if not isinstance(data, dict) or type(data.get('version')) is not int:
+            if cmd == 'activity':
+                if data != {}:
+                    raise Reject(400, '活动通知不接受参数。')
+            elif not isinstance(data, dict) or type(data.get('version')) is not int:
                 raise Reject(400, '缺少球局版本。')
         else:
             raise Reject(404, '没有这个资源。')
@@ -309,10 +315,14 @@ def main():
     opening.add_argument('--open-play', action='store_true', help='本机服务就绪后打开训练选择')
     p.add_argument('--tables', type=int, default=32)
     p.add_argument('--idle-minutes', type=int, default=60)
+    p.add_argument('--inactive-seconds', type=int, default=180, help='无操作释放名额的秒数')
+    p.add_argument('--absent-seconds', type=int, default=90, help='无有效请求释放名额的秒数')
     p.add_argument('--jobs', type=int, default=2)
     args = p.parse_args()
     if not (1 <= args.jobs <= 8 and 1 <= args.tables <= 256 and 1 <= args.idle_minutes <= 1440):
         p.error('jobs 范围为 1–8，tables 为 1–256，idle-minutes 为 1–1440。')
+    if not (30 <= args.absent_seconds <= args.inactive_seconds <= 86400):
+        p.error('需要 30 ≤ absent-seconds ≤ inactive-seconds ≤ 86400。')
     try:
         address = choose_ip() if args.lan == 'ask' else args.lan
         if args.lan is not None and not address:
@@ -322,7 +332,8 @@ def main():
         p.error(str(exc))
     if (args.open_play or args.open_site) and (args.lan or args.origin):
         p.error('自动打开浏览器只用于本机试打。')
-    app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs))
+    app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs,
+                             inactive=args.inactive_seconds, absent=args.absent_seconds))
     proxy = {}
     if site.cloudflare:
         proxy = dict(trusted_proxy=site.bind, trusted_proxy_headers={'x-forwarded-proto'},
@@ -337,13 +348,15 @@ def main():
     print(f'DeepSnooker Web  ·  Studio {STUDIO}\n'
           f'首页 {site.origin}/\n对战 {site.origin}/match\n训练 {site.origin}/practice\n'
           f'3D   {site.origin}/studio\n2D   {site.origin}/flat\n'
-          f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  空闲 {args.idle_minutes} 分钟回收\n'
+          f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  无操作 {app.rooms.inactive} 秒或失联 {app.rooms.absent} 秒腾桌\n'
+          f'进度最多暂存 {args.idle_minutes} 分钟，满桌时优先替换。查看本机 Monitor.html#{site.port}\n'
           '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
     if args.open_play or args.open_site:
         import webbrowser
         webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))
     try:
-        server.run()
+        with TableWatch(app.rooms, site.port):
+            server.run()
     finally:
         server.close()
 

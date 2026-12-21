@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>球桌监控 · DeepSnooker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#172e28;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{color:#fffdf7;background:#103c32;border-bottom:3px solid #baa06c}
+main,.bar{max-width:1200px;padding:0 32px;margin:auto}.bar,.line,.legend,form{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.bar,.line{justify-content:space-between}
+.bar{min-height:76px;padding-block:16px}.brand{font:25px Georgia,serif;letter-spacing:-.7px}.brand em{font:14px "Microsoft YaHei",sans-serif;letter-spacing:2px;padding-left:20px;margin-left:18px;border-left:1px solid #87a79e}
+form{gap:9px;color:#c8dad3;font-size:12px}input,button{padding:7px 10px;border:1px solid #7e9a93;border-radius:5px;background:#153a32;color:#fff;font:inherit}input{width:82px}button{cursor:pointer}button:hover{background:#285446}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.05em}h2{font-size:16px;font-weight:600}.intro{margin:26px 0 17px}
+.muted,small,footer{font-size:12px;color:#61716c}#status{font-weight:600;color:#986628}#status.live{color:#0a684c}
+#notice{padding:14px 18px;border-left:3px solid #b17b25;background:#fff8e8;margin-bottom:22px}
+.cards,section{background:#fffefa;border:1px solid #dedfd7;border-radius:10px;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}.cards div{padding:17px 22px;border-right:1px solid #e8e8e1}.cards div:last-child{border:none}
+.cards strong{display:block;font-size:34px;line-height:1.35;font-weight:550}.cards span{color:#51655e}.cards div:first-child{background:#135342;color:#fff}.cards div:first-child span,.cards div:first-child small{color:#d3ebe0}
+section{padding:20px 22px}.legend{font-size:12px;color:#50615b;gap:15px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--fill);border:1px solid #1736221a;vertical-align:-1px}
+.empty{--fill:#efefe8;color:#78847e}.active{--fill:#18664f;color:#fff}.due{--fill:#f4d997;color:#67430f}.busy{--fill:#263f58;color:white}
+#map{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:9px;margin:18px 0 16px}
+#map span{background:var(--fill);border-radius:5px;text-align:center;line-height:36px;font-size:13px;font-weight:600;box-shadow:inset 0 0 0 1px #1832260c}
+#map span[title]{cursor:help}.legend span{color:inherit}
+.bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(255px,1fr);gap:18px}.bottom section{min-width:0}
+.scroll{max-height:360px;overflow:auto;margin-top:12px}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:left}td,th,li{padding:10px 7px;border-top:1px solid #ecece6}
+td:not(:first-child),th:not(:first-child){text-align:right}th{font-weight:400;font-size:12px;color:#63726d;border:none;background:#f6f6f1;position:sticky;top:0}
+td:first-child{font-weight:600}.warn{color:#a46314}.nothing{color:#78847e;text-align:center;padding:32px 0}
+ul{padding:0;list-style:none;margin:0}li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}li:first-child{border:none}time{font-family:Consolas,monospace;color:#697973}
+footer{padding-bottom:36px}.paused{opacity:.55}[hidden]{display:none!important}
+@media(max-width:780px){main,.bar{padding-inline:15px}.cards{grid-template-columns:1fr 1fr}.bottom{display:block}section,.cards div{padding:15px}.cards strong{font-size:29px}#map{grid-template-columns:repeat(8,1fr);gap:5px}.intro{gap:4px}h1{font-size:21px}#map span{line-height:31px}.legend{gap:10px}}
+@media(max-width:960px){#map{grid-template-columns:repeat(8,1fr)}.bottom{display:block}}
+@media(max-width:570px){
+thead{display:none}table,tbody{display:block}tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #dedfd7;padding:9px 0}
+td,td:not(:first-child){font-size:13px;text-align:left;border:0;padding:3px 0;white-space:normal}
+td:nth-child(1):after{content:" 号桌"}td:nth-child(3):after{content:" 杆"}
+td:nth-child(n+4):before{display:block;color:#63726d;font-size:11px}
+td:nth-child(4):before{content:"距上次操作"}td:nth-child(5):before{content:"距上次请求"}td:nth-child(6):before{content:"预计释放"}
+}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand">DeepSnooker<em>球桌监控</em></div>
+<form id="choose"><label for="port">本机球房端口</label><input id="port" required type="number" min="1024" max="65535"><button>切换</button></form></div></header>
+<main>
+<div class="line intro"><h1>球房使用情况</h1><div><span id="status" role="status">等待读取</span>　<span id="updated" class="muted"></span></div></div>
+<p id="notice" hidden></p>
+<div id="report" hidden>
+<div class="cards">
+<div><span>可用球桌</span><strong id="free"></strong><small id="total"></small></div>
+<div><span>正在使用</span><strong id="used"></strong><small id="load"></small></div>
+<div><span>已暂存球局</span><strong id="cached"></strong><small>不占球桌名额</small></div>
+<div><span>自动腾桌次数</span><strong id="released"></strong><small id="split"></small></div>
+</div>
+<section><div class="line"><h2>桌位分布</h2><div class="legend"><span class="empty">可用</span><span class="active">使用中</span><span class="busy">处理中</span><span class="due">即将释放</span></div></div>
+<div id="map"></div><p id="policy" class="muted"></p></section>
+<div class="bottom">
+<section><div class="line"><h2>在用球桌</h2><small>剩余时间按当前状态估计</small></div>
+<div class="scroll"><table><thead><tr><th>桌号</th><th>模式</th><th>杆数</th><th>距上次操作</th><th>距上次请求</th><th>预计释放</th></tr></thead><tbody id="tables"></tbody></table>
+<p class="nothing" id="none">当前没有球桌在使用</p></div></section>
+<section><div class="line"><h2>最近记录</h2><small id="full"></small></div><div class="scroll"><ul id="events"></ul><p class="nothing" id="noevents">等待首次入桌</p></div></section>
+</div>
+<footer id="note"></footer>
+</div></main>
+<script src="runs/latest.js"></script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const valid = x => Number.isInteger(x) && x>=1024 && x<=65535;
+const suggested = Number(location.hash.slice(1));
+const port = valid(suggested) ? suggested : valid(window.tablePort) ? window.tablePort : 8798;
+el('port').value = port;
+el('choose').onsubmit = e => {e.preventDefault(); location.hash=el('port').value; location.reload()};
+const put = (id,s) => {el(id).textContent=s};
+const two = n=>String(n).padStart(2,'0');
+const clock = t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false});
+const duration = n=>n<60?n+' 秒':Math.floor(n/60)+' 分'+(n%60?' '+two(n%60)+' 秒':'钟');
+const modes={ai:'人机',local:'同桌双人',practice:'练习'};
+const labels={opened:'入桌',idle:'无操作腾桌',absent:'失联腾桌',resumed:'恢复球局',full:'满桌请求',reused:'替换最早空闲的暂存局',expired:'球局到期'};
+const cell=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n};
+let latest;
+function freshness(){
+  const stale=!latest||Math.abs(Date.now()/1000-latest.updated)>16;
+  const live=latest?.running&&!stale;
+  put('status',live?'● 正在监测':!latest?'未收到数据':latest.running?'数据已过期':'球房已停止');
+  el('status').classList.toggle('live',!!live);
+  el('notice').hidden=!!live;
+  el('report').classList.toggle('paused',!live);
+  if(!live)put('notice',latest?'以下为历史快照，无法判断当前余量。请检查球房进程及本机文件写入权限。':'未找到此端口的监控记录。请确认已启动新版球房并选择对应端口。页面将自动重试。');
+}
+window.tableSnapshot = data=>{
+  if(data.port!==port)return;
+  latest=data;
+  const c=data.counts;
+  el('report').hidden=false;
+  put('updated',clock(data.updated)+' 更新 · 每 5 秒');
+  for(const k of ['free','used','cached'])put(k,data[k]);
+  put('total','总计 '+data.capacity+' 桌');
+  put('load','使用率 '+Math.round(data.used*100/data.capacity)+'%');
+  put('released',c.idle+c.absent);
+  put('split','无操作 '+c.idle+' · 失联 '+c.absent);
+  put('full','满桌请求 '+c.full+' 次');
+  const lookup=new Map(data.tables.map(t=>[t.slot,t]));
+  const blocks=[],rows=[];
+  for(let i=1;i<=data.capacity;i++){
+    const t=lookup.get(i);
+    const cls=!t?'empty':t.busy?'busy':t.remaining<=30?'due':'active';
+    const label=t?(t.busy?'处理中':modes[t.mode]+' · '+t.shots+' 杆'):'可用';
+    const block=cell('span',two(i),cls);
+    block.title=two(i)+' 号桌 · '+label;
+    block.setAttribute('aria-label',block.title);
+    blocks.push(block);
+    if(!t)continue;
+    const row=document.createElement('tr');
+    for(const v of [two(i),modes[t.mode],t.shots,duration(t.quiet),duration(t.seen)])row.append(cell('td',v));
+    row.append(cell('td',t.busy?'处理中':duration(t.remaining),cls==='due'?'warn':''));
+    rows.push(row);
+  }
+  el('map').replaceChildren(...blocks);
+  el('tables').replaceChildren(...rows);
+  el('none').hidden=!!rows.length;
+  el('events').replaceChildren(...data.events.map(e=>{
+    const li=document.createElement('li');
+    li.append(cell('span',(e.slot?two(e.slot)+' 号桌 · ':'')+labels[e.kind]),cell('time',clock(data.updated-e.ago)));
+    return li;
+  }));
+  el('noevents').hidden=!!data.events.length;
+  put('policy','无操作 '+duration(data.inactive)+' 或无有效请求 '+duration(data.absent)+' 后腾桌。原局自最后操作起最多保留 '+Math.round(data.idle/60)+' 分钟，容量不足时优先替换最早空闲的球局。');
+  put('note','本次运行 '+duration(data.uptime)+'　·　新开 '+c.opened+' 局　·　恢复 '+c.resumed+' 次　·　替换 '+c.reused+' 局　·　过期 '+c.expired+' 局　｜　仅本机可见，按浏览器会话统计。');
+  freshness();
+};
+function refresh(){
+  const s=document.createElement('script');
+  s.onload=s.onerror=()=>{s.remove();freshness()};
+  s.src='runs/tables-'+port+'.js?t='+Date.now();
+  document.head.appendChild(s);
+}
+refresh();setInterval(refresh,5000);
+</script>
+</body></html>

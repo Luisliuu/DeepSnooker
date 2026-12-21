@@ -1,6 +1,7 @@
 // Exercise an actual Waitress listener, two cookie jars, the renderer and the AI.
 const {spawn}=require('node:child_process'),net=require('node:net');
 const path=require('node:path'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
 
 async function freePort(){
@@ -54,6 +55,18 @@ async function run(){
     assert.notEqual((await a.context().cookies())[0].value,(await b.context().cookies())[0].value);
     assert.equal(await a.evaluate(()=>document.cookie),'');
     console.log('OK two independent sessions, 3D and 2D');
+    const monitor=await open();
+    await monitor.goto(pathToFileURL(path.join(root,'Monitor.html')).href+'#'+port);
+    await ready(monitor,()=>document.getElementById('used').textContent==='2');
+    assert.equal(await monitor.locator('#map span').count(),32);
+    assert.equal(await monitor.locator('#free').textContent(),'30');
+    assert.ok(await monitor.locator('#notice').isHidden());
+    const input=b.waitForResponse(r=>r.url()===url+'/api/activity',{timeout:5000});
+    await b.keyboard.press('Shift');
+    assert.equal((await input).status(),204);
+    await monitor.setViewportSize({width:390,height:800});
+    assert.ok(await monitor.evaluate(()=>document.body.scrollWidth<=innerWidth));
+    console.log('OK local-only dashboard totals, narrow layout and real keyboard activity');
     await a.selectOption('#preset','draw');
     await ready(a,()=>state.preset==='draw'&&!blocked()&&!!limitNow()&&!!preview);
     await click(a,'shoot');
@@ -74,6 +87,9 @@ async function run(){
       return await api('cpu',{version:game.state.version})
     });
     assert.ok(result.plan.strategy&&result.state.shots===1);
+    await ready(monitor,()=>document.getElementById('tables').textContent.includes('人机'));
+    assert.equal(await monitor.locator('#tables tr').count(),2);
+    await monitor.close();
     assert.equal(await a.evaluate(async()=>JSON.stringify((await api('state')).state.balls)),game);
     await a.reload();await ready(a,connected);
     assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);

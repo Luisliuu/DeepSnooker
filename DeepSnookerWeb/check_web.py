@@ -6,11 +6,14 @@ import math
 from pathlib import Path
 import re
 import sys
+import tempfile
+from threading import Event
 import unittest
 from wsgiref.util import setup_testing_defaults
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_server import Rooms, WebApp, site_for, STUDIO
+from table_watch import TableWatch
 
 
 class WebTest(unittest.TestCase):
@@ -293,6 +296,137 @@ class WebTest(unittest.TestCase):
         self.call('/api/state', 410, a)
         self.assertNotEqual(self.join('/studio', a), a)
         self.assertEqual(len(self.app.rooms.seats), 1)
+
+    def watch_pool(self, capacity=2):
+        self.app.rooms = Rooms(capacity, 3600, 1, lambda: self.now)
+        return self.app.rooms
+
+    def test_monitor_is_not_a_web_resource(self):
+        for name in ('/Monitor.html', '/table_watch.py', '/runs/latest.js',
+                     '/runs/tables-8791.js', '/api/monitor', '/api/activity'):
+            self.call(name, 404)
+        self.call('/table-use.js')
+        self.assertEqual(self.app.rooms.sweep()['used'], 0)
+        for page in ('/', '/practice', '/match', '/docs'):
+            self.assertNotIn(b'table-use.js', self.call(page)[0])
+        seat = self.join()
+        for page in ('/flat', '/game', '/studio'):
+            self.assertEqual(self.call(page, seat=seat)[0].count(b'table-use.js'), 1)
+        self.assertEqual(self.app.rooms.sweep()['used'], 1)
+        self.call('/api/activity', 403, seat, {}, HTTP_ORIGIN='https://other.invalid')
+        self.call('/api/activity', 410, (seat[0], 'wrong'), {})
+        self.call('/api/activity', 410, data={})
+        self.call('/api/activity', 400, seat, dict(time=1234))
+        self.call('/api/activity', 204, seat, {})
+        self.assertEqual(self.call('/api/state', seat=seat)[0]['state']['version'], 1)
+
+    def test_reclaim_without_traffic_and_resume_same_game(self):
+        pool = self.watch_pool()
+        seat = self.join('/flat')
+        saved = self.call('/api/reset', seat=seat, data=dict(version=1, mode='match',
+                          preset='rack', cpu=1))[0]['state']
+        self.now = 89
+        self.assertEqual(pool.sweep()['tables'][0]['mode'], 'ai')
+        self.now = 90
+        self.assertEqual(pool.sweep()['free'], 2)
+        self.assertEqual(pool.sweep()['counts']['absent'], 1)
+        self.assertEqual(self.call('/api/session', seat=seat)[0]['version'], 2)
+        self.assertEqual(pool.sweep()['used'], 0)
+        self.call('/api/activity', 204, seat, {})
+        self.assertEqual(pool.sweep()['counts']['resumed'], 1)
+        self.assertEqual(self.call('/api/state', seat=seat)[0]['state'], saved)
+        self.assertEqual(self.join('/game', seat), seat)
+        self.assertEqual(pool.sweep()['used'], 1)
+
+    def test_reads_and_failed_work_do_not_keep_seats(self):
+        pool = self.watch_pool(1)
+        seat = self.join()
+        for self.now in (60, 120, 179):
+            self.call('/api/state', seat=seat)
+            self.call('/api/state?since=1', 204, seat)
+            self.call('/api/clearance', seat=seat, data=dict(version=1, action=dict(azimuth_deg=90)))
+            self.call('/api/reset', 409, seat, dict(version=999))
+        self.assertEqual(pool.sweep()['free'], 0)
+        self.now = 180
+        self.assertEqual(pool.sweep()['counts']['idle'], 1)
+        self.call('/api/state?since=1', 204, seat)
+        self.call('/api/state', seat=seat)
+        self.assertEqual(pool.sweep()['cached'], 1)
+        self.now = 3599
+        self.call('/api/state', seat=seat)
+        self.now = 3600
+        self.assertEqual(pool.sweep()['cached'], 0)
+        self.assertEqual(pool.sweep()['counts']['expired'], 1)
+        self.call('/api/activity', 410, seat, {})
+
+    def test_pressure_replaces_only_oldest_idle_after_admission(self):
+        pool = self.watch_pool(3)
+        a = self.join()
+        self.now = 25
+        b, c = self.join(), self.join()
+        self.now = 87
+        self.call('/api/activity', 204, c, {})
+        self.call('/studio', 503)
+        self.now = 115
+        self.assertEqual(pool.sweep()['free'], 2)
+        pool.admissions.tokens, pool.admissions.at = 0, self.now
+        self.call('/studio', 429)
+        self.assertEqual(pool.sweep()['cached'], 2)
+        self.now += 1
+        d = self.join()
+        self.call('/api/activity', 410, a, {})
+        self.call('/api/state', 410, a)
+        self.call('/api/state', 410, (d[0], a[1]))
+        self.assertIsNotNone(self.call('/api/session', seat=b)[0])
+        self.assertEqual(self.join('/game', b), b)
+        self.assertEqual(self.join('/game', c), c)
+        view = pool.sweep()
+        self.assertEqual(view['counts']['reused'], 1)
+        self.assertEqual(view['counts']['full'], 1)
+        self.assertEqual([r['slot'] for r in view['tables']], [1, 2, 3])
+        self.assertEqual(len(pool.seats), 3)
+
+    def test_sweeper_protects_busy_game_and_live_activity(self):
+        pool = self.watch_pool(1)
+        seat = self.join()
+        for self.now in (80, 160, 240):
+            self.call('/api/activity', 204, seat, {})
+        self.assertEqual(pool.sweep()['counts']['absent'], 0)
+        with pool.lease(seat[0].split('=')[1], seat[1], 'step', True):
+            self.now += 4000
+            self.assertTrue(pool.sweep()['tables'][0]['busy'])
+            self.call('/studio', 503)
+        self.assertEqual(pool.sweep()['tables'][0]['quiet'], 0)
+        self.call('/api/state', seat=seat)
+
+    def test_local_feed_sweeps_with_no_requests_and_contains_no_identifiers(self):
+        pool = self.watch_pool()
+        seat = self.join()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            tick = Event()
+            class Watch(TableWatch):
+                def publish(inner, **options):
+                    super().publish(**options)
+                    if self.now >= 90:
+                        tick.set()
+            def read():
+                data = (folder/'tables-8791.js').read_text(encoding='utf8')
+                for value in (seat[0].split('=')[1], seat[1], '127.0.0.1', 'balls', 'scores'):
+                    self.assertNotIn(value, data)
+                return json.loads(data.removeprefix('window.tableSnapshot(').removesuffix(');\n'))
+            with Watch(pool, 8791, directory=folder, interval=0.04) as watch:
+                self.assertEqual(read()['used'], 1)
+                self.now = 91
+                self.assertTrue(tick.wait(3))
+                self.assertEqual(read()['free'], 2)
+            self.assertFalse(watch.worker.is_alive())
+            self.assertFalse(read()['running'])
+            self.call('/api/activity', 204, seat, {})
+            self.now = 200
+            with self.assertLogs(level='ERROR'):
+                TableWatch(pool, 8791, directory=folder/'latest.js').publish()
+            self.assertEqual(pool.counts['absent'], 2)
 
     def test_busy_table_is_never_recycled(self):
         a = self.join()
