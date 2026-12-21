@@ -28,21 +28,24 @@ def _touching(cue,red):
 
 
 def _candidates(balls,moving,dt):
-    """Conservative planar broad phase. Final crossing tests use all three axes."""
+    """Reject distant pairs before doing per-pair motion lookups."""
     pairs = []
     bounds = {i:dt*(math.hypot(*balls[i][3:5])+SLIDE*dt) for i in moving}
+    widest = max(bounds.values(), default=0.) if len(moving)>1 else 0.
     for i in sorted(moving):
         a = balls[i]
+        x,y = a[0], a[1]
+        base = multi.D+bounds[i]
+        outer = base+widest+multi.SKIN
         for j,b in enumerate(balls):
-            if i==j or (j<i and j in moving):
+            dx = abs(b[0]-x)
+            if dx>outer or i==j:
                 continue
-            # A bounce can change direction inside this interval.
-            dx = abs(b[0]-a[0])
-            limit = multi.D+bounds[i]+bounds.get(j,0.)+multi.SKIN
-            if dx>limit:
+            dy = abs(b[1]-y)
+            if dy>outer or (j<i and j in moving):
                 continue
-            dy = abs(b[1]-a[1])
-            if dy>limit or pocket.through(b):
+            limit = base+bounds.get(j,0.)+multi.SKIN
+            if dx>limit or dy>limit or pocket.through(b):
                 continue
             if dx*dx+dy*dy > limit*limit:
                 continue

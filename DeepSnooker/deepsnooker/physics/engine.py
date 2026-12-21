@@ -166,6 +166,20 @@ def _report(result,initial,duration_ms):
     return result
 
 
+def _dense_path(rows):
+    """Keep all 1 ms samples. Stationary balls reuse the same tuple until moved."""
+    if len(rows)<100 or len(rows[0])<4:
+        return np.asarray(rows)
+    path = np.empty((len(rows),len(rows[0]),9),dtype=float)
+    for i,track in enumerate(zip(*rows)):
+        first = track[0]
+        if all(p is first for p in track):
+            path[:,i,:] = first
+        else:
+            path[:,i,:] = np.asarray(track)
+    return path
+
+
 def propagate(cue, velocity, angular, *, red=None, targets=None, duration_ms=2500, e=E, dirty=5.,
               pockets=True, weave=False, cloth=None, endpoint=False, solver='hybrid'):
     """Pre-cloth SI launch vectors. endpoint=True returns EndState without a path."""
@@ -235,7 +249,7 @@ def propagate(cue, velocity, angular, *, red=None, targets=None, duration_ms=250
             if not moving:
                 stop = 'rest'
                 break
-    result = Trajectory(np.asarray(path),contacts[0] if contacts else None,stop,banks,contacts,pots)
+    result = Trajectory(_dense_path(path),contacts[0] if contacts else None,stop,banks,contacts,pots)
     return _report(result,initial,len(path)-1)
 
 

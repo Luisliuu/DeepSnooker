@@ -297,6 +297,10 @@ class Room:
             result = calculate(prepared,shot,frames=frames,strict_clearance=strict_clearance)
         except ValueError as exc:
             raise UnsupportedStroke(exc,intended,shot) from exc
+        return self._commit_shot(result)
+
+    def _commit_shot(self,result):
+        """Publish an already validated shot, including a possible tie decision."""
         if result['state']['tie_choice']:
             result['state']['turn'] = self._lots.randrange(2)
         result['state'] = self._commit(result['state'])
