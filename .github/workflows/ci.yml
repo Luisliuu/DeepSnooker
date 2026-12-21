@@ -65,13 +65,36 @@ jobs:
           python DeepSnookerWeb/monitor/test_monitor.py
       - name: Web controls and replay
         run: node DeepSnookerWeb/test_play.mjs
+
+  chrome:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [studio, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: -r DeepSnooker/requirements.txt'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install pinned Web dependency
+        run: 'python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
       - name: Chrome 3D gestures and 2D integration
+        if: matrix.suite == 'studio'
         shell: pwsh
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source
           node DeepSnookerStudio/tests/controls.cjs
       - name: Chrome Web session isolation and room handoff
+        if: matrix.suite == 'web'
         shell: pwsh
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source

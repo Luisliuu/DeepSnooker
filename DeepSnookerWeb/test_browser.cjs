@@ -31,10 +31,17 @@ async function run(){
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
       args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     const open=async(hasTouch=false)=>{
-      const ctx=await browser.newContext({hasTouch,viewport:{width:1366,height:768}});
+      // SwiftShader runs on the runner's CPU. Only reduce its pixel count,
+      // retaining the real CSS viewport, input events and all WebGL checks.
+      const ctx=await browser.newContext({hasTouch,viewport:{width:1366,height:768},
+        deviceScaleFactor:process.env.CI&&hasTouch ? .625:1});
       const page=await ctx.newPage();
+      page.setDefaultTimeout(90000);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,460))});
+      page.on('requestfailed',r=>{
+        if(r.url().startsWith(url+'/api/'))console.log('Request failed',new URL(r.url()).pathname,r.failure()?.errorText);
+      });
       page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
       page.on('request',r=>{if(r.url().includes('/api/director'))errors.push('Unnecessary camera polling')});
       return page
@@ -46,7 +53,14 @@ async function run(){
         if(await page.evaluate(fn))return;
         await page.waitForTimeout(200)
       }
-      throw Error(JSON.stringify([String(fn),errors,await page.evaluate(()=>document.getElementById('problemDetail')?.textContent)]))
+      const details=await page.evaluate(()=>({
+        path:location.pathname,body:document.body.className,hidden:document.hidden,
+        status:['problemDetail','message','glError','recover','mode','power','shots'].map(id=>{
+          const n=document.getElementById(id);
+          return n&&[id,n.textContent.slice(0,180),n.hidden,n.disabled];
+        }).filter(Boolean)
+      }));
+      throw Error(JSON.stringify([String(fn),errors,details]))
     }
     const connected=()=>typeof state!=='undefined'&&!!state&&!!limitNow()&&document.getElementById('status').textContent==='在线球房';
     const click=(page,id)=>page.evaluate(id=>document.getElementById(id).click(),id);
@@ -90,7 +104,7 @@ async function run(){
     assert.ok(result.plan.strategy&&result.state.shots===1);
     await ready(monitor,()=>document.getElementById('tables').textContent.includes('人机'));
     assert.equal(await monitor.locator('#tables tr').count(),2);
-    await monitor.close();
+    await monitor.context().close();
     assert.equal(await a.evaluate(async()=>JSON.stringify((await api('state')).state.balls)),game);
     await a.reload();await ready(a,connected);
     assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);
@@ -113,7 +127,7 @@ async function run(){
     assert.equal(await a.evaluate(()=>state.shots),0);
     assert.deepEqual(errors,[]);
     console.log('OK expired session requires a reload and creates a fresh room');
-    await a.close();await b.close();
+    await a.context().close();await b.context().close();
     const player=await open(true),requests=[];
     player.on('request',req=>{
       // Preserve the distinction between the initial GET and an ordinary
@@ -132,6 +146,7 @@ async function run(){
     await player.locator('#start').click();await player.waitForURL(url+'/game');
     const playable=()=>!!document.querySelector('body.spatial #power:enabled');
     await ready(player,playable);
+    await player.unroute('**/api/state');
     assert.equal(requests.filter(p=>p==='/api/state').length,2,JSON.stringify(requests.filter(p=>p.startsWith('/api/state'))));
     for(const path of ['/api/enter','/api/reset'])assert.equal(requests.filter(p=>p===path).length,1);
     assert.ok(!requests.includes('/api/table'));
@@ -169,6 +184,7 @@ async function run(){
     await ready(player,()=>document.querySelector('#shots')?.textContent==='1'&&
       !!document.querySelector('#power:enabled'));
     assert.equal(requests.filter(p=>p==='/api/step').length,1);
+    console.log('OK 3D practice shot, cue distance and music. Reloading the same game');
     await player.reload();
     await ready(player,playable);
     assert.equal(await player.locator('#shots').innerText(),'1');
