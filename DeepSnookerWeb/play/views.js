@@ -3,6 +3,18 @@ import {rear,blend,ease,delta,planCamera,during,inspect,walk,pocketView,fixedVie
 import {clamp} from './stroke.js';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Start the nested scene imports in one round trip, only when 3D is requested.
+// These hints do not execute modules. The normal import remains the fallback.
+function preloadScene(){
+  for(const name of ['vendor/three','scene','materials','returns','cloth','cues',
+    'hand','interior','pockets','rig','finishes','venues','vendor/rounded',
+    'vendor/merge','theatre','hall']){
+    const link=document.createElement('link');
+    link.rel='modulepreload';
+    link.href=new URL('../'+name+'.js',import.meta.url);
+    document.head.append(link);
+  }
+}
 export async function playerViews(canvas,geometry,prefs,onChange){
   const $=id=>document.getElementById(id),gl=$('perspective');
   const flat=tableView(canvas,$('cloth'),$('loupe'),geometry);
@@ -34,6 +46,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   async function select(value){
     if(value&&!stage&&!failed){
       try{
+        preloadScene();
         const {createSpatial}=await import('./spatial.js');
         stage=createSpatial(gl,geometry,prefs);
       }catch(e){

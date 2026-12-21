@@ -12,7 +12,7 @@ import unittest
 from wsgiref.util import setup_testing_defaults
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from web_server import Rooms, WebApp, site_for, STUDIO
+from web_server import Rooms, WebApp, site_for, STUDIO, version_static
 from table_watch import TableWatch
 
 
@@ -506,6 +506,28 @@ class WebTest(unittest.TestCase):
         _, fresh = self.call('/studio', HTTP_IF_NONE_MATCH=etag)
         self.assertIn('Set-Cookie', fresh)
         self.assertNotIn('ETag', fresh)
+
+    def test_versioned_static_graph(self):
+        home, _ = self.call('/')
+        prefix = re.search(rb'srcset="(/static/[0-9a-f]{24})/home/arena-1920.webp"', home)[1].decode()
+        self.assertNotEqual(version_static({'/a': ('text/javascript', b'a')}),
+                            version_static({'/a': ('text/javascript', b'b')}))
+        seat = self.join()
+        page, _ = self.call('/game', seat=seat)
+        self.assertIn(b'<meta name="table"', page)
+        self.assertIn(b'rel="modulepreload"', page)
+        for path in ('/home/arena-1920.webp', '/play/game.js', '/play/play.css', '/vendor/three.js',
+                     '/play/table.wav', '/table-use.js'):
+            raw, fields = self.call(prefix + path, seat=seat, HTTP_ACCEPT_ENCODING='gzip')
+            self.assertIn('immutable', fields['Cache-Control'])
+            self.assertNotIn('Set-Cookie', fields)
+            plain, legacy = self.call(path)
+            self.assertEqual(raw, plain)
+            self.assertNotIn('immutable', legacy['Cache-Control'])
+        for path in ('/game', '/studio', '/practice', '/api/state', '/api/table', '/runs/latest.js'):
+            _, fields = self.call(prefix + path, 404, seat=seat)
+            self.assertIn('no-store', fields['Cache-Control'])
+        self.call('/static/wrong/play/play.js', 404)
 
     def test_assets(self):
         for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',

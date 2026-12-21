@@ -42,7 +42,7 @@ def build(out, wheel):
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
         for file in ('rooms.py','web_server.py','check_web.py','table_watch.py','table-use.js',
                      'home/index.html','home/docs.html','home/site.js','home/site.css',
-                     'home/arena.jpg','home/mark.svg','play/game.js','play/match.css',
+                     'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
                      'play/editor.js','play/ruling.js','play/index.html','play/play.css',
                      'play/review.css','play/review.js',
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',

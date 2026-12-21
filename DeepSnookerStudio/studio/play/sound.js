@@ -101,7 +101,7 @@ export function shotAudio(prefs,project){
     fetching=(async()=>{
       try{
         if(!cache){
-          const r=await fetch('/play/table.wav');
+          const r=await fetch(new URL('./table.wav',import.meta.url),{priority:'low'});
           if(!r.ok)throw Error('HTTP '+r.status);
           cache=await r.arrayBuffer();
         }

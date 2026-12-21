@@ -199,10 +199,11 @@ async function api(path,data){
 }
 
 // Coalesce aim updates. A response for an older angle may never arm the cue.
-function checkPose(){
+function checkPose(immediate=false){
   poseSerial++;clearance=null;clearTimeout(poseTimer);buttons();
   if(phase!=='ready'||!canAim())return;
-  poseTimer=setTimeout(resolvePose,45);
+  if(immediate)resolvePose();
+  else poseTimer=setTimeout(resolvePose,45);
 }
 async function resolvePose(){
   if(checking||phase!=='ready'||!canAim())return;
@@ -313,7 +314,9 @@ function adopt(data,preferred,text,saved=centered()){
   $('points').textContent=state.scores[0];
   showPrevious();
   $('wheel').style.setProperty('--dial',(-angle*100)%40+'px');
-  checkPose();setAmount(0);
+  // A newly adopted state has a definite aim. Send the check before the
+  // first WebGL draw instead of queuing it behind shader compilation.
+  checkPose(true);setAmount(0);
   if(text)say(text);
   else if(match)say(hint(),state.pending?'bad':'info');
   else if(last)say(feedback(last),last.points?'ok':'info');
@@ -329,16 +332,18 @@ function failure(error){
 async function sync(text){
   phase='loading';buttons();
   try{
+    let snapshot;
     if(!view){
-      geometry=await api('table');
+      const table=document.querySelector('meta[name="table"]');
+      geometry=table?JSON.parse(table.content):await api('table');
       if(prefs.three)say('正在载入 3D 球桌…');
-      view=await playerViews(canvas,geometry,prefs,()=>{
+      [snapshot,view]=await Promise.all([api('state'),playerViews(canvas,geometry,prefs,()=>{
         if(view?.failed){cancelInput();if(film?.replay)review.select()}
         buttons();
-      });
+      })]);
       if(view.failed)say('3D 暂不可用，切换到全台视角');
-    }
-    adopt(await api('state'),undefined,text||(view.failed?'3D 暂不可用 · 已切换至全台':undefined));
+    }else snapshot=await api('state');
+    adopt(snapshot,undefined,text||(view.failed?'3D 暂不可用 · 已切换至全台':undefined));
   }catch(e){failure(e)}
 }
 async function recover(error){

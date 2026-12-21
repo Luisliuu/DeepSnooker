@@ -103,7 +103,36 @@ async function run(){
     await a.reload();await ready(a,connected);
     assert.equal(await a.evaluate(()=>state.shots),0);
     assert.deepEqual(errors,[]);
-    console.log('OK expired session requires a reload and creates a fresh room')
+    console.log('OK expired session requires a reload and creates a fresh room');
+    await a.close();await b.close();
+    const player=await open(),requests=[];
+    player.on('request',req=>requests.push(new URL(req.url()).pathname));
+    await player.goto(url+'/');
+    await player.locator('img.arena').evaluate(img=>img.decode());
+    assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
+    assert.ok(!requests.some(p=>p.endsWith('arena.jpg')));
+    await player.goto(url+'/practice');
+    await player.locator('#start').click();
+    const playable=()=>!!document.querySelector('body.spatial #power:enabled');
+    await ready(player,playable);
+    assert.ok(!requests.includes('/api/table'));
+    assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
+    assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
+    await player.keyboard.press('ArrowDown');
+    await player.keyboard.press('Enter');
+    await ready(player,()=>document.querySelector('#shots')?.textContent==='1'&&
+      !!document.querySelector('#power:enabled'));
+    await player.reload();
+    await ready(player,playable);
+    assert.equal(await player.locator('#shots').innerText(),'1');
+    await player.locator('#mode').click();
+    await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);
+    requests.length=0;
+    await player.reload();
+    await ready(player,()=>!!document.querySelector('#power:enabled'));
+    assert.ok(!requests.some(p=>p.endsWith('/vendor/three.js')));
+    assert.deepEqual(errors,[]);
+    console.log('OK versioned practice assets, 3D shot, restored state and 2D preference')
   }finally{
     if(browser)await browser.close();
     host.kill()

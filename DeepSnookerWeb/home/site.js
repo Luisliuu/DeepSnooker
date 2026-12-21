@@ -10,7 +10,7 @@ async function setup(match){
   const start=$('start'),resume=$('resume'),dialog=$('replace');
   const label=match?'开始比赛':'开始练习';
   start.textContent=label;
-  const {practiceRequest,drills,player}=await import('/play/game.js');
+  const {practiceRequest,drills,player}=await import('../play/game.js');
   let busy=false,revision=0,pending=null,layouts,bed;
   if(!match){
     for(const [key,drill] of Object.entries(drills)){

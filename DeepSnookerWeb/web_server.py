@@ -3,6 +3,7 @@ import argparse
 from dataclasses import dataclass
 import gzip
 import hashlib
+from html import escape
 from http import HTTPStatus
 from http.cookies import SimpleCookie, CookieError
 import ipaddress
@@ -82,6 +83,20 @@ def encoded(obj):
     return json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
 
 
+def version_static(paths):
+    # A shared prefix keeps relative module imports in the same generation.
+    # Never alias a page, an API route, or anything outside the static allowlist.
+    digest = hashlib.sha256()
+    for url, (mime, raw) in sorted(paths.items()):
+        if mime != 'text/html':
+            digest.update(url.encode() + b'\0' + mime.encode() + b'\0' + hashlib.sha256(raw).digest())
+    return '/static/' + digest.hexdigest()[:24]
+
+
+def preload(names):
+    return ''.join(f'<link rel="modulepreload" href="/play/{name}.js">' for name in names).encode()
+
+
 def read_assets():
     assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
@@ -90,7 +105,8 @@ def read_assets():
     for url in PORTAL:
         paths[url] = (HERE / 'home' / ('docs.html' if url == '/docs' else 'index.html'), 'text/html')
     for name, mime in (('site.css', 'text/css'), ('site.js', 'text/javascript'),
-                       ('arena.jpg', 'image/jpeg'), ('mark.svg', 'image/svg+xml')):
+                       ('arena.jpg', 'image/jpeg'), ('arena-1920.webp', 'image/webp'),
+                       ('mark.svg', 'image/svg+xml')):
         paths['/home/' + name] = (HERE / 'home' / name, mime)
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
@@ -98,14 +114,23 @@ def read_assets():
                  'spatial.js', 'views.js', 'tools.js', 'game.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
-    for url, (path, mime) in paths.items():
-        raw = path.read_bytes()
+    files = {url: (mime, path.read_bytes()) for url, (path, mime) in paths.items()}
+    prefix = version_static(files)
+
+    def link(match):
+        name = match[2].decode()
+        if name in files and files[name][0] != 'text/html':
+            return match[1] + prefix.encode() + match[2]
+        return match[0]
+
+    for url, (mime, raw) in files.items():
         if url in PORTAL:
             raw = raw.replace(b'PAGE_NAME', (url[1:] or 'home').encode(), 1)
             scripts = b''
             if url == '/practice':
                 scripts += b'<script defer src="/board.js"></script>'
             if url in ('/practice', '/match'):
+                scripts += preload(('game', 'stroke'))
                 scripts += (b'<script defer src="/client.js"></script>'
                             b'<script type="module" src="/home/site.js"></script>')
             raw = raw.replace(b'<!--SETUP_SCRIPTS-->', scripts, 1)
@@ -113,10 +138,20 @@ def read_assets():
             if b'<html ' not in raw:
                 raise RuntimeError('Missing HTML root element')
             raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
+            if url == '/game':
+                # Public geometry only. State and cue clearance still come from the live session.
+                table = escape(encoded(TABLE).decode()).encode()
+                hints = preload(('stroke', 'game', 'editor', 'ruling', 'sound', 'review',
+                                 'views', 'camera', 'tools', 'view'))
+                raw = raw.replace(b'</title>', b'</title><meta name="table" content="' + table + b'">' + hints, 1)
             raw = raw.replace(b'</head>', b'<script defer src="/table-use.js"></script></head>', 1)
-        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg') else None
+        if url in PORTAL or url == '/game':
+            raw = re.sub(rb'((?:src|href|srcset)=")(/[^"]+)', link, raw)
+        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg', 'image/webp') else None
         etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
         assets[url] = (mime, raw, compressed, etag)
+        if mime != 'text/html':
+            assets[prefix + url] = assets[url]
     return assets
 
 
@@ -200,7 +235,9 @@ class WebApp:
         if get and path in self.assets:
             mime, raw, compressed, etag = self.assets[path]
             if mime != 'text/html':
-                headers = [('Cache-Control', 'public, max-age=0, must-revalidate'), ('Vary', 'Accept-Encoding')]
+                policy = ('public, max-age=31536000, immutable' if path.startswith('/static/')
+                          else 'public, max-age=0, must-revalidate')
+                headers = [('Cache-Control', policy), ('Vary', 'Accept-Encoding')]
                 headers.append(('ETag', etag))
                 if env.get('HTTP_IF_NONE_MATCH') == etag:
                     return 304, mime, b'', headers
