@@ -96,11 +96,19 @@ async function run(){
     assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);
     assert.deepEqual(errors,[]);
     console.log('OK AI shot on another table and cookie continuity on reload');
+    // poll() can return immediately in a background tab or while the timer's
+    // previous read is still in flight. Observe the rejected request and the
+    // UI transition separately, including expiry discovered by a preview.
+    await a.bringToFront();
+    await ready(a,()=>!document.hidden&&!polling&&!busy&&!playing);
+    const expired=a.waitForResponse(r=>r.url().startsWith(url+'/api/')&&r.status()===410);
     await a.context().clearCookies();
     await a.evaluate(()=>poll());
-    assert.ok(errors.length>=1&&errors.every(([status])=>status===410));
+    await expired;
+    await a.waitForFunction(()=>roomExpired&&!document.getElementById('retry').hidden);
+    assert.ok(errors.length>=1&&errors.every(e=>Array.isArray(e)&&e[0]===410&&e[1].startsWith(url+'/api/')),
+      JSON.stringify(errors));
     errors.length=0;
-    assert.ok(await a.evaluate(()=>roomExpired&&!document.getElementById('retry').hidden));
     await a.reload();await ready(a,connected);
     assert.equal(await a.evaluate(()=>state.shots),0);
     assert.deepEqual(errors,[]);
