@@ -112,9 +112,13 @@ async function run(){
     assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
     assert.ok(!requests.some(p=>p.endsWith('arena.jpg')));
     await player.goto(url+'/practice');
+    // Simulate one dropped read during the first 3D load. Only the GET should repeat.
+    await player.route('**/api/state',route=>route.abort('timedout'),{times:1});
     await player.locator('#start').click();
     const playable=()=>!!document.querySelector('body.spatial #power:enabled');
     await ready(player,playable);
+    assert.equal(requests.filter(p=>p==='/api/state').length,2);
+    for(const path of ['/api/enter','/api/reset'])assert.equal(requests.filter(p=>p===path).length,1);
     assert.ok(!requests.includes('/api/table'));
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
@@ -122,6 +126,7 @@ async function run(){
     await player.keyboard.press('Enter');
     await ready(player,()=>document.querySelector('#shots')?.textContent==='1'&&
       !!document.querySelector('#power:enabled'));
+    assert.equal(requests.filter(p=>p==='/api/step').length,1);
     await player.reload();
     await ready(player,playable);
     assert.equal(await player.locator('#shots').innerText(),'1');
