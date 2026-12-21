@@ -2,17 +2,27 @@
 
 **DeepSnooker 是一款支持人机对战、走位训练和教学回放的斯诺克模拟器。** 六档 AI 可根据比分选择进攻或防守，部分档位会提前规划三杆走位。3D 球房、2D 球桌和 AI 试杆共用同一套物理引擎。
 
-[**在线体验**](https://deepsnookerstudio.com/) · [60 秒实机演示](preview/DeepSnooker-Studio.mp4?raw=1) · [项目文档](docs/README.md) · [非商业源码公开许可](LICENSE) · [商业授权](COMMERCIAL.md) · [English](docs/README_EN.md)
+[**在线体验 · 香港直连**](https://direct.deepsnookerstudio.com/) · [60 秒实机演示](preview/DeepSnooker-Studio.mp4?raw=1) · [项目文档](docs/README.md) · [非商业源码公开许可](LICENSE) · [商业授权](COMMERCIAL.md) · [English](docs/README_EN.md)
 
 | 使用方式 | 入口 | 说明 |
 | --- | --- | --- |
-| 浏览器 | [对战](https://deepsnookerstudio.com/match) · [训练](https://deepsnookerstudio.com/practice) · [仿真分析](https://deepsnookerstudio.com/studio) | 手机和电脑免登录，[查看操作指南](https://deepsnookerstudio.com/docs) |
+| 浏览器 | [对战](https://direct.deepsnookerstudio.com/match) · [训练](https://direct.deepsnookerstudio.com/practice) · [仿真分析](https://direct.deepsnookerstudio.com/studio) | 手机和电脑免登录，[查看操作指南](https://direct.deepsnookerstudio.com/docs) |
 | Windows x64 | [**Studio 0.7.1 完整版**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [独立 2D 版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | 完整版含同局 3D 和 2D，解压后可离线使用 |
 | macOS 14+ | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | 0.7.1 Beta 1 预发布版，[安装与自检](docs/MACOS.md) |
 
 **第一次试打**　网页版横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人在同一设备上轮流出杆。闲置桌位会自动释放，原球局最多暂存 60 分钟，容量不足时可能提前清除。服务重启后球局清空。
 
 [桌面版快速开始](#桌面版快速开始) · [击球物理](#哪些击球细节更接近实战) · [AI 选杆](#ai-怎样决定下一杆) · [评测结果](#ai-评测) · [源码与校验](#安装和开发) · [模型权重许可](DeepSnooker/weights/MODEL_LICENSE.md)
+
+## 网页版 · 杆后视角与球房声音
+
+从香港直连站进入[自由练习](https://direct.deepsnookerstudio.com/practice)或[对战](https://direct.deepsnookerstudio.com/match)。按 **F** 全屏，开局时可选完整模拟、简易扩散或零辅助。
+
+- **杆后视角**　右上角「球桌设置」可前后各移动 20 厘米。拖动滑杆、按住 Shift 滚动滚轮或双指张合都能调节。关闭开关锁定距离，重新打开后可复位。
+- **球桌与音效**　观察不同光线下的台呢绒向和球底接触阴影。轻推和大力出杆时，滑擦、滚动、碰球、碰库及入袋的声音随球速和接触变化。[声音设计与素材](DeepSnookerStudio/SOUND.md)
+- **背景音乐**　点右上角音符选择三首原创器乐曲，或从设备选择音乐。个人音乐仅在本机播放。教学视频只导出击球音效。
+
+以上操作适用于新版网页球桌。[操作说明](DeepSnookerWeb/README.md)列出了触屏和键鼠手势。桌面下载仍对应下方已发布的版本。
 
 ## Studio 0.7.1 · 带球声的教学视频
 

@@ -2,17 +2,27 @@
 
 **DeepSnooker is a snooker simulator for matches, practice and teaching.** Choose from six AI levels. The AI weighs attack against safety based on the score, with higher levels planning up to three shots ahead. The 3D room, 2D table and AI simulations share a physics engine.
 
-[**Play online**](https://deepsnookerstudio.com/) · [60-second demo](../preview/DeepSnooker-Studio.mp4?raw=1) · [Documentation](README.md) · [Noncommercial source-available license](../LICENSE) · [Commercial licensing](../COMMERCIAL.md) · [中文](../README.md)
+[**Play online · Hong Kong**](https://direct.deepsnookerstudio.com/) · [60-second demo](../preview/DeepSnooker-Studio.mp4?raw=1) · [Documentation](README.md) · [Noncommercial source-available license](../LICENSE) · [Commercial licensing](../COMMERCIAL.md) · [中文](../README.md)
 
 | Platform | Start here | Details |
 | --- | --- | --- |
-| Browser | [Match](https://deepsnookerstudio.com/match) · [Practice](https://deepsnookerstudio.com/practice) · [Studio](https://deepsnookerstudio.com/studio) | Phone or desktop, no account required. [Controls (中文)](https://deepsnookerstudio.com/docs) |
+| Browser | [Match](https://direct.deepsnookerstudio.com/match) · [Practice](https://direct.deepsnookerstudio.com/practice) · [Studio](https://direct.deepsnookerstudio.com/studio) | Phone or desktop, no account required. [Controls (中文)](https://direct.deepsnookerstudio.com/docs) |
 | Windows x64 | [**Studio 0.7.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) · [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | Extract and play offline. Studio includes both views of the same frame. |
 | macOS 14+ | [Apple silicon](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | 0.7.1 Beta 1 prerelease. [Installation guide](MACOS.md) |
 
-**First shot on the web**　Drag across the cloth to aim, pull the gold cue handle down and release to strike. Play against the AI or take turns on one device. Tables are held in server memory and expire after 60 minutes of inactivity or a server restart.
+**First shot on the web**　Drag across the cloth to aim, pull the gold cue handle down and release to strike. Play against the AI or take turns on one device. Idle seats are released automatically. The server keeps progress for up to 60 minutes, subject to capacity and restarts.
 
 [Desktop quick start](#desktop-quick-start) · [Shot physics](#what-makes-a-shot-feel-more-like-real-snooker) · [AI decisions](#how-the-ai-chooses-a-shot) · [Results](#ai-performance) · [Downloads and source](#downloads-and-source) · [Model terms](../DeepSnooker/weights/MODEL_LICENSE.md)
+
+## Web player · Cue view and sound
+
+Start [practice](https://direct.deepsnookerstudio.com/practice) or a [match](https://direct.deepsnookerstudio.com/match) on the Hong Kong site. Select full, simple or no aiming aids. Press **F** for full screen.
+
+- **Cue view**　Move up to 20 cm toward or away from the cue ball using the slider in table settings, Shift and the mouse wheel, or a two-finger pinch. Switch distance adjustment off to lock the view. Turn it back on to reset.
+- **Cloth and sound**　Look for directional nap and tighter contact shadows. Sliding, rolling, collisions, cushions and pocket returns respond to ball motion. [Sound design and sources](../DeepSnookerStudio/SOUND.md)
+- **Music**　Select one of three original pieces or play a local file using the music button. Personal tracks stay on your device. Video exports include game sounds only.
+
+These controls apply to the updated Web player. Desktop downloads correspond to the releases below.
 
 ## Studio 0.7.1 · Optional sound in teaching videos
 

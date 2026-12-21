@@ -6,7 +6,7 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 浏览器直接试打 | [人机或双人对战](https://deepsnookerstudio.com/match) · [摆球练习](https://deepsnookerstudio.com/practice) · [操作指南](https://deepsnookerstudio.com/docs) |
+| 浏览器直接试打 | [人机或双人对战](https://direct.deepsnookerstudio.com/match) · [摆球练习](https://direct.deepsnookerstudio.com/practice) · [操作指南](https://direct.deepsnookerstudio.com/docs) |
 | 在电脑上离线使用 | [Studio 下载与启动](../DeepSnookerStudio/README.md) · [Mac 安装与自检](MACOS.md) · [独立 2D 球房](../DeepSnooker/README.md) |
 | 看懂球路和判罚 | [球房手册](../DeepSnooker/docs/ROOM.md) · [AI 选杆](../DeepSnooker/docs/PLAYER.md) · [实机球例](../preview/README.md) |
 | 拍摄教学视频 | [机位与逐帧回放](../DeepSnookerStudio/studio/README.md) · [分镜示例](../DeepSnookerStudio/studio/LESSONS.md) · [MP4 与音轨](../DeepSnookerStudio/studio/README.md#素材规格与数据含义) |
