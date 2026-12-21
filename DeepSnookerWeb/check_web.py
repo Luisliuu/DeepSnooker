@@ -9,6 +9,7 @@ import sys
 import tempfile
 from threading import Event
 import unittest
+from unittest.mock import patch
 from wsgiref.util import setup_testing_defaults
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -412,6 +413,27 @@ class WebTest(unittest.TestCase):
             self.call('/studio', 503)
         self.assertEqual(pool.sweep()['tables'][0]['quiet'], 0)
         self.call('/api/state', seat=seat)
+
+    def test_local_feed_retries_busy_destination_without_truncating_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            watch = TableWatch(self.watch_pool(), 8791, directory=Path(tmp))
+            dest = Path(tmp) / 'tables-8791.js'
+            dest.write_text('old', encoding='utf8')
+            replace = Path.replace
+            def busy_once(src, target):
+                self.assertEqual(target.read_text(encoding='utf8'), 'old')
+                if attempt.call_count == 1:
+                    raise PermissionError('snapshot open')
+                return replace(src, target)
+            with patch.object(Path, 'replace', autospec=True, side_effect=busy_once) as attempt:
+                watch._write(dest.name, 'new')
+            self.assertEqual(attempt.call_count, 2)
+            self.assertEqual(dest.read_text(encoding='utf8'), 'new')
+            with patch.object(Path, 'replace', side_effect=PermissionError) as denied:
+                with self.assertRaises(PermissionError):
+                    watch._write(dest.name, 'denied')
+            self.assertEqual(denied.call_count, 4)
+            self.assertEqual(dest.read_text(encoding='utf8'), 'new')
 
     def test_local_feed_sweeps_with_no_requests_and_contains_no_identifiers(self):
         pool = self.watch_pool()

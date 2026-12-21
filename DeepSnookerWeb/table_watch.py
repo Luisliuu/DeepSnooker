@@ -21,6 +21,14 @@ class TableWatch:
         dest = self.directory / name
         tmp = dest.with_suffix('.tmp')
         tmp.write_text(content, encoding='utf8')
+        # A Windows reader can briefly hold the destination without delete
+        # sharing. Keep the previous snapshot intact until replacement succeeds.
+        for delay in (0.02, 0.05, 0.1):
+            try:
+                tmp.replace(dest)
+                return
+            except PermissionError:
+                time.sleep(delay)
         tmp.replace(dest)
 
     def publish(self, *, running=True, first=False):
