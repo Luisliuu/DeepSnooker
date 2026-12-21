@@ -319,12 +319,20 @@ async function run(){
     await el('skip').click();await ready(player,armed);
     await el('replay').click();await el('leave').click();
     await ready(player,armed);
+    // Leaving replay arms the cue before the full guide finishes simulating.
+    // A concurrent lobby read intentionally rejects a busy table with 503.
+    await ready(player,previewed);
     assert.equal(requests.filter(p=>p==='/api/step').length,practiceSteps+1);
     assert.equal(await el('shots').textContent(),'2');
     console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
 
     await player.evaluate(()=>localStorage.setItem('ds.play.outside','1'));
-    await player.goto(url+'/match');
+    const [summary]=await Promise.all([
+      player.waitForResponse(r=>r.url()===url+'/api/session'),
+      player.goto(url+'/match')
+    ]);
+    assert.equal(summary.status(),200);
+    assert.equal((await summary.json()).shots,2);
     await player.locator('[value=local]').check();
     await player.locator('[name=guide][value=off]').check();
     await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');await ready(player,armed);

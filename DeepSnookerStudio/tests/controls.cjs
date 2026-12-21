@@ -515,9 +515,16 @@ async function run(){
     assert.ok(await query(()=>state.turn===1&&state.shots===1&&$('verdict').textContent.includes('上次 AI 决策')));
     await query(()=>reset('rail','practice'));
     // Let the reset finish resolving its clearance before navigating away.
-    await ready(()=>state.preset==='rail'&&!blocked()&&!!limitNow()&&(!$('guide').checked||!!preview));
+    await ready(()=>state.preset==='rail'&&!polling&&!blocked()&&!!limitNow()&&(!$('guide').checked||!!preview));
     const shared=await query(()=>[state.version,state.balls,limitNow().effective_deg]);
-    await page.goto(url+'/flat');
+    // Observe the first read on the new page separately from rendering the
+    // 2D controls. A slow transport must not consume the UI readiness budget.
+    const [firstRead]=await Promise.all([
+      page.waitForResponse(r=>r.url()===url+'/api/state',{timeout:90000}),
+      page.goto(url+'/flat',{timeout:90000})
+    ]);
+    assert.equal(firstRead.status(),200);
+    assert.equal((await firstRead.json()).state.version,shared[0]);
     await ready(()=>typeof state!=='undefined'&&state?.preset==='rail'&&!!limitNow());
     await ready(()=>typeof recorded!=='undefined'&&!!recorded);
     assert.deepEqual(await query(()=>[state.version,state.balls,limitNow().effective_deg]),shared);
