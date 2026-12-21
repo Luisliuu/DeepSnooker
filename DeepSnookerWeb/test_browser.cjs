@@ -191,8 +191,30 @@ async function run(){
     await player.locator('#mode').click();
     await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);
     requests.length=0;
+    // Drop the body *after* a successful response on this one reload. The
+    // earlier route.abort covers a failure before any headers are received.
+    await player.evaluate(()=>sessionStorage.setItem('test.interruptBody','1'));
+    await player.addInitScript(()=>{
+      if(location.pathname!=='/game'||!sessionStorage.getItem('test.interruptBody'))return;
+      sessionStorage.removeItem('test.interruptBody');
+      const fetch=window.fetch.bind(window);
+      window.fetch=async(...args)=>{
+        const response=await fetch(...args);
+        if(args[0]==='/api/state'&&response.ok){
+          window.fetch=fetch;
+          await response.body.cancel();
+          return new Response(new ReadableStream({start(controller){
+            controller.error(new DOMException('body interrupted','AbortError'));
+          }}),{status:200});
+        }
+        return response;
+      };
+    });
     await player.reload();
     await ready(player,()=>!!document.querySelector('#power:enabled'));
+    assert.equal(requests.filter(p=>p==='/api/state').length,2);
+    assert.equal(await player.locator('#shots').innerText(),'1');
+    assert.ok(!requests.some(p=>['/api/step','/api/enter','/api/reset'].includes(p)));
     assert.ok(!requests.some(p=>p.endsWith('/vendor/three.js')));
     assert.deepEqual(errors,[]);
     console.log('OK versioned practice assets, 3D shot, restored state and 2D preference');

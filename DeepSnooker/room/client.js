@@ -14,7 +14,12 @@ const SnookerClient = (() => {
     if(r.status===204)return null;
     let result;
     try{result=await r.json()}
-    catch{throw Object.assign(new Error('球房接口返回异常（HTTP '+r.status+'）'),{status:r.status})}
+    catch(error){
+      // fetch resolves on headers. Preserve an interrupted body read so the
+      // caller can recover its initial GET even after receiving HTTP 200.
+      if(r.ok&&(error.name==='AbortError'||error.name==='TypeError'))throw error;
+      throw Object.assign(new Error('球房接口返回异常（HTTP '+r.status+'）'),{status:r.status})
+    }
     if(!r.ok)throw Object.assign(new Error(result?.error||'球房请求失败'),{status:r.status});
     return result;
   }

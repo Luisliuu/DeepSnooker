@@ -51,6 +51,24 @@ async function start(opts={}){
     $('analysis').onclick()`,context),poll:()=>vm.runInContext('poll()',context)};
 }
 (async()=>{
+  // Headers can arrive before the body stream is aborted. Keep non-2xx
+  // responses and malformed JSON distinct from transport interruptions.
+  for(const [status,error] of [[200,new DOMException('timeout','AbortError')],
+      [200,new TypeError('stream closed')],[200,new SyntaxError('bad JSON')],
+      [410,new TypeError('stream closed')]]){
+    const calls=[];
+    const client=vm.runInNewContext(read('client.js')+'\nSnookerClient',{
+      document:{},async fetch(url,options){
+        calls.push([url,options.method||'GET']);
+        return {status,ok:status===200,json:async()=>{throw error}};
+      }
+    });
+    const interrupted=status===200&&error.name!=='SyntaxError';
+    const check=e=>interrupted ? e===error : e.status===status;
+    await assert.rejects(client.request('state'),check);
+    await assert.rejects(client.request('step',{version:1}),check);
+    assert.deepEqual(calls,[['/api/state','GET'],['/api/step','POST']]);
+  }
   for(const opts of [{},{legacy:true},{privacy:true}]){
     const {el,metrics}=await start(opts);
     console.log(JSON.stringify(opts),el.status.textContent,'frames',metrics.frames);
