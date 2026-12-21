@@ -409,10 +409,19 @@ async function sync(text){
       const table=document.querySelector('meta[name="table"]');
       geometry=table?JSON.parse(table.content):await api('table');
       if(prefs.three)say('正在载入 3D 球桌…');
-      [snapshot,view]=await Promise.all([api('state'),playerViews(canvas,geometry,prefs,()=>{
+      // Keep the initialized renderer even if the parallel read times out.
+      // A fresh state read is safe. The start, reset and shot writes are not.
+      const first=api('state').then(data=>({data}),error=>({error}));
+      view=await playerViews(canvas,geometry,prefs,()=>{
         if(view?.failed){cancelInput();if(film?.replay)review.select()}
         buttons();
-      })]);
+      });
+      const {data,error}=await first;
+      if(error){
+        if(error.name!=='AbortError'&&error.name!=='TypeError'&&![502,504].includes(error.status))throw error;
+        say('连接不稳，正在重新读取球局…');
+        snapshot=await api('state');
+      }else snapshot=data;
       if(view.failed)say('3D 暂不可用，切换到全台视角');
     }else snapshot=await api('state');
     adopt(snapshot,undefined,text||(view.failed?'3D 暂不可用 · 已切换至全台':undefined));
