@@ -1,5 +1,6 @@
 """HTTP entry point for the browser edition. Run one process per listening port."""
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass
 import gzip
 import hashlib
@@ -24,7 +25,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
-from table_watch import TableWatch
+from table_watch import ROOT, TableWatch
 from deepsnooker.environment.presets import preset
 
 ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
@@ -97,7 +98,7 @@ def preload(names):
     return ''.join(f'<link rel="modulepreload" href="/play/{name}.js">' for name in names).encode()
 
 
-def read_assets():
+def read_assets(*, usage=False):
     assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
@@ -126,6 +127,13 @@ def read_assets():
     for url, (mime, raw) in files.items():
         if url in PORTAL:
             raw = raw.replace(b'PAGE_NAME', (url[1:] or 'home').encode(), 1)
+            if url == '/docs' and usage:
+                raw = raw.replace(b'<!--USAGE-->', (
+                    '<h2>球桌使用统计</h2><p>进入球桌时，本站用第一方 Cookie 生成当日随机标记，'
+                    '北京时间零点后更换。手动成功击球后才计入当日玩家。相邻操作间隔用于估算'
+                    '游玩时长，超过 90 秒的间隔不计入。统计库不保存 IP、口令或球位，'
+                    '当日去重记录于跨日后清除，汇总数据保留 90 天。</p>'
+                ).encode())
             scripts = b''
             if url == '/practice':
                 scripts += b'<script defer src="/board.js"></script>'
@@ -177,10 +185,10 @@ def cookie_value(header, name):
 
 
 class WebApp:
-    def __init__(self, site, rooms=None):
+    def __init__(self, site, rooms=None, *, usage=False):
         self.site = site
         self.rooms = rooms or Rooms()
-        self.assets = read_assets()
+        self.assets = read_assets(usage=usage)
         self.layouts = encoded({name: preset(name) for name in TRAINING})
 
     def enter(self, key, source, *, existing_only=False):
@@ -355,6 +363,8 @@ def main():
     p.add_argument('--inactive-seconds', type=int, default=180, help='无操作释放名额的秒数')
     p.add_argument('--absent-seconds', type=int, default=90, help='无有效请求释放名额的秒数')
     p.add_argument('--jobs', type=int, default=2)
+    p.add_argument('--parallel', action='store_true', help='独立进程计算击球和 AI，正式出杆优先')
+    p.add_argument('--usage-dir', type=Path, help='在指定的私有目录记录每日汇总，仅用于 HTTPS 站点')
     args = p.parse_args()
     if not (1 <= args.jobs <= 8 and 1 <= args.tables <= 256 and 1 <= args.idle_minutes <= 1440):
         p.error('jobs 范围为 1–8，tables 为 1–256，idle-minutes 为 1–1440。')
@@ -369,16 +379,27 @@ def main():
         p.error(str(exc))
     if (args.open_play or args.open_site) and (args.lan or args.origin):
         p.error('自动打开浏览器只用于本机试打。')
+    if args.usage_dir is not None and not site.secure:
+        p.error('--usage-dir 需要使用 --origin 指定 HTTPS 站点。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs,
-                             inactive=args.inactive_seconds, absent=args.absent_seconds))
+                             inactive=args.inactive_seconds, absent=args.absent_seconds),
+                 usage=args.usage_dir is not None)
+    collector = None
+    if args.usage_dir is not None:
+        from usage import Usage
+        args.usage_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        collector = Usage(app, args.usage_dir, ROOT / 'runs' / f'usage-{site.port}.json')
+    # Leave HTTP threads available for state reads, diagnostics and heartbeats.
+    backlog = min(30, max(0, args.tables - args.jobs)) if args.parallel else 0
+    threads = args.jobs + backlog + (10 if args.parallel else 6)
     proxy = {}
     if site.cloudflare:
         proxy = dict(trusted_proxy=site.bind, trusted_proxy_headers={'x-forwarded-proto'},
                      clear_untrusted_proxy_headers=True)
     try:
-        server = create_server(app, host=site.bind, port=site.port, threads=args.jobs + 6,
+        server = create_server(collector or app, host=site.bind, port=site.port, threads=threads,
                                connection_limit=128, max_request_header_size=16384,
-                               max_request_body_size=16385, channel_timeout=45,
+                               max_request_body_size=16385, channel_timeout=100 if args.parallel else 45,
                                expose_tracebacks=False, ident='DeepSnooker', **proxy)
     except OSError as exc:
         p.error(f'无法监听 {site.bind}:{site.port}。请检查网卡地址及端口是否被占用。{exc}')
@@ -392,7 +413,13 @@ def main():
         import webbrowser
         webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))
     try:
-        with TableWatch(app.rooms, site.port):
+        with ExitStack() as stack:
+            if args.parallel:
+                from compute import Scheduler
+                app.rooms.scheduler = stack.enter_context(Scheduler(args.jobs, backlog))
+            stack.enter_context(TableWatch(app.rooms, site.port))
+            if collector is not None:
+                stack.enter_context(collector)
             server.run()
     finally:
         server.close()

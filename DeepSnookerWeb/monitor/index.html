@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c3028">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>球桌监控 | DeepSnooker</title>
+<link rel="icon" href="/home/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/monitor/ui.css">
+<script src="/monitor/ui.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar"><a class="brand" href="/"><img width="33" height="33" alt="" src="/home/mark.svg">DeepSnooker</a>
+<div class="right"><span>只读</span><button id="out" hidden>退出登录</button></div></div></header>
+<main class="wrap">
+<div class="intro"><div><h1>球桌监控</h1><p class="sub">每 5 秒更新</p></div>
+<div class="right"><span id="status" role="status">正在连接</span><button id="retry" hidden>刷新</button></div></div>
+<div id="notice" hidden role="alert"></div>
+<section id="entry" hidden>
+<div class="glyph"><img src="/home/mark.svg" width="43" height="43" alt=""></div>
+<h2>查看实时桌况</h2><p>输入本站的专用监控口令。</p>
+<form id="login">
+<label for="code">监控口令</label>
+<div class="input"><input type="password" autocomplete="current-password" inputmode="text" autocapitalize="characters" id="code" spellcheck="false" required maxlength="40" placeholder="请输入口令"><button type="button" id="show">显示</button></div>
+<label class="remember"><input id="remember" type="checkbox">在此设备上保持登录 30 天</label>
+<button id="submit">进入监控</button><p id="error" role="alert"></p></form>
+<small>只读访问，查看监控不会占用球桌。</small>
+</section>
+<nav id="views" aria-label="监控内容" hidden><button id="liveBtn" aria-pressed="true">实时桌况</button><button id="histBtn" aria-pressed="false">历史统计</button></nav>
+<section id="archive" hidden aria-labelledby="titleHistory">
+<div class="row"><h2 id="titleHistory">游玩统计</h2><div class="range"><select id="dayPick" aria-label="选择统计日期"></select><button id="today">今天</button></div></div>
+<div id="historyState" role="status">正在读取统计…</div>
+<div id="analysis" hidden>
+<div class="stats detailStats">
+<div><span>当日玩家</span><strong id="people"></strong><small id="hits"></small></div>
+<div><span>人均游玩</span><strong id="average"></strong><small id="hours"></small></div>
+<div><span>在线峰值</span><strong id="peak"></strong><small id="when"></small></div>
+<div><span>平均在线</span><strong id="mean"></strong><small id="denied"></small></div>
+</div>
+<div class="charts">
+<div class="chart">
+<div class="row"><h3>分时在线人数</h3><select id="resolution" aria-label="时段长度"><option value="4">按小时</option><option value="1">每 15 分钟</option></select></div>
+<div class="legend"><span class="playing">平均在线</span><span class="gold">峰值</span><span class="unseen">无采样</span></div>
+<div tabindex="0" role="group" aria-label="时段图，左右键切换时段" class="plot" id="byHour"></div>
+<div class="readout"><button id="prevQ" aria-label="前一时段">‹</button><span id="point" aria-live="polite"></span><button id="nextQ" aria-label="后一时段">›</button></div>
+</div>
+<div class="chart">
+<div class="row"><h3>每日趋势</h3><div class="range"><select id="trend" aria-label="趋势指标"><option value="users">玩家数</option><option value="meanTime">人均时长</option><option value="high">在线峰值</option></select><select id="window" aria-label="统计天数"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></div></div>
+<div class="sub" id="compare">选择日期查看对应时段</div>
+<div tabindex="0" role="group" aria-label="每日趋势，点击或左右键查看日期" class="plot" id="byDay"></div>
+<div class="readout"><button id="prevD" aria-label="前一天">‹</button><span id="dayInfo"></span><button id="nextD" aria-label="后一天">›</button></div>
+</div>
+</div>
+<div class="row detailTitle"><h3>每日明细</h3><small id="coverage"></small></div>
+<div class="records"><table id="records"><thead><tr><th>日期</th><th>玩家数</th><th>人均游玩</th><th>平均在线</th><th>峰值</th><th>峰值时刻</th><th>击球数</th><th>计算繁忙</th></tr></thead><tbody id="daily"></tbody></table></div>
+<details><summary>统计口径与数据范围</summary>
+<p>按北京时间自然日统计。同一浏览器当天至少成功手动击球一次才计为一位玩家。刷新、重开和暂存恢复不重复计数。更换设备或清除 Cookie 可能重复计数，同一浏览器双人同桌计一位。</p>
+<p>人均游玩为当天已击球玩家的有效操作时长总和除以人数。按相邻进桌与操作间隔估算，间隔超过 90 秒整段剔除，不追加离开后的等待时间。自动轮询、预演和 AI 操作不算玩家操作。</p>
+<p>在线指当日已击球且最近 90 秒有操作的浏览器。每 5 秒采样，按实际样本计算平均和峰值。即使球桌未释放，长时间无操作的玩家也可能已不计入在线。计算繁忙为重计算接口返回 503 的次数。</p>
+<p>保留最近 90 天汇总。灰色时段和横线表示没有样本，未采集的时间不按零计算。首日、今天及采集中断的日期可能只有部分时段。</p>
+</details>
+</div></section>
+<div id="report" hidden>
+<div class="stats">
+<div><span>正在使用</span><strong id="used"></strong><small id="load"></small></div>
+<div><span>可用球桌</span><strong id="free"></strong><small id="total"></small></div>
+<div><span>暂存球局</span><strong id="cached"></strong><small>已腾桌，可续局</small></div>
+<div><span>自动腾桌</span><strong id="released"></strong><small id="reasons"></small></div>
+</div>
+<section class="floor">
+<div class="row"><h2>桌位分布</h2><div class="legend"><span class="free">可用</span><span class="playing">使用中</span><span class="busy">处理中</span><span class="due">即将释放</span></div></div>
+<div id="map"></div><p class="sub" id="policy"></p>
+</section>
+<div class="bottom">
+<section><div class="row"><h2>在用球桌</h2><small id="modes"></small></div>
+<div class="scroll"><table id="table"><thead><tr><th>桌号</th><th>模式</th><th>杆数</th><th>上次操作</th><th>上次请求</th><th>预计释放</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" class="blank">当前没有球桌在使用</p></section>
+<section><div class="row"><h2>最近记录</h2><small>北京时间</small></div><ul id="history" class="scroll"></ul><p id="none" class="blank">尚无入桌记录</p></section>
+</div>
+<footer><p id="counts"></p><p id="uptime"></p></footer>
+</div>
+<noscript>请启用 JavaScript 后查看。</noscript>
+</main>
+</body></html>

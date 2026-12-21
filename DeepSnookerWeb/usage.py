@@ -1,0 +1,161 @@
+"""Optional time-boxed, first-party statistics. Never persist game or user credentials."""
+from collections import OrderedDict
+from hashlib import sha256
+from http.cookies import SimpleCookie, CookieError
+from pathlib import Path
+from queue import Queue, Empty, Full
+from threading import Thread, Event
+import json
+import logging
+import re
+import secrets
+import sqlite3
+import time
+
+OFFSET=28800
+DAY=86400
+ACTIVE=90
+TAG='__Host-DSDay'
+KEEP=90
+MANUAL={'/api/step','/api/activity','/api/enter','/api/reset','/api/decision',
+        '/api/level','/api/undo','/api/redo','/api/cloth','/api/tactics','/api/suggest'}
+COMPUTE={'/api/step','/api/preview','/api/cpu','/api/ai','/api/suggest','/api/tactics'}
+def dayof(t):
+    return (int(t)+OFFSET)//DAY
+
+class Usage:
+    def __init__(self,app,folder,report,clock=time.time):
+        self.app=app
+        self.folder=Path(folder)
+        self.report=Path(report)
+        self.clock=clock
+        self.stop=Event()
+        self.events=Queue(8192)
+        self.worker=Thread(target=self.collect,daemon=True,name='table-usage')
+
+    def __call__(self,env,start):
+        path=env.get('PATH_INFO')
+        post=env.get('REQUEST_METHOD')=='POST'
+        if not ((post and path in (MANUAL|COMPUTE)) or
+                (env.get('REQUEST_METHOD')=='GET' and path in ('/game','/studio','/flat'))):
+            return self.app(env,start)
+        def respond(status,headers,*args):
+            try:
+                now=int(self.clock())
+                if status.startswith('503 ') and path in COMPUTE:
+                    self.events.put_nowait((now,None,False))
+                elif status.startswith('2') and (not post or path in MANUAL):
+                    d=dayof(now)
+                    try: item=SimpleCookie(env.get('HTTP_COOKIE','')).get(TAG)
+                    except CookieError:item=None
+                    token=item.value if item else ''
+                    if not re.fullmatch(str(d)+r'\.[0-9a-f]{32}',token):
+                        token=str(d)+'.'+secrets.token_hex(16)
+                        ttl=(d+1)*DAY-OFFSET-now
+                        headers=list(headers)+[('Set-Cookie',f'{TAG}={token}; Path=/; Max-Age={ttl}; Secure; HttpOnly; SameSite=Lax')]
+                    self.events.put_nowait((now,sha256(token.encode('ascii')).digest(),path=='/api/step'))
+            except Full:
+                pass
+            except Exception:
+                logging.warning('Skipped invalid usage event')
+            return start(status,headers,*args)
+        return self.app(env,respond)
+
+    def collect(self):
+        pending=[]
+        db=None
+        while True:
+            try:
+                if db is None:
+                    db=Ledger(self.folder/'history.sqlite3')
+                if not pending:
+                    for _ in range(self.events.qsize()):
+                        try:pending.append(self.events.get_nowait())
+                        except Empty:break
+                now=int(self.clock())
+                db.update(now,pending)
+                pending.clear()
+                tmp=self.report.with_suffix('.tmp')
+                tmp.write_text(json.dumps(db.snapshot(now),separators=(',',':')),encoding='ascii')
+                tmp.replace(self.report)
+            except Exception:
+                logging.exception('History update unavailable. Game unaffected.')
+            if self.stop.is_set():
+                if db:db.sql.close()
+                return
+            self.stop.wait(5)
+
+    def __enter__(self):
+        self.worker.start()
+        return self
+    def __exit__(self,*args):
+        self.stop.set()
+        self.worker.join(timeout=3)
+
+class Ledger:
+    def __init__(self,path):
+        self.sql=sqlite3.connect(path,timeout=1)
+        self.sql.executescript('''
+            PRAGMA secure_delete=ON;
+            CREATE TABLE IF NOT EXISTS today (k BLOB PRIMARY KEY, d INTEGER, recent INTEGER,
+                seconds INTEGER, shots INTEGER) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS days (d INTEGER PRIMARY KEY, players INTEGER DEFAULT 0,
+                seconds INTEGER DEFAULT 0, shots INTEGER DEFAULT 0, busy INTEGER DEFAULT 0,
+                first INTEGER, last INTEGER);
+            CREATE TABLE IF NOT EXISTS slots (d INTEGER, q INTEGER, n INTEGER, total INTEGER,
+                peak INTEGER, stamp INTEGER, PRIMARY KEY(d,q)) WITHOUT ROWID;
+        ''')
+        self.waiting=OrderedDict()
+
+    def update(self,now,events):
+        sql=self.sql
+        current=dayof(now)
+        with sql:
+            def ensure(d,at):
+                sql.execute('INSERT OR IGNORE INTO days (d,first,last) VALUES(?,?,?)',(d,at,at))
+            ensure(current,now)
+            for ts,key,hit in sorted(events,key=lambda e:e[0]):
+                d=dayof(ts)
+                if d>current or d<current-1: continue
+                ensure(d,ts)
+                if key is None:
+                    sql.execute('UPDATE days SET busy=busy+1 WHERE d=?',(d,))
+                    continue
+                r=sql.execute('SELECT recent,seconds,shots FROM today WHERE k=? AND d=?',(key,d)).fetchone()
+                last,elapsed,shots=r or self.waiting.get((d,key),(ts,0,0))
+                gap=max(0,ts-last)
+                if gap<=ACTIVE:
+                    elapsed+=gap
+                elif not shots:
+                    elapsed=0
+                last=max(ts,last)
+                if hit or shots:
+                    self.waiting.pop((d,key),None)
+                    sql.execute('INSERT OR REPLACE INTO today VALUES(?,?,?,?,?)',(key,d,last,elapsed,shots+int(hit)))
+                else:
+                    self.waiting[(d,key)]=(last,elapsed,0)
+                    self.waiting.move_to_end((d,key))
+                    if len(self.waiting)>4096:self.waiting.popitem(last=False)
+            for item,v in list(self.waiting.items()):
+                if item[0]!=current or now-v[0]>ACTIVE:self.waiting.pop(item,None)
+            for d, in sql.execute('SELECT DISTINCT d FROM today'):
+                row=sql.execute('SELECT count(*),sum(seconds),sum(shots) FROM today WHERE d=?',(d,)).fetchone()
+                sql.execute('UPDATE days SET players=?,seconds=?,shots=? WHERE d=?',(*row,d))
+            sql.execute('DELETE FROM today WHERE d<>?',(current,))
+            for table in ('days','slots'):
+                sql.execute(f'DELETE FROM {table} WHERE d<?',(current-KEEP+1,))
+            online=sql.execute('SELECT count(*) FROM today WHERE recent>? AND recent<=?',(now-ACTIVE,now)).fetchone()[0]
+            q=((now+OFFSET)%DAY)//900
+            prev=sql.execute('SELECT first,last FROM days WHERE d=?',(current,)).fetchone()
+            if prev[0]==prev[1] or now-prev[1]>=4:
+                sql.execute('''INSERT INTO slots VALUES(?,?,1,?,?,?)
+                    ON CONFLICT(d,q) DO UPDATE SET n=n+1,total=total+excluded.total,
+                    stamp=CASE WHEN excluded.peak>peak THEN excluded.stamp ELSE stamp END,
+                    peak=max(peak,excluded.peak)''',(current,q,online,online,now))
+                sql.execute('UPDATE days SET last=? WHERE d=?',(now,current))
+            self.online=online
+
+    def snapshot(self,now):
+        return {'at':now,'online':self.online,
+                'days':list(self.sql.execute('SELECT d,players,seconds,shots,busy,first,last FROM days ORDER BY d')),
+                'slots':list(self.sql.execute('SELECT d,q,n,total,peak,stamp FROM slots ORDER BY d,q'))}

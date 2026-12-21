@@ -12,6 +12,21 @@ node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
 
+## 可选的计算进程和统计
+
+单机默认继续使用原有线程模式，关闭历史统计。独立主机可用 `python DeepSnookerWeb/web_server.py --parallel --jobs 2 --tables 32` 启动两个常驻计算进程。主进程管理会话、同桌写锁和撤销栈。正式出杆优先于等待中的试算和 AI 任务，已经开始的任务会正常完成。相同球局版本、动作、严格校验设置下可复用无扰动预演。等待队列最多 30 项，超时仍可能返回 503。服务不会自动重放写请求。
+
+使用 `--origin` 的 HTTPS 服务可增加 `--usage-dir`，指定 Web 静态文件目录之外的私有目录。开启后，操作指南会显示统计说明。按北京时间每日更换浏览器标记，至少成功手动出杆一次才计作玩家。有效时长累加连续操作之间不超过 90 秒的间隔。次日清理去重记录，汇总保留 90 天。每 5 秒更新 `runs/usage-端口.json` 的汇总，SQLite 文件只供统计进程使用。
+
+源码中的 [只读监控服务](monitor/monitor.py) 单独运行，游戏进程不提供管理路由。只在同机反向代理后使用，代理需覆盖 Host 和 X-Real-IP，并且仅把 `/monitor` 及其子路径交给监控服务。启动前准备独立的随机口令，使用 24 个大写字母或数字（不含 I、O、0、1），将其 ASCII 字节的 SHA-256 十六进制摘要保存到私有文件中。不要使用文档或测试里的示例值。以下主机名与私有目录均为示例。
+
+```sh
+python DeepSnookerWeb/web_server.py --origin https://play.example.org --parallel --jobs 2 --port 8791 --usage-dir /srv/private/usage
+python DeepSnookerWeb/monitor/monitor.py --host play.example.org --feed DeepSnookerWeb/runs/tables-8791.js --verifier /srv/private/login.sha --port 8795
+```
+
+两个进程各自监听回环地址。历史面板读取同端口的汇总文件，未启用统计时仍可查询实时桌况。本机 `Monitor.html` 保持原有用途，不应由站点分发。验证命令为 `python DeepSnookerWeb/check_compute.py`、`python DeepSnookerWeb/check_usage.py` 和 `python DeepSnookerWeb/monitor/test_monitor.py`，测试均使用隔离会话和合成数据。
+
 ## 玩家页
 
 Web 首页为 /，项目文档为 /docs。/match 与 /practice 共享轻量的选择页，/play 跳转至 /practice。仅进入 /game、/studio 或 /flat 后才加载球桌。桌面 Studio 的根入口保持不变。静态资源在启动时读入，修改后重启。

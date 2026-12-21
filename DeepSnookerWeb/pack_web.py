@@ -40,7 +40,7 @@ def build(out, wheel):
             notice.write(f'Studio {pack.VERSION} Web preview. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
-        for file in ('rooms.py','web_server.py','check_web.py','table_watch.py','table-use.js',
+        for file in ('rooms.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','usage.py',
                      'home/index.html','home/docs.html','home/site.js','home/site.css',
                      'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
                      'play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',

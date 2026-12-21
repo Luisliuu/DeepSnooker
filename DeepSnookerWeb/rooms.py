@@ -59,6 +59,7 @@ class Rooms:
         self.events = deque(maxlen=16)
         self.sources = OrderedDict()
         self.admissions = Bucket(3, 12, clock())
+        self.scheduler = None
         self.work = BoundedSemaphore(jobs)
 
     def _event(self, kind, slot, now):
@@ -206,22 +207,25 @@ class Rooms:
             if not game.lock.acquire(timeout=0.15):
                 raise Reject(409, '球桌正在处理上一杆，请稍后再试。')
             try:
-                if cmd == 'clearance':
+                version = game.room.version
+                if self.scheduler is not None:
+                    result = self.scheduler.execute(game, cmd, data)
+                elif cmd == 'clearance':
                     return game.command(cmd, data)
-                if not self.work.acquire(blocking=False):
-                    raise Reject(503, '服务器正在计算其他球桌，请稍后重试。')
-                try:
-                    version = game.room.version
-                    result = game.command(cmd, data)
-                    if game.room.version != version:
-                        state = result['state']
-                        with self.lock:
-                            seat = self.seats[key]
-                            seat.mode = 'practice' if state['mode'] != 'match' else (
-                                'local' if state['cpu'] is None else 'ai')
-                            seat.shots = state['shots']
-                    return result
-                finally:
-                    self.work.release()
+                else:
+                    if not self.work.acquire(blocking=False):
+                        raise Reject(503, '服务器正在计算其他球桌，请稍后重试。')
+                    try:
+                        result = game.command(cmd, data)
+                    finally:
+                        self.work.release()
+                if game.room.version != version:
+                    state = result['state']
+                    with self.lock:
+                        seat = self.seats[key]
+                        seat.mode = 'practice' if state['mode'] != 'match' else (
+                            'local' if state['cpu'] is None else 'ai')
+                        seat.shots = state['shots']
+                return result
             finally:
                 game.lock.release()
