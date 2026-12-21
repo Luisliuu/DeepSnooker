@@ -1,7 +1,7 @@
 import {names,clamp} from './stroke.js';
 
 const $=id=>document.getElementById(id);
-export function reviewControls({view,film,render,close,audio,allowSound}){
+export function reviewControls({view,film,render,close,audio,music,allowSound}){
   const menu=$('cameraPreset'),seek=$('seek');
   const saved=new Map(),pin=$('pinView');
   let lastResult=null,serial=0;
@@ -84,7 +84,7 @@ export function reviewControls({view,film,render,close,audio,allowSound}){
     f.time=clamp(ms,Number(seek.min),f.result.duration);
     f.paused=pause;f.lastTime=performance.now();
     cancelAnimationFrame(f.frame);
-    audio.reset(f.result,f.time);
+    music?.focusShot(!pause);audio.reset(f.result,f.time);
     if(!pause){
       if(allowSound())audio.unlock();
       f.frame=requestAnimationFrame(f.tick);

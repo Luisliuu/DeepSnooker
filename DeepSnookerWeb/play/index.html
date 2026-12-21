@@ -50,6 +50,7 @@
     </div>
   </div>
   <div class="system">
+    <button id="music" class="icon" aria-label="背景音乐" title="背景音乐"><svg viewBox="0 0 24 24"><path d="M8 17V6l12-3v12M8 17a3.2 2.6 0 1 1-6.4 0 3.2 2.6 0 0 1 6.4 0M20 15a3.2 2.6 0 1 1-6.4 0 3.2 2.6 0 0 1 6.4 0"/></svg></button>
     <button id="help" class="icon" aria-label="操作说明" title="操作说明"><svg><use href="#i-info"/></svg></button>
     <button id="settings" class="icon" aria-label="球桌设置" title="球桌设置"><svg><use href="#i-more"/></svg></button>
     <button id="fullscreen" class="icon" aria-label="全屏" aria-pressed="false" title="全屏 · F"><svg><use href="#i-full"/></svg><span>全屏</span></button>
@@ -181,7 +182,7 @@
   <div id="how" hidden>
     <p id="lesson"></p>
     <p><strong>全屏</strong>　按 F 或点右上角全屏图标进入或退出全屏。按住台面可临时隐去两侧操作，松手恢复。</p>
-    <p><strong>瞄准</strong>　横拖调方向，短拖更细。竖拖或滚动台面上的滚轮调视线。有辅助时点球可对准球心，拖底部刻度或按住两侧箭头微调。点「全台」切换俯视，点「杆后」返回。</p>
+    <p><strong>瞄准</strong>　横拖调方向，短拖更细。竖拖或滚动台面上的滚轮调视线。双指张合或按住 Shift 滚动可前后移动。右上角「球桌设置」可调节、锁定或复位杆后距离。有辅助时点球可对准球心，拖底部刻度或按住两侧箭头微调。点「全台」切换俯视，点「杆后」返回。</p>
     <p><strong>辅助</strong>　简易扩散显示首碰方向。完整模拟使用当前杆法和力度，白线表示母球，金线表示首碰球，浅蓝表示其他球，圆圈标记停点。未选力度时以 20% 试算，点百分比采用试算力度。设置中可开启俯视小图。零辅助关闭球路、球心吸附和放大镜。</p>
     <p><strong>绕台</strong>　点「绕台」或按 O，横拖环绕，竖拖升降，滚轮或双指缩放，轻点切换观察中心。点「角袋」或「中袋」看近景，再按一次换到下一个袋口。点「返回杆后」保留瞄准、杆法和预设力度。</p>
     <p><strong>回放</strong>　击球后点「回放」。可暂停、拖动进度、慢放、切换机位。直接拖动进入自由镜头，点球跟随它。「保存机位」把当前角度存到本杆的机位菜单，再选中它后可删除。时间轴上短线为碰撞，金点为落袋。空格暂停，方向键逐步查看，Esc 退出。</p>
@@ -191,6 +192,17 @@
   </div>
   <div id="options" hidden>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
+    <div class="rigDistance">
+      <label for="depthEnabled">杆后距离调节
+        <output for="cueDepth" id="depthText"></output>
+        <input type="checkbox" role="switch" id="depthEnabled" aria-label="杆后距离调节" aria-controls="cueDepth depthReset" checked>
+      </label>
+      <div class="depthScale">
+        <span>远</span>
+        <input type="range" min="-20" max="20" step="0.5" value="0" id="cueDepth" aria-label="杆后距离">
+        <span>近</span><button id="depthReset">复位</button>
+      </div>
+    </div>
     <div class="look">
       <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
       <label>球杆<select id="cueModel"><option value="ebony">黑檀通杆</option><option value="olive">橄榄木</option><option value="rose">红花梨</option></select></label>
@@ -213,6 +225,7 @@
     <label>击球音效<input type="checkbox" id="sound" checked></label>
     <div class="volume"><label>音量<input type="range" min="0" max="100" value="80" id="volume"></label>
       <button id="audition">试听</button></div>
+    <button id="musicSettings">背景音乐<span>歌单和本机音乐 ›</span></button>
     <p>以下视图与当前页面共用球局。</p>
     <div class="row"><a href="/">项目首页</a><a href="/studio">3D Studio</a><a href="/flat">2D 球房</a></div>
     <div class="row"><a href="/match">对战模式</a><a href="/practice">训练模式</a></div>

@@ -12,7 +12,7 @@ export function blend(a,b,t){
     macro:mix(a.macro||0,b.macro||0,t),pitch:mix(a.pitch,b.pitch,t),fov:mix(a.fov,b.fov,t),dist:mix(a.dist,b.dist,t)};
 }
 
-export function rear(origin,shot,height,aspect){
+export function rear(origin,shot,height,aspect,depth=0){
   const portrait=clamp((1.38-aspect)/.9,0,1);
   const e=shot.elevation_deg;
   // Keep the eye above the shaft. Near-vertical strokes are seen slightly
@@ -21,7 +21,9 @@ export function rear(origin,shot,height,aspect){
   const yaw=wrap(shot.azimuth_deg+(45-21*portrait)*ease((e-55)/24));
   const fov=32+13*portrait+11*ease((tilt-16)/38);
   const offset=Math.min(tilt*.46,fov*(.184+.064*ease((tilt-11)/20)));
-  const pitch=tilt-offset,d=.64+.05*portrait+.27*ease((tilt-17)/46);
+  // Dolly along the eye-to-ball ray. The cue ball keeps its screen
+  // anchor and the field of view stays constant at a given tilt.
+  const pitch=tilt-offset,d=.64+.05*portrait+.27*ease((tilt-17)/46)-clamp(depth,-20,20)*.01;
   const forward=d*Math.sin(offset*rad)/Math.sin(pitch*rad);
   return {x:origin[0]+forward*Math.cos(yaw*rad),y:origin[1]+forward*Math.sin(yaw*rad),
     yaw,pitch,fov,dist:d*Math.sin(tilt*rad)/Math.sin(pitch*rad)};

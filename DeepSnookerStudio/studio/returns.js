@@ -125,7 +125,7 @@ function shake(net,load){
 
 function simulate(c,events,parked,extra,clip,L,W){
   const start=events[0].ms,particles=events.map(e=>entrance(clip,e,L,W));
-  const net={x:[0,0,0],v:[0,0,0]},frames=[];
+  const net={x:[0,0,0],v:[0,0,0]},frames=[],sounds=[];
   const limit=c.stop+extra-parked*gap;
   let stop=0;
   for(let ms=start;ms<=events.at(-1).ms+5000;ms+=step){
@@ -137,7 +137,14 @@ function simulate(c,events,parked,extra,clip,L,W){
       if(age>=step&&!b.still){
         if(!b.exit)throughNet(b,c,load);
         else if(!front||front.d>=gap){
+          // Listen to transitions in this very simulation, including a shorter
+          // run when there are already balls waiting in the chute.
+          const landed=b.landed,velocity=b.v,vertical=b.vy;
           roll(b,c,Math.min(limit-i*gap,front?front.d-gap:Infinity));
+          const point=[b.z+W,b.x+L,b.y];
+          if(!landed&&b.landed)sounds.push({kind:'wire',time:ms,speed:Math.abs(vertical),point});
+          if(velocity>.08&&b.v<=0)
+            sounds.push({kind:parked+i?'stack':'stop',time:ms,speed:velocity,point});
           if(front&&!front.still)b.still=false
         }else{
           b.vy-=gravity*dt;b.y+=b.vy*dt
@@ -161,7 +168,7 @@ function simulate(c,events,parked,extra,clip,L,W){
     stop=ms;
     if(all&&Math.hypot(...net.x)<.00003)break
   }
-  return {start,stop,frames,events,c}
+  return {start,stop,frames,events,c,sounds}
 }
 
 function parking(caught,chutes,groups){
@@ -218,5 +225,5 @@ export function collection(spec,L,W){
     }
     return {poses,nets,loads,extra}
   }
-  return {chutes,solve,sample,duration:clip=>clip?solve(clip).duration:0}
+  return {chutes,solve,sample,sounds:clip=>solve(clip).runs.flatMap(run=>run.sounds),duration:clip=>clip?solve(clip).duration:0}
 }

@@ -142,7 +142,7 @@ export function publish(env){
       if(count>max)throw Error('单段帧数超过 '+max+'，请缩短截取时段或分段导出。');
       const audioRecord=pair&&source.value==='bottom'?second:r;
       if(withSound)status.textContent='正在准备击球录音…';
-      const audio=withSound?await soundtrack(audioRecord,clock,art.options.venue,await format):null;
+      const audio=withSound?await soundtrack(audioRecord,clock,art.options.venue,await format,art.returnSounds):null;
       if(cancelled){status.textContent='已停止导出';return}
       let surface=art.canvas,ctx;
       if(pair){

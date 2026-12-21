@@ -27,6 +27,16 @@ for(const c of rail.chutes.values()){
   const clip=trial(c,[100]),duration=rail.duration(clip);
   assert.ok(duration>700&&duration<4000);
   const frame=t=>rail.sample(clip,t),pose=t=>frame(t).poses.red0;
+  const [wire,stop]=rail.sounds(clip);
+  assert.deepEqual(rail.sounds(clip).map(s=>s.kind),['wire','stop']);
+  assert.ok(wire.time>100&&wire.time<stop.time&&stop.time<duration);
+  for(const {time,point,speed} of [wire,stop]){
+    const [x,y,z]=pose(time);
+    close(point,[z+W,x+L,y]);assert.ok(speed>0);
+  }
+  const occupied=rail.sounds(trial(c,[100],1));
+  assert.equal(occupied[1].kind,'stack');
+  assert.ok(occupied[1].time<stop.time);
   assert.equal(pose(99),undefined);
   const [z,x,y]=clip.paths.red0[1];
   close(pose(100),[x-L,y+radius,z-W]);

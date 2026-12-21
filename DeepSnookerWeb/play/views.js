@@ -39,7 +39,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     document.body.classList.toggle('spatial',spatial);
     $('mode').textContent=spatial?'全台':'杆后';
     $('mode').title=spatial?'切换到 2D 俯视图':'切换到 3D 杆后视角';
-    canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，竖拖改变观察高度。':'全台俯视。点选目标或横拖瞄准。');
+    canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，竖拖改变观察高度。双指捏合或按住 Shift 滚动调整前后距离。':'全台俯视。点选目标或横拖瞄准。');
     shown=transition=track=tail=rig=subject=null;walking=false;preset='follow';
     resize();
   }
@@ -78,7 +78,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     const {result:r,time=0,shot}=last;
     const live=r&&time>=0;
     const frame={...last,playing:live?r:null,pull:last.offset};
-    let goal=rear((r?.start||last.balls).cue,shot,height,aspect());
+    let goal=rear((r?.start||last.balls).cue,shot,height,aspect(),prefs.cueDepth);
     if(r){
       tail=null;
       if(!track||track.clip!==r)track={clip:r,plan:planCamera(r,goal,aspect())};
@@ -106,7 +106,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
       const weight=ease(t);
       if(transition.pivot&&!r){
         const yaw=shot.azimuth_deg+delta(goal.yaw,transition.from.yaw)*(1-weight);
-        goal=rear(last.balls.cue,{...shot,azimuth_deg:yaw},height,aspect());
+        goal=rear(last.balls.cue,{...shot,azimuth_deg:yaw},height,aspect(),prefs.cueDepth);
       }else goal=blend(transition.from,goal,weight);
       if(transition.hide){
         frame.showCue=t>.77&&last.showCue;
@@ -179,6 +179,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   await select(prefs.three);
   return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
+    returnSounds(r){return stage?.returnSounds(r)},
     soundPosition(p){
       if(!p)return {pan:0,attenuation:1};
       if(spatial)return stage.soundPosition(p);

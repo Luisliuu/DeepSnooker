@@ -178,8 +178,9 @@ async function api(path,data){
 }
 // Studio serves the same recording bank to the 3D and flat pages. The
 // standalone core has no Studio resources and keeps its oscillator fallback.
-let recorded=null;
+let recorded=null,music=null;
 function syncShotAudio(){
+  music?.focusShot(!!playing&&!paused&&!document.hidden);
   if(!recorded)return;
   recorded.mix();
   if(!audio||!playing||paused||document.hidden)recorded.stop();
@@ -188,8 +189,11 @@ function syncShotAudio(){
 if(art.soundPosition||window.location?.pathname==='/flat'){
   const prefs={get sound(){return audio},volume:80,get venue(){return art.options?.venue||'club'}};
   const project=art.soundPosition||(p=>({pan:p?clamp((2*p[1]*1000/SnookerBoard.L-1)*.68,-.85,.85):0,attenuation:1}));
+  import('/play/music.js').then(({studioPlayer})=>{
+    music=studioPlayer($('tools'));
+  }).catch(e=>console.warn('背景音乐加载失败',e));
   import('/play/sound.js').then(({shotAudio})=>{
-    recorded=shotAudio(prefs,project);
+    recorded=shotAudio(prefs,project,r=>art.returnSounds?.(r));
     syncShotAudio();
   }).catch(e=>console.warn('台球录音加载失败',e));
   document.addEventListener('visibilitychange',syncShotAudio);
@@ -440,6 +444,7 @@ function resultText(r){
 }
 function finish(natural=false){
   cancelAnimationFrame(raf);if(!playing)return;
+  music?.focusShot(false);
   if(natural===true)recorded?.endRoll();else recorded?.stop();
   const r=playing;playing=null;paused=false;pull=0;elapsed=0;
   $('note').textContent=resultText(r);

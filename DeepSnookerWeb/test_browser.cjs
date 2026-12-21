@@ -107,7 +107,12 @@ async function run(){
     console.log('OK expired session requires a reload and creates a fresh room');
     await a.close();await b.close();
     const player=await open(true),requests=[];
-    player.on('request',req=>requests.push(new URL(req.url()).pathname));
+    player.on('request',req=>{
+      // Preserve the distinction between the initial GET and an ordinary
+      // state?since= poll, which may already have run on slower GPUs.
+      const {pathname,search}=new URL(req.url());
+      requests.push(pathname==='/api/state'?pathname+search:pathname);
+    });
     await player.goto(url+'/');
     await player.locator('img.arena').evaluate(img=>img.decode());
     assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
@@ -119,11 +124,38 @@ async function run(){
     await player.locator('#start').click();await player.waitForURL(url+'/game');
     const playable=()=>!!document.querySelector('body.spatial #power:enabled');
     await ready(player,playable);
-    assert.equal(requests.filter(p=>p==='/api/state').length,2);
+    assert.equal(requests.filter(p=>p==='/api/state').length,2,JSON.stringify(requests.filter(p=>p.startsWith('/api/state'))));
     for(const path of ['/api/enter','/api/reset'])assert.equal(requests.filter(p=>p===path).length,1);
     assert.ok(!requests.includes('/api/table'));
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
+    const depth=player.locator('#cueDepth'),adjust=player.locator('#depthEnabled');
+    await player.locator('#settings').click();
+    assert.ok(await adjust.isChecked());
+    await depth.press('End');
+    assert.equal(await depth.inputValue(),'20');
+    await depth.press('Home');
+    assert.equal(await depth.inputValue(),'-20');
+    await adjust.uncheck();
+    assert.ok(await depth.isDisabled()&&await player.locator('#depthReset').isDisabled());
+    await player.locator('#close').click();
+    await player.locator('#table').dispatchEvent('wheel',{shiftKey:true,deltaY:-100});
+    assert.equal(await depth.inputValue(),'-20');
+    await player.locator('#settings').click();
+    await adjust.check();
+    await player.locator('#depthReset').click();
+    assert.equal(await depth.inputValue(),'0');
+    await player.locator('#close').click();
+    await ready(player,playable);
+    assert.ok(!requests.some(p=>p.endsWith('.mp3')));
+    await player.locator('#music').click();
+    await player.locator('#music-toggle').click();
+    await ready(player,()=>document.getElementById('music').dataset.playing==='true'&&
+      Array.from(document.body.children).some(el=>el.shadowRoot?.querySelector('#music-seek:enabled')));
+    assert.equal(requests.filter(p=>p.endsWith('.mp3')).length,1);
+    await player.locator('#music-toggle').click();
+    await player.keyboard.press('Escape');
+    assert.equal(await player.locator('#music').getAttribute('data-playing'),'false');
     await player.keyboard.press('ArrowDown');
     await player.keyboard.press('Enter');
     await ready(player,()=>document.querySelector('#shots')?.textContent==='1'&&

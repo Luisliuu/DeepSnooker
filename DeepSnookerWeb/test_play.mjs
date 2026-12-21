@@ -192,6 +192,18 @@ const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,54
 for(const aspect of [.4,.7,1,1.9,3.2]){
   for(const elevation_deg of [1.5,4.4,26,55,69,85]){
     const view=rear(layout.cue,{...action,elevation_deg},12,aspect);
+    const near=rear(layout.cue,{...action,elevation_deg},12,aspect,20);
+    const far=rear(layout.cue,{...action,elevation_deg},12,aspect,-20);
+    assert.deepEqual(near,rear(layout.cue,{...action,elevation_deg},12,aspect,30));
+    assert.deepEqual(far,rear(layout.cue,{...action,elevation_deg},12,aspect,-30));
+    assert.ok(near.dist<rear(layout.cue,{...action,elevation_deg},12,aspect,14).dist);
+    assert.ok(far.dist>rear(layout.cue,{...action,elevation_deg},12,aspect,-16).dist);
+    assert.ok(near.dist<view.dist&&view.dist<far.dist);
+    for(const camera of [near,far]){
+      assert.equal(camera.yaw,view.yaw);assert.equal(camera.fov,view.fov);assert.equal(camera.pitch,view.pitch);
+      const anchor=v=>Math.hypot(v.x-layout.cue[0],v.y-layout.cue[1])/v.dist;
+      assert.ok(Math.abs(anchor(camera)-anchor(view))<1e-10);
+    }
     const plan=planCamera(result,view,aspect);
     assert.deepEqual(during(plan,545.7),view);
     assert.deepEqual(during(plan,-90),view);

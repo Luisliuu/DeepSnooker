@@ -1,22 +1,32 @@
-# DeepSnooker Studio 与网页版的台球录音
+# DeepSnooker 现场录音、合成音效和音乐
 
-Studio 的 3D、同局 2D 和网页版玩家页共用同一份声音库，使用剪辑过的台球现场录音。原作者在 Freesound 上将下列四段作品标记为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。音频素材的许可独立于项目代码的许可。
+Studio、同局 2D 球房和网页版共用一份 48 kHz、16 位单声道 PCM 音库。引擎提供球位、转速和接触事件，浏览器完成立体声混音。音色属于听感设计，未做实物台架声压校准。
 
-| 作者 | 来源 | 本版用途 |
+## 素材
+
+两份原始录音在 Freesound 标注为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。台球录音的许可与游戏代码分开。
+
+| 作者 | 录音 | 本版处理 |
 |---|---|---|
-| craigsmith | [S02-22 Billiards cue stick hits ball.wav](https://freesound.org/people/craigsmith/sounds/675330/) | 出杆、碰球、低频碰库和滚动底声 |
-| AmberdeMeillon | [Pool_Table_Ball_Hit.WAV](https://freesound.org/people/AmberdeMeillon/sounds/443067/) | 轻杆和球碰球 |
-| AmberdeMeillon | [Pool_Table_Ball_Hit_Sink.WAV](https://freesound.org/people/AmberdeMeillon/sounds/443066/) | 触球和进袋 |
-| rvdw2004 | [SFXPool-Int_Hitting pool balls-Ruan_OwSfx](https://freesound.org/people/rvdw2004/sounds/709674/) | 球碰球 |
+| csaszi | [BILLIARD pool shots- CsG.wav](https://freesound.org/people/csaszi/sounds/350918/) | 分离杆头、球碰球和低频撞击，修剪串音，叠加皮头、木质和橡胶响应 |
+| Caitlin_100 | [Snooker & pool balls.mp3](https://freesound.org/people/Caitlin_100/sounds/365535/) | 剪辑球与收球装置接触的短片段，叠加网兜运动和金属振动 |
 
-这些录音来自不同球桌和环境。回放使用引擎时间戳、碰撞前后的速度变化、镜头投影和少量房间反射进行混音。它们不能作为某张比赛台或某个场馆的声学校准数据。
+音库的滑动和滚动底声以带限噪声合成。左右两路按画面位置分摊滚动能量，另一路根据球底相对台呢的速度发声。纯滚动时滑擦声衰减，腾空时两种声音都停止。没有转速样本的旧回放仅混合滚动声。球碰球按速度改变量选音，库边使用反弹前后的速度差估算撞向库边的分量。
 
-## 素材制作
+在 3D 模式下，滑道着陆、挡头和先前进袋的球由接球动画提供时间与位置。独立打开的 2D 球房没有这个动画，采用估计时延。不同房间的早期反射、混响与各材料的共振参数都是设计值。音轨会随镜头位置、慢放、剪切和定格重排。
 
-游戏运行时只读取随包的 studio/play/table.wav，无外部音频请求。制作脚本使用 48 kHz 高质量 MP3 预览。将原始预览按编号命名为 675330.mp3、443067.mp3、443066.mp3 和 709674.mp3 后放入单独的素材目录。使用 Python、NumPy、SciPy 和 SoundFile 执行以下命令。
+## 复现音库
+
+准备以编号命名的 HQ MP3 预览 350918.mp3 和 365535.mp3。脚本校验输入 SHA-256，按时间截取，滤波后混入合成材料声，输出到 studio/play/table.wav。制作环境需 NumPy 及 SoundFile。音库变动时要同时核对 play/sound.js 的片段边界与 studio/check.py 中的散列。
 
 ```
 python DeepSnookerStudio/make_sounds.py <素材目录>
 ```
 
-脚本校验每份输入的 SHA-256，混为单声道、切分瞬态、滤除极低频、淡入淡出、归一化并制作交叉淡化的无缝滚动循环。首十二格分别含五段杆声、四段碰球声和三段低频碰撞声，每格 250 毫秒。第 3 秒起为落袋片段，第 3.75 至 4.27 秒为滚动循环。输出为 48 kHz、16 位 PCM WAV。只分发经过剪辑的声音库。
+前 12 个 250 ms 槽分别保存 5 段出杆、4 段碰球和 3 段碰库音效。从 3.000、3.106、3.253 秒起分别为入袋、落上滑道和挡头。3.490 至 3.740 秒为滑动循环，3.750 至 4.270 秒为滚动循环。4.270 秒后存放滑道振动的尾音。
+
+## 背景音乐
+
+《夜场慢拍》《雨落窗前》《第三局》为本项目编写的器乐曲，音符、配器和合成器均在 make_music.py 中。使用 NumPy、SciPy 和支持 MP3 编码的 SoundFile 0.13 或以上版本执行该脚本可生成三首立体声 MP3，无外部音乐采样。
+
+仅点播时读取当前曲目。用户自己选择的音频通过临时对象网址在本机播放，刷新后需重选。播放器只保存音量、自动降音、播放顺序和内置曲目选择。系统媒体键可用性由设备和浏览器决定。背景音乐不写入对局、回放或教学视频。

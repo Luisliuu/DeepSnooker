@@ -474,5 +474,5 @@ export function makeStage(canvas,spec,asset,player=null){
     const x=v.project(cam).x;
     return {pan:Number.isFinite(x)?clamp(x*.68,-.85,.85):0,attenuation:clamp(1.13/(.98+.115*d),.62,1)};
   }
-  return {soundPosition,duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge?.status},get current(){return last},get view(){return view}}
+  return {soundPosition,returnSounds:returns.sounds,duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge?.status},get current(){return last},get view(){return view}}
 }

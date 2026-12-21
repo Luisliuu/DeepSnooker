@@ -18,6 +18,9 @@ from ds_versions import STUDIO
 from room_server import Handler, Session, Conflict, WEB
 
 STATIC={
+    '/play/music.js':(ROOT/'play/music.js','text/javascript'),
+    **{'/play/'+name+'.mp3':(ROOT/'play'/(name+'.mp3'),'audio/mpeg')
+       for name in ('afterhours','rainlight','frame-three')},
     '/play/sound.js':(ROOT/'play/sound.js','text/javascript'),
     '/play/table.wav':(ROOT/'play/table.wav','audio/wav'),
     '/vendor/open-palm.glb':(ROOT/'vendor/open-palm.glb','model/gltf-binary'),

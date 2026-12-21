@@ -4,6 +4,7 @@ import {previewQueue,spread} from './guides.js';
 import {savedAid,aids,computer,playing,matchPrompt,practicePrompt,nameOf,titleOf,initialAim,player,retryRequest,drills} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
+import {musicPlayer} from './music.js';
 import {shotAudio} from './sound.js';
 import {reviewControls,lookAround} from './review.js';
 import {playerViews} from './views.js';
@@ -16,7 +17,7 @@ let geometry,cpuTimer,match=false;
 const canAim=()=>playing(state);
 const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
 const hasChoice=()=>match&&!computer(state)&&(state.pending||state.tie_choice||state.done);
-const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false};
+const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false,depthEnabled:true};
 for(const key of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('ds.play.'+key);
@@ -25,7 +26,7 @@ for(const key of Object.keys(prefs)){
 }
 const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
-for(const key of ['venue','baize','finish','cueModel','volume','dotSize']){
+for(const key of ['venue','baize','finish','cueModel','volume','dotSize','cueDepth']){
   const el=$(key),numeric=el.type==='range';
   try{
     const v=localStorage.getItem('ds.play.'+key);
@@ -36,7 +37,8 @@ for(const key of ['venue','baize','finish','cueModel','volume','dotSize']){
     preference(key,numeric?Number(el.value):el.value);
   });
 }
-const audio=shotAudio(prefs,p=>view.soundPosition(p));
+const music=musicPlayer([$('music'),$('musicSettings')]);
+const audio=shotAudio(prefs,p=>view.soundPosition(p),r=>view.returnSounds(r));
 function preference(key,on){
   prefs[key]=on;
   try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
@@ -55,6 +57,11 @@ function paintOptions(){
   $('dotValue').textContent=prefs.dotSize+' mm';
   $('dotSize').setAttribute('aria-valuetext',prefs.dotSize+' 毫米');
   $('dotPreview').style.setProperty('--mark',100*prefs.dotSize/52.3875+'%');
+  const depth=prefs.cueDepth?(prefs.cueDepth>0?'前移 ':'后移 ')+Math.abs(prefs.cueDepth)+' cm':'默认';
+  $('depthEnabled').checked=prefs.depthEnabled;
+  $('cueDepth').disabled=$('depthReset').disabled=!prefs.depthEnabled;
+  $('cueDepth').setAttribute('aria-valuetext',depth);
+  $('depthText').textContent=prefs.depthEnabled?depth:'已锁定 · '+depth;
   $('volume').disabled=$('audition').disabled=!prefs.sound;
   $('linear').checked=prefs.linear;
   $('calibration').textContent=prefs.linear?'力度随回拉行程均匀增加。':'前段方便轻推，后段逐渐加力。';
@@ -120,7 +127,7 @@ $('arrange').onclick=()=>{
 const observing=()=>view?.walking||film?.replay&&view?.spatial;
 const ready=()=>phase==='ready'&&!!state&&!panel.open&&!editor.open&&!view.walking;
 const review=reviewControls({view:()=>view,film:()=>film,render:paint,close:()=>finish(),
-  audio,allowSound:()=>prefs.sound});
+  audio,music,allowSound:()=>prefs.sound});
 const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.open,
   changed:()=>{if(film?.replay)review.select()}});
 const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
@@ -174,6 +181,7 @@ function buttons(){
   $('arrange').hidden=busy||walking||!editable();
   $('arrange').disabled=locked;
   $('chooseDrill').hidden=match;
+  $('music').disabled=!!gesture;
   $('settings').disabled=$('help').disabled=busy||!!gesture;
   $('mode').disabled=((busy||!!gesture)&&!replay)||walking||!view||view.failed;
   const fixed=busy||!!gesture||!canAim();
@@ -466,6 +474,7 @@ async function change(cmd){
 
 function finish(skip=false){
   if(!film)return;
+  music.focusShot(false);
   const {result,replay,frame,initial3D,prepared}=film;
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
   // If the user inspected a shot in 2D, return to the original address.
@@ -491,6 +500,7 @@ function playback(result,replay,u,advance=0){
     tools.paint(result.clearance,result.action);
     review.open();
   }
+  music.focusShot(true);
   audio.reset(result);
   if(document.hidden||(!replay&&matchMedia('(prefers-reduced-motion: reduce)').matches)){finish(true);return}
   buttons();say(replay?'上一杆回放':'击球中','quiet');
@@ -507,7 +517,7 @@ function playback(result,replay,u,advance=0){
     if(t>=result.duration){
       if(!replay){audio.endRoll();finish();return}
       f.paused=true;
-      audio.endRoll();
+      music.focusShot(false);audio.endRoll();
       review.show();paint();return;
     }
     if(replay)review.show();
@@ -546,6 +556,7 @@ function release(){
   const g=gesture;gesture=null;
   clearTimeout(g?.sightTimer);
   document.body.classList.remove('sighting');
+  if(g?.second!==undefined&&canvas.hasPointerCapture(g.second))canvas.releasePointerCapture(g.second);
   if(g&&g.element.hasPointerCapture(g.id))g.element.releasePointerCapture(g.id);
 }
 // Interruption rolls back the gesture. Only a deliberate cancel clears a
@@ -555,6 +566,7 @@ function cancelInput(){
   if(phase!=='ready'||!gesture)return;
   const g=gesture;
   release();
+  if(g.kind==='pinch'){moveEye(g.depth);buttons();return}
   if(g.moved){
     if(g.kind==='aim')view.height=g.height;
     if(angle!==g.base)turn(g.base);
@@ -598,9 +610,25 @@ function begin(e,kind){
   if(kind==='set')move(e);
   buttons();
 }
+function moveEye(cm){
+  if(!prefs.depthEnabled)return;
+  const input=$('cueDepth');
+  input.value=cm;
+  if(Number(input.value)!==prefs.cueDepth)preference('cueDepth',Number(input.value));
+}
+$('depthEnabled').onchange=e=>preference('depthEnabled',e.target.checked);
+$('depthReset').onclick=()=>moveEye(0);
 function move(e){
   const g=gesture;
+  if(g?.kind==='pinch'){
+    if(e.pointerId!==g.id&&e.pointerId!==g.second)return;
+    g.points.set(e.pointerId,[e.clientX,e.clientY]);
+    const [[x,y],[u,v]]=g.points.values();
+    moveEye(g.depth+34*Math.log(Math.max(1,Math.hypot(x-u,y-v))/g.span));
+    return;
+  }
   if(!g||g.id!==e.pointerId)return;
+  g.lastX=e.clientX;g.lastY=e.clientY;
   const x=e.clientX-g.x,y=e.clientY-g.y;
   if(g.version!==state.version){cancelInput();return}
   if(g.meter){
@@ -616,6 +644,9 @@ function move(e){
   else if(change.degrees)turn(angle+change.degrees,change.fine);
 }
 function end(e){
+  if(gesture?.kind==='pinch'&&[gesture.id,gesture.second].includes(e.pointerId)){
+    release();buttons();return;
+  }
   move(e);
   const g=gesture;
   if(!g||g.id!==e.pointerId)return;
@@ -638,12 +669,27 @@ for(const [el,kind] of [[bar,'pull'],[canvas,'aim'],[$('wheel'),'wheel']]){
   el.addEventListener('pointermove',move);
   el.addEventListener('pointerup',end);
   for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
-    if(gesture?.id===e.pointerId)cancelInput();
+    if(gesture?.id===e.pointerId||gesture?.second===e.pointerId)cancelInput();
   });
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 document.addEventListener('pointerdown',e=>{
-  if(gesture&&gesture.id!==e.pointerId)cancelInput();
+  const g=gesture;
+  if(!g||g.id===e.pointerId)return;
+  if(g.kind==='aim'&&g.touch&&e.pointerType==='touch'&&e.target===canvas&&view.spatial&&prefs.depthEnabled){
+    e.preventDefault();
+    clearTimeout(g.sightTimer);
+    document.body.classList.remove('sighting');
+    // Transfer capture without treating either finger as a tap or a stroke.
+    view.height=g.height;
+    if(angle!==g.base)turn(g.base);
+    const x=g.lastX??g.x,y=g.lastY??g.y;
+    Object.assign(g,{kind:'pinch',second:e.pointerId,depth:prefs.cueDepth,
+      span:Math.max(1,Math.hypot(x-e.clientX,y-e.clientY)),
+      points:new Map([[g.id,[x,y]],[e.pointerId,[e.clientX,e.clientY]]])});
+    canvas.setPointerCapture(e.pointerId);return;
+  }
+  cancelInput();
 },true);
 function walk(on){
   if(phase!=='ready'||gesture||!view?.spatial||panel.open||editor.open||tools.dragging)return;
@@ -674,7 +720,7 @@ async function switchView(){
   if(view.failed)say('3D 暂不可用 · 已切换至全台');
   else say(hint(),state.balls.red1?'target':'info');
 }
-// A wheel over the baize changes eye height only. Power belongs to
+// Shift rolls the eye forward or back. Power belongs to
 // the rail, and both keyboard and wheel steps refer to visible percent.
 function bumpPower(points){
   if(!canStrike()||gesture||tools.dragging)return;
@@ -696,6 +742,12 @@ bar.addEventListener('wheel',e=>{
 canvas.addEventListener('wheel',e=>{
   if(e.ctrlKey||e.metaKey||!ready()||!view.spatial||gesture||tools.open||tools.dragging)return;
   e.preventDefault();
+  if(e.shiftKey){
+    if(!prefs.depthEnabled)return;
+    view.glide(95);
+    moveEye(prefs.cueDepth-clamp((e.deltaY||e.deltaX)*(e.deltaMode?25:1),-180,180)*.033);
+    return;
+  }
   view.height+=clamp(e.deltaY*(e.deltaMode?25:1),-180,180)*.025;
 },{passive:false});
 function nudge(dx){

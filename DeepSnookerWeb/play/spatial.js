@@ -112,5 +112,5 @@ export function createSpatial(canvas,table,prefs){
     return x>=-.11&&x<=width+.11&&y>=-.11&&y<=length+.11?[clamp(x,0,width),clamp(y,0,length)]:null;
   }
   resize();
-  return {draw,point,resize,duration:stage.duration,soundPosition:stage.soundPosition};
+  return {draw,point,resize,duration:stage.duration,returnSounds:stage.returnSounds,soundPosition:stage.soundPosition};
 }

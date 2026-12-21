@@ -53,8 +53,13 @@ class StudioTests(unittest.TestCase):
         # The mixer's slot offsets are specific to this edited 48 kHz bank.
         bank=self.get('/play/table.wav')
         self.assertEqual(hashlib.sha256(bank).hexdigest(),
-                         'ba37fd7b4af0273a37050f7cc291a484b32361b99e5bbea9e6782e65d70b6d60')
+                         'ec788ee3cc7206c1d70b52779933fa31a2a042934645e9d108ffbde6095e7305')
         self.assertIn(b'export function shotAudio',self.get('/play/sound.js'))
+        self.assertIn(b'export function musicPlayer',self.get('/play/music.js'))
+        for name in ('afterhours','rainlight','frame-three'):
+            data = self.get('/play/'+name+'.mp3')
+            self.assertTrue(data.startswith(b'ID3') or data[:1]==b'\xff')
+            self.assertGreater(len(data),100000)
 
     def test_camera_version(self):
         before=self.client.request('state')

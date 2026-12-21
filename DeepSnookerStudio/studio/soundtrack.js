@@ -1,4 +1,4 @@
-import {impacts,playImpact,rollSampler,sampleSeed,voice} from './play/sound.js';
+import {impacts,playImpact,rollSampler,sampleSeed,voice,loops,loopVoice,moveLoop} from './play/sound.js';
 
 const hz=48000;
 const samples=ms=>Math.round(ms*hz/1000);
@@ -30,9 +30,9 @@ export function filmClock({start,stop,speed,fps,lead,hit,hold}){
 
 // Project sounds immediately after painting the corresponding frame. No
 // camera state is read later when the final video frame is on the canvas.
-export function scoreShot(record,clock){
+export function scoreShot(record,clock,returnSounds){
   const readRoll=rollSampler(record),seed=sampleSeed(record),hits=[],roll=[];
-  for(const [i,hit] of impacts(record).entries()){
+  for(const [i,hit] of impacts(record,returnSounds).entries()){
     const at=clock.when(hit.time,hit.tick);
     if(at!==null)hits.push({hit,index:seed+i+1,at:samples(at)});
   }
@@ -44,8 +44,8 @@ export function scoreShot(record,clock){
       const h=hits[cursor++];
       h.position=project(h.hit.point);
     }
-    const r=moving?readRoll(tick,project):null;
-    roll.push({at:sampleIndex,pan:r?.pan??0,gain:r?.gain??0,rate:r?.rate??.55});
+    const layers=readRoll(moving?tick:-1,project);
+    roll.push({at:sampleIndex,layers,gain:Math.hypot(...layers.map(l=>l.gain))});
   }
   return {hits,roll,capture};
 }
@@ -64,24 +64,22 @@ async function mixBlock(track,bank,venue,offset,size){
   }
   // Carry the phase through batch boundaries. Playback rate only follows
   // the ball's speed, never the editor's slow-motion setting.
-  const {src,lp,gain,pan}=voice(ctx,bank,master);
-  src.loop=true;src.loopStart=3.75;src.loopEnd=4.27;
-  lp.frequency.value=1350;
-  let phase=0,prev=0,rate=.55;
-  for(const r of track.roll){
-    if(r.at>=end)break;
-    if(r.at<=start){
-      phase+=(r.at-prev)*rate;prev=r.at;rate=r.rate;
-      gain.gain.value=r.gain;src.playbackRate.value=rate;
-      if(pan.pan)pan.pan.value=r.pan;
-      continue;
+  for(const k of loops.keys()){
+    const node=voice(ctx,bank,master);
+    let phase=0,prev=0,rate=.55;
+    node.gain.gain.value=0;
+    for(const {at,layers} of track.roll){
+      if(at>=end)break;
+      const r=layers[k];
+      if(at<=start){
+        phase+=(at-prev)*rate;prev=at;rate=r.rate;
+        node.gain.gain.value=r.gain;node.src.playbackRate.value=rate;
+        node.lp.frequency.value=r.filter;
+        if(node.pan.pan)node.pan.pan.value=r.pan;
+      }else moveLoop(node,r,(at-start)/hz,.012);
     }
-    const t=(r.at-start)/hz;
-    gain.gain.setTargetAtTime(r.gain,t,.008);
-    pan.pan?.setTargetAtTime(r.pan,t,.009);
-    src.playbackRate.setValueAtTime(r.rate,t);
+    loopVoice(node,k,0,(phase+(start-prev)*rate)/hz);
   }
-  src.start(0,3.75+((phase+(start-prev)*rate)/hz)%.52);
   const buffer=await ctx.startRendering();
   return [0,1].map(k=>buffer.getChannelData(k).subarray(offset-start));
 }
@@ -152,12 +150,12 @@ async function priming({config,packet,mux}){
   }
 }
 
-export async function soundtrack(record,clock,venue,format){
+export async function soundtrack(record,clock,venue,format,returnSounds){
   if(!format)throw Error('浏览器没有可用的音频编码器。请取消勾选音效，或使用新版 Chrome 或 Edge。');
   const response=await fetch('/play/table.wav');
   if(!response.ok)throw Error('无法读取台球录音，请检查程序包或取消勾选音效。');
   const bank=await new OfflineAudioContext(1,1,hz).decodeAudioData(await response.arrayBuffer());
-  const track=scoreShot(record,clock);
+  const track=scoreShot(record,clock,returnSounds);
   const {packet,config,mux}=format;
   const delay=await priming(format);
   async function encode(writer,progress,cancel){

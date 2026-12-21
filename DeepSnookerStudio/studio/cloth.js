@@ -3,17 +3,34 @@
 import * as T from './vendor/three.js';
 import {pocketContact} from './pockets.js';
 
+// Full-bed, non-repeating pile direction. The fine tile resolves the fibres.
+// This map only carries broad changes in lay and a few flattened tufts.
 function baize(texture,rand){
-  return texture(3072,1536,(c,w,h)=>{
-    const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
-    g.addColorStop(0,'#208952');g.addColorStop(.63,'#137e4a');g.addColorStop(1,'#10673b');
-    c.fillStyle=g;c.fillRect(0,0,w,h);
-    const b=c.getImageData(0,0,w,h),d=b.data;
-    for(let i=0;i<d.length;i+=4){
-      const n=(rand()+rand()-1)*6;d[i]+=n;d[i+1]+=n;d[i+2]+=n
+  const map=texture(1536,768,(c,w,h)=>{
+    c.fillStyle='#808080';c.fillRect(0,0,w,h);
+    for(const [n,l,r,k] of [[420,530,39,8],[1750,112,6,11],[7000,18,2,12]]){
+      for(let i=0;i<n;i++){
+        const x=(rand()*1.2-.1)*w,y=rand()*h;
+        c.save();c.translate(x,y);c.rotate((rand()-.5)*.13);
+        c.scale((.38+rand())*l,(.3+rand())*r);
+        const g=c.createRadialGradient(0,0,0,0,0,1);
+        const v=rand()<.49?'255,255,255':'0,0,0';
+        g.addColorStop(0,'rgba('+v+','+k/100+')');g.addColorStop(1,'rgba('+v+',0)');
+        c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+      }
     }
-    c.putImageData(b,0,0);
-  })
+    // Pile compressed by replacing a colour or by repeated cueing. These
+    // shallow marks are aligned to the real spots, never to screen space.
+    for(const [x,y] of [[0,0],[.89225,0],[1.4605,0],[-1.0475,0],[-1.0475,.2964],[-1.0475,-.2964]]){
+      for(let i=0;i<55;i++){
+        const a=rand()*6.283,d=rand()**1.6*17;
+        c.fillStyle=rand()<.6?'#fff2':'#0002';
+        c.fillRect((.5+x/3.769)*w+Math.cos(a)*d,(.5+y/1.978)*h+Math.sin(a)*d,1+rand()*2,1);
+      }
+    }
+  });
+  map.colorSpace=T.NoColorSpace;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+  return map
 }
 
 function nap(texture,rand){
@@ -104,9 +121,9 @@ const pile=`
     // into a low-contrast brushed nap across the far end of the bed.
     float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
     float fine=1.-smoothstep(.0018,.009,footprint);
-    float fluff=(.84*hair.r+.24*hair.b+.62*tuft.r+.18*tuft.b)*(.55+.45*fine)
-      +.23*tuft.g+.18*comb.g+.095*comb.r;
-    float back=grazing*grazing*(.48-.26*along);
+    float fluff=(1.10*hair.r+.37*hair.b+.72*tuft.r+.32*tuft.b)*(.35+.65*fine)
+      +.14*tuft.g+.068*comb.g+.062*comb.r;
+    float back=grazing*grazing*(.60-.34*along);
     vec3 glint=vec3(.20,.11,.064)*back*(1.+hair.r+.39*tuft.g);
     return vec3(1.+fluff+.039*along)+glint;
   }
@@ -204,23 +221,28 @@ export function cloth(texture,spec,L,W){
       shadow*=1.-.35*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
       vec2 metres=vec2(pos.x,-pos.y);
       vec3 dye=diffuseColor.rgb;
-      if(classic)dye*=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb;
-      // Brushing aligns the wool along the length of the bed. In grazing
-      // light the pile catches a paler, less saturated return against the nap.
+      // Light rakes over the fibre ends looking back towards baulk. The
+      // apparent hue changes most at a shallow angle across the far bed.
       float grazing=clamp(1.-abs(eye.y),0.,1.);
-      float brush=texture2D(napMap,metres*vec2(2.91,4.17)+.17).r-.5;
-      float sweep=texture2D(napMap,metres*vec2(.051,.212)+.41).r-.5;
-      float lint=texture2D(napMap,metres*vec2(6.3,13.1)+vec2(.63,.12)).r-.5;
-      vec2 tuft=texture2D(wool,metres*vec2(.83,1.71)+.27).rg-.5;
-      float lay=.86-.32*eye.x+.23*tuft.y+.09*sweep;
-      float nap=pow(grazing,2.55)*lay;
-      float grain=(.28*brush+.20*lint+.09*sweep+.16*tuft.x+.12*tuft.y)*(classic ? .92 : 1.11);
-      vec3 pigment=mix(dye,vec3(.70,.75,.61),marks*.76);
-      vec3 light=diffuserTint*lampField(pos);
-      light*=1.-.08*smoothstep(-.14,-.005,shoulder);
-      vec3 woolLight=pigment*(1.+grain)*mix(vec3(1.),fibre,classic ? .82 : 1.);
-      vec3 sheen=mix(vec3(.023,.033,.030),dye*.22,.38);
-      woolLight+=sheen*nap*(1.+.56*brush+.35*lint+.45*tuft.y);
+      float lay=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).r-.5;
+      float brush=texture2D(napMap,metres*vec2(2.4,3.2)+.17).r-.5;
+      vec3 tuft=texture2D(wool,metres*vec2(1.34,1.68)+.27).rgb-.5;
+      float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
+      float fine=1.-smoothstep(.0012,.006,footprint);
+      float grain=(.16*brush+.095*tuft.r+.06*tuft.g+.12*tuft.b)*(.42+.58*fine);
+      float nap=pow(grazing,2.65)*(.89-.23*eye.x+.44*lay+.15*tuft.g);
+      // One diffuse field, shared by all three dyes. Panel falloff and
+      // edge occlusion remain fixed even when the camera is reversed.
+      float edgeFade=smoothstep(.42,1.07,length(pos/halfBed*vec2(.74,.61)));
+      vec3 light=diffuserTint*lampField(pos)*(1.-.173*edgeFade);
+      light*=1.-.061*smoothstep(-.16,-.005,shoulder);
+      float density=1.+grain+lay*(.22+.31*grazing);
+      vec3 woolLight=dye*density*mix(vec3(1.),fibre,classic ? .89 : 1.);
+      // An unpigmented surface return sits on top of the dyed fibres.
+      // Keep white marks bedded in the wool instead of floating over it.
+      vec3 sheen=classic ? vec3(.022,.025,.013)+dye*.061 : vec3(.043,.037,.032)+dye*.094;
+      woolLight+=sheen*nap*(1.+.54*brush+.56*tuft.r+.61*tuft.b+.32*lay);
+      woolLight=mix(woolLight,vec3(.68,.74,.56)*density*fibre,marks*.71);
       diffuseColor.rgb=woolLight*light*shadow;
     `)
   };
@@ -285,8 +307,8 @@ export function cloth(texture,spec,L,W){
     // Nearly neutral match lighting, a slightly warmer club and hall.
     diffuserTint.value.setRGB(...(venue==='theatre'?[.964,1.,1.055]:venue==='hall'?[1.055,.993,.907]:[1.026,1.,.966]));
     const [base,nose,fold,bounce]=({
-      classic:[0xffffff,0x1e7c4a,0x16643e,0x218951],
-      brushed:[0x2b8749,0x277a41,0x195936,0x2b8749],
+      classic:[0x0d9517,0x0d8720,0x0e6022,0x158f20],
+      brushed:[0x148b3a,0x167c34,0x105731,0x168837],
       teal:[0x236c79,0x20586a,0x173d4d,0x236c79]
     })[name];
     bedReflection.value.setHex(bounce);

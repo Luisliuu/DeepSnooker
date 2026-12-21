@@ -7,7 +7,7 @@ DeepSnooker 的非商业限制只适用于项目有权授权的部分。第三�
 | Three.js 及辅助模块 | MIT，见 Studio 的 `studio/vendor/three.LICENSE.txt` | `licenses/three.txt` |
 | mp4-muxer | MIT，见 Studio 的 `studio/vendor/mp4.LICENSE.txt` | `licenses/mp4.txt` |
 | [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的原始网格和贴图 | CC0 1.0，来源与摘要见 `studio/vendor/open-palm.LICENSE.txt` | `licenses/open-palm.txt` |
-| [台球录音与剪辑说明](DeepSnookerStudio/SOUND.md) | CC0 1.0，Freesound 的四段录音 | `licenses/Billiards-Audio.md` |
+| [台球录音与剪辑说明](DeepSnookerStudio/SOUND.md) | CC0 1.0，当前音库使用 Freesound 的两份录音 | `licenses/Billiards-Audio.md` |
 | CPython 运行时 | 随运行时附带的 Python 许可及声明 | `licenses/Python.txt` |
 | NumPy 及随附库 | NumPy 发行包内的各项许可与声明 | `licenses/NumPy.txt` |
 | [Waitress 3.0.2](https://pypi.org/project/waitress/3.0.2/)（仅 Web 服务器） | Zope Public License 2.1 | `licenses/Waitress.txt` |

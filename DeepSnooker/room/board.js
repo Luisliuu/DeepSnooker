@@ -54,8 +54,8 @@ const SnookerBoard = (() => {
     rect(g,30,29,AW-60,AH-64,104,gradient(g.createLinearGradient(0,0,0,AH),['#643822','#361d18','#4d2a20']));
     rect(g,69,69,AW-138,AH-138,92,'#16130f');
     const [pigment,cushion]=({
-      classic:[['#218451','#1c7b4b','#166c42','#105736'],['#174831','#378354','#25714a','#215f3c','#103f29']],
-      brushed:[['#298445','#267d40','#1e6e3a','#12522f'],['#17422b','#418853','#297746','#20653c','#113922']],
+      classic:[['#11981d','#10921e','#0e821c','#086417'],['#074614','#23a632','#158324','#09621a','#033e11']],
+      brushed:[['#168d3b','#148338','#107532','#0a5729'],['#17422b','#418853','#297746','#20653c','#113922']],
       teal:[['#256f7d','#226574','#1a5868','#164852'],['#123540','#327385','#255d71','#184d5d','#103540']]
     })[baize];
     const felt=gradient(g.createRadialGradient(AW/2,AH/2,50,AW/2,AH/2,AW*.57),pigment);
@@ -74,12 +74,12 @@ const SnookerBoard = (() => {
       const pixels=g.getImageData(inset,inset,buf.width-inset*2,buf.height-inset*2), data=pixels.data;
       // Correlated fibres lie along the length of the table. Use a
       // fixed sequence and a lower contrast at small render scales.
-      const contrast=(baize==='brushed'?11:8)*Math.sqrt(scale);
+      const contrast=(baize==='brushed'?10:8.6)*Math.sqrt(scale);
       let tuft=0;
       for(let i=0;i<data.length;i+=4){
         const grain=rand()+rand()-1;
-        tuft=tuft*.82+grain*.18;
-        const t=(grain+1.65*tuft)*contrast;
+        tuft=tuft*.67+grain*.33;
+        const t=(grain+.86*tuft)*contrast;
         data[i]+=t;data[i+1]+=t;data[i+2]+=t
       }
       g.putImageData(pixels,inset,inset);
