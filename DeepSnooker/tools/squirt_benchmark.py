@@ -19,11 +19,12 @@ def trials():
                                    (-4.,0.,4.),(-12.,-6.,-3.,0.,3.,6.,12.)):
         settings = dict(drive=q,left_mm=x,up_mm=y,azimuth_deg=90.,elevation_deg=el,
                         cue_profile=profile,extended_tip=True,cloth=cloth)
-        hit = cue_response(**settings)
         t = trace(cue=(0.,-.55),duration_ms=30000,**settings)
+        actual = t.clearance['effective_deg']
+        hit = cue_response(**dict(settings,elevation_deg=actual))
         assert t.strike==hit['strike']
         delta = t.strike['deflection_deg']
-        row = dict(profile=profile,drive=q,elevation_deg=el,up_mm=y,left_mm=x,
+        row = dict(profile=profile,drive=q,elevation_deg=el,effective_deg=actual,up_mm=y,left_mm=x,
                    stop=t.stop,**t.strike,first_ms_deg=hit['first_ms_deg'])
         for mm in (100,300,550):
             s = t.station(mm,90.)
@@ -44,11 +45,13 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
     print(len(rows),Counter(r['stop'] for r in rows))
+    print('Raised for clearance:',sum(r['effective_deg']>r['elevation_deg'] for r in rows))
     print('Reached 550 mm before first rail:',sum(r['left_550_mm'] is not None for r in rows))
     lookup = {(r['profile'],r['drive'],r['elevation_deg'],r['up_mm'],r['left_mm']):r for r in rows}
     errors = []
     for (profile,q,el,y,x),r in lookup.items():
         opposite = lookup[(profile,q,el,y,-x)]
+        assert r['effective_deg']==opposite['effective_deg']
         assert r['stop']==opposite['stop']
         if x and profile!='off':
             assert r['deflection_deg']*x<0 and abs(r['effective_left_mm'])<abs(x)

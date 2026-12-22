@@ -15,6 +15,15 @@ MOVE = dict(drive=1.5,azimuth_deg=90.,left_mm=6.,up_mm=0.,elevation_deg=10.)
 
 
 class SquirtTests(unittest.TestCase):
+    def test_benchmark_uses_actual_pose_and_preserves_request(self):
+        from tools.squirt_benchmark import trials
+        row = next(trials())
+        self.assertLess(row['elevation_deg'],row['effective_deg'])
+        hit = cue_response(row['drive'],row['left_mm'],row['up_mm'],90.,row['effective_deg'],
+                           cue_profile=row['profile'],cloth=Cloth(),extended_tip=True)
+        self.assertEqual(row['first_ms_deg'],hit['first_ms_deg'])
+        self.assertEqual(row['side_rad_s'],hit['strike']['side_rad_s'])
+
     def test_level_shot_impulse_and_spin_arm(self):
         for fraction in (.025,.04,.06):
             vectors,info = cue_impact(**dict(MOVE,elevation_deg=0.),endmass_fraction=fraction)
