@@ -3,6 +3,7 @@
 *.glb binary
 *.npz binary
 *.jpg binary
+*.gif binary
 *.mp4 binary
 *.mp3 binary
 *.wav binary

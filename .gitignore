@@ -23,6 +23,7 @@ ProData/
 *.safetensors
 *.mp4
 !preview/DeepSnooker-Studio.mp4
+!preview/Studio-0.7.1.mp4
 !preview/Pocket-Return.mp4
 *.mkv
 *.mov
