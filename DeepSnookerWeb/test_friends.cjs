@@ -58,16 +58,16 @@ async function run(){
     };
     const portrait={width:390,height:844},landscape={width:844,height:390};
     const pc=await open(),phone=await open(true);
-    // Keep the two timed players on the flat renderer and the spectator
-    // on real WebGL. The overhead preference now uses WebGL as well.
-    if(process.argv.includes('--clock')||process.argv.includes('--live')){
-      for(const p of [pc,phone])await p.addInitScript(()=>{
-        const get=HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext=function(kind,...args){
-          return kind==='webgl2'?null:get.call(this,kind,...args);
-        };
-      });
-    }
+    // A full scene can consume most of a real turn on software WebGL.
+    // Keep the timed checks independent of the 3D spectator rehearsal.
+    const flat=p=>p.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(kind,...args){
+        return kind==='webgl2'?null:get.call(this,kind,...args);
+      };
+    });
+    if(process.argv.includes('--clock')||process.argv.includes('--live'))
+      await Promise.all([pc,phone].map(flat));
     const shot=async(page,name)=>{
       const dir=process.env.FRIEND_SHOTS;
       if(dir){fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+'.png')})}
@@ -111,6 +111,43 @@ async function run(){
       }
       assert.deepEqual(errors,[]);
       console.log('OK server clock, last 10 seconds, timeout penalty, changeover and closed spectator entrance');
+      // Test a real timed spectator room with three independent sessions.
+      const seats=[await open(),await open(true),await open(true)];
+      const [host,guest,viewer]=seats;
+      await Promise.all(seats.map(flat));
+      await host.goto(url+'/match#friends');
+      await host.selectOption('#seconds','90');
+      await host.click('#createRoom');
+      await host.waitForSelector('#watchNumber:not(:empty)');
+      await viewer.goto(url+'/match#watch='+await host.innerText('#watchNumber'));
+      await viewer.tap('#watchRoom');
+      await viewer.waitForSelector('#readyRoom:disabled');
+      await guest.goto(url+'/match#room='+await host.innerText('#roomNumber'));
+      await guest.tap('#joinRoom');await guest.tap('#readyRoom');
+      await until(host,()=>document.querySelector('#theirReady').textContent==='已准备');
+      await host.click('#readyRoom');
+      await Promise.all(seats.map(async p=>{
+        await p.waitForURL(url+'/duel');
+        await p.waitForSelector('#shotClock:visible');
+        await until(p,()=>document.querySelector('#audience').textContent==='观战 1');
+      }));
+      const readClock=t=>t.split(':').reduce((total,s)=>total*60+Number(s),0);
+      const sample=async()=>{
+        const times=await Promise.all(seats.map(async p=>readClock(await p.innerText('#shotClock'))));
+        assert.ok(times.every(t=>t>0&&t<=90));
+        assert.ok(Math.max(...times)-Math.min(...times)<=1,JSON.stringify(times));
+        return times;
+      };
+      const start=await sample();
+      // The server grants a four-second setup period before the first tick.
+      await Promise.all(seats.map((p,i)=>until(p,initial=>{
+        const [m,s]=document.querySelector('#shotClock').textContent.split(':').map(Number);
+        return m*60+s<initial;
+      },start[i],{timeout:12000})));
+      const end=await sample();
+      assert.ok(end.every((t,i)=>t<start[i]));
+      assert.deepEqual(errors,[]);
+      console.log('OK synchronized player and spectator clocks',start,end);
       return;
     }
     if(process.argv.includes('--live')){
