@@ -59,7 +59,7 @@ Pair classic green, brushed green or teal cloth with any wood finish. These visu
 <details>
 <summary>Studio controls and camera keys</summary>
 
-[![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/DeepSnooker-Studio.mp4?raw=1)
+[![Full 22-ball table with the AI break-off route and predicted cue ball finish](../preview/overview.jpg)](../preview/Studio-0.7.1.mp4?raw=1)
 
 *The AI clips the edge of the pack and sends the cue ball back towards baulk. White marks the cue ball path and its predicted finish. Gold marks object ball paths.*
 
@@ -74,7 +74,7 @@ Keys **1–8** select wide, overhead, cue, close-up, side, follow, bridge and cl
 
 A simpler billiards game might give sidespin a fixed aiming offset or treat a cushion like a mirror. DeepSnooker tracks how speed and spin change throughout the shot. When you bridge over a ball or play from the cushion, lowering the tip often means raising the butt to clear the obstacle. To get strong draw, you also have to judge how much backspin will survive the trip to the object ball.
 
-**Does the cue ball reverse the instant it hits the red on a draw shot?** Watch the split screen at 12 seconds in the [demo](../preview/DeepSnooker-Studio.mp4?raw=1). The balls start 450 mm apart, centre to centre. Both shots hit the red full on at a power setting of 2.7 q and a cue elevation of 4.1°. Move the tip from 12 mm above centre to 12 mm below it and the two cue ball positions are **13.7 cm apart** just 0.410 seconds after the strike.
+**Does the cue ball reverse the instant it hits the red on a draw shot?** Watch the split screen at 12 seconds in the [demo](../preview/Studio-0.7.1.mp4?raw=1). The balls start 450 mm apart, centre to centre. Both shots hit the red full on at a power setting of 2.7 q and a cue elevation of 4.1°. Move the tip from 12 mm above centre to 12 mm below it and the two cue ball positions are **13.7 cm apart** just 0.410 seconds after the strike.
 
 | Follow and draw | Bridging over the blue |
 | --- | --- |
@@ -128,7 +128,7 @@ With pink and black left, only 13 points remain. The Standard player attacks the
 
 ### Three shots ahead
 
-Select **红球排阵** and **精控连杆**. The first search proposes red 15, pink, then red 6. Only the first shot is committed. At 33–42 seconds in the demo, the second shot leaves a different position. The AI switches to red 4 and scores eight points over the three shots.
+Select **红球排阵** and **精控连杆**. The first search proposes red 15, pink, then red 6. Only the first shot is committed. At 45–56 seconds in the [trailer](../preview/Studio-0.7.1.mp4?raw=1), the second shot leaves a different position. The AI switches to red 4 and scores eight points over the three shots.
 
 ![Three ideal positions in the original search](../preview/planning.jpg)
 

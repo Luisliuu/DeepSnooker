@@ -1,14 +1,42 @@
 # 实机演示与复现 · Demo and reproduction
 
-[中文首页](../README.md) · [English overview](../docs/README_EN.md) · [60 s MP4](DeepSnooker-Studio.mp4?raw=1) · [评测数据 / data](evaluation.json) · [核对脚本 / checks](check.py)
+[中文首页](../README.md) · [English overview](../docs/README_EN.md) · [66 s trailer · MP4](Studio-0.7.1.mp4?raw=1) · [评测数据 / Data](evaluation.json) · [核对脚本 / Checks](check.py)
 
-## Studio 0.6.0 场景与落袋
+## Studio 0.7.1 实机宣传片 · Gameplay trailer
+
+[![杆后视角。点击查看 66 秒双语实机宣传片 / Cue view. Open the 66-second trailer.](studio-banner.jpg)](Studio-0.7.1.mp4?raw=1)
+
+本片在 [`2d6613f`](https://github.com/Luisliuu/DeepSnooker/tree/2d6613fca1d5e17c10fdef77cf3dbccd56e75589) 上录制，使用 Studio 0.7.1 和 Core 0.14.1。球局来自本地模拟。核心按 `frames="studio"` 生成轨迹，Chrome 运行 Studio 的 Three.js 场景和视频导出代码，按模拟时间逐帧录制。剪辑时使用了变速、切换机位、分屏和双语字幕。全片 1920 × 1080，24 fps，H.264 / AAC，66 秒。
+
+Studio 按碰撞事件、球速和机位生成球声。高低杆分屏采用低杆音轨，粉黑分屏采用防守音轨。剪辑时加入项目原创曲目《第三局》。[录音来源和制作说明](../DeepSnookerStudio/SOUND.md)
+
+Captured in Chrome from the Studio 0.7.1 renderer and Core 0.14.1 simulation. The edit uses speed changes, camera cuts, split screens and bilingual captions. Shot sounds come from Studio. The split screens use the draw and safety soundtracks respectively. The project's original track *Frame Three* was added in the edit. All four GIFs use frames from this recording.
+
+| 时间 / Time | 画面 / Shot | 球形和操作 / Setup |
+| --- | --- | --- |
+| 00–04 | 红球堆碰撞 · Pack contact | `pack`，2.4 q，90° 方位角，4.1° 仰角 |
+| 04–12 | [从杆后到接球滑道 · Pot and return](ball-return.gif) | `practice`，精控连杆实打红球 8。跟拍同一颗球落入左上底袋并滑到挡头 |
+| 12–18 | [高低杆对照 · Follow and draw](follow-draw.gif) | `draw`，2.7 q，仰角 4.1°，上下各 12 mm。出杆后 410 ms，母球位置相差 13.7 cm |
+| 18–29 | 扎杆与越球架杆 · Massé and bridge | `masse` 和 `bridge` 的预设练习杆，仰角分别为 80° 和 18.3° |
+| 29–34 | 球房 · Venues | `rack`，英式会所、公共球房、比赛场 |
+| 34–41 | [粉黑残局 · Attack or safety](endgame.gif) | `endgame`，标准档，0 比 12 和 0 比 16。按选定的参数试打，未加入执行波动 |
+| 41–56 | [三杆实打 · Three-shot break](three-shots.gif) | `line`，先展示三杆理想路线，再连续执行三次 `player_step`。第二杆后改选红球 4 |
+| 56–61 | 开球 · Break-off | `rack`，精控连杆实打，薄碰红球后回到开球区 |
+| 61–66 | 杆后近景 · Cue view | `practice`，比赛场，橄榄木球杆 |
+
+粉黑与三杆练习使用下方列出的种子和球位，可运行 `python preview/check.py` 核对。The check below reproduces the decisions and cue ball finishes, independently of the edited footage.
+
+[首页横幅 / README banner](studio-banner.jpg) · 2400 × 1000　|　[分享封面 / GitHub social preview](social-preview.jpg) · 1280 × 640
+
+## 历史素材 · Archive
+
+### Studio 0.6.0 场景与落袋
 
 [比赛场](theatre.jpg) · [公共球房](hall.jpg) · [杆后](cue-view.jpg) 来自 Windows 0.6.0 便携包的 1920 × 1080 实机画面。使用同一练习球形、橄榄木球杆与经典绿呢，在两种场地选机位 8，杆后选机位 3。
 
 [底袋与滑道](Pocket-Return.mp4?raw=1) 为本轮开发预览中的合成练习，1280 × 720、24 fps、7.5 秒、无声。前 1.5 秒从上方看袋口，随后在袋外跟拍网兜与滑道。片段使用变速慢放。[落袋截图](return.jpg) 取自第 2.1 秒。
 
-## 60 秒演示镜头索引
+### [Studio 0.5.0 预览版 · 60 秒演示](DeepSnooker-Studio.mp4?raw=1)
 
 视频由 Studio 0.5.0 预览版的 Three.js 渲染器、核心提供的球位与轨迹、Chrome 的 H.264 编码器和项目内置的 MP4 封装库在本机生成。1920 × 1080，24 fps，60 秒，无声。除操作面板截图、字幕和分屏排版外，所有镜头均按物理时间采样。为展示动作使用了加速、慢放和定格。球形均为合成练习或模拟对局。
 
