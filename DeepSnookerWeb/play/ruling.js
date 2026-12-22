@@ -55,13 +55,25 @@ function placement(root,s,submit){
   choice(group(root),'确认母球位置',()=>submit({decision:'place',position}));
 }
 
-export function ruling(root,s,submit,close,paused){
+export function ruling(root,s,submit,close,paused,friend,control){
   root.replaceChildren();
   node(root,'strong',player(s,0)+'  '+s.scores[0]+'  ∶  '+s.scores[1]+'  '+player(s,1));
   node(root,'p',matchPrompt(s));
   node(root,'p','当前单杆 '+s.break_score+'　最高单杆 '+s.best+'　台面剩余 '+s.remaining+' 分');
   const p=s.pending;
-  if(!s.done&&!paused&&!computer(s)){
+  if(friend){
+    const peer={online:'对手在线',away:'对手离线',left:'对手已离开'}[friend.peer];
+    const label=friend.viewer?'观战码 '+friend.watch:'房间 '+friend.code;
+    node(root,'p',label+'　·　第 '+friend.frame+' 局　·　'+(friend.viewer?'观战 '+friend.viewers+' 人':peer));
+    if(friend.seconds)node(root,'p','每杆 '+friend.seconds+' 秒，超时按犯规计分。判罚选择超时将默认自己打。');
+    if(friend.viewer){
+      const links=group(root);
+      choice(links,'返回球桌',close);
+      choice(links,'退出观战',()=>control('leave'));
+      return;
+    }
+  }
+  if(!s.done&&!paused&&!computer(s)&&(!friend||friend.me===s.turn)){
     if(s.tie_choice){
       const row=group(root);
       for(const i of [0,1])choice(row,player(s,i)+'开球',()=>submit({decision:'choose_break',value:i}));
@@ -92,6 +104,36 @@ export function ruling(root,s,submit,close,paused){
     }
   }
   const links=group(root);
+  if(friend){
+    if(s.done){
+      if(friend.peer!=='left'){
+        if(friend.peerReady)node(root,'p','对手已邀请你再来一局。');
+        const label=friend.ready?'等待对手同意':'再来一局';
+        choice(links,label,()=>control('again'),true).disabled=friend.ready;
+      }
+      choice(links,'退出房间',()=>control('leave'));
+    }else{
+      choice(links,'返回球桌',close);
+      choice(links,'认输',()=>{
+        links.replaceChildren();
+        choice(links,'取消',close);
+        choice(links,'确认认输',()=>control('concede'),true);
+      });
+      if(friend.watch){
+        node(root,'p','观战码　'+friend.watch+'　·　'+friend.viewers+' 人观战').className='watchCode';
+        const link=location.origin+'/match#watch='+friend.watch;
+        const copy=choice(group(root),'复制观战链接',async()=>{
+          try{await navigator.clipboard.writeText(link);copy.textContent='观战链接已复制'}
+          catch{
+            const input=node(root,'input');
+            input.type='text';input.readOnly=true;input.value=link;
+            input.setAttribute('aria-label','观战链接');input.select();copy.hidden=true;
+          }
+        });
+      }
+    }
+    return;
+  }
   if(!s.done)choice(links,paused?'继续比赛':'返回球桌',close);
   node(links,'a',s.done?'再来一局':'对战设置').href='/match';
   node(links,'a','返回首页').href='/';

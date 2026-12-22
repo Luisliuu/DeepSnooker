@@ -23,6 +23,25 @@
  gap:12px;font-size:11px;color:#ebeee9;
 }
 #remaining:before{content:"";margin-right:12px;border-left:1px solid #fff4}
+[data-friend] #detail{white-space:nowrap;text-shadow:0 1px 4px #000}
+#turnStatus{color:var(--gold)}
+#shotClock{font:600 12px/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums;color:white}
+#shotClock.urgent{color:#ff9b75}
+#audience{color:#dce6dc}
+#audience:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#8dddb1;vertical-align:2px;margin-right:5px}
+.inStroke #shotClock{display:none}
+[data-friend=watch] .aid{display:none}
+#ruling .watchCode{font-size:14px;color:var(--gold);letter-spacing:.06em;user-select:text}
+#ruling input[type=text]{width:100%;height:42px;background:#0d1714;color:var(--ink);font-size:16px;border:1px solid var(--line);padding:6px}
+@media(max-width:530px),(max-height:500px){
+  [data-friend] #detail{gap:8px}
+  [data-friend] #margin{display:none}
+  #shotClock{font-size:11px}
+}
+[data-friend] .aid:after{display:none}
+[data-friend] .aid #aid{padding-right:6px}
+[data-friend] #manage:has(small:empty) span{display:inline}
+@media(max-width:450px){[data-friend] #margin{display:none}}
 .competing .status{margin-top:13px}
 #manage{gap:6px}
 #manage small{font-size:12px}

@@ -35,6 +35,7 @@ class Seat:
     nonce: str = field(default_factory=lambda: secrets.token_urlsafe(18))
     game: StudioSession = field(default_factory=StudioSession)
     users: int = 0
+    friend: object = None
 
     def __post_init__(self):
         self.joined = self.seen = self.touched
@@ -60,6 +61,7 @@ class Rooms:
         self.sources = OrderedDict()
         self.admissions = Bucket(3, 12, clock())
         self.scheduler = None
+        self.record_frame = None
         self.work = BoundedSemaphore(jobs)
 
     def _event(self, kind, slot, now):
@@ -73,6 +75,13 @@ class Rooms:
             if seat.users:
                 continue
             quiet = now - seat.touched
+            if seat.friend is not None:
+                # A shared match cannot be evicted into a private save.
+                if quiet >= self.inactive or now - seat.seen >= self.absent:
+                    seat.friend.close_frame(min(seat.touched + self.inactive, seat.seen + self.absent), 'abandon')
+                    self._event('expired', seat.slot, now)
+                    del self.seats[key]
+                continue
             if quiet >= self.idle:
                 self._event('expired', seat.slot, now)
                 del self.seats[key]
@@ -92,6 +101,15 @@ class Rooms:
             self._event('resumed', seat.slot, now)
         seat.touched = seat.seen = now
 
+    def audience(self):
+        # Snapshot separately from the sweeper. Never take a game lock during computation.
+        with self.lock:
+            now = self.clock()
+            rooms = [s.friend.occupancy(now) for s in self.seats.values() if s.friend is not None]
+        return (sum(r['phase'] == 'playing' for r in rooms),
+                sum(r['connected'] for r in rooms if r['phase'] == 'playing'),
+                sum(r['viewers'] for r in rooms))
+
     def sweep(self):
         """Run even with zero traffic. No cookies, addresses or game data on disk."""
         with self.lock:
@@ -107,6 +125,8 @@ class Rooms:
                                  busy=bool(seat.users), age=int(now - seat.joined),
                                  quiet=int(now - seat.touched), seen=int(now - seat.seen),
                                  remaining=max(0, int(remaining))))
+                if seat.friend is not None:
+                    rows[-1].update(seat.friend.occupancy(now))
             return dict(capacity=self.capacity, used=len(rows), free=self.capacity-len(rows),
                         cached=len(self.seats)-len(rows), uptime=int(now-self.started),
                         inactive=self.inactive, absent=self.absent, idle=self.idle,
@@ -117,41 +137,46 @@ class Rooms:
         with self.lock:
             now = self.clock()
             self._expire(now)
-            if key in self.seats:
+            if key in self.seats and self.seats[key].friend is None:
                 self._touch(self.seats[key], now)
                 return key, self.seats[key].nonce
             if existing_only:
                 return None
-            victim = None
-            if len(self.seats) >= self.capacity:
-                victim = min((k for k, s in self.seats.items() if not s.slot and not s.users),
-                             key=lambda k: self.seats[k].touched, default=None)
-                if victim is None:
-                    self._event('full', 0, now)
-                    raise Reject(503, '球桌已满，请稍后刷新。')
-            # Bound the number of client addresses as well as the number of tables.
-            if source not in self.sources:
-                if len(self.sources) >= 512:
-                    self.sources.popitem(last=False)
-                self.sources[source] = Bucket(0.2, 6, now)
-            self.sources.move_to_end(source)
-            self.sources[source].spend(now)
-            self.admissions.spend(now)
             key = secrets.token_urlsafe(32)
-            seat = Seat(now, self._free_slot())
-            if victim is not None:
-                del self.seats[victim]
-                self._event('reused', 0, now)
-            self.seats[key] = seat
-            self._event('opened', seat.slot, now)
+            seat = self.reserve(key, source, now)
             return key, seat.nonce
+
+    def reserve(self, key, source, now):
+        """Called under lock after expiry, for either kind of table."""
+        victim = None
+        if len(self.seats) >= self.capacity:
+            victim = min((k for k, s in self.seats.items() if not s.slot and not s.users),
+                         key=lambda k: self.seats[k].touched, default=None)
+            if victim is None:
+                self._event('full', 0, now)
+                raise Reject(503, '球桌已满，请稍后刷新。')
+        # Bound the number of client addresses as well as the number of tables.
+        if source not in self.sources:
+            if len(self.sources) >= 512:
+                self.sources.popitem(last=False)
+            self.sources[source] = Bucket(0.2, 6, now)
+        self.sources.move_to_end(source)
+        self.sources[source].spend(now)
+        self.admissions.spend(now)
+        seat = Seat(now, self._free_slot())
+        if victim is not None:
+            del self.seats[victim]
+            self._event('reused', 0, now)
+        self.seats[key] = seat
+        self._event('opened', seat.slot, now)
+        return seat
 
     def summary(self, key):
         """Read the lobby scoreboard without reserving a seat or renewing it."""
         with self.lock:
             self._expire(self.clock())
             seat = self.seats.get(key)
-            if seat is None:
+            if seat is None or seat.friend is not None:
                 return None
             game = seat.game
             if not game.lock.acquire(blocking=False):
@@ -169,7 +194,7 @@ class Rooms:
             now = self.clock()
             self._expire(now)
             seat = self.seats.get(key)
-            if not seat or nonce != seat.nonce:
+            if not seat or seat.friend is not None or nonce != seat.nonce:
                 raise Reject(410, '球桌已过期，请允许本站 Cookie 并刷新页面。')
             seat.moves.spend(now)
             if cmd in ('ai', 'suggest', 'tactics', 'cpu'):
@@ -188,7 +213,7 @@ class Rooms:
                     if active:
                         self._touch(seat, seat.seen)
 
-    def handle(self, key, nonce, cmd, data, since):
+    def handle(self, key, nonce, cmd, data, since, *, saves=None):
         with self.lease(key, nonce, cmd, cmd not in ('state', 'clearance', 'preview')) as game:
             if cmd == 'activity':
                 return None
@@ -199,16 +224,20 @@ class Rooms:
                         return None
                     raise Reject(503, '正在计算，请稍后重试。')
                 try:
-                    return game.read(since)
+                    result = game.read(since)
+                    return saves.attach(game, result) if saves else result
                 finally:
                     game.lock.release()
 
             # Serialize writes to one table and keep spare HTTP threads for reads.
-            if not game.lock.acquire(timeout=0.15):
+            # A freshly opened 2D/Studio table can already be computing its first preview.
+            if not game.lock.acquire(timeout=1.0 if cmd == 'restore' else 0.15):
                 raise Reject(409, '球桌正在处理上一杆，请稍后再试。')
             try:
                 version = game.room.version
-                if self.scheduler is not None:
+                if cmd == 'restore' and saves:
+                    result = saves.restore(game, data)
+                elif self.scheduler is not None:
                     result = self.scheduler.execute(game, cmd, data)
                 elif cmd == 'clearance':
                     return game.command(cmd, data)
@@ -226,6 +255,8 @@ class Rooms:
                         seat.mode = 'practice' if state['mode'] != 'match' else (
                             'local' if state['cpu'] is None else 'ai')
                         seat.shots = state['shots']
+                    if saves:
+                        return saves.attach(game, result)
                 return result
             finally:
                 game.lock.release()

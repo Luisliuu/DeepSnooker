@@ -1,6 +1,9 @@
 // Pure, deterministic input and display tests. No running server required.
 import assert from 'node:assert/strict';
 import {impacts,sample} from '../DeepSnookerStudio/studio/play/sound.js';
+import {cueColour} from '../DeepSnookerStudio/studio/resin.js';
+import {designs,shafts,butts,cloths,cueParts,configureCue} from '../DeepSnookerStudio/studio/catalogue.js';
+
 import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
 
@@ -8,6 +11,88 @@ import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPr
 import {available,fits} from './play/editor.js';
 import {aimingDrag,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
+import {mixCue,liveCue} from './play/live.js';
+
+// Crossing north must take the 2° arc with continuous elevation, spin and pull.
+const nearNorth={shot:pose(359),offset:10};
+const pastNorth={shot:pose(1,{left_mm:2,up_mm:-4,elevation_deg:8.5}),offset:80};
+assert.deepEqual(mixCue(nearNorth,pastNorth,.5),{shot:pose(0,{left_mm:1,up_mm:-2,elevation_deg:5}),offset:45});
+assert.equal(mixCue(pastNorth,nearNorth,.25).shot.azimuth_deg,.5);
+
+// Simulate a busy compositor that never grants an animation frame.
+{
+  const globals={matchMedia:()=>({matches:false}),requestAnimationFrame:()=>1,
+    cancelAnimationFrame:()=>{},document:{hidden:false}};
+  const saved=Object.getOwnPropertyDescriptors(globalThis);
+  Object.assign(globalThis,globals);
+  const observed=[];
+  const link=liveCue(()=>{},()=>observed.push(link.pose.offset));
+  link.reset({version:3,seq:0});
+  link.accept([5,[1,0,0,3,45]],nearNorth);
+  link.accept([7,[4,0,0,3,28]],nearNorth);
+  link.accept([6,[2,0,0,3,88]],nearNorth);
+  await new Promise(resolve=>setTimeout(resolve,185));
+  assert.equal(observed.at(-1),28);
+  assert.equal(link.cursor,7);
+  assert.equal(observed.length,3);
+  link.stop();
+  for(const key of Object.keys(globals)){
+    if(saved[key])Object.defineProperty(globalThis,key,saved[key]);
+    else delete globalThis[key];
+  }
+}
+
+// Even if two requests stall, only the newest unsent pose should survive.
+{
+  const packets=[],ack=[];
+  const cancel=globalThis.cancelAnimationFrame;
+  globalThis.cancelAnimationFrame=()=>{};
+  const link=liveCue(packet=>{
+    packets.push(packet);
+    return new Promise(resolve=>ack.push(resolve));
+  },()=>{});
+  link.reset({version:7,seq:15});
+  link.offer(pose(10),0);
+  link.offer(pose(15),2);
+  await new Promise(resolve=>setTimeout(resolve,120));
+  link.offer(pose(20),10);
+  link.offer(pose(25),22);
+  assert.deepEqual(packets.map(p=>p.seq),[16,17]);
+  ack[1]();
+  await new Promise(resolve=>setTimeout(resolve,120));
+  assert.deepEqual(packets.map(p=>p.cue[0]),[10,15,25]);
+  assert.equal(packets[2].cue[4],22);
+  link.stop();
+  ack[0]({busy:true});ack[2]();
+  if(cancel)globalThis.cancelAnimationFrame=cancel;
+  else delete globalThis.cancelAnimationFrame;
+}
+
+assert.equal(Object.keys(cloths).length,8);
+assert.deepEqual(Object.keys(butts),Object.keys(designs));
+const builds=new Set(),originals=new Set();
+for(const cueShaft in shafts)for(const cueButt in butts)for(const cueJoint of [true,false]){
+  const opt={cueModel:'olive'};
+  configureCue(opt,{cueJoint});configureCue(opt,{cueShaft});configureCue(opt,{cueButt});
+  const {shaft,butt,joint,key,preset}=cueParts(opt);
+  assert.deepEqual([shaft,butt,joint],[cueShaft,cueButt,cueJoint]);
+  builds.add(key);
+  if(preset)originals.add(preset);
+  configureCue(opt,{cueModel:cueButt});
+  assert.deepEqual(cueParts(opt),cueParts(cueButt));
+  configureCue(opt,{cueModel:'olive',cueShaft,cueJoint:false});
+  assert.equal(cueParts(opt).joint,false);
+  assert.equal(cueParts(opt).shaft,cueShaft)
+}
+assert.equal(builds.size,96);assert.equal(originals.size,8);
+assert.deepEqual(cueParts({cueModel:'constructor',cueJoint:'false',cueShaft:'__proto__'}),cueParts('ebony'));
+
+const finishes=['white','ivory','cream'].flatMap(cueTone=>
+  ['new','used'].map(cueWear=>cueColour({cueTone,cueWear})));
+assert.equal(new Set(finishes).size,6);
+assert.equal(cueColour(),cueColour({cueTone:'ivory',cueWear:'new'}));
+assert.equal(cueColour({cueTone:'unknown',cueWear:'unknown'}),cueColour());
+assert.ok(parseInt(finishes[0].slice(-2),16)>parseInt(finishes[4].slice(-2),16));
 
 // A slow nudge, a long sweep, Shift mid-drag and a pitch-only drag.
 for(const spatial of [true,false])for(const touch of [true,false]){
@@ -192,10 +277,17 @@ const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,54
 for(const aspect of [.4,.7,1,1.9,3.2]){
   for(const elevation_deg of [1.5,4.4,26,55,69,85]){
     const view=rear(layout.cue,{...action,elevation_deg},12,aspect);
-    const near=rear(layout.cue,{...action,elevation_deg},12,aspect,20);
-    const far=rear(layout.cue,{...action,elevation_deg},12,aspect,-20);
-    assert.deepEqual(near,rear(layout.cue,{...action,elevation_deg},12,aspect,30));
-    assert.deepEqual(far,rear(layout.cue,{...action,elevation_deg},12,aspect,-30));
+    const near=rear(layout.cue,{...action,elevation_deg},12,aspect,40);
+    const far=rear(layout.cue,{...action,elevation_deg},12,aspect,-50);
+    assert.deepEqual(near,rear(layout.cue,{...action,elevation_deg},12,aspect,60));
+    assert.deepEqual(far,rear(layout.cue,{...action,elevation_deg},12,aspect,-60));
+    const eye=v=>{
+      const pitch=v.pitch*Math.PI/180;
+      const offset=Math.hypot(v.x-layout.cue[0],v.y-layout.cue[1]);
+      return Math.hypot(v.dist*Math.cos(pitch)-offset,v.dist*Math.sin(pitch))
+    };
+    assert.ok(Math.abs(eye(far)-eye(view)-.5)<1e-8&&Math.abs(eye(view)-eye(near)-.4)<1e-8);
+    if(elevation_deg===1.5&&aspect>=1.38)assert.ok(Math.abs(eye(view)-.84)<1e-8);
     assert.ok(near.dist<rear(layout.cue,{...action,elevation_deg},12,aspect,14).dist);
     assert.ok(far.dist>rear(layout.cue,{...action,elevation_deg},12,aspect,-16).dist);
     assert.ok(near.dist<view.dist&&view.dist<far.dist);

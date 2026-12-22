@@ -88,8 +88,8 @@ export function createSpatial(canvas,table,prefs){
       spin(frame.result,restSpin);
       restSpin=rotations.get(frame.result).base;
     }
-    const {venue,cueModel,baize,finish,dots,dotSize}=prefs;
-    Object.assign(stage.options,{venue,cueModel,baize,finish,dots,dotSize});
+    const {venue,cueModel,cueShaft,cueButt,cueJoint,baize,finish,dots,dotSize,cueTone,cueWear}=prefs;
+    Object.assign(stage.options,{venue,cueModel,cueShaft,cueButt,cueJoint,baize,finish,dots,dotSize,cueTone,cueWear});
     stage.paint({...frame,restSpin,obstruction:frame.focus,hideCue:!frame.showCue,pull:frame.offset});
     if(performance.now()-before>32)slow++;else slow=Math.max(0,slow-1);
     if(slow>=5&&density>.64){density*=.8;slow=0;resize()}
@@ -112,5 +112,5 @@ export function createSpatial(canvas,table,prefs){
     return x>=-.11&&x<=width+.11&&y>=-.11&&y<=length+.11?[clamp(x,0,width),clamp(y,0,length)]:null;
   }
   resize();
-  return {draw,point,resize,duration:stage.duration,returnSounds:stage.returnSounds,soundPosition:stage.soundPosition};
+  return {draw,point,resize,rack:stage.rack,duration:stage.duration,returnSounds:stage.returnSounds,soundPosition:stage.soundPosition};
 }

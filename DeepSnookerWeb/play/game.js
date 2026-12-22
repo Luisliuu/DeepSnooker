@@ -21,7 +21,8 @@ export function retryRequest(s){
   if(s.mode!=='practice')throw new Error('请在对战页新开比赛');
   return {mode:'practice',cloth:s.cloth,cue_profile:s.cue_profile,...(s.setup?{balls:s.setup}:{preset:s.preset})};
 }
-export const player=(s,i)=>s.cpu==null?(i?'选手 B':'选手 A'):(i===s.cpu?'AI':'你');
+export const player=(s,i)=>s.me===-1?(s.hostIndex===i?'房主':'好友'):
+  s.me!=null?(s.me===i?'你':'对手'):s.cpu==null?(i?'选手 B':'选手 A'):(i===s.cpu?'AI':'你');
 export const computer=s=>s?.mode==='match'&&!s.done&&s.turn===s.cpu;
 export const playing=s=>!!s&&!s.done&&!s.pending&&!s.tie_choice&&!computer(s);
 export const aids=['full','simple','off'];
@@ -34,6 +35,8 @@ export function savedAid(){
   return 'simple';
 }
 export function titleOf(s){
+  if(s.me===-1)return '好友观战';
+  if(s.me!=null)return '好友约战';
   if(s.mode==='match')return s.cpu==null?'同桌双人':'人机对战';
   return drills[s.preset]?.name||'自由练习';
 }

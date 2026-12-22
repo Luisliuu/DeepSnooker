@@ -29,13 +29,15 @@
   }
   const opt=art.options;
   const woods={walnut:'胡桃木',mahogany:'红木',graphite:'石墨灰'};
-  const cloths={classic:'经典绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
+  const {cloths}=art;
   const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
-  const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs};
+  const tones={white:'亮白',ivory:'象牙白',cream:'奶油黄'},wear={new:'新球',used:'旧球'};
+  const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs,cueTone:tones,cueWear:wear};
   for(const [key,items] of Object.entries(choices))try{
     const stored=localStorage.getItem('ds-'+key);
     if(Object.hasOwn(items,stored))opt[key]=stored
   }catch{}
+  rack.restoreCue(opt,'ds-');
   // Use the ordinary orbit camera so these views can be adjusted, saved
   // and exported exactly like a manually framed teaching shot.
   function detailCamera(key,at=playing?elapsed:Infinity){
@@ -64,6 +66,9 @@
       if(opt.venue==='theatre')orbit(0,0,.48,-89,5,7.28);
       else if(opt.venue==='hall')orbit(0,0,.282,-69,13,6.33);
       else orbit(0,0,.27,-62,8,5.32)
+    }else if(key==='net'){
+      const yaw=end?end*44:-15;
+      orbit(c.baseX,c.baseZ,-.085,side>0?yaw:180-yaw,5,.41)
     }else if(key==='slide'){
       const n=(shot?.caught_start||state?.caught||[]).filter(pair=>pair[1]===code).length+events.filter(e=>e.pocket===code).length;
       const length=c.extent+c.extension(n);
@@ -79,25 +84,36 @@
         (attr==='finish'||attr==='baize'?'<span></span>':'')+(item.name||item)+'</button>').join('');
     let part='splice',roll=0;
     show('球杆与球房','<div class="equipment">'+
-      '<div class="rackOptions">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
+      '<div class="cueModels">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
+      '<div id="cueBuilder"></div>'+
       '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
       '<span>拖动旋转 · 双击复位</span></div>'+
-      '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
-      '<p id="timber"></p><h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<div class="detailNav">'+buttons({whole:'全杆',grain:'前节',tip:'杆头',face:'击球面',joint:'接牙',splice:'插花',butt:'后把'},'part',part)+'</div>'+
+      '<p id="timber"></p><button id="matchCue">按场景配杆 · '+rack.designs[rack.matchingCue(opt)].name+'</button>'+
+      '<h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<div class="ballOptions"><div><h3>母球颜色</h3><div class="rackOptions">'+buttons(tones,'tone',opt.cueTone)+'</div></div>'+
+      '<div><h3>母球成色</h3><div class="rackOptions">'+buttons(wear,'wear',opt.cueWear)+'</div></div></div>'+
       '<h3>台呢外观</h3><div class="finishes cloths">'+buttons(cloths,'baize',opt.baize)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
-      '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
+      '<button data-detail="centre">中袋近景</button><button data-detail="net">袋网特写</button>'+
+      '<button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
       '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="house">'+
       ({theatre:'球员入口',hall:'吧台方向',club:'会所正景'})[opt.venue]+'</button><button data-detail="reverse">'+
       ({theatre:'看台全景',hall:'临窗卡座',club:'会所反向'})[opt.venue]+'</button></div></div>');
     const canvas=$('cueDetail');
     let frame=0,drag=null;
+    const syncCue=rack.cueControls($('cueBuilder'),(patch,detail)=>{
+      rack.configureCue(opt,patch);rack.saveCue(opt,'ds-');
+      $('content').querySelector('[data-part="'+detail+'"]').click();repaint()
+    });
     function draw(){
       frame=0;
-      $('content').querySelector('[data-part="grain"]').textContent=opt.cueModel==='rose'?'枫木纹':'剑纹';
-      $('timber').textContent=rack.designs[opt.cueModel].note+' · 杆头 9.5 mm';
-      rack.inspect(canvas,opt.cueModel,part,roll)
+      const {preset,note}=syncCue(opt);
+      for(const b of $('content').querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===preset);
+      $('matchCue').disabled=preset===rack.matchingCue(opt);
+      $('timber').textContent=note+' · 杆头 9.5 mm';
+      rack.inspect(canvas,opt,part,roll)
     }
     function refresh(){
       if(!frame)frame=requestAnimationFrame(draw)
@@ -113,17 +129,26 @@
     canvas.onlostpointercapture=()=>{drag=null};
     canvas.ondblclick=()=>{roll=0;refresh()};
     for(const item of $('content').querySelectorAll('button'))item.onclick=()=>{
+      if(item.id==='matchCue'){
+        $('content').querySelector('[data-model="'+rack.matchingCue(opt)+'"]').click();
+        return
+      }
       if(item.dataset.detail){
         $('dialog').close();detailCamera(item.dataset.detail);
         repaint();return
       }
       for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
-      const {model,venue,finish,baize,part:section}=item.dataset;
+      const {model,venue,finish,baize,tone,wear,part:section}=item.dataset;
       if(section){part=section;roll=0;refresh();return}
-      const key=model?'cueModel':venue?'venue':baize?'baize':'finish';
-      opt[key]=model||venue||baize||finish;
+      if(model){
+        rack.configureCue(opt,{cueModel:model});rack.saveCue(opt,'ds-');
+        refresh();repaint();return
+      }
+      const values={venue,baize,finish,cueTone:tone,cueWear:wear};
+      const key=Object.keys(values).find(k=>values[k]);
+      opt[key]=values[key];
       try{localStorage.setItem('ds-'+key,opt[key])}catch{}
-      if(model)refresh();else $('dialog').close();
+      if(!tone&&!wear)$('dialog').close();
       repaint()
     };
     $('dialog').addEventListener('close',()=>{cancelAnimationFrame(frame);rack.release()},{once:true});
@@ -148,7 +173,9 @@
   const normalHint=$('viewHint').innerHTML;
   let previousRig=false;
   const cueRig=()=>opt.camera==='cue'&&!edit;
-  const resetRig=()=>Object.assign(opt,{cueHeight:14,cueDistance:.72});
+  const defaultRig={cueHeight:opt.cueHeight,cueDistance:opt.cueDistance};
+  const resetRig=()=>Object.assign(opt,defaultRig);
+  const rigDistance=value=>clamp(value,.29,1.60);
   const source=()=>playing||last;
   function sync(){
     if(previousRig!==cueRig()){
@@ -310,7 +337,7 @@
     if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
     if(d.erase){if(Math.hypot(dx,dy)>=3)d.active=true;return}
     if(d.rig){
-      if(touches.size===2){opt.cueDistance=clamp(d.dist*d.pinch/pinch(),.29,1.45);repaint();return}
+      if(touches.size===2){opt.cueDistance=rigDistance(d.dist*d.pinch/pinch());repaint();return}
       // Pick one axis at the start and keep it until release. Bias diagonals
       // towards aiming, so a typical sideways stroke still has its old feel.
       if(!d.axis){
@@ -360,7 +387,7 @@
   table.addEventListener('wheel',e=>{
     stay(e);if(navDrag||capturing)return;
     if(cueRig()){
-      opt.cueDistance=clamp(opt.cueDistance*Math.exp(clamp(e.deltaY,-200,200)*.0014),.29,1.45);
+      opt.cueDistance=rigDistance(opt.cueDistance*Math.exp(clamp(e.deltaY,-200,200)*.0014));
       repaint();return
     }
     art.orbit();const p=art.coords(e),d=opt.distance;
@@ -430,8 +457,9 @@
       if(item.version<version)return;
       const v=item.settings;
       for(const key in choices)if(v[key])opt[key]=v[key];
+      rack.configureCue(opt,v);
       if(v.camera)camera(v.camera);
-      if(['pocket','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
+      if(['pocket','net','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
       if(v.focus==='table')camera('wide');
       if(v.focus==='cue')setFocus(state.balls.cue);
       if(v.focus==='contact'){

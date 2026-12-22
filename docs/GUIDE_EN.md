@@ -10,7 +10,7 @@ On the main branch, idle tables are released and games remain in memory for up t
 
 Start [practice](https://direct.deepsnookerstudio.com/practice) or a [match](https://direct.deepsnookerstudio.com/match) on the Hong Kong site. Select full, simple or no aiming aids. Press **F** for full screen.
 
-- **Cue view**　Move up to 20 cm toward or away from the cue ball using the slider in table settings, Shift and the mouse wheel, or a two-finger pinch. Switch distance adjustment off to lock the view. Turn it back on to reset.
+- **Cue view**　Move up to 50 cm back or 40 cm toward the cue ball using the slider in table settings, Shift and the mouse wheel, or a two-finger pinch. Switch distance adjustment off to lock the view. Turn it back on to reset.
 - **Cloth and sound**　Look for directional nap and tighter contact shadows. Sliding, rolling, collisions, cushions and pocket returns respond to ball motion. [Sound design and sources](../DeepSnookerStudio/SOUND.md)
 - **Music**　Use the music button at the top right or open Table settings → Background music on narrow screens. Choose one of three original pieces or play a local file. Personal tracks stay on your device. Video exports include game sounds only.
 
@@ -40,7 +40,7 @@ Go to **工具 → 球杆与球房**, select the club, arena or hall and press *
 | ![Looking down the shaft of the olive cue](../preview/cue-view.jpg) | [![A red stretches the pocket net. Click to watch it roll onto the rails.](../preview/return.jpg)](../preview/Pocket-Return.mp4?raw=1) |
 | Pick ebony, olive or rosewood. Press **3** for the grain along the shaft or **4** for the 9.5 mm leather tip and brass ferrule. The bridge hand is off by default. | [Watch the 7.5-second clip](../preview/Pocket-Return.mp4?raw=1). After potting a ball, choose **接球滑道**, seek to the green pot marker and play at **0.1×** to see the net rebound and the ball roll to a stop. |
 
-Pair classic green, brushed green or teal cloth with any wood finish. These visual choices leave the cloth friction unchanged. The interface and video captions are in Chinese. [Studio changelog](../DeepSnookerStudio/CHANGELOG.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
+This branch offers eight cloth finishes and 96 cue combinations. Choose a bright white, ivory or cream cue ball in new or worn condition. Appearance settings leave cloth friction and shot physics unchanged. [Equipment](../DeepSnookerWeb/README.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
 
 ## Desktop quick start
 

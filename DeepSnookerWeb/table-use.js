@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const nonce = document.documentElement.dataset.web;
-  if (!nonce) return;
+  if (!nonce || document.documentElement.dataset.friend==='watch') return;
   let next = 0, expired = false;
   function signal(event) {
     if (expired || document.hidden || !event.isTrusted || event.repeat) return;
@@ -11,7 +11,7 @@
     const now = performance.now();
     if (now < next) return;
     next = now + 10000;
-    fetch('/api/activity', {
+    fetch(document.documentElement.dataset.friend?'/api/friend/activity':'/api/activity', {
       method: 'POST', body: '{}', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-DeepSnooker-Room': nonce}
     }).then(response => {

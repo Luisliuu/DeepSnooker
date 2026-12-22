@@ -144,6 +144,12 @@ function connection(ok,error){
   if(webTable){
     $('retry').hidden=ok;
     if(!ok){
+      if(roomExpired&&SnookerClient.saved()){
+        $('problemTitle').textContent='球桌已断开';
+        $('problemDetail').textContent='可从这个浏览器上次保存的位置继续。';
+        $('retry').textContent='恢复本机存档';
+        return;
+      }
       $('problemTitle').textContent=roomExpired?'请重新进入球房':'正在重新连接服务器';
       $('problemDetail').textContent=error?.message||'请检查网络，稍后重试。'
     }
@@ -165,7 +171,19 @@ function renderingFailure(error){
   $('problemDetail').textContent=webTable?'请用支持 WebGL 2 的浏览器打开，或切换到 2D 球房。'+error.message:'请保留控制窗口，将里面的完整地址复制到新版 Edge 或 Chrome 打开。错误信息　'+error.message;
   buttons()
 }
-$('retry').onclick=()=>location.reload();
+async function restoreWebGame(button){
+  if(busy||playing||button.disabled)return;
+  button.disabled=true;
+  try{
+    await SnookerClient.restore(undefined,!roomExpired&&state?.version===1);
+    location.reload();
+  }catch(error){
+    if(roomExpired)$('problemDetail').textContent=error.message;
+    else hint(error.message);
+    button.disabled=false;
+  }
+}
+$('retry').onclick=()=>roomExpired&&SnookerClient.saved()?restoreWebGame($('retry')):location.reload();
 async function api(path,data){
   try{
     return await SnookerClient.request(path,data===undefined?undefined:{version:state.version,...data});
@@ -400,6 +418,16 @@ function plan(){
 }
 function display(s,resetShot=false){
   state=s;recommendation=false;
+  if(webTable){
+    const offer=$('localResume');
+    if(s.version!==1)offer?.remove();
+    else if(!offer&&SnookerClient.saved()){
+      const button=document.createElement('button');
+      button.type='button';button.id='localResume';button.textContent='恢复本机存档';
+      button.onclick=()=>restoreWebGame(button);
+      $('status').before(button);
+    }
+  }
   if(needsRuling())edit=false;
   for(const id of ['power','drive'])$(id).max=s.max_drive??4;
   for(const id of ['pitch','elevation'])$(id).max=s.max_elevation_deg??30;

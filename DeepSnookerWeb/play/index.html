@@ -46,7 +46,7 @@
       <div class="player"><span id="p0"></span><b id="s0"></b></div>
       <div class="break">单杆<b id="run"></b></div>
       <div class="player"><span id="p1"></span><b id="s1"></b></div>
-      <div id="detail"><span id="margin"></span><span id="remaining"></span></div>
+      <div id="detail"><span id="turnStatus" role="status" hidden></span><span id="shotClock" title="本回合剩余时间" hidden></span><span id="margin"></span><span id="remaining"></span><span id="audience" hidden></span></div>
     </div>
   </div>
   <div class="system">
@@ -191,6 +191,7 @@
     <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。重试保留首杆设置，接续击球默认回中。</p>
   </div>
   <div id="options" hidden>
+    <p id="saveStatus" hidden></p>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
     <div class="rigDistance">
       <label for="depthEnabled">杆后距离调节
@@ -199,15 +200,31 @@
       </label>
       <div class="depthScale">
         <span>远</span>
-        <input type="range" min="-20" max="20" step="0.5" value="0" id="cueDepth" aria-label="杆后距离">
+        <input type="range" step="0.5" value="0" id="cueDepth" aria-label="杆后距离">
         <span>近</span><button id="depthReset">复位</button>
       </div>
     </div>
     <div class="look">
       <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
-      <label>球杆<select id="cueModel"><option value="ebony">黑檀通杆</option><option value="olive">橄榄木</option><option value="rose">红花梨</option></select></label>
-      <label>台呢<select id="baize"><option value="classic">经典绿呢</option><option value="brushed">拉绒绿呢</option><option value="teal">蓝绿台呢</option></select></label>
+      <label>球杆预设<select id="cueModel"></select></label>
+      <label>台呢<select id="baize"></select></label>
       <label>台框<select id="finish"><option value="walnut">胡桃木</option><option value="mahogany">红木</option><option value="graphite">石墨灰</option></select></label>
+      <label>母球颜色<select id="cueTone"><option value="white">亮白</option><option value="ivory" selected>象牙白</option><option value="cream">奶油黄</option></select></label>
+      <label>母球成色<select id="cueWear"><option value="new">新球</option><option value="used">旧球</option></select></label>
+    </div>
+    <div class="cueTools">
+      <button id="matchCue"></button>
+      <button id="inspectCue" aria-controls="cuePreview" aria-expanded="false">自选球杆</button>
+    </div>
+    <div id="cuePreview" hidden>
+      <div class="look" id="cueBuilder"></div>
+      <canvas width="1024" height="260" aria-label="拖动旋转球杆，双击复位" id="cueDetail"></canvas>
+      <div class="cueParts">
+        <button data-part="grain">前节</button><button data-part="tip">杆头</button>
+        <button data-part="face">击球面</button><button data-part="joint">接牙</button>
+        <button data-part="splice" aria-pressed="true">插花</button><button data-part="butt">后把</button>
+      </div>
+      <p id="cueNote"></p>
     </div>
     <label>完整模拟时显示俯视小图<input type="checkbox" id="overview"></label>
     <label>绕台时显示球杆<input type="checkbox" id="showStick"></label>

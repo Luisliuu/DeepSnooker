@@ -18,6 +18,15 @@ def _award(s,winner,reason):
              free_ball=False,tie_choice=False,can_claim=False)
 
 
+def concede(state, player, *, disconnected=False):
+    """End an unfinished match, preserving score and shot history."""
+    if state['mode'] != 'match' or state['done'] or type(player) is not int or player not in (0, 1):
+        raise ValueError('当前不能认输。')
+    s = deepcopy(state)
+    _award(s, 1-player, '掉线超时' if disconnected else '认输')
+    return s
+
+
 def _after_foul(s,before,foul,penalty,failed):
     offender = before['turn']
     options = any(k!='cue' and not legal(k,s['on']) for k in s['balls'])
@@ -96,7 +105,20 @@ def decide(state,decision,*,ball=None,position=None,value=None):
     return s
 
 
-def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False):
+def expire_clock(state):
+    """Optional friend-room clock. A missed deadline never invents a stroke."""
+    if state['mode'] != 'match' or state['done']:
+        raise ValueError('当前没有计时比赛。')
+    if state['pending']:
+        return decide(state, 'accept')
+    if state['tie_choice']:
+        return decide(state, 'choose_break', value=state['turn'])
+    # Use the existing foul valuation, final black and free ball rules.
+    result, _ = rules(state, state['balls'], None, (), timed_out=True)
+    return result
+
+
+def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,timed_out=False):
     """Resolve one actual stroke. Headless play without a decision takes the lie."""
     s = deepcopy(state)
     final = dict(final)
@@ -112,7 +134,7 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False):
         foul = '母球飞出台面' if 'cue' in off_table else '目标球飞出台面'
     penalty = 0
     gain = 0 if foul else sum(VALUES.get(k,1) for k in objects)
-    s.update(initial(match and scratch))
+    s.update(initial(match and (scratch or timed_out and state['in_hand'])))
     if match:
         # A declared colour is binding. With no explicit declaration an obvious
         # first colour is inferred, preserving the direct training API.
@@ -145,6 +167,8 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False):
             elif (free and not objects and not (len(final)==3 and 'black' in final)
                   and snookered(final,on,by=free)):
                 foul = '用指定自由球做成斯诺克'
+        if timed_out:
+            foul, failed = '击球超时', False
         if foul:
             # A nominated free ball acquires the value of the ball on, even on a foul.
             involved = hits+objects+list(off_table)
@@ -163,7 +187,8 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False):
     s['scores'][1-turn] += penalty
     s['break_score'] = s['break_score']+gain if gain else 0
     s['best'] = max(s['best'],s['break_score'])
-    s['shots'] += 1
+    if not timed_out:
+        s['shots'] += 1
     if match:
         if not gain:
             s['turn'] = 1-turn

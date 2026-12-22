@@ -1,4 +1,6 @@
 import {porcelain,reflectionField} from './materials.js';
+import {cueColour} from './resin.js';
+import {cloths} from './catalogue.js';
 import {collection} from './returns.js';
 import {ballShadow,cueShadow} from './cloth.js';
 import {cueRack} from './cues.js';
@@ -8,13 +10,12 @@ import {build,texture,L,W,R,V} from './interior.js';
 
 const rad=Math.PI/180,clamp=T.MathUtils.clamp;
 const world=(p,y=R)=>V(p[1]-L,y+(p[2]||0),p[0]-W);
-const colors={cue:'#fff8e6',pink:'#ff87ad',blue:'#1855be',red:'#e3101c',black:'#141514',yellow:'#ffd413',brown:'#9a451c',green:'#008647'};
+const colors={pink:'#ff87ad',blue:'#1855be',red:'#e3101c',black:'#141514',yellow:'#ffd413',brown:'#9a451c',green:'#008647'};
 // Orbit distance is stored as the framing equivalent at 37 degrees.
 function showsHand(view){
   if(view.camera==='orbit')return view.distance<1.25&&view.pitch<68;
   return ['cue','close','bridge','side'].includes(view.camera)
 }
-const color=id=>colors[id.startsWith('red')?'red':id]||'#ffffff';
 const Y=V(0,1,0);
 export function positions(r,ms){
   let l=0,h=r.ticks.length-1;
@@ -79,7 +80,7 @@ function readout(renderer){
 function cameraLens(renderer,spec){
   let target;
   const plane=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
-  const uniforms={image:{value:null},depth:{value:null},aspect:{value:1},
+  const uniforms={image:{value:null},depth:{value:null},aspect:{value:1},toWorld:{value:new T.Matrix4()},
     farFocus:{value:0},focus:{value:0},nearClip:{value:0},farClip:{value:0},aperture:{value:0}};
   const blur=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
     vertexShader:`
@@ -89,6 +90,7 @@ function cameraLens(renderer,spec){
     fragmentShader:`
       varying vec2 at;
       uniform sampler2D image,depth;
+      uniform mat4 toWorld;
       uniform float aspect,focus,farFocus,nearClip,farClip,aperture;
       float distanceAt(vec2 p){
         float z=texture2D(depth,p).x;
@@ -96,11 +98,21 @@ function cameraLens(renderer,spec){
       }
       void main(){
         float d=distanceAt(at);
-        float defocus=max(0.,abs(d-focus)-.050);
-        float radius=aperture*min(.010,.022*defocus/d);
-        // The venue lens only softens surfaces beyond the farthest
-        // possible ball. Keep the cloth, balls, cue and markers sharp.
-        if(farFocus>0.)radius=max(radius,.0031*smoothstep(farFocus,farFocus+5.5,d));
+        // The pocket target sits one radius above the bed. Keep both
+        // the front of the ball and the fibres underneath it in focus.
+        float macro=1.-smoothstep(.28,.69,focus);
+        float defocus=max(0.,abs(d-focus-.003*macro)-mix(.050,.031,macro));
+        float radius=aperture*min(.008,.024*defocus/d);
+        // At the side of a wide view a front-row face can be closer to
+        // the camera than the black. Resolve the horseshoe in world space.
+        if(farFocus<0.){
+          vec4 q=toWorld*vec4(at*2.-1.,texture2D(depth,at).r*2.-1.,1.);
+          vec3 p=q.xyz/q.w;
+          float bank=length(max(vec2(-p.x-2.96,abs(p.z)-1.49),vec2(0.)));
+          float stands=smoothstep(2.02,2.64,bank)*smoothstep(-.09,.36,p.y);
+          float wings=smoothstep(3.45,6.3,p.x);
+          radius=max(radius,max(.0069*stands,.0029*wings));
+        }else if(farFocus>0.)radius=max(radius,.0031*smoothstep(farFocus,farFocus+5.5,d));
         vec3 result=texture2D(image,at).rgb;
         if(radius>.00025){
           vec2 delta=vec2(1./aspect,1.)*radius;
@@ -127,10 +139,12 @@ function cameraLens(renderer,spec){
       Math.min(...spec.pockets.map(([z,x])=>Math.hypot(centre.x-x,centre.z-z))):1;
     const macro=view.macro??(1-T.MathUtils.smoothstep(edge,.24,.47));
     const aperture=macro*(1-T.MathUtils.smoothstep(dist,.72,1.16));
-    const room=!!centre&&options.venue!=='club'&&(['club','cue'].includes(options.camera)||
+    const audience=options.venue==='theatre'&&cam.position.y<2.45;
+    const room=audience||!!centre&&options.venue==='hall'&&(['club','cue'].includes(options.camera)||
       (options.camera==='orbit'&&dist>3&&cam.position.y<2.5));
-    uniforms.farFocus.value=room?cam.position.length()+2.08:0;
+    uniforms.farFocus.value=audience?-1:room?cam.position.length()+2.08:0;
     if(!room&&aperture<.005){renderer.render(scene,cam);return}
+    if(audience)uniforms.toWorld.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
     const samples=w*h>2200000?0:Math.min(4,renderer.capabilities.maxSamples);
     if(!target||target.samples!==samples){
       target?.dispose();
@@ -163,17 +177,26 @@ export function makeStage(canvas,spec,asset,player=null){
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
   const sphere=new T.SphereGeometry(R,player?48:80,player?32:56),mat={},objects={},shadows={};
+  // Use a smoother silhouette for the few balls large enough to see it.
+  // Distant reds keep the lighter shared mesh, even on a phone.
+  const closeSphere=new T.SphereGeometry(R,128,96);
+  function chooseDetail(height){
+    const reach=.5*height*R/(90*Math.tan(.5*rad*cam.fov));
+    for(const ball of Object.values(objects))if(ball.visible)
+      ball.geometry=cam.position.distanceToSquared(ball.position)<reach*reach?closeSphere:sphere;
+  }
   const flat=new T.PlaneGeometry(1,1);flat.rotateX(-Math.PI/2);
   const ring=new T.Mesh(new T.RingGeometry(.031,.033,64),new T.MeshBasicMaterial({color:0xffdf98,side:T.DoubleSide}));
   ring.rotation.x=-Math.PI/2;scene.add(ring);
   const stopRing=new T.Mesh(new T.RingGeometry(.025,.030,64),new T.MeshBasicMaterial({
     color:0xfff8da,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false
   }));
-  stopRing.rotation.x=-Math.PI/2;scene.add(stopRing);
+  stopRing.visible=false;stopRing.rotation.x=-Math.PI/2;scene.add(stopRing);
   const shade=new T.Mesh(flat,cueShadow(spec,L,W));scene.add(shade);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  const options={baize:'classic',finish:'walnut',cueModel:'ebony',cueTone:'ivory',cueWear:'new',venue:'club',camera:'wide',cueDistance:.92,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  const color=id=>id==='cue'?cueColour(options):colors[id.startsWith('red')?'red':id]||'#ffffff';
   let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
@@ -357,7 +380,7 @@ export function makeStage(canvas,spec,asset,player=null){
   function paint(input=last){
     if(!input.balls)return;
     last=input;
-    rack.select(options.cueModel);
+    rack.select(options);
     if(options.baize!==clothName||options.finish!==surfaceName||options.venue!==venueName){
       clothName=options.baize;scene.userData.baize(clothName,options.venue);
       surfaceName=options.finish;scene.userData.finish(surfaceName);
@@ -388,16 +411,19 @@ export function makeStage(canvas,spec,asset,player=null){
       const carried=!b[id];
       if(!objects[id]){
         const k=id.startsWith('red')?'red':id;
-        mat[k]??=porcelain(color(id),field,spec);
+        mat[k]??=porcelain(color(id),field,spec,k==='cue');
         objects[id]=new T.Mesh(sphere,mat[k]);scene.add(objects[id]);shadows[id]=new T.Mesh(flat,ballShadow(spec,R));scene.add(shadows[id])
       }
       const ball=objects[id],shadow=shadows[id],h=p[2]||0;
       ball.visible=true;ball.quaternion.identity();
       if(carried)ball.position.fromArray(p);else ball.position.copy(world(p));
       if(id==='cue'){
+        const u=ball.material.uniforms;
+        u.pigment.value.set(color(id));
+        u.worn.value=options.cueWear==='used';
         // Preserve Studio's original six markings when no player size is set.
         const mm=options.dotSize??12.1;
-        ball.material.uniforms.spotRatio.value=options.dots?mm/(2000*R):0;
+        u.spotRatio.value=options.dots?mm/(2000*R):0;
         if(playing)ball.quaternion.copy(orientation(playing,id,pose.l,pose.f));
         if(player&&input.restSpin)ball.quaternion.multiply(input.restSpin);
         ball.quaternion.multiply(markings)
@@ -442,13 +468,14 @@ export function makeStage(canvas,spec,asset,player=null){
 
     if(player){
       player.compose(scene,cam,input);
-      // Regular aiming bypasses the offscreen target. Only the pocket
-      // close-up and its free-orbit derivatives request a depth pass.
-      if(input.framing.macro)render(scene,cam,input.framing,w,h,options);
+      chooseDetail(h);
+      // Outside the arena, only pocket views request the depth pass.
+      if(input.framing.macro||options.venue==='theatre')render(scene,cam,input.framing,w,h,options);
       else renderer.render(scene,cam);
       return
     }
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
+    chooseDetail(h);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
     render(scene,cam,view,w,h,options);
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)
@@ -474,5 +501,5 @@ export function makeStage(canvas,spec,asset,player=null){
     const x=v.project(cam).x;
     return {pan:Number.isFinite(x)?clamp(x*.68,-.85,.85):0,attenuation:clamp(1.13/(.98+.115*d),.62,1)};
   }
-  return {soundPosition,returnSounds:returns.sounds,duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge?.status},get current(){return last},get view(){return view}}
+  return {soundPosition,returnSounds:returns.sounds,duration:returns.duration,chutes:returns.chutes,get returnFrame(){return returnFrame},canvasReady:true,canvas,rack,cloths,color,paint,coords,options,orbit,resize(v){size=v},set motion(v){motion=v},get bridge(){return bridge?.status},get current(){return last},get view(){return view}}
 }

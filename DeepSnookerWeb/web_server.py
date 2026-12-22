@@ -25,10 +25,12 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+from friends import Friends
+from saves import BrowserSaves
 from table_watch import ROOT, TableWatch
 from deepsnooker.environment.presets import preset
 
-ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
+ALLOWED = frozenset(('restore', 'reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
 PORTAL = ('/', '/match', '/practice', '/docs')
@@ -112,7 +114,7 @@ def read_assets(*, usage=False):
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
     for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
-                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
+                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'live.js', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
     files = {url: (mime, path.read_bytes()) for url, (path, mime) in paths.items()}
@@ -185,9 +187,11 @@ def cookie_value(header, name):
 
 
 class WebApp:
-    def __init__(self, site, rooms=None, *, usage=False):
+    def __init__(self, site, rooms=None, *, usage=False, save_key=None):
         self.site = site
+        self.saves = BrowserSaves(site.origin, save_key)
         self.rooms = rooms or Rooms()
+        self.friends = Friends(self.rooms)
         self.assets = read_assets(usage=usage)
         self.layouts = encoded({name: preset(name) for name in TRAINING})
 
@@ -240,6 +244,17 @@ class WebApp:
         if get and path == '/healthz':
             return 200, JSON, encoded(dict(ok=True, studio=STUDIO)), []
         key = cookie_value(env.get('HTTP_COOKIE', ''), site.cookie)
+        friend_cookie = site.cookie + 'Friend'
+        member = cookie_value(env.get('HTTP_COOKIE', ''), friend_cookie)
+        if get and path == '/duel':
+            access = self.friends.page_access(member)
+            if not access:
+                return 303, 'text/html', b'', [('Location', '/match#friends')]
+            seat_nonce, viewer = access
+            env['ds.viewer'] = viewer
+            raw = self.assets['/game'][1].replace(b'ROOM_NONCE', seat_nonce.encode(), 1)
+            tag = b'<html data-friend="watch" ' if viewer else b'<html data-friend="1" '
+            return 200, 'text/html', raw.replace(b'<html ', tag, 1), []
         if get and path in self.assets:
             mime, raw, compressed, etag = self.assets[path]
             if mime != 'text/html':
@@ -271,20 +286,40 @@ class WebApp:
             return 200, JSON, encoded(self.rooms.summary(key)), []
         if get and path in ('/api/versions', '/api/table'):
             return 200, JSON, encoded(VERSIONS if path == '/api/versions' else TABLE), []
+        friend = path.startswith('/api/friend/')
+        cmd = path[len('/api/friend/'):] if friend else path[5:]
+        nonce = env.get('HTTP_X_DEEPSNOOKER_ROOM')
+        if get and friend and cmd in ('status','state'):
+            query = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4)
+            result = self.friends.handle(cmd, member, nonce, since=query.get('since', [None])[0],
+                                         presence=query.get('peer', [None])[0], cursor=query.get('cue', [None])[0])
+            return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
         data, since = None, None
         if get and path == '/api/state':
             cmd = 'state'
             since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
-        elif method == 'POST' and path.startswith('/api/') and (path[5:] in ALLOWED or path in ('/api/enter', '/api/activity')):
+        elif method == 'POST' and path.startswith('/api/') and (friend or cmd in ALLOWED or cmd in ('enter','activity')):
             if origin != site.origin:
                 raise Reject(403, '不接受缺少本站来源的写操作。')
-            cmd = path[5:]
             if env.get('CONTENT_TYPE', '').split(';')[0].strip().lower() != JSON:
                 raise Reject(415, '请使用 JSON。')
             length = int(env.get('CONTENT_LENGTH') or 0)
             if not 0 < length <= 16384:
                 raise Reject(413, '请求大小无效。')
             data = json.loads(env['wsgi.input'].read(length).decode('utf8'))
+            if friend:
+                if not isinstance(data, dict):
+                    raise Reject(400, '需要房间参数。')
+                if cmd in ('create','join','watch'):
+                    token, result = self.friends.enter(cmd, member, source, data)
+                    cookie = f'{friend_cookie}={token}; Path=/; HttpOnly; SameSite=Lax'
+                    if site.secure:
+                        cookie += '; Secure'
+                    return 200, JSON, encoded(result), [('Set-Cookie', cookie)]
+                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity','aim'):
+                    raise Reject(403, '好友赛不允许此操作。')
+                result = self.friends.handle(cmd, member, nonce, data)
+                return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
             if cmd == 'enter':
                 # A deliberate start obtains the same credentials as entering
                 # a table page. Only /api/reset can replace the observed lie.
@@ -299,7 +334,9 @@ class WebApp:
                 raise Reject(400, '缺少球局版本。')
         else:
             raise Reject(404, '没有这个资源。')
-        result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since)
+        wants_save = cmd == 'restore' or env.get('HTTP_X_DEEPSNOOKER_SAVE') == '1'
+        result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since,
+                                   saves=self.saves if wants_save else None)
         if result is None:
             return 204, JSON, b'', []
         return 200, JSON, encoded(result), []
@@ -364,6 +401,7 @@ def main():
     p.add_argument('--absent-seconds', type=int, default=90, help='无有效请求释放名额的秒数')
     p.add_argument('--jobs', type=int, default=2)
     p.add_argument('--parallel', action='store_true', help='独立进程计算击球和 AI，正式出杆优先')
+    p.add_argument('--save-key', type=Path, help='浏览器存档签名密钥路径，更新服务时保留同一私有文件')
     p.add_argument('--usage-dir', type=Path, help='在指定的私有目录记录每日汇总，仅用于 HTTPS 站点')
     args = p.parse_args()
     if not (1 <= args.jobs <= 8 and 1 <= args.tables <= 256 and 1 <= args.idle_minutes <= 1440):
@@ -383,7 +421,7 @@ def main():
         p.error('--usage-dir 需要使用 --origin 指定 HTTPS 站点。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs,
                              inactive=args.inactive_seconds, absent=args.absent_seconds),
-                 usage=args.usage_dir is not None)
+                 usage=args.usage_dir is not None, save_key=args.save_key)
     collector = None
     if args.usage_dir is not None:
         from usage import Usage
@@ -408,7 +446,7 @@ def main():
           f'3D   {site.origin}/studio\n2D   {site.origin}/flat\n'
           f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  无操作 {app.rooms.inactive} 秒或失联 {app.rooms.absent} 秒腾桌\n'
           f'进度最多暂存 {args.idle_minutes} 分钟，满桌时优先替换。查看本机 Monitor.html#{site.port}\n'
-          '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
+          '请保留窗口。按 Ctrl+C 停止，重启后可在原浏览器恢复已保存的进度。', flush=True)
     if args.open_play or args.open_site:
         import webbrowser
         webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))

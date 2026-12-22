@@ -51,12 +51,12 @@ export function cushionSection(profile){
 // A cubic joins the straight bank with zero slope and never interpolates
 // across the full length of a cushion.
 export function jawPath(stations,side){
-  const folds=side?[[.061,.098],[.044,.087],[.036,.078]]:[[-.010,.087],[.000,.077]];
+  const folds=side?[]:[[-.010,.087],[.000,.077]];
   const pts=[...folds,...stations].map(p=>new T.Vector2(...p));
   const tangents=pts.map((p,k)=>{
     const incoming=k?p.clone().sub(pts[k-1]).normalize():new T.Vector2();
     const outgoing=k+1<pts.length?pts[k+1].clone().sub(p).normalize():new T.Vector2();
-    if(k===0)return outgoing;
+    if(k===0)return side?new T.Vector2(0,-1):outgoing;
     if(k===pts.length-1)return new T.Vector2(1,0);
     // Limit each handle to half the change on either adjoining span.
     // In particular, a 1 mm station before the straight must not send
@@ -81,8 +81,8 @@ export function jawPath(stations,side){
 }
 
 export function coveredRail(spec,origin,tangent,normal,span,middle){
-  const fit=railFit(spec.profile),corner=jawPath(spec.corner,false);
-  const path=[...(middle?jawPath(spec.end,true):corner),
+  const fit=railFit(spec.profile,spec.end),corner=jawPath(spec.corner,false);
+  const path=[...(middle?jawPath(spec.end,true).filter(([,d])=>d<=fit.join):corner),
     ...corner.map(([u,d])=>[span-u,d]).reverse()];
   const sections=cushionSection(spec.profile);
   const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
@@ -102,17 +102,23 @@ export function coveredRail(spec,origin,tangent,normal,span,middle){
     const side=middle&&u<span*.5;
     // Only turn down the hidden return into the iron. A dip along
     // the approach would make the level crown look like a ramp.
-    const back=side?T.MathUtils.smoothstep(d,.068,.104):T.MathUtils.smoothstep(d,.048,.081);
+    const back=side?0:T.MathUtils.smoothstep(d,.048,.081);
     const tuck=side?0:T.MathUtils.smoothstep(d,.019,.067);
     const skirt=T.MathUtils.smoothstep(d,.007,.049);
     for(let k=0;k<width;k++){
       const [r,y]=sections[k];
       const under=1-T.MathUtils.smoothstep(y,-.002,.027);
       const radius=r*(1-.35*back)*(1-.63*skirt*under);
-      const depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
+      let depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
       const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
+      // Cut across the roll at the shared nose. The outer edge of the
+      // fold has to continue below the rounded corner of the wood.
+      if(side){
+        const behind=T.MathUtils.smoothstep(along,fit.mouth+.003,fit.middle+.009);
+        depth=Math.min(depth,fit.join+.00015+.021*behind)
+      }
       // Roll the end into the leather, keeping the underside open for the net.
-      const fold=side?T.MathUtils.smoothstep(d,.063,.095):T.MathUtils.smoothstep(depth,fit.inside,.076);
+      const fold=side?0:T.MathUtils.smoothstep(depth,fit.inside,.076);
       const dip=.022*fold*T.MathUtils.smoothstep(y,-.009,.045);
       const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
       const point=origin.clone().addScaledVector(tangent,along)
@@ -161,7 +167,7 @@ export function build(scene,spec){
   const {felt,bank:green,facing:rubber,cover,receivers,select}=cloth(texture,spec,L,W);
   hideGrain(leather,texture,receivers);
   const wellLighting=pocketShade(spec);
-  const fit=railFit(spec.profile);
+  const fit=railFit(spec.profile,spec.end);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
   }));
@@ -196,7 +202,7 @@ export function build(scene,spec){
     // the central break for the two straight flanges of the side iron.
     // Undercut the inside faces of the wooden caps behind the jaws.
     // The playing-side corner of a rectangular block would show in the throat.
-    const {middle:gap,corner:setback}=ironJoint;
+    const gap=fit.middle,setback=ironJoint.corner;
     function cap(length,x,z,short){
       // The cap and its support have different stop lines. The upright
       // below the cover must stay behind the entire cloth-covered jaw.
@@ -209,7 +215,14 @@ export function build(scene,spec){
           const corner=short||u*s*x>0;
           const inset=crown?0:(corner?.057:.043);
           const inside=1-T.MathUtils.smoothstep(v,-fit.width/2,fit.width/2);
-          pos.setX(k,u-Math.sign(u)*inside*inset)
+          if(crown&&!corner&&v<0){
+            // Ease just the two inner corners either side of the middle
+            // pocket. Keep the small vertical radius on the lacquer.
+            const n=g.attributes.normal,dx=Math.abs(n.getX(k)),dz=Math.abs(n.getZ(k));
+            const r=Math.max(1e-6,Math.hypot(dx,dz)),cut=.0048;
+            pos.setX(k,u-Math.sign(u)*cut*(1-dx/r));
+            pos.setZ(k,v+cut*(1-dz/r))
+          }else pos.setX(k,u-Math.sign(u)*inside*inset)
         }
         const o=mesh(g,short?woodEnd:wood,x,(crown?fit.wood:fit.seat)-height/2,z);
         o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
@@ -241,7 +254,7 @@ export function build(scene,spec){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
     cushion(V(s*L,0,-W),V(0,0,1),V(s,0,0),W*2,false)
   }
-  receivers.load=fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
+  receivers.load=fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,green,dark,gold});
   for(const side of [-1,1]){
     const x=side*.89;
     box(x,-.147,.972,.34,.066,.008,trim,.003);
@@ -350,7 +363,7 @@ export function build(scene,spec){
       for(const p of gs)p.dispose()
     }
   }
-  scene.userData.venue=installVenues(root,club,texture,scene.userData.fixture);
+  scene.userData.venue=installVenues(root,club,texture,scene.userData.fixture,wellLighting);
   return receivers
 
   function furnish(){
@@ -515,17 +528,38 @@ export function build(scene,spec){
       // Translucent evening view behind real muntins and a deep sill.
       const panes=texture(1400,860,(c,w,h)=>{
         const g=c.createLinearGradient(0,0,0,h);
-        for(const [t,k] of [[0,'#203143'],[.54,'#4a6576'],[.83,'#bb8a69'],[1,'#413933']])g.addColorStop(t,k);
+        for(const [t,k] of [[0,'#101925'],[.41,'#2b3d54'],[.74,'#7e6973'],[1,'#433937']])g.addColorStop(t,k);
         c.fillStyle=g;c.fillRect(0,0,w,h);
+        c.save();
+        // Out-of-focus rooflines behind in-focus glass, hardware and drapes.
         for(let j=0;j<3;j++)for(let i=0;i<24;i++){
-          const x=i*67-42,y=384+rand()*322+j*90;
-          c.fillStyle=['#3e4652','#303942','#202630'][j];c.fillRect(x,y,69,h-y);
-          c.fillRect(x+8,y-12,32,16);
+          const x=i*67-42,y=423+rand()*208+j*134;
+          c.fillStyle=['#383849','#222837','#151b24'][j];c.fillRect(x,y,78,h-y);
+          c.fillRect(x+8,y-12,32,16);c.fillRect(x+21,y-34,3,34);
           for(let v=y+12;v<h;v+=20)for(let u=x+9;u<x+60;u+=16){
             if(rand()<.62)continue;
-            c.fillStyle=rand()<.3?'#d9b28199':'#86a0ab66';c.fillRect(u,v,6,10)
+            c.fillStyle=rand()<.3?'#ffb965dd':'#8692ab83';c.fillRect(u,v,8,12)
           }
         }
+        c.filter='blur(4px)';c.drawImage(c.canvas,0,0);
+        c.restore();
+        // Distant headlamps, rain on the glass and reflections from the
+        // six diffusers. The dark reveal occludes the outer reflections.
+        for(let k=0;k<124;k++){
+          const x=w*rand(),y=h*(.71+.29*rand()),r=2+rand()**2*9;
+          c.fillStyle=['#ffb15c89','#c36d43a6','#b5dcff73','#fff3d397'][k%4];
+          c.beginPath();c.arc(x,y,r,0,TAU);c.fill()
+        }
+        for(let i=0;i<480;i++){
+          const x=rand()*w,y=rand()*h;
+          c.fillStyle='#daeaff15';c.fillRect(x,y,1+rand(),rand()**4*70+2)
+        }
+        c.save();c.transform(1,.03,-.4,1,230,304);
+        for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+          c.fillStyle='#ffedd808';c.fillRect(i*322,j*68,280,55);
+          c.fillStyle='#ffebc80e';c.fillRect(i*322,j*68,280,5)
+        }
+        c.restore();
         const grad=c.createLinearGradient(0,0,w,0);
         for(const [t,k] of [[0,'#0f141bb0'],[.15,'#0f141b00'],[.6,'#0f141b00'],[1,'#0f141bba']])grad.addColorStop(t,k);
         c.fillStyle=grad;c.fillRect(0,0,w,h)
@@ -535,11 +569,17 @@ export function build(scene,spec){
       for(const y of [.495,1.021,1.523,2.015])box(0,y,z+.105,2.22,.037,.092,oak);
       box(0,.463,z+.137,2.44,.081,.29,oak2,.019);
       box(0,2.074,z+.116,2.39,.095,.201,oak,.012);
-      const velvet=lit(0x3c2524,.91);
-      for(const s of [-1,1])for(let j=0;j<6;j++){
-        const x=s*(.93+j*.055);
-        cone(x,1.269,z+.222,.045,.066,1.59,velvet,12);
-        cone(x,.834,z+.222,.069,.069,.039,trim,12)
+      const velvet=lit(0x592e2c,.96);
+      tube([V(-1.263,2.079,z+.252),V(0,2.079,z+.252),V(1.263,2.079,z+.252)],.017,trim,6);
+      for(const s of [-1,1]){
+        for(let j=0;j<7;j++){
+          const p=(x,y)=>V(s*(x+j*.057),y,z+.242+.031*Math.cos(j*1.8));
+          tube([p(.823,2.064),p(.883,1.54),p(.971,.872),p(.938,.725),p(.838,.478)],.053,velvet,15,9);
+          mesh(new T.TorusGeometry(.026,.006,6,14),trim,s*(.823+j*.057),2.073,z+.252).rotation.y=Math.PI/2
+        }
+        tube([V(s*.924,.962,z+.202),V(s*.994,.876,z+.32),V(s*1.21,.853,z+.329),
+          V(s*1.325,.903,z+.222)],.011,trim,16);
+        tube([V(s*.359,.722,z+.161),V(s*.359,.884,z+.201),V(s*.359,.971,z+.161)],.009,gold,8)
       }
     }
     for(let i=0;i<4;i++){
@@ -560,6 +600,12 @@ export function build(scene,spec){
         box(x,1.04,z+.045,.14,.37,.057,oak,.018);
         box(x,1.04,z+.09,.048,.42,.05,gold);
         cone(x,1.04,z+.136,.049,.049,.315,lamp);
+        for(const sign of [-1,1]){
+          const y=1.04+sign*.189;
+          cone(x,y,z+.136,.034,.034,.02,copper);
+          cone(x,y+sign*.027,z+.136,.017,.019,.038,gold);
+          box(x+.042*sign,1.04,z+.161,.004,.325,.005,copper)
+        }
         for(const y of [.88,1.2])cone(x,y,z+.136,.057,.057,.032,gold);
         mesh(new T.PlaneGeometry(1.37,2.28),halo,x,1.04,z+.11);
         mesh(new T.PlaneGeometry(.57,.96),halo,x,1.04,z+.202)
@@ -594,9 +640,12 @@ export function build(scene,spec){
         for(const y of [-.53,.68,1.16])box(cx,y,z+.183,.96,.075,.165,oak,.012);
         for(let j=-3;j<=3;j++){
           const x=cx+j*.108;
-          cone(x,-.28,z+.19,.014,.021,.43,dark);
-          cone(x,.464,z+.19,.0055,.014,1.06,a);
-          cone(x,1.002,z+.19,.007,.007,.018,trim)
+          cone(x,-.28,z+.19,.0127,.01465,.43,dark);
+          cone(x,.449,z+.19,.00475,.0127,1.03,a);
+          cone(x,-.065,z+.19,.0127,.0127,.011,j%3?gold:copper);
+          cone(x,.970,z+.19,.00475,.00475,.012,trim);
+          cone(x,.978,z+.19,.00475,.00475,.005,dark);
+          cone(x,-.484,z+.19,.015,.015,.006,trim)
         }
       }
       // Buttoned leather banquette, panelled front and brass-edged plinth.
@@ -608,6 +657,11 @@ export function build(scene,spec){
         const x=mid+j*.634;
         box(x,-.408,z+.60,.626,.174,.63,seat,.077);
         box(x,-.052,z+.288,.626,.625,.31,seat,.09);
+        for(const s of [-1,1]){
+          tube([V(x+s*.297,-.303,z+.394),V(x+s*.301,-.033,z+.411),
+            V(x+s*.29,.186,z+.405),V(x+s*.243,.232,z+.409),V(x,.242,z+.413)],.005,edge,12);
+          tube([V(x+s*.295,-.428,z+.89),V(x+s*.27,-.439,z+.909),V(x,-.439,z+.916)],.005,edge,6)
+        }
         for(const h of [-.144,.071])for(const side of [-1,1]){
           const button=cone(x+side*.14,h,z+.447,.012,.012,.016,trim,8);button.rotation.x=Math.PI/2
         }

@@ -155,15 +155,63 @@ async function run(){
     const depth=player.locator('#cueDepth'),adjust=player.locator('#depthEnabled');
     await player.locator('#settings').click();
     assert.ok(await adjust.isChecked());
+    const look=()=>player.evaluate(()=>['baize','cueTone','cueWear'].map(id=>document.getElementById(id).value));
+    assert.deepEqual(await look(),['classic','ivory','new']);
+    const cueSelect=player.locator('#cueModel');
+    assert.equal(await cueSelect.locator('option').count(),8);
+    assert.equal(await player.locator('#baize option').count(),8);
+    await player.locator('#matchCue').click();
+    assert.equal(await cueSelect.inputValue(),'burl');
+    await player.locator('#inspectCue').click();
+    const note=player.locator('#cueNote');
+    await ready(player,()=>document.getElementById('cueNote').textContent.includes('树瘤'));
+    assert.ok(await player.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      const detail=rect('cueDetail'),panel=rect('panel');
+      return detail.top>=rect('inspectCue').bottom-1&&detail.bottom<=rect('cueNote').top&&
+        detail.left>=panel.left&&detail.right<=panel.right&&panel.bottom>=detail.bottom-1
+    }),'cue preview must stay in flow between the settings and the part selectors');
+    await cueSelect.selectOption('macassar');
+    await ready(player,()=>document.getElementById('cueNote').textContent.includes('银色'));
+    await player.locator('#cuePreview [data-part="face"]').click();
+    await ready(player,()=>{
+      const c=document.getElementById('cueDetail');
+      const [r,g,b]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
+      return b>r+20&&g>r
+    });
+    const cueParts=()=>player.evaluate(()=>['cueModel','cueShaft','cueButt','cueJoint'].map(id=>document.getElementById(id).value));
+    await player.selectOption('#cueShaft','fine');
+    await player.selectOption('#cueButt','rose');
+    await player.selectOption('#cueJoint','false');
+    assert.deepEqual(await cueParts(),['','fine','rose','false']);
+    assert.ok(await player.locator('#matchCue').isEnabled());
+    assert.equal(await player.locator('[data-part="joint"]').getAttribute('aria-pressed'),'true');
+    await cueSelect.selectOption('macassar');
+    assert.deepEqual(await cueParts(),['macassar','smoked','macassar','true']);
+    await cueSelect.selectOption('olive');
+    await player.selectOption('#cueShaft','fine');
+    await player.selectOption('#cueButt','ebony');
+    await player.selectOption('#cueJoint','false');
+    await player.locator('#inspectCue').click();
+    assert.ok(await note.isHidden());
+    const resin=()=>player.evaluate(()=>document.body.style.getPropertyValue('--cue-resin'));
+    const ivory=await resin();
+    await player.locator('#cueTone').selectOption('cream');
+    const cream=await resin();
+    assert.notEqual(cream,ivory);
+    await player.locator('#cueWear').selectOption('used');
+    assert.notEqual(await resin(),cream);
+    await player.locator('#baize').selectOption('tournament');
+    assert.equal(await player.locator('#dots').isChecked(),false);
     await depth.press('End');
-    assert.equal(await depth.inputValue(),'20');
+    assert.equal(await depth.inputValue(),'40');
     await depth.press('Home');
-    assert.equal(await depth.inputValue(),'-20');
+    assert.equal(await depth.inputValue(),'-50');
     await adjust.uncheck();
     assert.ok(await depth.isDisabled()&&await player.locator('#depthReset').isDisabled());
     await player.locator('#close').click();
     await player.locator('#table').dispatchEvent('wheel',{shiftKey:true,deltaY:-100});
-    assert.equal(await depth.inputValue(),'-20');
+    assert.equal(await depth.inputValue(),'-50');
     await player.locator('#settings').click();
     await adjust.check();
     await player.locator('#depthReset').click();
@@ -187,6 +235,8 @@ async function run(){
     console.log('OK 3D practice shot, cue distance and music. Reloading the same game');
     await player.reload();
     await ready(player,playable);
+    assert.deepEqual(await look(),['tournament','cream','used']);
+    assert.deepEqual(await cueParts(),['','fine','ebony','false']);
     assert.equal(await player.locator('#shots').innerText(),'1');
     await player.locator('#mode').click();
     await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);
@@ -216,6 +266,7 @@ async function run(){
     assert.equal(await player.locator('#shots').innerText(),'1');
     assert.ok(!requests.some(p=>['/api/step','/api/enter','/api/reset'].includes(p)));
     assert.ok(!requests.some(p=>p.endsWith('/vendor/three.js')));
+    assert.deepEqual(await look(),['tournament','cream','used']);
     assert.deepEqual(errors,[]);
     console.log('OK versioned practice assets, 3D shot, restored state and 2D preference');
 

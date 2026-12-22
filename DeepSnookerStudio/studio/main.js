@@ -15,7 +15,7 @@ function contact(x,y,limit){
     g.beginPath();g.arc(a,b,r,0,Math.PI*2);g.lineWidth=line||1;g.strokeStyle=g.fillStyle=c;line?g.stroke():g.fill()
   };
   const grad=g.createRadialGradient(-38,-61,10,-24,-34,182);
-  for(const [k,v] of [[0,'#fffef9'],[.49,'#f2f1e9'],[.8,'#cdcfc9'],[.94,'#949993'],[1,'#717773']])grad.addColorStop(k,v);
+  for(const [k,v] of [[0,'#fffef9'],[.49,window.RoomArt.color('cue')],[.8,'#cdcfc9'],[.94,'#949993'],[1,'#717773']])grad.addColorStop(k,v);
   g.shadowColor='#0009';g.shadowBlur=22;g.shadowOffsetY=9;disc(0,0,143,grad);g.shadowBlur=g.shadowOffsetY=0;
   disc(0,0,125,'#52594e99',1.6);g.setLineDash([4,6]);disc(0,0,62.5,'#323a3399',1.7);g.setLineDash([]);
   g.beginPath();g.moveTo(0,-143);g.lineTo(0,143);g.moveTo(-143,0);g.lineTo(143,0);

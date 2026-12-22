@@ -1,8 +1,12 @@
 import {guide,clamp} from './stroke.js';
 import {spread} from './guides.js';
 
+const overviewCloth={classic:'#095316',tournament:'#00673d',emerald:'#084707',vivid:'#086417',
+  pine:'#105736',meadow:'#12522f',brushed:'#19553d',teal:'#164852'};
+
 export function tableView(canvas,bed,loupe,table,prefs={}){
-  const {AW,AH,B,R,at,color,build,circle,bedShadow,sphere,cue}=SnookerBoard;
+  const {AW,AH,B,R,at,build,circle,bedShadow,sphere,cue}=SnookerBoard;
+  const color=id=>id==='cue'&&prefs.cueColour?prefs.cueColour:SnookerBoard.color(id);
   const ctx=canvas.getContext('2d');
   let vertical=false,ratio=1,scale=1,surface=null,baize;
 
@@ -84,7 +88,8 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
     const c=map.getContext('2d'),u=map.width/AW;
     c.setTransform(u,0,0,u,0,0);
     c.fillStyle='#071511';c.fillRect(0,0,AW,AH);
-    c.fillStyle=prefs.baize==='teal'?'#164852':'#19553d';c.fillRect(B,B,AW-2*B,AH-2*B);
+    c.fillStyle=overviewCloth[prefs.baize]||overviewCloth.classic;
+    c.fillRect(B,B,AW-2*B,AH-2*B);
     c.fillStyle='#ffffff44';c.fillRect(B+737,B,9,AH-2*B);
     for(const x of [B,AW/2,AW-B])for(const y of [B,AH-B])circle(c,x,y,68,'#04100f');
     aiming(c,marks,Math.max(1,map.clientWidth)/AW);

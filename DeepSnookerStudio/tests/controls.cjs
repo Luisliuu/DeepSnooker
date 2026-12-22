@@ -194,8 +194,9 @@ async function run(){
     const fine=await angle();assert.ok(Math.abs(fine-start+4.6)<1e-6);
     const height=()=>query(()=>RoomArt.options.cueHeight);
     assert.equal(await height(),14,'horizontal and fine drags should keep the camera height');
+    assert.equal(await query(()=>RoomArt.options.cueDistance),.92);
     await mouse.move(725,410);await mouse.wheel(0,-130);
-    await ready(()=>RoomArt.options.cueDistance<.72);
+    await ready(()=>RoomArt.options.cueDistance<.92);
     const zoomed=await query(()=>RoomArt.options.cueDistance);
     // Start vertically, then move mostly sideways. The drag must stay on height.
     await mouse.down();await mouse.move(727,397);await mouse.move(830,350);await mouse.up();
@@ -210,6 +211,7 @@ async function run(){
     assert.equal(await query(()=>RoomArt.options.camera),'cue');
     await mouse.dblclick(411,342);assert.equal(await angle(),fine);
     assert.equal(await height(),14);
+    assert.equal(await query(()=>RoomArt.options.cueDistance),.92);
     await mouse.move(540,370);await mouse.down();await mouse.move(548,370);
     await mouse.move(570,275);await mouse.up();
     assert.ok(Math.abs(await angle()-fine+1.26)<1e-6,'horizontal lock was lost');
@@ -298,11 +300,17 @@ async function run(){
     }), 'Club camera must see the table');
     const initial=await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]);
     await click('#tableFinish');
-    for(const name of ['olive','rose','ebony']){
+    await click('#matchCue');
+    assert.equal(await query(()=>RoomArt.options.cueModel),'burl');
+    for(const name of ['olive','rose','snake','burl','tulip','macassar','maple','ebony']){
       await click('[data-model="'+name+'"]');
       const size=await query(()=>{
         const model=RoomArt.rack.cue.children[0];
         const tip=model.getObjectByName('Leather tip'),collar=model.getObjectByName('Ferrule');
+        const design=RoomArt.rack.designs[RoomArt.options.cueModel];
+        if(!model.getObjectByName('Extension socket')||
+          !!model.getObjectByName('Joint butt')!==!!design.joint||
+          (collar.material.name==='Satin nickel')!==!!design.silver)return [];
         if(collar.material.metalness!==1||tip.material.metalness!==0||
           !tip.material.bumpMap||!tip.material.roughnessMap)return [];
         let max=0,end=0;
@@ -310,6 +318,7 @@ async function run(){
           const p=g.attributes.position;
           for(let j=0;j<p.count;j++){
             const t=-p.getY(j);
+            if(!Number.isFinite(t+p.getX(j)+p.getZ(j)))return [];
             if(t<15.81)max=Math.max(max,Math.hypot(p.getX(j),p.getZ(j)));
             end=Math.max(end,t)
           }
@@ -318,6 +327,26 @@ async function run(){
       });
       assert.deepEqual(size,[name,name,9.5,1.45]);
     }
+    const choose=async (id,value)=>page.selectOption('#'+id,value);
+    await choose('cueShaft','birdseye');
+    await choose('cueButt','macassar');
+    await choose('cueJoint','true');
+    await ready(()=>RoomArt.rack.cue.name==='birdseye-macassar-1');
+    assert.deepEqual(await query(()=>{
+      const m=RoomArt.rack.cue;
+      return [m.getObjectByName('Shaft').material.name,m.getObjectByName('Joint shaft').material.name,
+        m.getObjectByName('Ferrule').material.name==='Satin nickel',!!m.getObjectByName('Joint butt')]
+    }),['birdseye','Satin nickel',false,true]);
+    await choose('cueJoint','false');
+    await ready(()=>RoomArt.rack.cue.name==='birdseye-macassar-0');
+    assert.ok(await query(()=>{
+      const m=RoomArt.rack.cue;
+      return !m.getObjectByName('Joint butt')&&!m.getObjectByName('Joint shaft')&&
+        m.getObjectByName('Shaft').material.name==='birdseye'&&
+        JSON.parse(localStorage.getItem('ds-cueParts')).cueJoint===false
+    }));
+    await click('[data-model="ebony"]');
+    await ready(()=>RoomArt.rack.cue.name==='ebony'&&$('cueShaft').value==='ash');
     await click('[data-part="tip"]');
     await ready(()=>document.querySelector('[data-part="tip"]').getAttribute('aria-pressed')==='true');
     assert.ok(await query(()=>{
@@ -392,7 +421,7 @@ async function run(){
     assert.equal(signatures.size,3,'the club camera must show distinct rooms');
     // Inspect the actual table, not a separate equipment preview. The
     // openings must be clear at the centres supplied by the engine.
-    for(const key of ['corner','centre','slide']){
+    for(const key of ['corner','centre','net','slide']){
       await click('[data-detail="'+key+'"]');
       await ready(()=>!$('dialog').open&&RoomArt.options.camera==='orbit');
       const framing=await query(async()=>{
@@ -412,13 +441,22 @@ async function run(){
         for(let i=0;i<pixels.length;i+=4)if(pixels[i+1]>1.5*pixels[i]&&pixels[i+1]>55)cloth++;
         return {above:view.centre.y>0,visible:Math.abs(p.x)<.91&&Math.abs(p.y)<.91,cloth}
       });
-      if(key==='slide')assert.ok(!framing.above);
+      if(key==='slide'||key==='net')assert.ok(!framing.above);
       else assert.ok(framing.above&&framing.visible&&framing.cloth<40,key+' pocket '+JSON.stringify(framing));
       assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
       await click('#tableFinish')
     }
     assert.equal(await query(()=>RoomArt.options.baize),'classic');
-    for(const fabric of ['brushed','teal','classic']){
+    // Selecting tone and wear is independent of the dots, the cue model
+    // and the position. Both choices can be made in one open dialog.
+    const previousBall=await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]);
+    await click('[data-tone="cream"]');await click('[data-wear="used"]');
+    assert.deepEqual(await query(()=>[RoomArt.options.cueTone,RoomArt.options.cueWear,
+      localStorage.getItem('ds-cueTone'),localStorage.getItem('ds-cueWear')]),['cream','used','cream','used']);
+    assert.notEqual(await query(()=>RoomArt.color('cue')),previousBall[2]);
+    await click('[data-tone="ivory"]');await click('[data-wear="new"]');
+    assert.deepEqual(await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]),previousBall);
+    for(const fabric of ['tournament','emerald','vivid','pine','meadow','brushed','teal','classic']){
       await click('[data-baize="'+fabric+'"]');
       assert.equal(await query(()=>RoomArt.options.baize),fabric);
       assert.equal(await query(()=>localStorage.getItem('ds-baize')),fabric);
