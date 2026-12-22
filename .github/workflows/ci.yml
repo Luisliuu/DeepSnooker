@@ -50,6 +50,7 @@ jobs:
       - run: node DeepSnooker/tests/check_room_ui.cjs
       - run: node DeepSnookerStudio/tests/rig.mjs
       - run: node DeepSnookerStudio/tests/returns.mjs
+      - run: node DeepSnookerStudio/tests/pockets.mjs
       - name: Studio audio timing
         run: node DeepSnookerStudio/tests/soundtrack.mjs
       - name: Install pinned Web dependency
@@ -65,6 +66,10 @@ jobs:
           python DeepSnookerWeb/check_usage.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python DeepSnookerWeb/monitor/test_monitor.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python DeepSnookerWeb/monitor/test_combined.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python DeepSnookerWeb/check_rollout.py
       - name: Web controls and replay
         run: node DeepSnookerWeb/test_play.mjs
 
@@ -109,3 +114,5 @@ jobs:
           node DeepSnookerWeb/test_friends.cjs --live
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/test_friends.cjs --clock
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/monitor/test_dashboard.cjs

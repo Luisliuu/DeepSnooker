@@ -21,7 +21,7 @@ def build(out, wheel):
     expected = (HERE / 'requirements.txt').read_text(encoding='ascii').partition('--hash=sha256:')[2].strip()
     if base.sha(wheel) != expected:
         raise ValueError('Unexpected web dependency hash')
-    archive = out / f'{NAME}-{pack.VERSION}-live-preview-win-x64.zip'
+    archive = out / f'{NAME}-{pack.VERSION}-win-x64.zip'
     if (out / NAME).exists() or archive.exists() or (out / 'SHA256SUMS.txt').exists():
         raise FileExistsError('Select a new output path to preserve previous builds')
     out.mkdir(parents=True, exist_ok=True)
@@ -37,7 +37,7 @@ def build(out, wheel):
                     lib.extract(item, dst / 'runtime/packages')
             (dst / 'licenses/Waitress.txt').write_bytes(lib.read('waitress-3.0.2.dist-info/LICENSE.txt'))
         with (dst / 'licenses/NOTICE.txt').open('a', encoding='utf8') as notice:
-            notice.write(f'Studio {pack.VERSION} Web preview. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
+            notice.write(f'Studio {pack.VERSION} Web. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
         for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','usage.py',
@@ -48,6 +48,8 @@ def build(out, wheel):
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
                      'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
             base.copy(HERE / file, dst / 'app' / file)
+        for name in ('combined.py','monitor.py','ui.css','ui.js','index.html'):
+            base.copy(HERE/'monitor'/name,dst/'monitor'/name)
         for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Start-Site.cmd','Check.cmd','Monitor.html'):
             base.copy(HERE / file, dst / file)
         for src, name in [(HERE / 'README.md','README.txt'),(HERE / 'ROLLOUT.md','ROLLOUT.md'),

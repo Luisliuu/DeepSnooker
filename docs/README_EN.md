@@ -8,15 +8,19 @@
 
 **Your first shot**　Open a table on your phone or computer. Drag sideways to aim, pull the gold grip down and release to strike. Play the AI or take turns on one device without signing in. The game interface is in Chinese. [Web controls](https://direct.deepsnookerstudio.com/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/studio)
 
+**0.8.0**　[Invite a friend](https://direct.deepsnookerstudio.com/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
+
 ## Offline downloads
 
-Choose Studio to switch between 3D and 2D in the same frame. Studio 0.7.1 and the standalone 2D room 0.14.1 share the same physics engine and AI. Extract the entire ZIP before launching.
+Choose Studio to switch between 3D and 2D in the same frame. Studio 0.8.0 and the standalone 2D room 0.15.0 share the same physics engine and AI. Extract the entire ZIP before launching.
 
 | System | Official ZIP | Open |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [**Studio 0.7.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) | `DeepSnookerStudio.exe` |
-| Windows x64 · 2D only | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | `DeepSnooker.exe` |
-| macOS 14+ · Studio 0.7.1 Beta 1 | [Apple silicon](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | `DeepSnooker Studio.app` · [Mac setup](MACOS.md) |
+| Android 8+ | [Offline APK](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | Install and rotate to landscape |
+| Windows x64 | [Offline EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | Open the executable |
+| Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | `DeepSnookerStudio.exe` |
+| Windows x64 · 2D only | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | `DeepSnooker.exe` |
+| macOS 14+ · Studio 0.8.0 Beta 1 | [Apple silicon](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-x86_64.zip) | `DeepSnooker Studio.app` · [Mac setup](MACOS.md) |
 
 The Windows launchers are unsigned. Apple has not notarized the Mac beta. [Verify the SHA-256 checksum](GUIDE_EN.md#downloads-and-source) · [All releases and source](https://github.com/Luisliuu/DeepSnooker/releases)
 

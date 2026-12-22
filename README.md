@@ -8,15 +8,19 @@
 
 **第一杆**　在手机或电脑上打开球桌，无需登录。横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人同机轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
 
+**0.8.0**　[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
+
 ## 下载离线版
 
 想在同一局里切换 3D 和 2D，选 Studio。Studio 0.8.0 和 2D 球房 0.15.0 共用物理引擎和 AI。下载后请完整解压，保留程序旁的文件夹。
 
 | 系统 | 官方 ZIP | 启动方式 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [**Studio 0.7.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
-| Windows x64 · 仅 2D | [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | 双击 `DeepSnooker.exe` |
-| macOS 14+ · Studio 0.7.1 Beta 1 | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/DeepSnookerStudio-0.7.1-macOS-x86_64.zip) | 打开 `DeepSnooker Studio.app`，参阅 [Mac 安装说明](docs/MACOS.md) |
+| Android 8+ | [离线游戏 APK](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | 安装后横屏使用 |
+| Windows x64 | [离线游戏 EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | 双击启动 |
+| Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
+| Windows x64 · 仅 2D | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | 双击 `DeepSnooker.exe` |
+| macOS 14+ · Studio 0.8.0 Beta 1 | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-x86_64.zip) | 打开 `DeepSnooker Studio.app`，参阅 [Mac 安装说明](docs/MACOS.md) |
 
 Windows 启动器未签名，Mac 测试版未经 Apple 公证。请按[校验指南](docs/GUIDE.md#安装和开发)比对下载文件的 SHA-256。[所有版本与源码](https://github.com/Luisliuu/DeepSnooker/releases)
 

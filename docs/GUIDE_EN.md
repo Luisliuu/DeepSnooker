@@ -16,9 +16,9 @@ Start [practice](https://direct.deepsnookerstudio.com/practice) or a [match](htt
 
 These controls apply to the updated Web player. Desktop downloads correspond to the releases below.
 
-## Studio 0.7.1 · Optional sound in teaching videos
+## Studio 0.8.0 · Optional sound in teaching videos
 
-[Windows release notes and source](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1) · [macOS Beta 1 release notes](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)
+[Windows release notes and source](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0) · [macOS Beta 1 release notes](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)
 
 Open **导出** and leave **保留击球音效** checked to include stereo table sounds in the MP4. Clear it for a silent clip. Slow motion spreads impacts apart while preserving their pitch. Save a cue camera and select an overhead view, then choose **首碰时从已存机位切到当前** to cut between them on first contact. A one-second freeze holds the picture without repeating the impact.
 
@@ -33,7 +33,7 @@ Press **3** to see the level cushion tops, cloth around the jaws and the curves 
 | [![Single-table stage with a live scoreboard and tiered seating](../preview/theatre.jpg)](../preview/theatre.jpg) | [![The main table under warm lights with the bar in the background](../preview/hall.jpg)](../preview/hall.jpg) |
 | Frame the players’ entrance or the stands. The side screen tracks ball positions as you scrub a replay. The scoreboard keeps the latest score. | Face the bar or the window booths. Eight neighbouring tables form the background. |
 
-Go to **工具 → 球杆与球房**, select the club, arena or hall and press **8** for a wide view. Reopen the panel to select either of the two venue cameras. Your position, score and shot settings carry over. Studio 0.7.1 shares the physics engine and AI analysis with DeepSnooker 0.14.1. The 3D bundle includes a 2D view of the same frame.
+Go to **工具 → 球杆与球房**, select the club, arena or hall and press **8** for a wide view. Reopen the panel to select either of the two venue cameras. Your position, score and shot settings carry over. Studio 0.8.0 shares the physics engine and AI analysis with DeepSnooker 0.15.0. The 3D bundle includes a 2D view of the same frame.
 
 | **Look down the cue** | **Follow a potted ball** |
 | --- | --- |
@@ -153,14 +153,14 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 ## Downloads and source
 
-**[Mac 0.7.1 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose the [Apple silicon or Intel build](README_EN.md#offline-downloads). The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
+**[Mac 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose the [Apple silicon or Intel build](README_EN.md#offline-downloads). The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
 
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |
-| [Studio 0.7.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.7.1) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/DeepSnookerStudio-0.7.1-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.7.1/SHA256SUMS.txt) |
-| [DeepSnooker 0.14.1](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1) | [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) | [Core and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) | [Core checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) |
+| [Studio 0.8.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0) | [3D and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | [Full repository](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-source.zip) | [Studio checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/SHA256SUMS.txt) |
+| [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.15.0) | [Standalone 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | [Core and 2D](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-source.zip) | [Core checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/SHA256SUMS.txt) |
 
-In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.7.1-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
+In PowerShell, run `Get-FileHash -Algorithm SHA256 .\DeepSnookerStudio-0.8.0-win-x64.zip` with your ZIP filename and compare the result with the matching entry in that release's checksum file. The launchers are unsigned.
 
 Keep the two project folders side by side. Use Python 3.12 and a WebGL 2 browser. MP4 export needs a browser with an H.264 WebCodecs encoder. Sound requires an AAC or Opus encoder. From the repository root on Windows run
 
