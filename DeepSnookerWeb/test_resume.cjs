@@ -66,7 +66,7 @@ async function run(){
     await restart();
     await page.waitForSelector('#recover:visible');
     if((await page.locator('#recover').innerText())==='重新同步')await page.locator('#recover').click();
-    await page.waitForFunction(()=>document.getElementById('recover').textContent==='恢复本机存档');
+    await page.locator('#recover').filter({hasText:/^恢复本机存档$/}).waitFor();
     await capture('restore-at-table');
     await Promise.all([page.waitForEvent('load'),page.locator('#recover').click()]);
     await page.waitForSelector('#resolve:visible');
@@ -111,9 +111,10 @@ async function run(){
     await page.waitForSelector('#localResume');
     const replies=[];
     page.on('response',r=>{if(r.url().includes('/api/'))replies.push([new URL(r.url()).pathname,r.status()])});
-    await page.locator('#localResume').click();
     try{
-      await page.waitForFunction(()=>typeof state!=='undefined'&&state?.shots===1,null,{timeout:8000});
+      // Restore reloads /flat. Wait for the rendered shot count without evaluating a script under CSP.
+      await Promise.all([page.waitForEvent('load'),page.locator('#localResume').click()]);
+      await page.locator('#count').filter({hasText:/^1$/}).waitFor({state:'attached',timeout:8000});
     }catch(e){
       await capture('restore-flat-failure');
       console.log(replies, errors, await page.evaluate(()=>[location.pathname,typeof state==='undefined'?null:state?.version,
