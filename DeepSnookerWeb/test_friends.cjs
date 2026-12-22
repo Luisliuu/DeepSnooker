@@ -13,8 +13,8 @@ async function freePort(){
 }
 // Playwright 1.54 injects eval in waitForFunction. Keep the site's production
 // script policy intact by polling directly from the driver instead.
-async function until(page,predicate,arg){
-  const deadline=Date.now()+90000;
+async function until(page,predicate,arg,{timeout=90000}={}){
+  const deadline=Date.now()+timeout;
   do{
     if(await page.evaluate(predicate,arg))return;
     await new Promise(ok=>setTimeout(ok,80));
@@ -104,7 +104,7 @@ async function run(){
       return;
     }
     if(process.argv.includes('--live')){
-      await require('./test_live.cjs')({pc,phone,viewer:await open(true),url,shot,armed,call,byName,portrait,landscape});
+      await require('./test_live.cjs')({until,pc,phone,viewer:await open(true),url,shot,armed,call,byName,portrait,landscape});
       assert.deepEqual(errors,[]);
       return;
     }

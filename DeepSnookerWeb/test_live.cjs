@@ -2,7 +2,7 @@
 // view renderer in the browser without adding instrumentation to the game.
 const assert=require('node:assert/strict');
 
-module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape}){
+module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape}){
   const pages=[pc,phone,viewer];
   for(const p of pages){
     if(p!==viewer)await p.addInitScript(()=>localStorage.setItem('ds.play.three','0'));
@@ -41,7 +41,7 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   await shot(viewer,'watch-lobby');
   await phone.goto(url+'/match#room='+code);await phone.locator('#joinRoom').tap();
   await phone.locator('#readyRoom').tap();
-  await pc.waitForFunction(()=>document.querySelector('#theirReady').textContent==='已准备');
+  await until(pc,()=>document.querySelector('#theirReady').textContent==='已准备');
   await viewer.setViewportSize(landscape);
   await pc.locator('#readyRoom').click();
   await Promise.all(pages.map(async p=>{
@@ -49,7 +49,7 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
     await p.waitForSelector('#shotClock:visible');
     // Restore the browser's normal HTTP path before measuring live input.
     await p.unroute('**/play/views.js');
-    await p.waitForFunction(()=>document.querySelector('#audience').textContent==='观战 1');
+    await until(p,()=>document.querySelector('#audience').textContent==='观战 1');
   }));
   assert.ok(await viewer.locator('body.spatial').count());
   assert.ok(await viewer.locator('#power').isDisabled());
@@ -61,7 +61,7 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   const clocks=await Promise.all(pages.map(p=>p.innerText('#shotClock')));
   const readClock=t=>t.split(':').reduce((total,s)=>total*60+Number(s),0);
   assert.ok(Math.max(...clocks.map(readClock))-Math.min(...clocks.map(readClock))<=1,JSON.stringify(clocks));
-  await Promise.all(observers.map(p=>p.waitForFunction(()=>window.draws.some(d=>d.remote&&d.cue))));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws.some(d=>d.remote&&d.cue))));
   console.log('OK linked 3 seats, read-only spectator lobby, timers',clocks);
   const first=await peer.evaluate(()=>window.draws.at(-1));
   const initial=(await call(actor,'state')).state;
@@ -78,7 +78,7 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   for(let i=0;i<10;i++)await actor.keyboard.press('ArrowUp');
   await actor.keyboard.press('r');await armed(actor);
   for(const p of observers){
-    await p.waitForFunction(az=>window.draws.some(d=>d.remote&&d.cue&&Math.abs(d.az-az)>.2&&
+    await until(p,az=>window.draws.some(d=>d.remote&&d.cue&&Math.abs(d.az-az)>.2&&
       d.left>.45&&d.up<-.45&&d.lift>6.3),first.az,{timeout:18000});
   }
   await viewer.locator('#orbit').tap();
@@ -91,24 +91,24 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   const rendered=async()=>actor.evaluate(()=>window.draws.at(-1).at);
   await pull(.58);
   const back=await rendered();
-  await Promise.all(observers.map(p=>p.waitForFunction(()=>window.draws.at(-1).offset>47,null,{timeout:18000})));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset>47,null,{timeout:18000})));
   const elapsed=await Promise.all(observers.map(p=>
     p.evaluate(t=>window.draws.find(d=>d.remote&&d.offset>0&&d.at>=t).at-t,back)));
   console.log('First render input at peer and watcher after local pull (ms)',elapsed);
   await shot(viewer,'watch-orbit');
   await pull(.10);
   const forward=await rendered();
-  await Promise.all(observers.map(p=>p.waitForFunction(()=>window.draws.at(-1).offset<14)));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset<14)));
   await pull(.40);
   const again=await rendered();
-  await Promise.all(observers.map(p=>p.waitForFunction(()=>window.draws.at(-1).offset>27)));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset>27)));
   console.log('Rehearsal direction changes received (ms)',await Promise.all(observers.map(p=>
     p.evaluate(([f,a])=>[window.draws.find(d=>d.remote&&d.at>=f&&d.offset<58).at-f,
       window.draws.find(d=>d.remote&&d.at>=a&&d.offset>14).at-a],[forward,again]))));
   // Cancel a rehearsal without sending a shot or advancing the clock.
   await actor.mouse.move(bx+(bx>board.width/2?-92:92),by+30);await actor.mouse.up();
   await armed(actor);
-  await Promise.all(observers.map(p=>p.waitForFunction(()=>window.draws.at(-1).offset===0)));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset===0)));
   assert.equal((await call(viewer,'state')).state.version,initial.version);
   await viewer.locator('#returnAim').tap();
   await viewer.waitForTimeout(1000);
@@ -121,12 +121,12 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   console.log('OK actual aim, side, low tip, elevation, two practice strokes and cancellation');
   await actor.keyboard.press('ArrowDown');
   await actor.locator('#strike').waitFor({state:'visible'});
-  await peer.waitForFunction(()=>window.draws.at(-1).offset>.4);
+  await until(peer,()=>window.draws.at(-1).offset>.4);
   const response=actor.waitForResponse(r=>r.url().endsWith('/api/friend/step'));
   await actor.locator('#strike').click();
   const result=await (await response).json();
   for(const p of pages){
-    await p.waitForFunction(()=>document.querySelector('#shots').textContent==='1');
+    await until(p,()=>document.querySelector('#shots').textContent==='1');
     const snapshot=await call(p,'state');
     assert.deepEqual(snapshot.state.balls,result.state.balls);
     assert.deepEqual(snapshot.state.scores,result.state.scores);
@@ -141,10 +141,10 @@ module.exports=async function({pc,phone,viewer,url,shot,armed,call,byName,portra
   assert.equal(await viewer.locator('#ruling button').count(),2);
   await byName(viewer,'退出观战').tap();
   await viewer.waitForURL(url+'/match#friends');
-  await actor.waitForFunction(()=>document.querySelector('#audience').textContent==='观战 0');
+  await until(actor,()=>document.querySelector('#audience').textContent==='观战 0');
   await viewer.locator('#code').fill(watch);await viewer.locator('#watchRoom').tap();
   await viewer.waitForURL(url+'/duel');
-  await viewer.waitForFunction(()=>document.querySelector('#shots').textContent==='1');
+  await until(viewer,()=>document.querySelector('#shots').textContent==='1');
   assert.ok(await viewer.locator('#resolve').isHidden());
   console.log('OK synchronized forward stroke, score, paths, spectator exit and manual re-entry');
 };
