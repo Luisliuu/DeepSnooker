@@ -1,12 +1,12 @@
 # <img src="preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**和六档 AI 打一局斯诺克，换到俯视角看它为什么这样出杆。** 你可以摆球练走位、逐帧回看碰撞，也能把一杆球剪成带现场击球声的教学视频。
+**一款集人机对战、专项训练和逐帧复盘于一体的 3D 斯诺克模拟器。** 六档 AI 球手根据比分选择进攻或防守，部分档位能提前规划三杆走位。实打、AI 试打和球路预测共用一套自研物理引擎，模拟旋转、碰库和多球碰撞。
 
-[**在线对战**](https://direct.deepsnookerstudio.com/match)　·　[**自由练习**](https://direct.deepsnookerstudio.com/practice)　·　[下载离线版](#下载离线版)　·　[60 秒实机演示](preview/DeepSnooker-Studio.mp4?raw=1)　·　[文档](docs/README.md)　·　[English](docs/README_EN.md)
+[**在线对战**](https://direct.deepsnookerstudio.com/match)　·　[**自由练习**](https://direct.deepsnookerstudio.com/practice)　·　[下载离线版](#下载离线版)　·　[66 秒实机宣传片](preview/Studio-0.7.1.mp4?raw=1)　·　[文档](docs/README.md)　·　[English](docs/README_EN.md)
 
-[![从球杆后方瞄向蓝球，远处是比赛场的看台和记分屏。点击进入练习桌。](preview/cue-view.jpg)](https://direct.deepsnookerstudio.com/practice)
+[![DeepSnooker Studio 0.7.1 比赛场杆后视角。点击查看 66 秒实机宣传片，含双语字幕和击球声。](preview/studio-banner.jpg)](preview/Studio-0.7.1.mp4?raw=1)
 
-**第一杆**　在手机或电脑浏览器中横拖台面瞄准，向下回拉金色杆把，松手出杆。免登录，可与 AI 对战或两人在同一台设备上轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
+**第一杆**　在手机或电脑上打开球桌，无需登录。横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人同机轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
 
 ## 下载离线版
 
@@ -22,18 +22,32 @@ Windows 启动器未签名，Mac 测试版未经 Apple 公证。请按[校验指
 
 **用 Studio 练球**　按 **3** 到杆后瞄准，按住 **Shift** 拖动微调，按 **空格** 击球。按 **2** 看俯视回放，对照预测白圈和母球实际停点。[完整快捷键](docs/GUIDE.md#桌面版快速开始) · [拍摄与导出](DeepSnookerStudio/studio/README.md)
 
-## 台上还剩 13 分，为什么不进攻？
+## AI 怎样决定下一杆？
 
-只剩粉球和黑球。把球放在完全相同的位置，只改比分，标准档 AI 就会换一种打法。
+神经网络辅助选择击球角度和评估走位，物理引擎逐一试打候选线路，裁判计算得分与犯规。下面两组实机回放分别展示比分和母球停点对选杆的影响。
 
-| 平分时，进攻粉球 | 落后 16 分时，碰库防守 |
+### 同一杆粉球，落后 12 分和 16 分有什么区别？
+
+台面只剩粉球和黑球，共 13 分。**落后 12 分**时，清台可以反超 1 分，标准档 AI 选择进攻粉球。**落后 16 分**时，即使清台仍差 3 分，AI 改打防守，让母球碰库回到远端，争取对手犯规。
+
+![相同球位下，左侧 AI 将粉球打入中袋，右侧 AI 选择防守，母球碰库后回到远端。](preview/endgame.gif)
+
+### 预演三杆，为什么第三杆换了目标？
+
+「精控连杆」最初规划的是 **红球 15 → 粉球 → 红球 6**。第二杆打进粉球后，母球没有停在预计位置。AI 根据新的球形重新计算，改打 **红球 4**，三杆共得 8 分。
+
+![连续实打三杆，红球 15 入底袋，粉球和红球 4 先后入中袋。](preview/three-shots.gif)
+
+[查看预演线路](preview/planning.jpg) · [决策面板](docs/GUIDE.md#ai-怎样决定下一杆) · [AI 评测](docs/GUIDE.md#ai-评测) · [复现这两组球例](preview/README.md)
+
+## 从杆头打点到红球落袋
+
+| [高低杆对照](docs/GUIDE.md#哪些击球细节更接近实战) | [袋口与回球滑道](docs/GUIDE.md#球桌细节与实录音效) |
 | --- | --- |
-| ![粉球走向中袋](preview/attack.jpg) | ![母球碰库后回到远端](preview/safety.jpg) |
-| 连进粉球和黑球就能赢。即使落后 12 分，AI 仍选进攻。 | 清台也差 3 分。AI 尝试给对手留下难球，争取罚分。 |
+| ![同一杆直球，上方高杆母球跟进，下方低杆母球回拉。](preview/follow-draw.gif) | ![红球落入底袋，穿过网兜，沿金属滑道滚向挡头。](preview/ball-return.gif) |
+| 力度和仰角保持不变，打点分别在球心上、下 12 毫米。出杆后 0.410 秒，两次母球位置相差约 **13.7 厘米**。 | 换到袋外机位，可以继续跟拍红球落入网兜、滚上滑道、碰到挡头的全过程。 |
 
-神经网络帮助选择角度和评估走位，物理引擎试打候选线路，裁判计算得分和犯规。部分档位能预演三杆，每打完一杆都会根据实际落点重新选球。[查看决策面板与模拟评测](docs/GUIDE.md#ai-怎样决定下一杆) · [复现这个球形](preview/README.md)
-
-**换一个打点试试。** 在[高低杆对照](docs/GUIDE.md#哪些击球细节更接近实战)中，保持力度和仰角不变，只把打点从球心上方 12 毫米移到下方 12 毫米。出杆后 0.410 秒，两次模拟的母球位置已相差约 **13.7 厘米**。
+Studio 提供三种球房和八个机位。可以在首碰时暂停、逐帧查看旋转和碰撞，再导出带击球声的教学视频。[查看全部实机镜头与参数](preview/README.md)
 
 ## 从源码启动
 

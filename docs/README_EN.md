@@ -1,12 +1,12 @@
 # <img src="../preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**Play snooker against six AI levels, then switch to the overhead view to study the next shot.** Set up a drill, replay a collision frame by frame, or export a teaching clip with recorded ball and cushion sounds.
+**A 3D snooker simulator for matches, practice and frame-by-frame review.** Play against six AI levels that weigh attack against safety as the score changes. Some levels plan three shots ahead. One custom physics engine models spin, cushion rebounds and multi-ball collisions for your shots, AI trials and trajectory previews.
 
-[**Play a match**](https://direct.deepsnookerstudio.com/match) · [**Practise**](https://direct.deepsnookerstudio.com/practice) · [Offline downloads](#offline-downloads) · [60-second demo](../preview/DeepSnooker-Studio.mp4?raw=1) · [Guide](GUIDE_EN.md) · [中文](../README.md)
+[**Play a match**](https://direct.deepsnookerstudio.com/match) · [**Practise**](https://direct.deepsnookerstudio.com/practice) · [Offline downloads](#offline-downloads) · [66-second trailer](../preview/Studio-0.7.1.mp4?raw=1) · [Guide](GUIDE_EN.md) · [中文](../README.md)
 
-[![Cue view looking towards the blue in the tournament arena. Click to open a practice table.](../preview/cue-view.jpg)](https://direct.deepsnookerstudio.com/practice)
+[![Cue view in the Studio 0.7.1 arena. Open the 66-second gameplay trailer with English and Chinese captions and shot sounds.](../preview/studio-banner.jpg)](../preview/Studio-0.7.1.mp4?raw=1)
 
-**Your first shot**　Drag sideways on the table to aim. Pull the gold grip down and release to strike. Play against the AI or take turns on one device, with no sign-in. The interface and captions are in Chinese. [Web controls](https://direct.deepsnookerstudio.com/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/studio)
+**Your first shot**　Open a table on your phone or computer. Drag sideways to aim, pull the gold grip down and release to strike. Play the AI or take turns on one device without signing in. The game interface is in Chinese. [Web controls](https://direct.deepsnookerstudio.com/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/studio)
 
 ## Offline downloads
 
@@ -22,18 +22,32 @@ The Windows launchers are unsigned. Apple has not notarized the Mac beta. [Verif
 
 **In Studio**　Press **3** for cue view, hold **Shift** while dragging to fine-tune your aim and press **Space** to shoot. Press **2** to compare the cue ball’s final position with the predicted circle from above. [Keyboard controls](GUIDE_EN.md#desktop-quick-start) · [Filming and export](../DeepSnookerStudio/studio/README.md)
 
-## With 13 points left, why play safe?
+## How does the AI choose a shot?
 
-Only the pink and black remain. Keep every ball in place and change the score. The Standard AI changes its plan.
+Neural networks help select angles and evaluate position. The physics engine simulates candidate shots and the referee scores each outcome. These two replays show how the score and the cue ball’s final position affect the decision.
 
-| Scores level · attack the pink | 16 behind · play safe |
+### Same pink, different score
+
+Only the pink and black remain, worth 13 points. **12 behind**, the Standard AI attacks the pink. A clearance would win by one. **16 behind**, even a clearance leaves it three points short. It plays safe, sending the cue ball back up the table to try to force a foul.
+
+![Identical layouts. On the left the AI pots the pink in the middle. On the right the cue ball comes back off a cushion to play safe.](../preview/endgame.gif)
+
+### Why change the third shot?
+
+At the highest level (精控连杆), the AI initially planned **red 15 → pink → red 6**. After the pink went in, the cue ball finished away from its predicted position. The AI recalculated, switched to **red 4** and made a break of eight.
+
+![Three actual shots. Red 15 goes into a corner pocket, followed by the pink and red 4 into the middle.](../preview/three-shots.gif)
+
+[Initial routes](../preview/planning.jpg) · [Decision panel](GUIDE_EN.md#how-the-ai-chooses-a-shot) · [AI benchmarks](GUIDE_EN.md#ai-performance) · [Reproduce both examples](../preview/README.md)
+
+## From tip contact to the ball return
+
+| [Follow and draw](GUIDE_EN.md#what-makes-a-shot-feel-more-like-real-snooker) | [Pocket and ball return](GUIDE_EN.md#table-detail-and-recorded-sound) |
 | --- | --- |
-| ![Pink heading to the middle pocket](../preview/attack.jpg) | ![Cue ball travelling back off a cushion](../preview/safety.jpg) |
-| Potting both balls wins the frame. The AI still attacks when 12 behind. | Even a clearance leaves a three-point deficit. The AI tries to force a foul. |
+| ![The cue ball follows the red in the upper view and draws back in the lower view.](../preview/follow-draw.gif) | ![A red drops into a corner pocket, passes through the net and rolls along the metal rails to the stop.](../preview/ball-return.gif) |
+| Keep power and elevation fixed. Strike 12 mm above centre, then 12 mm below. Just 0.410 seconds after the strike, the two cue ball positions are **13.7 cm apart**. | Switch to a camera outside the pocket to follow the same red through the net and along the rails until it comes to rest. |
 
-Neural networks help select angles and assess position. The physics engine tries candidate shots and the referee scores the outcomes. Some levels plan three shots ahead and reconsider the route after every stroke. [Decision panel and simulation results](GUIDE_EN.md#how-the-ai-chooses-a-shot) · [Reproduce the example](../preview/README.md)
-
-**Try changing the tip height.** In the [follow and draw experiment](GUIDE_EN.md#what-makes-a-shot-feel-more-like-real-snooker), moving the tip from 12 mm above centre to 12 mm below it while keeping power and elevation fixed puts the simulated cue balls **13.7 cm apart** just 0.410 seconds after the strike.
+Studio offers three venues and eight camera angles. Pause at first contact, inspect spin and collisions frame by frame, then export a teaching clip with shot sounds. [Footage and shot settings](../preview/README.md)
 
 ## Run from source
 
