@@ -41,7 +41,15 @@ const origin='https://room.invalid', msg='低杆练习 <img src=x onerror="windo
     const shot=name=>p.screenshot({path:path.join(root,'..',name+'-'+width+'.png'),fullPage:true});
     await p.goto(origin);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const details=p.locator('#notice-list');
+    assert.equal(await details.evaluate(x=>x.open),false);
+    assert.ok(await p.locator('#view5').isHidden());
+    assert.ok(await p.locator('#leave-comment').isVisible());
+    await click('#updates-label');
+    assert.ok(await p.locator('#view5').isVisible());
     assert.match(await p.locator('#updates').innerText(),/4 点[\s\S]*10 分钟/);
+    await click('#updates-label');
+    assert.ok(await p.locator('#updates .notice-list').isHidden());
     await click('#leave-comment');await visible('#comment-message');
     assert.equal(Math.round((await p.locator('#feedback [data-dismiss]').first().boundingBox()).width),40);
     await p.fill('#comment-message',msg);
