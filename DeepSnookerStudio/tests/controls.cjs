@@ -360,6 +360,20 @@ async function run(){
     }), 'Club camera must see the table');
     const initial=await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]);
     await click('#tableFinish');
+    await ready(()=>$('cueDetail').dataset.view==='butt');
+    const profile=()=>query(()=>{
+      const canvas=$('cueProfile'),g=canvas.getContext('2d');
+      return [.045,.4,.65,.956].every(x=>g.getImageData(x*canvas.width,canvas.height/2,1,1).data[3]>180)
+    });
+    assert.ok(await profile(),'The whole cue is visible beside the close-up');
+    await click('#cuePreview .openCue');
+    await ready(()=>$('fullCue').dataset.zoom==='3');
+    await click('#cueShowroom .magnification button:last-child');
+    await ready(()=>$('fullCue').dataset.zoom==='9');
+    await click('#cueShowroom .fullClose');
+    await ready(()=>!$('cueShowroom')&&$('dialog').open);
+    await click('[data-part=end]');
+    await ready(()=>$('cueDetail').dataset.view==='end');
     await click('#matchCue');
     assert.equal(await query(()=>RoomArt.options.cueModel),'burl');
     for(const name of ['olive','rose','snake','burl','tulip','macassar','maple','ebony']){
@@ -425,6 +439,8 @@ async function run(){
     const signatures=new Set();
     for(const id of ['theatre','hall','club']){
       await click('[data-venue="'+id+'"]');
+      await ready(()=>$('dialog').open&&$('cueDetail').dataset.view==='cloth');
+      await click('#close');
       assert.equal(await query(()=>RoomArt.options.venue),id);
       const rendered=await query(()=>{
         const c=document.createElement('canvas');c.width=120;c.height=80;
@@ -516,14 +532,25 @@ async function run(){
     assert.notEqual(await query(()=>RoomArt.color('cue')),previousBall[2]);
     await click('[data-tone="ivory"]');await click('[data-wear="new"]');
     assert.deepEqual(await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]),previousBall);
+    const samples=new Set();
     for(const fabric of ['tournament','emerald','vivid','pine','meadow','brushed','teal','classic']){
       await click('[data-baize="'+fabric+'"]');
       assert.equal(await query(()=>RoomArt.options.baize),fabric);
       assert.equal(await query(()=>localStorage.getItem('ds-baize')),fabric);
       assert.equal(await query(()=>RoomArt.options.finish),'walnut');
-      await click('#tableFinish')
+      await ready(()=>$('dialog').open&&$('cueDetail').dataset.cloth===RoomArt.options.baize);
+      samples.add(await query(()=>{
+        const c=$('cueDetail'),g=c.getContext('2d');
+        return [...g.getImageData(c.width*.3,c.height*.88,3,3).data].join(',')
+      }));
     }
+    assert.equal(samples.size,8,'All eight rendered cloth samples must be distinct');
     await click('[data-finish="graphite"]');
+    await click('[data-detail="handle"]');
+    await ready(()=>!$('dialog').open&&RoomArt.options.camera==='orbit');
+    const distance=await query(()=>RoomArt.options.distance);
+    await click('#tableFinish');await click('[data-detail="stick"]');
+    assert.ok(await query(()=>RoomArt.options.distance)>distance);
     assert.equal(await query(()=>RoomArt.options.baize),'classic');
     assert.equal(await query(()=>RoomArt.options.finish),'graphite');
     assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);

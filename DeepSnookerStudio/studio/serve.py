@@ -26,8 +26,9 @@ STATIC={
     '/vendor/open-palm.glb':(ROOT/'vendor/open-palm.glb','model/gltf-binary'),
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),
+    '/equipment.css':(ROOT/'equipment.css','text/css'),
     **{'/'+k+'.js':(ROOT/(k+'.js'),'text/javascript') for k in
-       ('main','scene','materials','resin','catalogue','interior','finishes','cloth','pockets','returns','cues','venues','theatre','hall','hand','rig','director','capture','soundtrack','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
+       ('main','scene','materials','resin','catalogue','equipment','interior','finishes','cloth','pockets','returns','cues','venues','theatre','hall','hand','rig','director','capture','soundtrack','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
 LAYERS=('guide','trail','dots','cueStick','hand','followCue','clean','hold','stats')

@@ -12,6 +12,7 @@ import {ease,cueTravel} from './camera.js';
 import {clockDisplay,liveCue,mixCue} from './live.js';
 import {poseTools} from './tools.js';
 import {cueColour} from '../resin.js';
+import {equipmentPreview} from '../equipment.js';
 import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} from '../catalogue.js';
 
 const $=id=>document.getElementById(id);
@@ -50,12 +51,11 @@ for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volum
 restoreCue(prefs,'ds.play.');
 const custom=new Option('自选组合','');
 custom.disabled=true;
-const syncCue=cueControls($('cueBuilder'),(patch,part)=>{
-  chooseCue(patch);preview.querySelector('[data-part="'+part+'"]').click()
-});
-function chooseCue(patch){
+let equipment=null;
+const syncCue=cueControls($('cueBuilder'),chooseCue);
+function chooseCue(patch,part='butt'){
   configureCue(prefs,patch);saveCue(prefs,'ds.play.');
-  paintOptions();paint();drawCue()
+  paintOptions();paint();equipment?.show(part)
 }
 const music=musicPlayer([$('music'),$('musicSettings')]);
 const audio=shotAudio(prefs,p=>view.soundPosition(p),r=>view.returnSounds(r));
@@ -64,6 +64,8 @@ function preference(key,on){
   prefs[key]=on;
   try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
   audio.mix();paintOptions();paint();
+  if(['baize','finish','cueTone','cueWear','venue'].includes(key))equipment?.show('cloth');
+  else if(key==='dots'||key==='dotSize')equipment?.show();
 }
 function paintOptions(){
   const match=matchingCue(prefs),{preset,note}=syncCue(prefs);
@@ -210,6 +212,7 @@ function buttons(){
   $('transport').hidden=!replay;
   $('pinView').hidden=!replay||!view?.spatial;
   $('walkBar').hidden=!walking;
+  $('stickView').hidden=!walking||!state||!canAim()||!state.balls.cue;
   $('zoom').hidden=!observing();
   $('orbit').hidden=!view?.spatial||replay;
   $('orbit').disabled=busy||!!gesture;
@@ -973,62 +976,35 @@ function dialog(name,title){
   panel.showModal();panel.scrollTop=0;buttons();
 }
 $('help').onclick=()=>dialog('how','操作说明');
-// Share Studio's turntable and the live cue materials. Rendering is requested
-// only by the controls, never as part of the aiming animation.
-const detail=$('cueDetail'),preview=$('cuePreview');
-let cuePart='splice',roll=0,dragCue=null,inspectFrame=0;
-function drawCue(){
-  if(preview.hidden||inspectFrame)return;
-  inspectFrame=requestAnimationFrame(()=>{
-    inspectFrame=0;
-    if(preview.hidden||!view?.rack)return;
-    view.rack.inspect(detail,prefs,cuePart,roll)
-  })
-}
-function showCueDetail(open){
-  preview.hidden=!open;
-  $('inspectCue').setAttribute('aria-expanded',String(open));
-  if(open){
-    drawCue();preview.scrollIntoView({block:'nearest'})
-  }
-  else{
-    dragCue=null;roll=0;
-    cancelAnimationFrame(inspectFrame);inspectFrame=0;view?.rack?.release()
-  }
-}
 $('matchCue').onclick=()=>chooseCue({cueModel:matchingCue(prefs)});
-$('inspectCue').onclick=()=>showCueDetail(preview.hidden);
-for(const b of preview.querySelectorAll('button'))b.onclick=()=>{
-  for(const peer of b.parentElement.children)peer.setAttribute('aria-pressed',String(peer===b));
-  cuePart=b.dataset.part;roll=0;drawCue()
-};
-detail.onpointerdown=e=>{
-  if(dragCue||e.button!==0)return;
-  detail.setPointerCapture(e.pointerId);
-  dragCue={id:e.pointerId,x:e.clientX,y:e.clientY,roll}
-};
-detail.onpointermove=e=>{
-  if(e.pointerId!==dragCue?.id)return;
-  roll=dragCue.roll+(e.clientY-dragCue.y+.4*(e.clientX-dragCue.x))*.038;drawCue()
-};
-detail.onlostpointercapture=()=>{dragCue=null};
-detail.ondblclick=()=>{roll=0;drawCue()};
+function customize(open){
+  $('cueBuilder').hidden=$('cueNote').hidden=!open;
+  $('inspectCue').setAttribute('aria-expanded',String(open));
+  if(open)equipment?.show('butt')
+}
+$('inspectCue').onclick=()=>customize($('cueBuilder').hidden);
 $('settings').onclick=()=>{
-  $('inspectCue').hidden=!view?.rack;
   const saved=!online&&SnookerClient.savedAt(state.version);
   $('saveStatus').hidden=online||state.done||state.version===1;
   $('saveStatus').textContent=saved?'已自动保存到本机 · '+new Date(saved).toLocaleString('zh-CN')+
     ' · '+state.shots+' 杆':'当前进度尚未在本机保存';
   dialog('options','球桌设置');
+  equipment?.close();
+  equipment=equipmentPreview($('cuePreview'),prefs,view?.rack);
 };
 $('close').onclick=()=>panel.close();
 panel.addEventListener('close',()=>{
-  if(!preview.hidden)showCueDetail(false);
+  if(panel.open)return;
+  equipment?.close();equipment=null;customize(false);
   prefs.audition=false;audio.stop();buttons();
 });
 $('orbit').onclick=()=>walk(!view.walking);
 $('returnAim').onclick=()=>walk(false);
 $('homeView').onclick=()=>walk(true);
+$('stickView').onclick=()=>{
+  if(!view?.walking||!canAim()||!state.balls.cue)return;
+  orbit.clear();say(view.visitCue()+' · 再次点按切换')
+};
 for(const id of ['cornerView','middleView'])$(id).onclick=()=>{
   if(!view?.walking)return;
   orbit.clear();

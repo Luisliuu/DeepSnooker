@@ -173,7 +173,7 @@ export function makeStage(canvas,spec,asset,player=null){
   let returnFrame;
   const field=reflectionField(renderer,scene,receivers);
   const showData=player?null:readout(renderer),render=cameraLens(renderer,spec);
-  const rack=cueRack(renderer,field),{cue}=rack;scene.add(cue);
+  const rack=cueRack(renderer,field,tableSample),{cue}=rack;scene.add(cue);
   const bridge=player?null:openBridge(scene,spec,asset);
   // Tilt the markings away from the table axes. A head-on spin axis hides rolling.
   const markings=new T.Quaternion().setFromEuler(new T.Euler(.61,.74,.35));
@@ -200,6 +200,41 @@ export function makeStage(canvas,spec,asset,player=null){
   const color=id=>id==='cue'?cueColour(options):colors[id.startsWith('red')?'red':id]||'#ffffff';
   let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
+  // Extra viewpoints share the bed, bank, timber, light colours and resin
+  // with play. Keep the samples out of the collision state and live probes.
+  function tableSample(){
+    const still=new T.Scene(),lens=new T.PerspectiveCamera(28,1,.002,5);
+    const lamps=scene.children.filter(o=>o.isLight);
+    const lights=lamps.map(o=>o.clone());
+    still.add(...lights,...receivers.sample.map(o=>o.clone()));
+    const pair=new T.Group();still.add(pair);
+    const sampleField={uniforms:{...field.uniforms,count:{value:0}}};
+    const sampleShadow=ballShadow(spec,R);
+    function sampleBall(id,x,z){
+      const resin=porcelain(color(id),sampleField,spec,id==='cue');
+      const ball=new T.Mesh(closeSphere,resin),shadow=new T.Mesh(flat,sampleShadow);
+      ball.position.set(x,R,z);ball.quaternion.copy(markings);
+      shadow.position.set(x,.0005,z);shadow.scale.set(.19,1,.19);
+      pair.add(ball,shadow);
+      return resin.uniforms
+    }
+    const white=sampleBall('cue',.443,-.792);
+    sampleBall('red',.527,-.829);
+    return (aspect,close,input)=>{
+      lights.forEach((o,i)=>o.color.copy(lamps[i].color));
+      pair.visible=close;
+      white.pigment.value.set(cueColour(input));white.worn.value=input.cueWear==='used';
+      white.spotRatio.value=input.dots?(input.dotSize??12.1)/(2000*R):0;
+      lens.aspect=aspect;
+      if(close){
+        lens.position.set(.55,.222,-.65);lens.lookAt(.48,.023,-.822);
+      }else{
+        lens.position.set(.38,.26,.21);lens.lookAt(.38,0,.175);
+      }
+      lens.updateProjectionMatrix();
+      renderer.render(still,lens)
+    }
+  }
   function updateGuide(r,live,ms){
     const stop=r?.paths.cue?.at(-1);
     stopRing.visible=!!stop&&!live&&!r.scratch&&!r.off_table?.includes('cue')&&

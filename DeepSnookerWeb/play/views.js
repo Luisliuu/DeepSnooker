@@ -104,7 +104,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
         const [x,y]=position(r,subject,Math.min(stop,Math.max(0,time)));
         goal={...rig,x,y};
       }
-      if(!r){frame.showCue=(last.remote||!!prefs.showStick)&&last.showCue;frame.showGuide=false}
+      if(!r){frame.showCue=(last.remote||!!rig.stick||!!prefs.showStick)&&last.showCue;frame.showGuide=false}
     }
     if(transition){
       const t=clamp((now-transition.start)/transition.duration,0,1);
@@ -135,6 +135,15 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     glide(on?680:660);
     if(!on&&transition)transition.hide=true;
     request();
+  }
+  function visitCue(){
+    const whole=rig?.stick==='handle';
+    const {centre,azimuth,pitch,distance}=stage.rack.sideView(aspect(),whole);
+    subject=null;
+    rig={x:centre.z+geometry.width/2,y:centre.x+geometry.length/2,z:centre.y-geometry.radius,
+      yaw:azimuth+180,pitch,dist:distance,fov:37,stick:whole?'whole':'handle'};
+    glide(520);request();
+    return whole?'整杆侧视':'后把实景'
   }
   const nextPocket=[0,0];
   function visitPocket(corner){
@@ -186,7 +195,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     if(transition)transition.hide=true;
   }
   await select(prefs.three);
-  return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
+  return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,visitCue,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
     get rack(){return stage?.rack??null},
     returnSounds(r){return stage?.returnSounds(r)},

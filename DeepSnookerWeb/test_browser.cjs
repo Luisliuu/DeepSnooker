@@ -213,6 +213,16 @@ async function run(){
     const cueSelect=player.locator('#cueModel');
     assert.equal(await cueSelect.locator('option').count(),8);
     assert.equal(await player.locator('#baize option').count(),8);
+    await ready(player,()=>document.getElementById('cueDetail')?.dataset.view==='butt');
+    await player.locator('.openCue').click();
+    await ready(player,()=>document.querySelector('#fullCue')?.dataset.zoom==='3');
+    const scan=player.locator('#cueShowroom .scanArea');
+    await scan.press('Home');
+    await ready(player,()=>document.querySelector('#fullCue').dataset.station==='0');
+    await scan.press('End');
+    await ready(player,()=>document.querySelector('#fullCue').dataset.station==='1450');
+    await player.keyboard.press('Escape');
+    assert.ok(await player.locator('#panel').isVisible());
     await player.locator('#matchCue').click();
     assert.equal(await cueSelect.inputValue(),'burl');
     await player.locator('#inspectCue').click();
@@ -235,6 +245,7 @@ async function run(){
     const cueParts=()=>player.evaluate(()=>['cueModel','cueShaft','cueButt','cueJoint'].map(id=>document.getElementById(id).value));
     await player.selectOption('#cueShaft','fine');
     await player.selectOption('#cueButt','rose');
+    await ready(player,()=>document.querySelector('#cueDetail').dataset.view==='butt');
     await player.selectOption('#cueJoint','false');
     assert.deepEqual(await cueParts(),['','fine','rose','false']);
     assert.ok(await player.locator('#matchCue').isEnabled());
@@ -255,6 +266,9 @@ async function run(){
     await player.locator('#cueWear').selectOption('used');
     assert.notEqual(await resin(),cream);
     await player.locator('#baize').selectOption('tournament');
+    await ready(player,()=>document.querySelector('#panel[open] #cueDetail[data-view=cloth]')?.dataset.cloth==='tournament');
+    await player.locator('#cuePreview [data-part=whole]').click();
+    await ready(player,()=>document.querySelector('#cueDetail').dataset.view==='whole');
     assert.equal(await player.locator('#dots').isChecked(),false);
     await depth.press('End');
     assert.equal(await depth.inputValue(),'40');
@@ -525,7 +539,12 @@ async function run(){
     await player.mouse.move(mx,my);await player.mouse.down();
     await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.mouse.up();
     assert.equal(await dial(),aim);
-    await el('orbit').click();await el('returnAim').click();await ready(player,armed);
+    await el('orbit').click();
+    await el('stickView').click();
+    await ready(player,()=>document.querySelector('#message').textContent.includes('后把'));
+    await el('stickView').click();
+    await ready(player,()=>document.querySelector('#message').textContent.includes('整杆'));
+    await el('returnAim').click();await ready(player,armed);
     assert.equal(await dial(),aim);
     assert.equal(await el('powerLabel').innerText(),'36%');
     await player.keyboard.press('Escape');
