@@ -179,6 +179,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   await select(prefs.three);
   return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
+    get rack(){return spatial?stage.rack:null},
     returnSounds(r){return stage?.returnSounds(r)},
     soundPosition(p){
       if(!p)return {pan:0,attenuation:1};

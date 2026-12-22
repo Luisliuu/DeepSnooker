@@ -298,11 +298,17 @@ async function run(){
     }), 'Club camera must see the table');
     const initial=await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]);
     await click('#tableFinish');
-    for(const name of ['olive','rose','ebony']){
+    await click('#matchCue');
+    assert.equal(await query(()=>RoomArt.options.cueModel),'burl');
+    for(const name of ['olive','rose','snake','burl','tulip','macassar','maple','ebony']){
       await click('[data-model="'+name+'"]');
       const size=await query(()=>{
         const model=RoomArt.rack.cue.children[0];
         const tip=model.getObjectByName('Leather tip'),collar=model.getObjectByName('Ferrule');
+        const design=RoomArt.rack.designs[RoomArt.options.cueModel];
+        if(!model.getObjectByName('Extension socket')||
+          !!model.getObjectByName('Joint butt')!==!!design.joint||
+          (collar.material.name==='Satin nickel')!==!!design.silver)return [];
         if(collar.material.metalness!==1||tip.material.metalness!==0||
           !tip.material.bumpMap||!tip.material.roughnessMap)return [];
         let max=0,end=0;
@@ -310,6 +316,7 @@ async function run(){
           const p=g.attributes.position;
           for(let j=0;j<p.count;j++){
             const t=-p.getY(j);
+            if(!Number.isFinite(t+p.getX(j)+p.getZ(j)))return [];
             if(t<15.81)max=Math.max(max,Math.hypot(p.getX(j),p.getZ(j)));
             end=Math.max(end,t)
           }
@@ -392,7 +399,7 @@ async function run(){
     assert.equal(signatures.size,3,'the club camera must show distinct rooms');
     // Inspect the actual table, not a separate equipment preview. The
     // openings must be clear at the centres supplied by the engine.
-    for(const key of ['corner','centre','slide']){
+    for(const key of ['corner','centre','net','slide']){
       await click('[data-detail="'+key+'"]');
       await ready(()=>!$('dialog').open&&RoomArt.options.camera==='orbit');
       const framing=await query(async()=>{
@@ -412,7 +419,7 @@ async function run(){
         for(let i=0;i<pixels.length;i+=4)if(pixels[i+1]>1.5*pixels[i]&&pixels[i+1]>55)cloth++;
         return {above:view.centre.y>0,visible:Math.abs(p.x)<.91&&Math.abs(p.y)<.91,cloth}
       });
-      if(key==='slide')assert.ok(!framing.above);
+      if(key==='slide'||key==='net')assert.ok(!framing.above);
       else assert.ok(framing.above&&framing.visible&&framing.cloth<40,key+' pocket '+JSON.stringify(framing));
       assert.deepEqual(await query(()=>[state.version,JSON.stringify(state.balls),limitNow().effective_deg]),initial);
       await click('#tableFinish')

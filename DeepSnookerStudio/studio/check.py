@@ -160,7 +160,8 @@ class StudioTests(unittest.TestCase):
 
     def test_studio_equipment(self):
         current=self.client.request('state')
-        for cue,venue in [('ebony','club'),('olive','theatre'),('rose','hall')]:
+        for cue,venue in [('ebony','club'),('olive','theatre'),('rose','hall'),('snake','theatre'),
+                          ('burl','club'),('tulip','hall'),('macassar','theatre'),('maple','club')]:
             options=dict(cueModel=cue,venue=venue,hand=False)
             self.assertEqual(self.client.request('director',**options)['settings'],options)
         for tone in ('white','ivory','cream'):

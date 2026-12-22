@@ -157,6 +157,30 @@ async function run(){
     assert.ok(await adjust.isChecked());
     const look=()=>player.evaluate(()=>['baize','cueTone','cueWear'].map(id=>document.getElementById(id).value));
     assert.deepEqual(await look(),['classic','ivory','new']);
+    const cueSelect=player.locator('#cueModel');
+    assert.equal(await cueSelect.locator('option').count(),8);
+    await player.locator('#matchCue').click();
+    assert.equal(await cueSelect.inputValue(),'burl');
+    await player.locator('#inspectCue').click();
+    const note=player.locator('#cueNote');
+    await ready(player,()=>document.getElementById('cueNote').textContent.includes('树瘤'));
+    assert.ok(await player.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      const detail=rect('cueDetail'),panel=rect('panel');
+      return detail.top>=rect('inspectCue').bottom-1&&detail.bottom<=rect('cueNote').top&&
+        detail.left>=panel.left&&detail.right<=panel.right&&panel.bottom>=detail.bottom-1
+    }),'cue preview must stay in flow between the settings and the part selectors');
+    await cueSelect.selectOption('macassar');
+    await ready(player,()=>document.getElementById('cueNote').textContent.includes('银色'));
+    await player.locator('#cuePreview [data-part="face"]').click();
+    await ready(player,()=>{
+      const c=document.getElementById('cueDetail');
+      const [r,g,b]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
+      return b>r+20&&g>r
+    });
+    await player.locator('#inspectCue').click();
+    assert.ok(await note.isHidden());
+    await cueSelect.selectOption('ebony');
     const resin=()=>player.evaluate(()=>document.body.style.getPropertyValue('--cue-resin'));
     const ivory=await resin();
     await player.locator('#cueTone').selectOption('cream');

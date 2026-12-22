@@ -4,12 +4,8 @@ import * as T from './vendor/three.js';
 import {shaftRadius as radius,tipRadius} from './rig.js';
 import {texture} from './interior.js';
 import {polishedBrass} from './materials.js';
+import {designs,matchingCue} from './catalogue.js';
 
-const designs={
-  ebony:{name:'黑檀通杆',code:'I',note:'白蜡木前节 · 四面黑檀插花 · 一体通杆',facing:null,lines:[]},
-  olive:{name:'橄榄木',code:'II',note:'白蜡木前节 · 紫白紫薄木镶线 · 黄铜接牙',facing:'olive',lines:[0x622439,0xffe8b5,0x57203d]},
-  rose:{name:'红花梨',code:'III',note:'虎纹枫木前节 · 枫木与黑檀镶线 · 黄铜接牙',facing:'rose',lines:[0xe5b772,0x20140f,0xffefcb]}
-};
 const pi=Math.PI;
 
 const random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -74,7 +70,8 @@ function ashBlank(warm){
 function timber(kind){
   if(kind==='ash'||kind==='honey')return ashBlank(kind==='honey');
   const rng=random(66+kind.charCodeAt(0)),maple=kind==='maple';
-  const base={maple:[240,204,151],ebony:[31,21,18],olive:[185,122,58],rose:[134,48,25]}[kind];
+  const base={maple:[236,205,161],ebony:[30,20,17],olive:[174,120,54],rose:[140,58,33],
+    snake:[154,76,39],burl:[188,122,69],tulip:[198,113,77],macassar:[74,46,34]}[kind];
   return texture(384,maple?4096:2048,(c,w,h)=>{
     const img=c.createImageData(w,h),d=img.data;
     const profile=Array.from({length:w},(_,i)=>{
@@ -93,11 +90,24 @@ function timber(kind){
           const stripe=t*.34+1.1*v+1.25*Math.sin(t*.086+z)+.31*wave+.16*Math.sin(t*.237+4*z);
           f+=.034*Math.sin(stripe)+.009*Math.sin(2*stripe)+.018*Math.sin(grain*.23)+.013*wave
         }else{
-          const curl=kind==='ebony'?.12:1;
-          const line=18*z+6*x+wave+curl*(2.5*Math.sin(t*.061+z*4)+1.3*Math.cos(t*.117+x*7));
-          f+=.135*Math.sin(line)+.092*Math.sin(line*3.7)+.086*burr-.24*Math.cos(line*2)**10;
+          const line=18*z+6*v+wave+2.5*Math.sin(t*.061+z*4)+1.3*Math.cos(t*.117+x*7);
+          const slow=22*v-14*z+.56*Math.sin(t*.033+wave)+1.18*Math.cos(x*6+t*.016);
+          const vein=Math.sin(slow+.38*Math.sin(line))*.5+.5;
+          if(kind==='burl'){
+            const whorl=6*Math.sin(line*.48)+5*Math.cos(t*.137+3*z+wave)+3*Math.sin(slow*.56);
+            f+=.133*Math.sin(whorl)+.087*Math.cos(whorl*2.38)+.089*burr-.37*Math.cos(whorl*.495)**12
+          }else if(kind==='snake'){
+            const bar=Math.sin(t*.56+2.4*x+wave+.57*Math.sin(line))+.36*Math.sin(t*.94+z*5);
+            f+=.17*vein-.53*Math.max(0,bar)**2*(.28+.72*vein)-.21*Math.sin(line*2)**8
+          }else if(kind==='macassar'||kind==='ebony'){
+            f+=(kind==='ebony'?.26:1)*(.56*Math.sin(slow)+.23*Math.sin(slow*3.2)+.19*Math.cos(line))
+          }else{
+            f+=.126*Math.sin(line)+.069*Math.sin(line*3.7)+.069*burr-.24*Math.cos(line*2)**10;
+            if(kind==='tulip')f+=.16-.34*vein
+          }
+          f+=.04*Math.sin(grain*.52)+.045*(rng()-.5)
         }
-        for(let k=0;k<3;k++)d[n+k]=base[k]*(1+f*(1+.3*k));
+        for(let k=0;k<3;k++)d[n+k]=base[k]*(1+f*(1+.19*k));
         d[n+3]=255
       }
     }
@@ -190,9 +200,11 @@ function leatherTip(){
       const line=noise(9*Math.cos(angle)+4*Math.sin(angle),r*19+.5*patch);
       const cut=12*line+8*patch+7*mottling+12*grain-41*pores;
       const hide=cut+14*Math.exp(-((r-5.3)**2)*5)-13*smooth(r,8.03,8.45);
-      d[k]=(82+hide)*(1-coat)+(70+powder)*coat;
-      d[k+1]=(51+hide*.82)*(1-coat)+(139+powder)*coat;
-      d[k+2]=(39+hide*.68)*(1-coat)+(160+powder)*coat;
+      const edge=1-smooth(Math.abs(r-5.39+nick*.63),0,.23);
+      const dust=edge*(.14+.34*Math.max(0,patch+fine))+.38*pores*(1-smooth(r,5.46,6.84));
+      d[k]=(82+hide)*(1-coat)+(70+powder)*coat+12*dust;
+      d[k+1]=(51+hide*.82)*(1-coat)+(139+powder)*coat+78*dust;
+      d[k+2]=(39+hide*.68)*(1-coat)+(160+powder)*coat+128*dust;
       d[k+3]=255;
       mask[k]=125+cut*1.6+coat*(34+powder*1.66);
       mask[k+1]=112+19*line+coat*(130-17*wear)+12*fine;
@@ -212,19 +224,23 @@ function hardware(field){
   const brushed=texture(384,256,(c,w,h)=>{
     const rng=random(331),b=c.createImageData(w,h);
     for(let y=0;y<h;y++){
-      const lane=26*rng();
+      const lane=24*rng(),nick=rng()<.025?42:0;
       for(let x=0;x<w;x++){
-        const v=196+lane+28*rng();
+        const bevel=1-T.MathUtils.smoothstep(Math.min(y,h-1-y),0,9);
+        const v=178+lane+29*rng()+nick+25*bevel+9*Math.sin(x*.096+y*.013);
         b.data.set([v,v,v,255],(y*w+x)*4)
       }
     }
     c.putImageData(b,0,0)
   });
-  return {brass:polishedBrass(field,brushed),hide:leatherTip()}
+  const silver=polishedBrass(field,brushed);
+  silver.color.setHex(0xd4dbde);silver.roughness=.29;silver.name='Satin nickel';
+  return {brass:polishedBrass(field,brushed),silver,hide:leatherTip()}
 }
 
-function makeModel(id,wood,{brass,hide}){
+function makeModel(id,wood,kit){
   const model=new T.Group(),spec=designs[id];
+  const {hide}=kit,metal=spec.silver?kit.silver:kit.brass;
   model.scale.setScalar(.001);
   const add=(g,m)=>{const mesh=new T.Mesh(g,m);model.add(mesh);return mesh};
   const mat=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map});
@@ -235,52 +251,77 @@ function makeModel(id,wood,{brass,hide}){
   // Keep the central barrel cylindrical. Support rings isolate the
   // polished bevels so their normals don't run down the whole ferrule.
   const ferrule=turn([[5.13,tip-.04],[5.15,tip-.017],[5.18,tip-.004],[5.21,tip],
-    [5.27,tip],[15.53,tip],[15.60,tip],[15.64,tip-.006],[15.68,tip-.03]],brass);
+    [5.27,tip],[15.53,tip],[15.60,tip],[15.64,tip-.006],[15.68,tip-.03]],metal);
   ferrule.name='Ferrule';
   const {position,uv}=ferrule.geometry.attributes;
   for(let i=0;i<uv.count;i++)uv.setY(i,(-position.getY(i)-5.13)/10.55);
   turn([[15.68,tip-.03],[15.8,tip]],black);
   const fixed=t=>()=>t;
   const cut=(a,top,depth)=>top+depth*(1-Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))))/.29289322;
-  const point=a=>cut(a,891,137);
-  blank(add,fixed(15.8),point,wood(id==='rose'?'maple':id==='olive'?'honey':'ash'),true);
+  // Both sides use the same radial station at a joint. Successive veneer
+  // layers share the previous cut, including at the heels of the points.
+  let point=a=>spec.border?cut(a,833,180):cut(a,891,137);
+  blank(add,fixed(15.8),point,wood(spec.shaft),true);
+  for(const color of spec.border||[]){
+    const prev=point;point=a=>prev(a)+8;
+    blank(add,prev,point,mat(color,.36))
+  }
   const ebony=wood('ebony');
-  blank(add,point,fixed(1035),ebony);
+  if(spec.joint){
+    blank(add,point,fixed(1035),ebony);
+    const shoulder=(a,b)=>turn([[a,radius(a)-.052],[a+.08,radius(a)-.013],
+      [a+.14,radius(a+.14)],[b-.14,radius(b-.14)],[b-.08,radius(b)-.013],[b,radius(b)-.052]],metal);
+    shoulder(1035,1040.42).name='Joint shaft';
+    turn([[1040.42,radius(1040.42)-.052],[1040.68,radius(1040.68)-.052]],black);
+    shoulder(1040.68,1046).name='Joint butt';
+    point=fixed(1046)
+  }
   if(spec.facing){
-    turn([[1035,radius(1035)],[1035.24,12.75],[1040.4,12.75],[1040.55,12.68]],brass);
-    turn([[1040.55,12.68],[1040.82,12.68]],black);
-    turn([[1040.82,12.68],[1041,12.78],[1046,radius(1046)]],brass);
-    let seam=a=>cut(a,1064,195);
-    blank(add,fixed(1046),seam,ebony);
+    // Single front splice cut from a flat, or four opposing wedges. Clip
+    // the single splice on the hidden half so it cannot wrap into a band.
+    let seam=a=>spec.single?Math.min(1443,1056+432*(1-Math.cos(a))):cut(a,1064,195);
+    blank(add,point,seam,ebony,false,spec.single);
     for(const color of spec.lines){
-      const prev=seam;seam=a=>prev(a)+12;
-      blank(add,prev,seam,mat(color,.34))
+      const prev=seam;seam=a=>Math.min(1443,prev(a)+(spec.spacing||12));
+      blank(add,prev,seam,mat(color,.34),false,spec.single)
     }
-    // Dark surround at the heel, with a second point inside the facing.
-    const inner=a=>cut(a,1202,145);
-    blank(add,seam,inner,wood(spec.facing));
+    const inner=a=>spec.single?Math.min(1443,1228+472*(1-Math.cos(a))):cut(a,1202,145);
+    blank(add,seam,inner,wood(spec.facing),false,spec.single);
     blank(add,inner,fixed(1443),ebony,false,true)
-  }else blank(add,fixed(1035),fixed(1443),ebony,false,true);
+  }else blank(add,point,fixed(1443),ebony,false,true);
 
   const badge=texture(768,288,(c,w,h)=>{
-    c.fillStyle='#1a1713';c.fillRect(0,0,w,h);
-    c.strokeStyle=c.fillStyle='#ecc58a';c.textAlign='center';
+    const enamel=c.createLinearGradient(0,0,w*.17,h);
+    enamel.addColorStop(0,'#322c26');enamel.addColorStop(.42,spec.silver?'#14202b':'#161311');
+    enamel.addColorStop(1,'#080707');c.fillStyle=enamel;c.fillRect(0,0,w,h);
+    c.strokeStyle=c.fillStyle=spec.silver?'#e4ebf1':'#ecc58a';c.textAlign='center';
     for(const [inset,weight] of [[12,10],[24,3]]){
       c.beginPath();c.ellipse(w/2,h/2,w/2-inset,h/2-inset,0,0,pi*2);c.lineWidth=weight;c.stroke()
     }
-    c.font='bold 79px Georgia,serif';c.fillText('DeepSnooker',384,156);
-    c.font='35px Georgia,serif';c.fillText('—     '+spec.code+'     —',384,211)
+    c.font='bold 75px Georgia,serif';c.fillText('DeepSnooker',384,161);
+    c.font='32px Georgia,serif';c.fillText('—   '+spec.code+'   —',384,212);
+    for(const x of [80,688]){c.beginPath();c.arc(x,144,7,0,2*pi);c.fill()}
   });
-  const plate=add(new T.CircleGeometry(1,80),mat(0xffffff,.31,.24,badge));
-  plate.scale.set(16,6,1);plate.rotation.z=pi/2;plate.rotation.x=.009;
-  plate.position.set(0,-1394,13.45);
+  // The oval sits on the planed flat. Its rolled rim stays below the
+  // cylinder of the uncut shaft even at the widest point.
+  const flat=new T.Group();flat.position.set(0,-1394,13.385);flat.rotation.x=.009;
+  flat.rotation.z=pi/2;
+  const plate=add(new T.CircleGeometry(1,80),mat(0xffffff,.28,.23,badge));
+  plate.scale.set(15.9,5.4,1);
+  const rim=add(new T.TorusGeometry(1,.013,8,96),metal);
+  rim.scale.set(15.9,5.4,9);
+  for(const piece of [plate,rim]){
+    piece.position.copy(flat.position);piece.quaternion.copy(flat.quaternion)
+  }
   // Flat also crosses the tail collar. Cut a flush recess for an extension.
   const collar=turn([[1443,radius(1443)],[1443.6,radius(1443)],[1444,14.55],[1448,14.55],[1449,14.21],[1450,13.25],[1450,7.3]],black);
   const p=collar.geometry.attributes.position;
   for(let i=0;i<p.count;i++)p.setZ(i,Math.min(p.getZ(i),12.9+(1444+p.getY(i))*.009));
   collar.geometry.computeVertexNormals();
-  turn([[1450,7.3],[1450,5.3],[1449,4.9],[1441,4.9]],brass);
-  turn([[1441,4.9],[1441,0]],black);
+  const socket=[[1450,7.3],[1450,7.08],[1449.82,6.92],[1449.82,5.26],[1449.62,5.05]];
+  for(let k=0;k<8;k++)socket.push([1449.5-k,4.86],[1449.23-k,4.63],[1448.79-k,4.9]);
+  turn([...socket,[1441,4.86]],metal).name='Extension socket';
+  turn([[1441,4.86],[1441,0]],black);
   return model
 }
 
@@ -288,6 +329,11 @@ export function cueRack(renderer,field){
   const cue=new T.Group(),models=new Map(),woods=new Map(),partsKit=hardware(field);
   function wood(kind){
     if(!woods.has(kind)){
+      if(kind==='smoked'){
+        const base=wood('ash'),smoked=base.clone();
+        smoked.onBeforeCompile=base.onBeforeCompile;smoked.color.setHex(0xdeb995);
+        woods.set(kind,smoked);return smoked
+      }
       const map=timber(kind),satin=kind==='ash'||kind==='honey'||kind==='maple';
       const mat=new T.MeshPhysicalMaterial({map,roughness:satin?.51:.31,clearcoat:satin?.08:.38,
         clearcoatRoughness:satin?.42:.27,bumpMap:map,bumpScale:satin?.000042:.000018});
@@ -308,6 +354,22 @@ export function cueRack(renderer,field){
             float wash=exp2(-24.*pow(abs(flank-.34),2.));
             outgoingLight*=1.-.34*flank*flank;
             outgoingLight+=vec3(.070,.058,.042)*wash*clamp(grain.g*1.35,0.,1.);
+            #include <opaque_fragment>`)
+        }
+      }else{
+        // Narrow reflections following the polished butt pick up the
+        // sighting flat and continue seamlessly over the figured timber.
+        mat.onBeforeCompile=s=>{
+          s.vertexShader='varying vec3 buttAxis;\n'+s.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\nbuttAxis=normalize(mat3(modelViewMatrix)*vec3(0.,1.,0.));');
+          s.fragmentShader='varying vec3 buttAxis;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+            vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+            vec3 crossAxis=cross(buttAxis,eye);
+            float flank=dot(normal,crossAxis)/max(.001,length(crossAxis));
+            float strip=exp2(-155.*pow(abs(flank-.47),2.));
+            float fill=exp2(-92.*pow(abs(flank+.73),2.));
+            float gleam=.53+.47*min(1.,diffuseColor.r*2.);
+            outgoingLight+=gleam*(vec3(.12,.106,.084)*strip+vec3(.04,.049,.052)*fill);
             #include <opaque_fragment>`)
         }
       }
@@ -356,5 +418,5 @@ export function cueRack(renderer,field){
     for(let y=0;y<h;y++)image.data.set(pixels.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
     c.putImageData(image,0,0)
   }
-  return {cue,select,designs,inspect,release(){target?.dispose();target=null}}
+  return {cue,select,designs,matchingCue,inspect,release(){target?.dispose();target=null}}
 }

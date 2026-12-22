@@ -27,7 +27,7 @@ STATIC={
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),
     **{'/'+k+'.js':(ROOT/(k+'.js'),'text/javascript') for k in
-       ('main','scene','materials','resin','interior','finishes','cloth','pockets','returns','cues','venues','theatre','hall','hand','rig','director','capture','soundtrack','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
+       ('main','scene','materials','resin','catalogue','interior','finishes','cloth','pockets','returns','cues','venues','theatre','hall','hand','rig','director','capture','soundtrack','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
 LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
@@ -47,7 +47,7 @@ def validate_director(data):
         raise ValueError('未知球桌材质。')
     if 'baize' in spec and spec['baize'] not in ('classic','tournament','brushed','teal'):
         raise ValueError('未知台呢外观。')
-    if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose'):
+    if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose','snake','burl','tulip','macassar','maple'):
         raise ValueError('未知球杆。')
     if 'cueTone' in spec and spec['cueTone'] not in ('white','ivory','cream'):
         raise ValueError('未知母球颜色。')
@@ -55,7 +55,7 @@ def validate_director(data):
         raise ValueError('未知母球成色。')
     if 'venue' in spec and spec['venue'] not in ('club','theatre','hall'):
         raise ValueError('未知球房。')
-    if 'focus' in spec and spec['focus'] not in ('table','cue','contact','slide','pocket','lights','house','reverse'):
+    if 'focus' in spec and spec['focus'] not in ('table','cue','contact','slide','net','pocket','lights','house','reverse'):
         raise ValueError('未知取景目标。')
     def number(x,lo,hi):
         return type(x) in (int,float) and lo<=x<=hi and math.isfinite(x)

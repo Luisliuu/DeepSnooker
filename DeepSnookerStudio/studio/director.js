@@ -65,6 +65,9 @@
       if(opt.venue==='theatre')orbit(0,0,.48,-89,5,7.28);
       else if(opt.venue==='hall')orbit(0,0,.282,-69,13,6.33);
       else orbit(0,0,.27,-62,8,5.32)
+    }else if(key==='net'){
+      const yaw=end?end*44:-15;
+      orbit(c.baseX,c.baseZ,-.085,side>0?yaw:180-yaw,5,.41)
     }else if(key==='slide'){
       const n=(shot?.caught_start||state?.caught||[]).filter(pair=>pair[1]===code).length+events.filter(e=>e.pocket===code).length;
       const length=c.extent+c.extension(n);
@@ -80,16 +83,18 @@
         (attr==='finish'||attr==='baize'?'<span></span>':'')+(item.name||item)+'</button>').join('');
     let part='splice',roll=0;
     show('球杆与球房','<div class="equipment">'+
-      '<div class="rackOptions">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
+      '<div class="cueModels">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
       '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
       '<span>拖动旋转 · 双击复位</span></div>'+
       '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
-      '<p id="timber"></p><h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<p id="timber"></p><button id="matchCue">按场景配杆 · '+rack.designs[rack.matchingCue(opt)].name+'</button>'+
+      '<h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
       '<div class="ballOptions"><div><h3>母球颜色</h3><div class="rackOptions">'+buttons(tones,'tone',opt.cueTone)+'</div></div>'+
       '<div><h3>母球成色</h3><div class="rackOptions">'+buttons(wear,'wear',opt.cueWear)+'</div></div></div>'+
       '<h3>台呢外观</h3><div class="finishes cloths">'+buttons(cloths,'baize',opt.baize)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
-      '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
+      '<button data-detail="centre">中袋近景</button><button data-detail="net">袋网特写</button>'+
+      '<button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
       '<h3>球房</h3><div class="rackOptions">'+buttons(venues,'venue',opt.venue)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="house">'+
       ({theatre:'球员入口',hall:'吧台方向',club:'会所正景'})[opt.venue]+'</button><button data-detail="reverse">'+
@@ -98,7 +103,8 @@
     let frame=0,drag=null;
     function draw(){
       frame=0;
-      $('content').querySelector('[data-part="grain"]').textContent=opt.cueModel==='rose'?'枫木纹':'剑纹';
+      $('content').querySelector('[data-part="grain"]').textContent=rack.designs[opt.cueModel].shaft==='maple'?'枫木纹':'剑纹';
+      $('matchCue').disabled=opt.cueModel===rack.matchingCue(opt);
       $('timber').textContent=rack.designs[opt.cueModel].note+' · 杆头 9.5 mm';
       rack.inspect(canvas,opt.cueModel,part,roll)
     }
@@ -116,6 +122,10 @@
     canvas.onlostpointercapture=()=>{drag=null};
     canvas.ondblclick=()=>{roll=0;refresh()};
     for(const item of $('content').querySelectorAll('button'))item.onclick=()=>{
+      if(item.id==='matchCue'){
+        $('content').querySelector('[data-model="'+rack.matchingCue(opt)+'"]').click();
+        return
+      }
       if(item.dataset.detail){
         $('dialog').close();detailCamera(item.dataset.detail);
         repaint();return
@@ -435,7 +445,7 @@
       const v=item.settings;
       for(const key in choices)if(v[key])opt[key]=v[key];
       if(v.camera)camera(v.camera);
-      if(['pocket','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
+      if(['pocket','net','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
       if(v.focus==='table')camera('wide');
       if(v.focus==='cue')setFocus(state.balls.cue);
       if(v.focus==='contact'){

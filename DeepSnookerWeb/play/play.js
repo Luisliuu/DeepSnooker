@@ -11,6 +11,7 @@ import {playerViews} from './views.js';
 import {ease} from './camera.js';
 import {poseTools} from './tools.js';
 import {cueColour} from '../resin.js';
+import {designs,matchingCue} from '../catalogue.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
@@ -27,6 +28,7 @@ for(const key of Object.keys(prefs)){
 }
 const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
+for(const [id,spec] of Object.entries(designs))$('cueModel').add(new Option(spec.name,id));
 for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volume','dotSize','cueDepth']){
   const el=$(key),numeric=el.type==='range';
   try{
@@ -44,8 +46,12 @@ function preference(key,on){
   prefs[key]=on;
   try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
   audio.mix();paintOptions();paint();
+  if(key==='cueModel')drawCue();
 }
 function paintOptions(){
+  const match=matchingCue(prefs);
+  $('matchCue').textContent='按场景配杆 · '+designs[match].name;
+  $('matchCue').disabled=match===prefs.cueModel;
   document.body.classList.toggle('southpaw',prefs.southpaw);
   $('aid').value=prefs.guide;
   $('curve').querySelector('span').textContent=prefs.linear?'线性':'轻推';
@@ -810,9 +816,57 @@ function dialog(name,title){
   panel.showModal();panel.scrollTop=0;buttons();
 }
 $('help').onclick=()=>dialog('how','操作说明');
-$('settings').onclick=()=>dialog('options','球桌设置');
+// Share Studio's turntable and the live cue materials. Rendering is requested
+// only by the controls, never as part of the aiming animation.
+const detail=$('cueDetail'),preview=$('cuePreview');
+let cuePart='splice',roll=0,dragCue=null,inspectFrame=0;
+function drawCue(){
+  if(preview.hidden||inspectFrame)return;
+  inspectFrame=requestAnimationFrame(()=>{
+    inspectFrame=0;
+    if(preview.hidden||!view?.rack)return;
+    $('cueNote').textContent=designs[prefs.cueModel].note;
+    view.rack.inspect(detail,prefs.cueModel,cuePart,roll)
+  })
+}
+function showCueDetail(open){
+  preview.hidden=!open;
+  $('inspectCue').setAttribute('aria-expanded',String(open));
+  if(open){
+    drawCue();preview.scrollIntoView({block:'nearest'})
+  }
+  else{
+    dragCue=null;roll=0;
+    cancelAnimationFrame(inspectFrame);inspectFrame=0;view?.rack?.release()
+  }
+}
+$('matchCue').onclick=()=>{
+  $('cueModel').value=matchingCue(prefs);
+  preference('cueModel',$('cueModel').value)
+};
+$('inspectCue').onclick=()=>showCueDetail(preview.hidden);
+for(const b of preview.querySelectorAll('button'))b.onclick=()=>{
+  for(const peer of b.parentElement.children)peer.setAttribute('aria-pressed',String(peer===b));
+  cuePart=b.dataset.part;roll=0;drawCue()
+};
+detail.onpointerdown=e=>{
+  if(dragCue||e.button!==0)return;
+  detail.setPointerCapture(e.pointerId);
+  dragCue={id:e.pointerId,x:e.clientX,y:e.clientY,roll}
+};
+detail.onpointermove=e=>{
+  if(e.pointerId!==dragCue?.id)return;
+  roll=dragCue.roll+(e.clientY-dragCue.y+.4*(e.clientX-dragCue.x))*.038;drawCue()
+};
+detail.onlostpointercapture=()=>{dragCue=null};
+detail.ondblclick=()=>{roll=0;drawCue()};
+$('settings').onclick=()=>{
+  $('inspectCue').hidden=!view?.rack;
+  dialog('options','球桌设置')
+};
 $('close').onclick=()=>panel.close();
 panel.addEventListener('close',()=>{
+  if(!preview.hidden)showCueDetail(false);
   prefs.audition=false;audio.stop();buttons();
 });
 $('orbit').onclick=()=>walk(!view.walking);
