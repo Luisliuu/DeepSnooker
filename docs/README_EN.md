@@ -48,7 +48,7 @@ Go to **工具 → 球杆与球房**, select the club, arena or hall and press *
 | ![Looking down the shaft of the olive cue](../preview/cue-view.jpg) | [![A red stretches the pocket net. Click to watch it roll onto the rails.](../preview/return.jpg)](../preview/Pocket-Return.mp4?raw=1) |
 | Pick ebony, olive or rosewood. Press **3** for the grain along the shaft or **4** for the 9.5 mm leather tip and brass ferrule. The bridge hand is off by default. | [Watch the 7.5-second clip](../preview/Pocket-Return.mp4?raw=1). After potting a ball, choose **接球滑道**, seek to the green pot marker and play at **0.1×** to see the net rebound and the ball roll to a stop. |
 
-Pair classic green, brushed green or teal cloth with any wood finish. These visual choices leave the cloth friction unchanged. The interface and video captions are in Chinese. [Studio changelog](../DeepSnookerStudio/CHANGELOG.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
+The development build pairs classic green, tournament green, brushed green or teal cloth with any wood finish. Choose a bright white, ivory or cream cue ball in new or worn condition. These choices leave cloth friction and shot physics unchanged. The interface and video captions are in Chinese. [Studio changelog](../DeepSnookerStudio/CHANGELOG.md) · [Camera and replay guide](../DeepSnookerStudio/studio/README.md)
 
 ## Desktop quick start
 

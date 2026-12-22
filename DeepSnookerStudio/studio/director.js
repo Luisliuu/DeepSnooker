@@ -29,9 +29,10 @@
   }
   const opt=art.options;
   const woods={walnut:'胡桃木',mahogany:'红木',graphite:'石墨灰'};
-  const cloths={classic:'经典绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
+  const cloths={classic:'经典绿呢',tournament:'赛事绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
   const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
-  const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs};
+  const tones={white:'亮白',ivory:'象牙白',cream:'奶油黄'},wear={new:'新球',used:'旧球'};
+  const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs,cueTone:tones,cueWear:wear};
   for(const [key,items] of Object.entries(choices))try{
     const stored=localStorage.getItem('ds-'+key);
     if(Object.hasOwn(items,stored))opt[key]=stored
@@ -84,6 +85,8 @@
       '<span>拖动旋转 · 双击复位</span></div>'+
       '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
       '<p id="timber"></p><h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
+      '<div class="ballOptions"><div><h3>母球颜色</h3><div class="rackOptions">'+buttons(tones,'tone',opt.cueTone)+'</div></div>'+
+      '<div><h3>母球成色</h3><div class="rackOptions">'+buttons(wear,'wear',opt.cueWear)+'</div></div></div>'+
       '<h3>台呢外观</h3><div class="finishes cloths">'+buttons(cloths,'baize',opt.baize)+'</div>'+
       '<div class="rackOptions tableDetails"><button data-detail="corner">底袋近景</button>'+
       '<button data-detail="centre">中袋近景</button><button data-detail="slide">接球滑道</button><button data-detail="lights">顶灯全景</button></div>'+
@@ -118,12 +121,13 @@
         repaint();return
       }
       for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
-      const {model,venue,finish,baize,part:section}=item.dataset;
+      const {model,venue,finish,baize,tone,wear,part:section}=item.dataset;
       if(section){part=section;roll=0;refresh();return}
-      const key=model?'cueModel':venue?'venue':baize?'baize':'finish';
-      opt[key]=model||venue||baize||finish;
+      const values={cueModel:model,venue,baize,finish,cueTone:tone,cueWear:wear};
+      const key=Object.keys(values).find(k=>values[k]);
+      opt[key]=values[key];
       try{localStorage.setItem('ds-'+key,opt[key])}catch{}
-      if(model)refresh();else $('dialog').close();
+      if(model)refresh();else if(!tone&&!wear)$('dialog').close();
       repaint()
     };
     $('dialog').addEventListener('close',()=>{cancelAnimationFrame(frame);rack.release()},{once:true});

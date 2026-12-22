@@ -70,7 +70,8 @@
 #disc{
  display:block;position:relative;width:90%;aspect-ratio:1;border-radius:50%;
  background:radial-gradient(ellipse 14% 5% at 41% 13%,#fff 36%,#fff0),
- radial-gradient(ellipse at 48% 22%,#fffef9 10%,#f4efde 40%,#dcd7ca 57%,#a7aba0 71%,#7b897b 82%);
+ radial-gradient(ellipse at 48% 22%,#fff9 5%,#00000009 40%,#00000021 57%,#18271b61 71%,#0a21177f 82%),
+ var(--cue-resin,#fff8e6);
  box-shadow:0 3px 10px #0208067d,inset 0 1px 2px #fff8;
 }
 #disc:before{content:"";position:absolute;inset:9%;border:1px dashed #363b333e;border-radius:50%}
@@ -92,7 +93,7 @@
  background:radial-gradient(circle at var(--x) var(--y),#c7261d 0 4px,#fff 4.5px 5px,transparent 6px),
   linear-gradient(transparent 49%,#26312b55 50%,transparent 51%),
   linear-gradient(90deg,transparent 49%,#26312b55 50%,transparent 51%),
-  radial-gradient(circle at 50% 26%,#fffef9,#e8e6dc 58%,#a5aa9f);
+  radial-gradient(circle at 50% 26%,#fff9,#0001 58%,#17281e61),var(--cue-resin,#fff8e6);
  box-shadow:0 2px 10px #0006;
 }
 .waiting :is(#contact,#fine,#powerArea){visibility:hidden;pointer-events:none}

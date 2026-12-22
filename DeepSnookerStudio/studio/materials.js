@@ -3,7 +3,7 @@ import * as T from './vendor/three.js';
 import {openings,mouths,bedLight} from './cloth.js';
 
 // Cache the static surroundings once. Nearby balls are reflected analytically per frame.
-export function reflectionField(renderer,scene,{centers,count,diffuserTint,bedReflection}){
+export function reflectionField(renderer,scene,{centers,count,diffuserTint,bedReflection,bankAO,halfBed}){
   const probe=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const camera=new T.CubeCamera(.004,18,probe);
   camera.position.set(0,.055,0);
@@ -12,7 +12,7 @@ export function reflectionField(renderer,scene,{centers,count,diffuserTint,bedRe
   scene.userData.fixture.visible=true;
   const cueBall={value:new T.Vector4(0,0,0,0)};
   const tints=Array.from({length:22},()=>new T.Color());
-  const uniforms={diffuserTint,bedReflection,roomMap:{value:probe.texture},centers,tints:{value:tints},count};
+  const uniforms={diffuserTint,bedReflection,bankAO,halfBed,roomMap:{value:probe.texture},centers,tints:{value:tints},count};
   return {uniforms,cueBall,refresh(){
     const hidden=[];
     // Keep moving objects out of the static reflection probe.
@@ -131,9 +131,47 @@ export function polishedBrass(field,tooling){
   return brass
 }
 
-export function porcelain(pigment,field,spec){
+// A resin sample in ball-local coordinates. R = fine abrasions, G = traces
+// of chalk, B = patches of duller polish. Generated once for the white only.
+function wornResin(){
+  const tile=document.createElement('canvas'),size=768;
+  tile.width=tile.height=size;
+  const c=tile.getContext('2d');
+  let seed=51993;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  c.fillStyle='#000';c.fillRect(0,0,size,size);
+  c.globalCompositeOperation='lighter';c.lineCap='round';
+  for(let i=0;i<95;i++){
+    const x=random()*size,y=random()*size,r=6+random()*56;
+    const fade=c.createRadialGradient(x,y,0,x,y,r);
+    fade.addColorStop(0,'#0000ff6b');fade.addColorStop(1,'#0000ff00');
+    c.fillStyle=fade;c.fillRect(x-r,y-r,r*2,r*2);
+    c.save();c.translate(x,y);c.rotate(random()*Math.PI*2);
+    for(let k=0;k<14;k++){
+      const u=(random()-.5)*r,v=(random()-.5)*r,len=3+22*random();
+      c.strokeStyle='#ff000072';c.lineWidth=.35+.83*random();
+      c.beginPath();c.moveTo(u,v);
+      c.quadraticCurveTo(u+len*.55,v+random()*2,u+len,v+(random()-.5)*7);c.stroke()
+    }
+    if(i%3===0){
+      c.fillStyle='#00ff00af';
+      for(let k=0;k<30;k++){
+        const a=random()*6.283,d=random()**2*21;
+        c.beginPath();c.arc(Math.cos(a)*d,Math.sin(a)*d*.64,.4+random()**3*2,0,Math.PI*2);c.fill()
+      }
+    }
+    c.restore()
+  }
+  const map=new T.CanvasTexture(tile);
+  map.colorSpace=T.NoColorSpace;
+  return map
+}
+
+export function porcelain(pigment,field,spec,cue=false){
   return new T.ShaderMaterial({
-    uniforms:{...openings(spec),...field.uniforms,pigment:{value:new T.Color(pigment)},spotRatio:{value:0}},
+    defines:cue?{CUE_RESIN:1}:{},
+    uniforms:{...openings(spec),...field.uniforms,pigment:{value:new T.Color(pigment)},spotRatio:{value:0},
+      ...(cue?{wearMap:{value:wornResin()},worn:{value:false}}:{})},
     vertexShader:`
       varying vec3 normalW,local,point;
       void main(){
@@ -143,13 +181,28 @@ export function porcelain(pigment,field,spec){
       }`,
     fragmentShader:mouths+bedLight+`
       uniform vec3 bedReflection,pigment,centers[22],tints[22];
+      uniform sampler2D bankAO;
+      uniform vec2 halfBed;
       uniform int count;
       uniform float spotRatio;
       uniform samplerCube roomMap;
       varying vec3 normalW,local,point;
+      #ifdef CUE_RESIN
+      uniform bool worn;
+      uniform sampler2D wearMap;
+      vec3 polish(vec3 a){
+        // Blend three tangent projections without a visible equator or poles.
+        vec3 w=a*a;w*=w;w/=dot(w,vec3(1.));
+        vec3 p=a*.46+.5;
+        return w.x*texture2D(wearMap,p.yz).rgb+w.y*texture2D(wearMap,p.zx).rgb+
+          w.z*texture2D(wearMap,p.xy).rgb;
+      }
+      #endif
       void main(){
         vec3 N=normalize(normalW),V=normalize(cameraPosition-point),H=reflect(-V,N);
         vec3 base=pigment;
+        float age=0.,hairlines=0.;
+        #ifdef CUE_RESIN
         if(spotRatio>0.){
           // Distance to the nearest of the three ball-local axes in radii.
           vec3 a=normalize(local);
@@ -158,39 +211,73 @@ export function porcelain(pigment,field,spec){
           float ink=1.-smoothstep(spotRatio-aa,spotRatio+aa,d);
           base=mix(base,vec3(.58,.003,.008),ink);
         }
-        float ndv=max(0.,dot(N,V));
+        if(worn){
+          vec3 wear=polish(normalize(local));
+          age=.61+.39*wear.b;
+          hairlines=wear.r;
+          base*=1.-.08*wear.b-.13*hairlines;
+          base=mix(base,vec3(.063,.191,.207),wear.g*.36);
+        }
+        #endif
+        float ndv=clamp(dot(N,V),0.,1.);
         float fresnel=.043+.957*pow(1.-ndv,5.);
-        vec3 L=normalize(vec3(-.36*point.x,1.38,-.58*point.z));
-        float soft=clamp((dot(N,L)+.33)/1.33,0.,1.);
-        float air=clamp((point.y-.0262*(1.+N.y))*16.,0.,1.);
-        float foot=smoothstep(-1.01,-.21,N.y+air);
-        // The diffuser is occluded below the equator. At shallow angles
-        // retain the contact with the bed instead of a bright green halo.
-        float bounce=mix(.46,1.,smoothstep(-.90,.01,N.y+air));
-        vec3 diffuse=base*(.215+.844*soft+.083*max(0.,dot(N,normalize(vec3(-.41,.47,.78)))));
-        diffuse*=diffuserTint*(.39+.61*lampField(point.xz));
-        diffuse+=bedReflection*.17*max(0.,-N.y)*(.38+base.g);
+        float height=point.y-.026194*N.y;
+        float lift=max(0.,height-.026194);
+        float air=smoothstep(0.,.047,lift);
+        float foot=mix(smoothstep(.0001,.014,point.y),1.,air);
+        // Integrate the three diffuser pairs separately. At the end of
+        // the table the lit cap turns towards the centre of the bed.
+        vec3 toLight=vec3(-point.x,1.33-point.y,-point.z);
+        vec3 span=vec3(1.05,0.,0.);
+        vec3 incidence=vec3(dot(N,normalize(toLight-span)),dot(N,normalize(toLight)),dot(N,normalize(toLight+span)));
+        vec3 strength=vec3(panelLight(point.xz+span.xz),panelLight(point.xz),panelLight(point.xz-span.xz));
+        strength/=max(.001,dot(strength,vec3(1.)));
+        float direct=dot(.5*(incidence+sqrt(incidence*incidence+.017)),strength);
+        float room=.037+.11*smoothstep(-.32,.87,N.y);
+        // Broad sky fill past the end diffusers. The covered rail screens
+        // this on the lower side of a ball resting against the cushion.
+        vec2 st=abs(point.xz)/(halfBed+.12);
+        float rail=texture2D(bankAO,vec2(st.x,1.-st.y),1.).r;
+        float sheltered=rail*(1.-smoothstep(.019,.052,point.y));
+        room+=(.14+.13*min(base.r,base.b))*smoothstep(.46,1.8,length(point.xz))*smoothstep(-.09,.9,N.y);
+        vec3 diffuse=base*(room+1.058*direct)*diffuserTint*(.29+.71*lampField(point.xz));
+        // The bed fills the lower hemisphere with coloured light. Fade the
+        // return at the shaded contact and at the open mouth of the pocket.
+        float lip=lipDistance(point.xz);
+        float floorView=.5*(1.-N.y)*smoothstep(.002,.018,point.y);
+        float green=floorView*(.36+.64*smoothstep(-.015,.047,lip))/(1.+lift*4.);
+        float reflectance=.21+.79*min(base.b,base.r);
+        diffuse+=bedReflection*green*(.012+.90*base)*reflectance*(1.-smoothstep(.0,.34,direct));
+        diffuse*=1.-.86*sheltered;
         // Parallax-correct the three ceiling softboxes at their actual height.
         vec2 uv=point.xz+H.xz*max(.001,1.336-point.y)/max(.002,H.y);
         float x=abs(uv.x);
         float panelX=min(x,abs(x-1.05));
-        float border=max(panelX-.45,abs(uv.y)-.39);
-        float aa=clamp(fwidth(border)*.48,.009,.14);
-        float lamp=1.-smoothstep(-aa,aa,border);
-        float lattice=.69+.31*smoothstep(.008,.045,abs(uv.y));
-        lattice*=.76+.24*smoothstep(0.,.069,-border);
-        vec3 refl=textureCube(roomMap,H,.6).rgb*1.7;
-        refl+=vec3(.018,.021,.024);
-        refl+=diffuserTint*(lamp*lattice*13.6+1.14*exp(-max(0.,border)*5.));
+        float panelZ=abs(abs(uv.y)-.2);
+        float border=max(panelX-.445,panelZ-.187);
+        vec2 aa=clamp(.51*fwidth(uv),vec2(.009),vec2(.24))+.049*age;
+        vec2 pane=1.-smoothstep(-aa,aa,vec2(panelX-.445,panelZ-.187));
+        float lamp=pane.x*pane.y*step(.02,H.y);
+        float edge=smoothstep(-.01,.055,-border);
+        float slats=abs(fract(uv.x*8.+.5)-.5);
+        float detail=1.-smoothstep(.008,.044,aa.x);
+        float lattice=(.38+.62*edge)*(1.-.40*detail*(1.-smoothstep(.012,.13,slats)));
+        float strip=1.-smoothstep(.020,.122,abs(panelZ-.096));
+        float haze=exp(-max(0.,border)*(6.-2.6*age))*step(.02,H.y);
+        vec3 refl=textureCube(roomMap,H,.6+1.5*age).rgb*1.55+vec3(.012,.014,.016);
+        refl+=diffuserTint*(lamp*lattice*(6.8+6.5*strip)*(1.-.34*age-.33*hairlines)
+          +(.93+.78*age+2.6*hairlines)*haze);
         refl+=vec3(.35,.52,.43)*pow(max(0.,dot(H,normalize(vec3(-1.,.19,.24)))),48.);
         // The shiny lower hemisphere picks up the green playing surface.
-        refl=mix(refl,bedReflection*1.17,1.-smoothstep(-.27,.018,H.y));
+        // Follow the reflected ray to the actual cutout. Pointing into
+        // the net returns much less green than pointing back at the bed.
+        vec2 hit=point.xz-H.xz*point.y/min(-.018,H.y);
+        float clothReturn=smoothstep(-.009,.012,lipDistance(hit))*(1.-.8*sheltered);
+        refl=mix(refl,bedReflection*(.31+.63*green)*clothReturn,1.-smoothstep(-.24,.018,H.y));
         // The apron cuts off the overhead panels. A softer side light and
         // reflected wire highlights take over as the ball leaves the net.
-        float height=point.y-.026194*N.y;
         // The lip progressively blocks green bounce and the reflection
         // of the ceiling, beginning on the underside before the centre drops.
-        float lip=lipDistance(point.xz);
         float inside=(1.-smoothstep(-.024,.034,lip))*smoothstep(-.158,-.096,height);
         float recess=inside*(1.-smoothstep(-.041,.041,point.y));
         float around=inside*(1.-smoothstep(-.027,.030,height));
@@ -230,8 +317,11 @@ export function porcelain(pigment,field,spec){
           }
         }
         vec3 radiance=diffuse*(1.-fresnel)*ao+refl*fresnel;
-        radiance+=vec3(.082,.087,.085)*pow(1.-ndv,2.4)*(.45+.55*N.y);
-        radiance*=mix(.042,1.,foot)*bounce;
+        radiance+=vec3(.043,.047,.045)*pow(1.-ndv,2.4)*(.45+.55*N.y);
+        // A white sphere at the edge of the shelf loses its diffuse
+        // skylight on the occluded side. Keep the rim reflection intact.
+        float horizon=smoothstep(-.57,.50,N.y);
+        radiance*=mix(.046,1.,foot)*mix(.68+.32*horizon,1.,max(air,below));
         radiance*=1.-.54*recess-.14*around;
         // Compress just the top of the highlights to keep the seams
         // between the six diffusers on the ivory cue ball.

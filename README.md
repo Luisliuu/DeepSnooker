@@ -48,7 +48,7 @@
 | ![从橄榄木球杆后方瞄准母球](preview/cue-view.jpg) | [![红球落入网兜，点击查看落袋慢放](preview/return.jpg)](preview/Pocket-Return.mp4?raw=1) |
 | 在黑檀通杆、橄榄木和红花梨之间切换。按 **3** 看杆身木纹，按 **4** 近看 9.5 mm 皮头与黄铜箍。近景手架默认关闭。 | [看 7.5 秒慢放](preview/Pocket-Return.mp4?raw=1)。进球后选「接球滑道」，把时间轴拖到绿色进袋标记，调到 **0.1×** 看网兜回弹和球沿双轨滚动停靠。 |
 
-三款台呢「经典绿呢」「拉绒绿呢」「蓝绿台呢」可以搭配任意木饰。它们只改变画面，台面摩擦参数保持不变。[查看更新记录](DeepSnookerStudio/CHANGELOG.md) · [拍摄与回放指南](DeepSnookerStudio/studio/README.md)
+当前开发版提供经典绿呢、赛事绿呢、拉绒绿呢和蓝绿台呢，均可搭配任意木饰。母球有亮白、象牙白和奶油黄三种颜色，可分别选择新球或旧球。外观选择不改变台面摩擦或击球结果。[查看更新记录](DeepSnookerStudio/CHANGELOG.md) · [拍摄与回放指南](DeepSnookerStudio/studio/README.md)
 
 ## 桌面版快速开始
 

@@ -1,6 +1,8 @@
 // Pure, deterministic input and display tests. No running server required.
 import assert from 'node:assert/strict';
 import {impacts,sample} from '../DeepSnookerStudio/studio/play/sound.js';
+import {cueColour} from '../DeepSnookerStudio/studio/resin.js';
+
 import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
 
@@ -8,6 +10,13 @@ import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPr
 import {available,fits} from './play/editor.js';
 import {aimingDrag,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
+
+const finishes=['white','ivory','cream'].flatMap(cueTone=>
+  ['new','used'].map(cueWear=>cueColour({cueTone,cueWear})));
+assert.equal(new Set(finishes).size,6);
+assert.equal(cueColour(),cueColour({cueTone:'ivory',cueWear:'new'}));
+assert.equal(cueColour({cueTone:'unknown',cueWear:'unknown'}),cueColour());
+assert.ok(parseInt(finishes[0].slice(-2),16)>parseInt(finishes[4].slice(-2),16));
 
 // A slow nudge, a long sweep, Shift mid-drag and a pitch-only drag.
 for(const spatial of [true,false])for(const touch of [true,false]){

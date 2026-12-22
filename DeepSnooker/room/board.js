@@ -53,9 +53,10 @@ const SnookerBoard = (() => {
     rect(g,26,25,AW-52,AH-56,108,'#c6925655');
     rect(g,30,29,AW-60,AH-64,104,gradient(g.createLinearGradient(0,0,0,AH),['#643822','#361d18','#4d2a20']));
     rect(g,69,69,AW-138,AH-138,92,'#16130f');
-    const classic=baize==='classic';
+    const classic=baize==='classic'||baize==='tournament';
     const [pigment,cushion]=({
-      classic:[['#0c820e','#0a7d0c','#076c0c','#054707'],['#083407','#218720','#157412','#0b550c','#032808']],
+      classic:[['#0b841e','#087919','#056113','#043c0b'],['#06320a','#218827','#147520','#0b5116','#032609']],
+      tournament:[['#009f5e','#009357','#007542','#004228'],['#00291c','#009a59','#047a42','#005328','#001e0e']],
       brushed:[['#168d3b','#148338','#107532','#0a5729'],['#17422b','#418853','#297746','#20653c','#113922']],
       teal:[['#256f7d','#226574','#1a5868','#164852'],['#123540','#327385','#255d71','#184d5d','#103540']]
     })[baize];
@@ -88,7 +89,7 @@ const SnookerBoard = (() => {
       // Correlated fibres lie along the length of the table. Use a
       // fixed sequence and a lower contrast at small render scales.
       const contrast=(classic?7:baize==='brushed'?10:8.6)*Math.sqrt(scale);
-      const red=classic ? .32 : 1,blue=classic ? .23 : 1;
+      const red=classic ? .32 : 1,blue=baize==='tournament' ? .68 : classic ? .31 : 1;
       let tuft=0;
       for(let i=0;i<data.length;i+=4){
         const grain=rand()+rand()-1;

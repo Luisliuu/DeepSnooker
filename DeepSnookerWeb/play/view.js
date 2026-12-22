@@ -1,10 +1,11 @@
 import {guide,clamp} from './stroke.js';
 import {spread} from './guides.js';
 
-const overviewCloth={classic:'#095309',brushed:'#19553d',teal:'#164852'};
+const overviewCloth={classic:'#095316',tournament:'#00673d',brushed:'#19553d',teal:'#164852'};
 
 export function tableView(canvas,bed,loupe,table,prefs={}){
-  const {AW,AH,B,R,at,color,build,circle,bedShadow,sphere,cue}=SnookerBoard;
+  const {AW,AH,B,R,at,build,circle,bedShadow,sphere,cue}=SnookerBoard;
+  const color=id=>id==='cue'&&prefs.cueColour?prefs.cueColour:SnookerBoard.color(id);
   const ctx=canvas.getContext('2d');
   let vertical=false,ratio=1,scale=1,surface=null,baize;
 

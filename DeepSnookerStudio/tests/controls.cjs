@@ -418,7 +418,16 @@ async function run(){
       await click('#tableFinish')
     }
     assert.equal(await query(()=>RoomArt.options.baize),'classic');
-    for(const fabric of ['brushed','teal','classic']){
+    // Selecting tone and wear is independent of the dots, the cue model
+    // and the position. Both choices can be made in one open dialog.
+    const previousBall=await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]);
+    await click('[data-tone="cream"]');await click('[data-wear="used"]');
+    assert.deepEqual(await query(()=>[RoomArt.options.cueTone,RoomArt.options.cueWear,
+      localStorage.getItem('ds-cueTone'),localStorage.getItem('ds-cueWear')]),['cream','used','cream','used']);
+    assert.notEqual(await query(()=>RoomArt.color('cue')),previousBall[2]);
+    await click('[data-tone="ivory"]');await click('[data-wear="new"]');
+    assert.deepEqual(await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]),previousBall);
+    for(const fabric of ['tournament','brushed','teal','classic']){
       await click('[data-baize="'+fabric+'"]');
       assert.equal(await query(()=>RoomArt.options.baize),fabric);
       assert.equal(await query(()=>localStorage.getItem('ds-baize')),fabric);

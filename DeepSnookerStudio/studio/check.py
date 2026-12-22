@@ -135,7 +135,7 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(state,self.client.request('state'))
         self.get('/api/director',400,dict(version=1,finish='other'))
 
-        for name in ('classic','brushed','teal'):
+        for name in ('classic','tournament','brushed','teal'):
             result=self.client.request('director',baize=name,focus='lights')
             self.assertEqual(result['settings']['baize'],name)
             self.assertEqual(state,self.client.request('state'))
@@ -163,7 +163,11 @@ class StudioTests(unittest.TestCase):
         for cue,venue in [('ebony','club'),('olive','theatre'),('rose','hall')]:
             options=dict(cueModel=cue,venue=venue,hand=False)
             self.assertEqual(self.client.request('director',**options)['settings'],options)
-        for key in ('cueModel','venue'):
+        for tone in ('white','ivory','cream'):
+            for wear in ('new','used'):
+                options=dict(cueTone=tone,cueWear=wear,dots=False)
+                self.assertEqual(self.client.request('director',**options)['settings'],options)
+        for key in ('cueModel','venue','cueTone','cueWear'):
             for value in ('undefined',True,0,None,{}):
                 self.get('/api/director',400,dict(version=self.client.version,**{key:value}))
         self.assertEqual(current,self.client.request('state'))

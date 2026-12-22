@@ -10,6 +10,7 @@ import {reviewControls,lookAround} from './review.js';
 import {playerViews} from './views.js';
 import {ease} from './camera.js';
 import {poseTools} from './tools.js';
+import {cueColour} from '../resin.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
@@ -26,7 +27,7 @@ for(const key of Object.keys(prefs)){
 }
 const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
-for(const key of ['venue','baize','finish','cueModel','volume','dotSize','cueDepth']){
+for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volume','dotSize','cueDepth']){
   const el=$(key),numeric=el.type==='range';
   try{
     const v=localStorage.getItem('ds.play.'+key);
@@ -54,6 +55,8 @@ function paintOptions(){
   $('follow').checked=prefs.follow;$('overview').checked=prefs.overview;
   $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
   $('dotControl').hidden=!prefs.dots;
+  prefs.cueColour=cueColour(prefs);
+  document.body.style.setProperty('--cue-resin',prefs.cueColour);
   $('dotValue').textContent=prefs.dotSize+' mm';
   $('dotSize').setAttribute('aria-valuetext',prefs.dotSize+' 毫米');
   $('dotPreview').style.setProperty('--mark',100*prefs.dotSize/52.3875+'%');
