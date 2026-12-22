@@ -25,3 +25,9 @@ const pairings={
   hall:{walnut:'olive',mahogany:'tulip',graphite:'macassar'}
 };
 export const matchingCue=({venue,finish})=>pairings[venue]?.[finish]??'ebony';
+
+// The web selector and Studio swatches use the same names and order.
+export const cloths={
+  classic:'经典绿呢',tournament:'赛事绿呢',emerald:'深翠短绒',vivid:'鲜绿台呢',
+  pine:'松绿台呢',meadow:'草绿拉绒',brushed:'拉绒绿呢',teal:'蓝绿台呢'
+};

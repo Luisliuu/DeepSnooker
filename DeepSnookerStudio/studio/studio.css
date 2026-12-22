@@ -195,6 +195,10 @@ dialog:has(.equipment){width:min(678px,96vw);padding:18px 22px}
 .equipment #timber{text-align:center;color:#d8d2ca;font-size:13px;margin:6px 0 12px}
 [data-baize=classic]{--nap:#148229;--edge:#064414}
 [data-baize=tournament]{--nap:#009a59;--edge:#004529}
+[data-baize=emerald]{--nap:#0b810e;--edge:#08460b}
+[data-baize=vivid]{--nap:#0d9517;--edge:#0e6022}
+[data-baize=pine]{--nap:#208952;--edge:#10673b}
+[data-baize=meadow]{--nap:#2b8749;--edge:#195936}
 .finishes.cloths{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:440px){.finishes.cloths{grid-template-columns:repeat(2,minmax(0,1fr))}}
 [data-baize=brushed]{--nap:#2e9046;--edge:#26763b}

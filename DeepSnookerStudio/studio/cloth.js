@@ -55,6 +55,24 @@ function baize(texture,rand){
   return map
 }
 
+// Earlier cloth used a dyed bed map, not the lay/height channels of the
+// newer fabric. Generate it only for the original pine and meadow looks.
+function heritageMaps(texture){
+  let seed=43109;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const bed=texture(3072,1536,(c,w,h)=>{
+    const g=c.createRadialGradient(.52*w,h*.46,8,.50*w,h*.50,.55*w);
+    g.addColorStop(0,'#208952');g.addColorStop(.63,'#137e4a');g.addColorStop(1,'#10673b');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    const b=c.getImageData(0,0,w,h),d=b.data;
+    for(let i=0;i<d.length;i+=4){
+      const n=(rand()+rand()-1)*6;d[i]+=n;d[i+1]+=n;d[i+2]+=n
+    }
+    c.putImageData(b,0,0)
+  });
+  return {bed,nap:nap(texture,rand)}
+}
+
 function nap(texture,rand){
   // A tile of fine brushed fibres. Filtering removes high-frequency detail at distance.
   const cloth=texture(512,512,(c,w,h)=>{
@@ -152,7 +170,8 @@ function occlusion(texture,spec,L,W){
 
 const pile=`
   uniform sampler2D wool,napMap;
-  uniform bool fineWool;
+  uniform int clothType;
+  const int SHORT_PILE=1, EMERALD=2, VIVID=3, PINE=4, MEADOW=5;
   vec3 fibres(vec2 uv, float grazing, float along){
     vec3 hair=texture2D(wool,uv*10.25).rgb-.5;
     vec3 tuft=texture2D(wool,uv*vec2(4.27,6.93)+.413).rgb-.5;
@@ -164,7 +183,20 @@ const pile=`
     float fluff=(1.10*hair.r+.37*hair.b+.72*tuft.r+.32*tuft.b)*(.35+.65*fine)
       +.14*tuft.g+.068*comb.g+.062*comb.r;
     float back=grazing*grazing*(.60-.34*along);
-    if(fineWool){
+    if(clothType>=PINE){
+      fluff=(.84*hair.r+.24*hair.b+.62*tuft.r+.18*tuft.b)*(.55+.45*fine)
+        +.23*tuft.g+.18*comb.g+.095*comb.r;
+      back=grazing*grazing*(.48-.26*along);
+    }
+    if(clothType==EMERALD){
+      vec2 tip=texture2D(napMap,uv*vec2(15.4,18.7)).gb-.5;
+      float closeUp=1.-smoothstep(.00019,.00145,footprint);
+      float relief=.76*tip.x+(.29+.14*grazing)*tip.y;
+      float level=.61*fluff+closeUp*relief;
+      float lift=1.+level*inversesqrt(1.+3.7*level*level)+.026*along;
+      return vec3(lift)+vec3(.12,.085,.045)*back*(1.+.4*hair.r);
+    }
+    if(clothType==SHORT_PILE){
       // One texel is about 0.10 mm at the nose. Use the same physical
       // scale for the slate, the rolled cushion and the inside of the jaw.
       vec2 tip=texture2D(napMap,uv*vec2(18.1,21.2)).gb-.5;
@@ -224,7 +256,9 @@ export function cloth(texture,spec,L,W){
   let state=43109;
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const diffuserTint={value:new T.Color()},bedReflection={value:new T.Color()};
-  const uniforms={diffuserTint,fineWool:{value:true},baizeMap:{value:baize(texture,rand)},napMap:{value:nap(texture,rand)},wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
+  const regular={bed:baize(texture,rand),nap:nap(texture,rand)};
+  let heritage;
+  const uniforms={diffuserTint,clothType:{value:1},baizeMap:{value:regular.bed},napMap:{value:regular.nap},wool:{value:wool(texture)},bankAO:{value:occlusion(texture,spec,L,W)},
     halfBed:{value:new T.Vector2(L,W)},...openings(spec)};
   const felt=new T.MeshBasicMaterial({name:'Napped cloth'});
   felt.onBeforeCompile=s=>{
@@ -235,6 +269,24 @@ export function cloth(texture,spec,L,W){
       uniform sampler2D bankAO,baizeMap;
       uniform vec2 halfBed;
       varying vec3 textile;
+      vec3 heritageBed(vec2 metres,vec3 dye,vec3 fibre,float marks,float grazing,float along,float shoulder){
+        bool pine=clothType==PINE;
+        if(pine)dye*=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb;
+        float brush=texture2D(napMap,metres*vec2(2.91,4.17)+.17).r-.5;
+        float sweep=texture2D(napMap,metres*vec2(.051,.212)+.41).r-.5;
+        float lint=texture2D(napMap,metres*vec2(6.3,13.1)+vec2(.63,.12)).r-.5;
+        vec2 tuft=texture2D(wool,metres*vec2(.83,1.71)+.27).rg-.5;
+        float lay=.86-.32*along+.23*tuft.y+.09*sweep;
+        float nap=pow(grazing,2.55)*lay;
+        float grain=(.28*brush+.20*lint+.09*sweep+.16*tuft.x+.12*tuft.y)*(pine ? .92 : 1.11);
+        vec3 pigment=mix(dye,vec3(.70,.75,.61),marks*.76);
+        vec3 light=diffuserTint*lampField(metres);
+        light*=1.-.08*smoothstep(-.14,-.005,shoulder);
+        vec3 woolLight=pigment*(1.+grain)*mix(vec3(1.),fibre,pine ? .82 : 1.);
+        vec3 sheen=mix(vec3(.023,.033,.030),dye*.22,.38);
+        woolLight+=sheen*nap*(1.+.56*brush+.35*lint+.45*tuft.y);
+        return woolLight*light;
+      }
       // Filter the ink in screen space without broadening it at long range.
       float ink(float d,float width){
         float aa=max(.000045,.53*fwidth(d));
@@ -280,57 +332,68 @@ export function cloth(texture,spec,L,W){
       // Light rakes over the fibre ends looking back towards baulk. The
       // apparent hue changes most at a shallow angle across the far bed.
       float grazing=clamp(1.-abs(eye.y),0.,1.);
-      vec3 weave=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb-.5;
-      float lay=weave.r;
-      vec3 strokes=texture2D(napMap,metres*vec2(2.4,3.2)+.17).rgb-.5;
-      float brush=strokes.r;
-      vec3 tuft=texture2D(wool,metres*vec2(1.34,1.68)+.27).rgb-.5;
-      float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
-      float fine=1.-smoothstep(.0012,.006,footprint);
-      float grain=(.16*brush+.095*tuft.r+.06*tuft.g+.12*tuft.b)*(.42+.58*fine);
-      float nap=pow(grazing,2.65)*(.89-.23*eye.x+.44*lay+.15*tuft.g);
-      // One diffuse field, shared by all dyes. Panel falloff and
-      // edge occlusion remain fixed even when the camera is reversed.
-      float edgeFade=smoothstep(.42,1.07,length(pos/halfBed*vec2(.74,.61)));
-      float illumination=lampField(pos);
-      vec3 light=diffuserTint*illumination*(1.-.173*edgeFade);
-      light*=1.-.061*smoothstep(-.16,-.005,shoulder);
-      if(fineWool){
-        // At a pocket both adjacent cushions screen the overhead panels.
-        // Fade the fill over the shelf, keeping the inside lip in shadow.
-        float recess=1.-smoothstep(.0,.20,dist);
-        // The raised fibres scatter towards a low eye. The apparent
-        // brightness depends on the nap direction as well as the light
-        // path from the overhead diffusers. Keep their peaks off the nose.
-        float rake=grazing*grazing*(.80-.38*eye.x);
-        light*=.73+.925*(illumination-.70)+.054*rake;
-        light*=1.-.065*edgeFade-.098*smoothstep(-.18,.0,shoulder);
-        shadow*=1.-.61*recess;
-        // At the player's eye height a pixel covers several hundred tips.
-        // Carry the aggregate slope and density at that scale instead of
-        // amplifying a subpixel noise texture. Crossfade on the bed itself.
-        float bundles=smoothstep(.00021,.0012,footprint)*(1.-smoothstep(.004,.016,footprint));
-        float combed=.35*strokes.g+.25*strokes.b*eye.x+.23*brush+.19*tuft.r;
-        float tufts=weave.g*(.18+.097*rake+.087*bundles)+weave.b*(.072+.030*rake);
-        grain=.72*grain+tufts+bundles*combed;
-        lay*=.62;
-        nap*=.79+.41*weave.b;
-        // Small neutral highlights in the dyed wool. The footprint of
-        // the light stays put as the viewer orbits the table.
-        float facing=dot(eye,normalize(vec3(pos.x,1.33,pos.y)));
-        float scatter=smoothstep(.58,1.,facing);
-        dye+=vec3(.003,.005,.003)*scatter*(1.+.66*weave.g);
-        dye*=.973+.043*eye.x*grazing;
+      if(clothType>=PINE){
+        diffuseColor.rgb=heritageBed(metres,dye,fibre,marks,grazing,eye.x,shoulder)*shadow;
+      }else{
+        vec3 weave=texture2D(baizeMap,metres/(2.*halfBed+.2)+.5).rgb-.5;
+        float lay=weave.r;
+        vec3 strokes=texture2D(napMap,metres*vec2(2.4,3.2)+.17).rgb-.5;
+        float brush=strokes.r;
+        vec3 tuft=texture2D(wool,metres*vec2(1.34,1.68)+.27).rgb-.5;
+        float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
+        float fine=1.-smoothstep(.0012,.006,footprint);
+        float grain=(.16*brush+.095*tuft.r+.06*tuft.g+.12*tuft.b)*(.42+.58*fine);
+        float nap=pow(grazing,2.65)*(.89-.23*eye.x+.44*lay+.15*tuft.g);
+        // One diffuse field, shared by all dyes. Panel falloff and
+        // edge occlusion remain fixed even when the camera is reversed.
+        float edgeFade=smoothstep(.42,1.07,length(pos/halfBed*vec2(.74,.61)));
+        float illumination=lampField(pos);
+        vec3 light=diffuserTint*illumination*(1.-.173*edgeFade);
+        light*=1.-.061*smoothstep(-.16,-.005,shoulder);
+        bool fineWool=clothType==SHORT_PILE;
+        if(clothType==EMERALD){
+          light*=1.-.16*edgeFade-.18*smoothstep(-.22,.0,shoulder);
+          shadow*=1.-.54*(1.-smoothstep(.0,.20,dist));
+          grain*=.72;
+        }else if(fineWool){
+          // At a pocket both adjacent cushions screen the overhead panels.
+          // Fade the fill over the shelf, keeping the inside lip in shadow.
+          float recess=1.-smoothstep(.0,.20,dist);
+          // The raised fibres scatter towards a low eye. The apparent
+          // brightness depends on the nap direction as well as the light
+          // path from the overhead diffusers. Keep their peaks off the nose.
+          float rake=grazing*grazing*(.80-.38*eye.x);
+          light*=.73+.925*(illumination-.70)+.054*rake;
+          light*=1.-.065*edgeFade-.098*smoothstep(-.18,.0,shoulder);
+          shadow*=1.-.61*recess;
+          // At the player's eye height a pixel covers several hundred tips.
+          // Carry the aggregate slope and density at that scale instead of
+          // amplifying a subpixel noise texture. Crossfade on the bed itself.
+          float bundles=smoothstep(.00021,.0012,footprint)*(1.-smoothstep(.004,.016,footprint));
+          float combed=.35*strokes.g+.25*strokes.b*eye.x+.23*brush+.19*tuft.r;
+          float tufts=weave.g*(.18+.097*rake+.087*bundles)+weave.b*(.072+.030*rake);
+          grain=.72*grain+tufts+bundles*combed;
+          lay*=.62;
+          nap*=.79+.41*weave.b;
+          // Small neutral highlights in the dyed wool. The footprint of
+          // the light stays put as the viewer orbits the table.
+          float facing=dot(eye,normalize(vec3(pos.x,1.33,pos.y)));
+          float scatter=smoothstep(.58,1.,facing);
+          dye+=vec3(.003,.005,.003)*scatter*(1.+.66*weave.g);
+          dye*=.973+.043*eye.x*grazing;
+        }
+        float density=1.+grain+lay*(.22+.31*grazing);
+        vec3 woolLight=dye*density*(clothType==VIVID ? mix(vec3(1.),fibre,.89) : fibre);
+        // An unpigmented surface return sits on top of the dyed fibres.
+        // Keep white marks bedded in the wool instead of floating over it.
+        vec3 sheen=fineWool ? vec3(.004,.014,.006)+dye*.035 : vec3(.043,.037,.032)+dye*.094;
+        if(clothType==EMERALD)sheen=vec3(.005,.012,.005)+dye*.039;
+        if(clothType==VIVID)sheen=vec3(.022,.025,.013)+dye*.061;
+        woolLight+=sheen*nap*(1.+.54*brush+.56*tuft.r+.61*tuft.b+.32*lay);
+        float inkLoad=fineWool ? .45+.13*weave.g+.09*brush : .71;
+        woolLight=mix(woolLight,vec3(.68,.74,.56)*density*fibre,marks*inkLoad);
+        diffuseColor.rgb=woolLight*light*shadow;
       }
-      float density=1.+grain+lay*(.22+.31*grazing);
-      vec3 woolLight=dye*density*fibre;
-      // An unpigmented surface return sits on top of the dyed fibres.
-      // Keep white marks bedded in the wool instead of floating over it.
-      vec3 sheen=fineWool ? vec3(.004,.014,.006)+dye*.035 : vec3(.043,.037,.032)+dye*.094;
-      woolLight+=sheen*nap*(1.+.54*brush+.56*tuft.r+.61*tuft.b+.32*lay);
-      float inkLoad=fineWool ? .45+.13*weave.g+.09*brush : .71;
-      woolLight=mix(woolLight,vec3(.68,.74,.56)*density*fibre,marks*inkLoad);
-      diffuseColor.rgb=woolLight*light*shadow;
     `)
   };
   // The same ball positions supply the specular reflections and the contact
@@ -364,10 +427,11 @@ export function cloth(texture,spec,L,W){
         outgoingLight+=diffuseColor.rgb*(.054+.106*grazing)*bounce;
         float occluded=localShade(roomPoint,normalW);
         outgoingLight*=occluded*diffuserTint*(.31+.69*lampField(roomPoint.xz));
-        if(fineWool){
+        bool fineWool=clothType==SHORT_PILE;
+        if(fineWool||clothType==EMERALD){
           float top=smoothstep(-.22,1.,normalW.y);
           float exposure=smoothstep(.0,.118,depth);
-          outgoingLight*=(.24+.74*top)*(.34+.66*exposure);
+          outgoingLight*=fineWool ? (.24+.74*top)*(.34+.66*exposure) : (.48+.45*top)*(.42+.58*exposure);
         }
         ${turn?`
           float edgeLight=smoothstep(-.035,.0008,height);
@@ -411,14 +475,21 @@ export function cloth(texture,spec,L,W){
   function select(name,venue='club'){
     // Nearly neutral match lighting, a slightly warmer club and hall.
     diffuserTint.value.setRGB(...(venue==='theatre'?[.964,1.,1.055]:venue==='hall'?[1.055,.993,.907]:[1.026,1.,.966]));
-    const [base,nose,fold,bounce]=({
-      classic:[0x047914,0x097617,0x08460b,0x0b8118],
-      tournament:[0x009a59,0x009657,0x004529,0x00a95b],
+    // Base, cushion nose, folded cloth, reflected dye, pile shader.
+    const [base,nose,fold,bounce,kind=0]=({
+      classic:[0x047914,0x097617,0x08460b,0x0b8118,1],
+      tournament:[0x009a59,0x009657,0x004529,0x00a95b,1],
+      emerald:[0x0b810e,0x0e7210,0x08460b,0x0b770d,2],
+      vivid:[0x0d9517,0x0d8720,0x0e6022,0x158f20,3],
+      pine:[0xffffff,0x1e7c4a,0x16643e,0x218951,4],
+      meadow:[0x2b8749,0x277a41,0x195936,0x2b8749,5],
       brushed:[0x148b3a,0x167c34,0x105731,0x168837],
       teal:[0x236c79,0x20586a,0x173d4d,0x236c79]
     })[name];
     bedReflection.value.setHex(bounce);
-    uniforms.fineWool.value=name==='classic'||name==='tournament';
+    const maps=kind>=4?(heritage??=heritageMaps(texture)):regular;
+    uniforms.baizeMap.value=maps.bed;uniforms.napMap.value=maps.nap;
+    uniforms.clothType.value=kind;
     felt.color.setHex(base);bank.color.setHex(nose);facing.color.setHex(fold)
   }
   select('classic');

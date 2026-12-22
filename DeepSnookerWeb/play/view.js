@@ -1,7 +1,8 @@
 import {guide,clamp} from './stroke.js';
 import {spread} from './guides.js';
 
-const overviewCloth={classic:'#095316',tournament:'#00673d',brushed:'#19553d',teal:'#164852'};
+const overviewCloth={classic:'#095316',tournament:'#00673d',emerald:'#084707',vivid:'#086417',
+  pine:'#105736',meadow:'#12522f',brushed:'#19553d',teal:'#164852'};
 
 export function tableView(canvas,bed,loupe,table,prefs={}){
   const {AW,AH,B,R,at,build,circle,bedShadow,sphere,cue}=SnookerBoard;

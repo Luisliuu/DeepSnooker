@@ -434,7 +434,7 @@ async function run(){
     assert.notEqual(await query(()=>RoomArt.color('cue')),previousBall[2]);
     await click('[data-tone="ivory"]');await click('[data-wear="new"]');
     assert.deepEqual(await query(()=>[RoomArt.options.dots,RoomArt.options.cueModel,RoomArt.color('cue')]),previousBall);
-    for(const fabric of ['tournament','brushed','teal','classic']){
+    for(const fabric of ['tournament','emerald','vivid','pine','meadow','brushed','teal','classic']){
       await click('[data-baize="'+fabric+'"]');
       assert.equal(await query(()=>RoomArt.options.baize),fabric);
       assert.equal(await query(()=>localStorage.getItem('ds-baize')),fabric);

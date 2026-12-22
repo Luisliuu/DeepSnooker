@@ -45,7 +45,7 @@ def validate_director(data):
         raise ValueError('未知机位。')
     if 'finish' in spec and spec['finish'] not in ('walnut','mahogany','graphite'):
         raise ValueError('未知球桌材质。')
-    if 'baize' in spec and spec['baize'] not in ('classic','tournament','brushed','teal'):
+    if 'baize' in spec and spec['baize'] not in ('classic','tournament','emerald','vivid','pine','meadow','brushed','teal'):
         raise ValueError('未知台呢外观。')
     if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose','snake','burl','tulip','macassar','maple'):
         raise ValueError('未知球杆。')

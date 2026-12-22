@@ -53,10 +53,15 @@ const SnookerBoard = (() => {
     rect(g,26,25,AW-52,AH-56,108,'#c6925655');
     rect(g,30,29,AW-60,AH-64,104,gradient(g.createLinearGradient(0,0,0,AH),['#643822','#361d18','#4d2a20']));
     rect(g,69,69,AW-138,AH-138,92,'#16130f');
-    const classic=baize==='classic'||baize==='tournament';
+    const classic=baize==='classic'||baize==='tournament'||baize==='emerald';
+    const heritage=baize==='pine'||baize==='meadow';
     const [pigment,cushion]=({
       classic:[['#0b841e','#087919','#056113','#043c0b'],['#06320a','#218827','#147520','#0b5116','#032609']],
       tournament:[['#009f5e','#009357','#007542','#004228'],['#00291c','#009a59','#047a42','#005328','#001e0e']],
+      emerald:[['#0c820e','#0a7d0c','#076c0c','#054707'],['#083407','#218720','#157412','#0b550c','#032808']],
+      vivid:[['#11981d','#10921e','#0e821c','#086417'],['#074614','#23a632','#158324','#09621a','#033e11']],
+      pine:[['#218451','#1c7b4b','#166c42','#105736'],['#174831','#378354','#25714a','#215f3c','#103f29']],
+      meadow:[['#298445','#267d40','#1e6e3a','#12522f'],['#17422b','#418853','#297746','#20653c','#113922']],
       brushed:[['#168d3b','#148338','#107532','#0a5729'],['#17422b','#418853','#297746','#20653c','#113922']],
       teal:[['#256f7d','#226574','#1a5868','#164852'],['#123540','#327385','#255d71','#184d5d','#103540']]
     })[baize];
@@ -88,13 +93,13 @@ const SnookerBoard = (() => {
       const pixels=g.getImageData(inset,inset,buf.width-inset*2,buf.height-inset*2), data=pixels.data;
       // Correlated fibres lie along the length of the table. Use a
       // fixed sequence and a lower contrast at small render scales.
-      const contrast=(classic?7:baize==='brushed'?10:8.6)*Math.sqrt(scale);
-      const red=classic ? .32 : 1,blue=baize==='tournament' ? .68 : classic ? .31 : 1;
+      const contrast=(classic?7:baize==='brushed'?10:baize==='meadow'?11:heritage?8:8.6)*Math.sqrt(scale);
+      const red=classic ? .32 : 1,blue=baize==='tournament' ? .68 : baize==='emerald' ? .23 : classic ? .31 : 1;
       let tuft=0;
       for(let i=0;i<data.length;i+=4){
         const grain=rand()+rand()-1;
-        tuft=tuft*.67+grain*.33;
-        const t=(grain+.86*tuft)*contrast;
+        tuft=heritage?tuft*.82+grain*.18:tuft*.67+grain*.33;
+        const t=(grain+(heritage?1.65:.86)*tuft)*contrast;
         // Most of the return comes from the dyed wool, even at bright tips.
         data[i]+=t*red;data[i+1]+=t;data[i+2]+=t*blue
       }

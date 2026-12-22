@@ -11,7 +11,7 @@ import {playerViews} from './views.js';
 import {ease} from './camera.js';
 import {poseTools} from './tools.js';
 import {cueColour} from '../resin.js';
-import {designs,matchingCue} from '../catalogue.js';
+import {designs,matchingCue,cloths} from '../catalogue.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
@@ -29,6 +29,7 @@ for(const key of Object.keys(prefs)){
 const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
 for(const [id,spec] of Object.entries(designs))$('cueModel').add(new Option(spec.name,id));
+for(const [id,name] of Object.entries(cloths))$('baize').add(new Option(name,id));
 for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volume','dotSize','cueDepth']){
   const el=$(key),numeric=el.type==='range';
   try{

@@ -28,7 +28,7 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 
 ## 球桌与拍摄外观
 
-在「工具 → 球杆与球房」里选择木饰、台呢和母球。默认的「经典绿呢」是深绿短绒，「赛事绿呢」偏冷、受光面更亮。袋口近景可以看到纤维，杆后瞄准时能看到顺逆绒明暗和梳理痕。「拉绒绿呢」有更明显的梳理纹理，「蓝绿台呢」偏蓝。库边包布跟随台呢。
+在「工具 → 球杆与球房」里选择木饰、台呢和母球。默认的「经典绿呢」是深绿短绒，「赛事绿呢」偏冷、受光面更亮。袋口近景可以看到纤维，杆后瞄准时能看到顺逆绒明暗和梳理痕。想用之前的台呢，可选偏暗的「深翠短绒」、更亮的「鲜绿台呢」、偏冷的「松绿台呢」或带长梳痕的「草绿拉绒」。「拉绒绿呢」有更明显的梳理纹理，「蓝绿台呢」偏蓝。库边包布跟随台呢。
 
 母球默认使用象牙白新球。可以换成亮白或奶油黄，三种底色都可选旧球。旧球有轻微泛黄、擦痕和残留巧粉，反光也更柔和。旋转标点可独立开关。回放和导出使用当前选中的外观。
 
@@ -137,7 +137,7 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 - paths 按球名返回 [x,y,离台高度] 米，静止球保留在 start。ticks 与 events.ms 用毫秒。cue_velocity 为母球速度向量，单位 m/s。omega 按球名返回角速度向量，单位 rad/s。
 - GET /api/table 返回库头、库边截面、球桌及袋口几何。POST /api/clearance 只读查询，示例为 {"version":2,"action":{"azimuth_deg":0,"up_mm":-5,"elevation_deg":1.5}}。ranges_deg 是全部可用区间的闭区间数组。min_deg 给出首段下限，rail_min_deg 为仅考虑库边的下限，blockers 列出挡杆球号和受阻角度。effective_deg 为不低于请求值的第一个可用仰角。raised 表示自动抬杆。allowed 为 false 时需调整打点或方向。at_mm 为库边约束点相对母球的后向水平投影。
 - POST /api/preview 和 /api/step 返回 clearance 及实际 action。加顶层字段 "strict_clearance":true 可在仰角落在受阻区间时直接拒绝，并保持球局不变。
-- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 可选 classic、tournament、brushed 或 teal。cueTone 可选 white、ivory 或 cream，cueWear 可选 new 或 used。cueModel 使用上表的八种标识符。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、net、slide、lights、house、reverse。pocket、net、slide、lights 分别指向进球袋口、袋网特写、接球滑道和顶灯全景。house、reverse 对应当前场地下方的两个专用机位。
+- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 可选 classic、tournament、emerald、vivid、pine、meadow、brushed 或 teal。cueTone 可选 white、ivory 或 cream，cueWear 可选 new 或 used。cueModel 使用上表的八种标识符。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、net、slide、lights、house、reverse。pocket、net、slide、lights 分别指向进球袋口、袋网特写、接球滑道和顶灯全景。house、reverse 对应当前场地下方的两个专用机位。
 - speed 可选 0.1、0.25、0.5、1、2、4。seek_ms、play 控制上一杆的时间与播放。dots、trail、stats、cueStick、hand、guide、hold、clean 为布尔值。页面轮询最新指令，多个设置请合并提交。若同一版本中连续快速发送多条，仅保证读取最后一条。导出文件由用户在浏览器内触发。
 - 假设当前球局版本为 3，下面四条指令分别切换到手架、查看滑道、选用赛事绿呢和奶油黄旧球、定格上一杆的第 142 毫秒。实际碰撞和落袋时刻请读取 events。
 

@@ -135,7 +135,7 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(state,self.client.request('state'))
         self.get('/api/director',400,dict(version=1,finish='other'))
 
-        for name in ('classic','tournament','brushed','teal'):
+        for name in ('classic','tournament','emerald','vivid','pine','meadow','brushed','teal'):
             result=self.client.request('director',baize=name,focus='lights')
             self.assertEqual(result['settings']['baize'],name)
             self.assertEqual(state,self.client.request('state'))

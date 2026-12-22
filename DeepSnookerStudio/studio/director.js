@@ -29,7 +29,7 @@
   }
   const opt=art.options;
   const woods={walnut:'胡桃木',mahogany:'红木',graphite:'石墨灰'};
-  const cloths={classic:'经典绿呢',tournament:'赛事绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
+  const {cloths}=art;
   const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
   const tones={white:'亮白',ivory:'象牙白',cream:'奶油黄'},wear={new:'新球',used:'旧球'};
   const {rack}=art, choices={finish:woods,baize:cloths,venue:venues,cueModel:rack.designs,cueTone:tones,cueWear:wear};
