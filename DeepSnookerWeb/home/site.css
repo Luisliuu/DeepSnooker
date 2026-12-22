@@ -163,6 +163,50 @@ article a:hover{color:white}
 .guides input:focus-visible+span{outline:2px solid #fff;outline-offset:2px}
 #setup #aidNote{font-size:13px;color:var(--dim);margin-top:7px}
 #guidance{margin:20px 0 0}
+#match .split{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#match .split span{white-space:nowrap}
+.friends :is(#notice,#resume),#friendNotice:empty{display:none!important}
+#friends{margin-top:22px;min-width:0}
+#friends button{font-size:15px;padding:0 15px}
+#createRoom,#inviteLink,#cancelInvite{width:100%}
+#joinForm,.roomActions{display:flex;align-items:center;gap:10px}
+#joinForm{margin-top:19px;padding-top:15px;border-top:1px solid var(--line);flex-wrap:wrap}
+#joinForm label{width:100%;color:var(--dim);font-size:14px}
+#createRoom[hidden]+#joinForm{margin:0;padding:0;border:none}
+#friends input{min-width:0;flex:1;height:50px;background:#091510c9;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:0 13px;font-size:16px}
+#friends input:focus{outline:1px solid var(--gold)}
+#code{letter-spacing:.22em;font-variant-numeric:tabular-nums}
+#code::placeholder{letter-spacing:.03em;font-size:14px;color:#bbcac1a8}
+#inviteLink{margin-top:12px}
+#friends #cancelInvite{background:none;border:none;color:var(--dim);margin-top:12px}
+.roomTitle{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.roomTitle div{margin-right:auto}
+.roomTitle small{color:var(--dim)}
+.roomTitle strong{display:block;font:500 34px/1.25 Georgia,serif;color:var(--gold);letter-spacing:.12em;user-select:all}
+#friends .roomTitle button{min-height:44px;font-size:14px;padding:0 11px}
+#setup #roomRules,#setup #friendNotice{font-size:13px;color:var(--dim);margin-top:12px}
+#setup #friendNotice{color:var(--gold)}
+.seats{padding:0;margin:18px 0 22px;border-block:1px solid var(--line)}
+.seats li{display:flex;align-items:center;justify-content:space-between;min-height:54px;font-size:15px}
+.seats li+li{border-top:1px solid var(--line)}
+.seats b{font-weight:400;font-size:14px;color:var(--dim)}
+.seats b.lit{color:#87ddb0}
+#readyRoom{flex:1}
+#readyRoom:disabled{cursor:default}
+@media(max-width:400px){
+  .roomTitle strong{font-size:28px}
+  #friends .roomTitle button{font-size:13px;padding:0 8px}
+}
+@media(orientation:landscape) and (max-height:550px) and (min-width:625px){
+  [data-page=match] body:has(#setup.friends):before{background:linear-gradient(90deg,#091210f5,#091210bc 65%,#091210c9)}
+  #setup.friends{grid-template-columns:minmax(252px,1fr) minmax(235px,1fr);gap:12px 4vw}
+  #setup.friends #match{grid-area:2/1}
+  #setup.friends #guidance{grid-area:3/1}
+  #setup.friends #friends{grid-area:1/2/5/3;margin:0;align-self:center}
+  #setup.friends .seats{margin:9px 0 12px}
+  #setup.friends .seats li{min-height:40px}
+  #setup.friends .roomTitle strong{font-size:26px}
+}
 @media(orientation:landscape) and (max-height:550px) and (min-width:625px){
   #setup #guidance{grid-area:4/1;margin-top:10px}
   #setup #start{grid-area:5/1;margin-top:10px}

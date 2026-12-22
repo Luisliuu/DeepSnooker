@@ -23,6 +23,12 @@
  gap:12px;font-size:11px;color:#ebeee9;
 }
 #remaining:before{content:"";margin-right:12px;border-left:1px solid #fff4}
+[data-friend] #detail{white-space:nowrap;text-shadow:0 1px 4px #000}
+#turnStatus{color:var(--gold)}
+[data-friend] .aid:after{display:none}
+[data-friend] .aid #aid{padding-right:6px}
+[data-friend] #manage:has(small:empty) span{display:inline}
+@media(max-width:450px){[data-friend] #margin{display:none}}
 .competing .status{margin-top:13px}
 #manage{gap:6px}
 #manage small{font-size:12px}

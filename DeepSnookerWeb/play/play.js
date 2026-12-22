@@ -16,9 +16,12 @@ import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
 let geometry,cpuTimer,match=false;
-const canAim=()=>playing(state);
+const online=document.documentElement.dataset.friend==='1';
+let friend=null,retryTimer;
+const owns=()=>!online||!!state&&state.me===state.turn;
+const canAim=()=>playing(state)&&owns();
 const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
-const hasChoice=()=>match&&!computer(state)&&(state.pending||state.tie_choice||state.done);
+const hasChoice=()=>match&&!computer(state)&&(state.done||owns()&&(state.pending||state.tie_choice));
 const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false,depthEnabled:true};
 for(const key of Object.keys(prefs)){
   try{
@@ -216,7 +219,8 @@ function buttons(){
   $('reset').hidden=match;
   $('undo').hidden=match||!state?.shots||!state?.can_undo;
   $('replay').hidden=!last;
-  $('manage').hidden=$('pauseGame').hidden=!match;
+  $('manage').hidden=!match;
+  $('pauseGame').hidden=!match||online;
   $('manage').disabled=$('pauseGame').disabled=busy||!!gesture;
   $('resolve').hidden=busy||walking||!hasChoice();
   $('resolve').textContent=state?.done?'本局结果':state?.tie_choice?'选择开球方':'处理判罚';
@@ -226,6 +230,7 @@ function buttons(){
   $('undo').disabled=locked||!state?.shots||!state?.can_undo;
   $('replay').disabled=busy||!!gesture||!last;
   $('aid').disabled=$('curve').disabled=busy||!!gesture;
+  if(online)$('aid').disabled=true;
   $('left').disabled=$('right').disabled=$('wheel').disabled=busy||!canAim();
   bar.disabled=!canStrike()||!!gesture&&!['pull','set'].includes(gesture.kind);
   $('strike').disabled=!canStrike();
@@ -283,6 +288,7 @@ function turn(a,fine=false){
   }
 }
 async function api(path,data){
+  if(online&&path!=='table')path='friend/'+path;
   const abort=new AbortController();
   const timeout=setTimeout(()=>abort.abort(),path==='cpu'?90000:15000);
   try{return await SnookerClient.request(path,data,abort.signal)}
@@ -344,16 +350,39 @@ function setScoreboard(){
   const diff=Math.abs(state.scores[0]-state.scores[1]);
   $('margin').textContent=diff?'分差 '+diff:'平分';
   $('remaining').textContent='台面剩余 '+state.remaining;
+  if(online)turnStatus();
   $('matchScore').setAttribute('aria-label',state.done?'比赛结束':player(state,state.turn)+'出杆');
 }
 
+function turnStatus(){
+  const status=$('turnStatus');
+  status.hidden=false;
+  status.textContent=state.done?(friend.peerReady?'对手邀请再战':friend.ready?'等待再战':'本局结束'):
+    friend.peer==='away'?'对手暂时离线':
+    state.pending||state.tie_choice?(owns()?'请你选择':'对手选择中'):owns()?'轮到你出杆':'对手出杆';
+}
+function drawRuling(paused=false){
+  ruling($('ruling'),state,decide,()=>panel.close(),paused,friend,roomAction);
+}
 function showRuling(paused=false){
   if(!ready()||!match||gesture)return;
-  ruling($('ruling'),state,decide,()=>panel.close(),paused);
+  drawRuling(paused);
   dialog('ruling',state.done?'本局结果':paused?'比赛暂停':state.pending?'犯规判罚':'球局');
 }
+async function roomAction(cmd){
+  if(!online||!panel.open||phase!=='ready')return;
+  panel.close();phase='saving';buttons();
+  try{
+    const data=await api(cmd,{version:state.version});
+    if(cmd==='leave')return location.replace('/match#friends');
+    if(cmd==='again'&&data.friend.phase==='playing')return sync('双方已准备，开始新一局');
+    if(data.state)adopt(data);
+    else{friend=data.friend;phase='ready';buttons();turnStatus()}
+    showRuling();
+  }catch(e){recover(e)}
+}
 async function decide(choice){
-  if(!panel.open||$('ruling').hidden||phase!=='ready'||!match||computer(state))return;
+  if(!panel.open||$('ruling').hidden||phase!=='ready'||!match||computer(state)||!owns())return;
   const version=state.version;
   panel.close();phase='saving';buttons();
   try{
@@ -407,8 +436,14 @@ function adopt(data,preferred,text,saved=centered()){
   if(editor.open)editor.cancel();
   clearTimeout(cpuTimer);cpuTimer=null;
   state=data.state;
+  if(online){
+    friend=data.friend;
+    state.me=friend.me;
+    prefs.guide=$('aid').value=friend.guide;
+  }
   match=state.mode==='match';
-  last=data.last?.action&&data.last.state?.version===state.version?data.last:null;
+  const stroke=data.last??(online&&state.shots?last:null);
+  last=stroke?.action&&(online||stroke.state?.version===state.version)?stroke:null;
   setScoreboard();
   if(last)previousDrive=last.action.drive;
   phase='ready';
@@ -431,12 +466,24 @@ function failure(error){
   phase='error';tools.close();view?.stop();orbit.clear();clearTimeout(poseTimer);poseSerial++;
   release();setAmount(0);
   readyToRetry=error.status!==410&&!!view;
-  recoverySave=error.status===410?SnookerClient.saved():null;
+  recoverySave=!online&&error.status===410?SnookerClient.saved():null;
+  if(online){
+    if(panel.open&&!$('ruling').hidden)panel.close();
+    $('recover').textContent=readyToRetry?'重新同步':'返回好友约战';
+    say(error.status===410?'好友房间已关闭':error.status?error.message:'连接中断，正在重连…','bad');
+    if(readyToRetry)setTimeoutRetry();
+    return;
+  }
   $('recover').textContent=recoverySave?'恢复本机存档':readyToRetry?'重新同步':'刷新页面';
   say(recoverySave?'球桌已断开，可恢复至第 '+recoverySave.shots+' 杆':
     error.status===410?'球局已过期':error.status?error.message:'连接中断，请同步球局','bad');
 }
+function setTimeoutRetry(){
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(()=>{if(phase==='error'&&!document.hidden)sync()},2500);
+}
 async function sync(text){
+  clearTimeout(retryTimer);
   phase='loading';buttons();
   try{
     let snapshot;
@@ -476,8 +523,27 @@ async function poll(){
   const version=state.version;
   polling=true;
   try{
-    const data=await api('state?since='+version);
+    const peer=online?'&peer='+friend.peer+Number(friend.ready)+Number(friend.peerReady):'';
+    const data=await api('state?since='+version+peer);
     if(data&&state.version===version&&phase==='ready'&&!editor.open){
+      if(online){
+        if(!data.state){
+          friend=data.friend;turnStatus();
+          if(panel.open&&!$('ruling').hidden&&state.done)drawRuling();
+          return;
+        }
+        const sameFrame=friend.frame===data.friend.frame;
+        const stroke=data.last;
+        release();orbit.clear();view.stop();
+        if(sameFrame&&stroke?.action&&stroke.state.version>version){
+          if(panel.open&&!$('ruling').hidden)panel.close();
+          playback(stroke,false,travel(stroke.action.drive,state.max_drive,prefs.linear),0,data);
+        }else{
+          adopt(data);
+          if(state.done&&!panel.open)showRuling();
+        }
+        return;
+      }
       previousDrive=0;firstAngle=undefined;firstTip=centered();view.stop();adopt(data,undefined,'球局已变化，已同步最新球位');
     }
   }catch(e){
@@ -502,7 +568,7 @@ async function change(cmd){
 function finish(skip=false){
   if(!film)return;
   music.focusShot(false);
-  const {result,replay,frame,initial3D,prepared}=film;
+  const {result,replay,frame,initial3D,prepared,latest}=film;
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
   // If the user inspected a shot in 2D, return to the original address.
   if(replay&&initial3D!==view.spatial&&!view.failed)view.select(initial3D);
@@ -511,18 +577,18 @@ function finish(skip=false){
     phase='ready';setAmount(prepared);say(hint(),state.pending?'bad':'info');
     if(!clearance)checkPose();
   }else{
-    adopt({state:result.state,last:result});
+    adopt(latest||{state:result.state,last:result,friend:result.friend});
   }
   poll();
 }
-function playback(result,replay,u,advance=0){
+function playback(result,replay,u,advance=0,latest=null){
   hideLens();tools.close();
   phase='playing';
-  const send=95+55*u,preroll=(replay||match&&computer(state))&&view.spatial?390:0;
+  const send=95+55*u,preroll=(replay||latest||match&&computer(state))&&view.spatial?390:0;
   if(preroll)view.glide(320);
   const back=backswing(u,result.action.elevation_deg)-advance;
   const f=film={result,replay,initial3D:view.spatial,prepared:replay?amount:0,send,preroll,time:-send-preroll,back,frame:0,
-    paused:false,rate:1,lastTime:performance.now(),tick};
+    paused:false,rate:1,lastTime:performance.now(),tick,latest};
   if(replay){
     tools.paint(result.clearance,result.action);
     review.open();
@@ -823,6 +889,7 @@ document.addEventListener('visibilitychange',()=>{
     cancelInput();hideForecast();prefs.audition=false;audio.stop();
     if(film?.replay)review.pause();else finish(true);
   }
+  else if(online&&phase==='error'&&readyToRetry)sync();
   else{poll();paint()}
   scheduleCPU();
 });
@@ -876,8 +943,8 @@ detail.onlostpointercapture=()=>{dragCue=null};
 detail.ondblclick=()=>{roll=0;drawCue()};
 $('settings').onclick=()=>{
   $('inspectCue').hidden=!view?.rack;
-  const saved=SnookerClient.savedAt(state.version);
-  $('saveStatus').hidden=state.done||state.version===1;
+  const saved=!online&&SnookerClient.savedAt(state.version);
+  $('saveStatus').hidden=online||state.done||state.version===1;
   $('saveStatus').textContent=saved?'已自动保存到本机 · '+new Date(saved).toLocaleString('zh-CN')+
     ' · '+state.shots+' 杆':'当前进度尚未在本机保存';
   dialog('options','球桌设置');
@@ -916,6 +983,7 @@ $('cancel').onclick=clearPower;
 holdToNudge($('left'),()=>nudge(-.05));
 holdToNudge($('right'),()=>nudge(.05));
 $('aid').onchange=e=>{
+  if(online){e.target.value=prefs.guide;return}
   hideLens();preference('guide',e.target.value);e.target.blur();
 };
 $('sound').onchange=e=>{
@@ -924,6 +992,7 @@ $('sound').onchange=e=>{
 };
 $('southpaw').onchange=e=>preference('southpaw',e.target.checked);
 $('recover').onclick=async()=>{
+  if(online&&!readyToRetry)return location.replace('/match#friends');
   if(!recoverySave)return readyToRetry?sync():location.reload();
   $('recover').disabled=true;
   try{
@@ -971,4 +1040,7 @@ async function toggleScreen(){
 $('fullscreen').onclick=toggleScreen;
 for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>syncScreen());
 sync();
-setInterval(poll,2600);
+setInterval(poll,online?700:2600);
+if(online)setInterval(()=>{
+  if(film&&!document.hidden)api('status').catch(()=>{});
+},5000);

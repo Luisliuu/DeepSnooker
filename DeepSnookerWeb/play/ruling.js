@@ -55,13 +55,17 @@ function placement(root,s,submit){
   choice(group(root),'确认母球位置',()=>submit({decision:'place',position}));
 }
 
-export function ruling(root,s,submit,close,paused){
+export function ruling(root,s,submit,close,paused,friend,control){
   root.replaceChildren();
   node(root,'strong',player(s,0)+'  '+s.scores[0]+'  ∶  '+s.scores[1]+'  '+player(s,1));
   node(root,'p',matchPrompt(s));
   node(root,'p','当前单杆 '+s.break_score+'　最高单杆 '+s.best+'　台面剩余 '+s.remaining+' 分');
   const p=s.pending;
-  if(!s.done&&!paused&&!computer(s)){
+  if(friend){
+    const peer={online:'对手在线',away:'对手离线',left:'对手已离开'}[friend.peer];
+    node(root,'p','房间 '+friend.code+'　·　第 '+friend.frame+' 局　·　'+peer);
+  }
+  if(!s.done&&!paused&&!computer(s)&&(!friend||friend.me===s.turn)){
     if(s.tie_choice){
       const row=group(root);
       for(const i of [0,1])choice(row,player(s,i)+'开球',()=>submit({decision:'choose_break',value:i}));
@@ -92,6 +96,24 @@ export function ruling(root,s,submit,close,paused){
     }
   }
   const links=group(root);
+  if(friend){
+    if(s.done){
+      if(friend.peer!=='left'){
+        if(friend.peerReady)node(root,'p','对手已邀请你再来一局。');
+        const label=friend.ready?'等待对手同意':'再来一局';
+        choice(links,label,()=>control('again'),true).disabled=friend.ready;
+      }
+      choice(links,'退出房间',()=>control('leave'));
+    }else{
+      choice(links,'返回球桌',close);
+      choice(links,'认输',()=>{
+        links.replaceChildren();
+        choice(links,'取消',close);
+        choice(links,'确认认输',()=>control('concede'),true);
+      });
+    }
+    return;
+  }
   if(!s.done)choice(links,paused?'继续比赛':'返回球桌',close);
   node(links,'a',s.done?'再来一局':'对战设置').href='/match';
   node(links,'a','返回首页').href='/';

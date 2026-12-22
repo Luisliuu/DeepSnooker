@@ -60,6 +60,7 @@ async function setup(match){
     $('preview').querySelector('figcaption').textContent=drills[key].name+'　·　初始球形';
     $('preview').hidden=false;
   }
+  const friends=match?friendLobby($,pick):null;
   function options(){
     $('aidNote').textContent={
       full:'按当前力度、打点和仰角试算球路及停点。',
@@ -68,7 +69,8 @@ async function setup(match){
     }[pick('guide')];
     const local=pick('opponent')==='local';
     $('localNote').hidden=!local;
-    $('levelBox').hidden=$('openerBox').hidden=local;
+    $('levelBox').hidden=$('openerBox').hidden=local||pick('opponent')==='friend';
+    friends?.select();
     if(!match){
       const key=pick('drill');
       $('description').textContent=drills[key].guide;
@@ -84,6 +86,7 @@ async function setup(match){
       if(prefs.local===true)document.querySelector('[value=local]').checked=true;
     }
   }catch{}
+  if(match&&friends.fromLink())$('friendMode').checked=true;
   $('setup').onchange=options;
   options();
 
@@ -146,7 +149,7 @@ async function setup(match){
     }catch(e){fail(e)}
   }
   start.onclick=async()=>{
-    if(busy)return;
+    if(busy||$('friendMode').checked)return;
     lock(true);revision++;$('notice').textContent='';
     const body=match?{mode:'match',preset:'rack',cloth:'standard',cue_profile:'auto',
       cpu:pick('opponent')==='local'?null:Number($('opener').value),level:$('level').value}:
@@ -173,4 +176,119 @@ async function setup(match){
   window.addEventListener('storage',e=>{if(!e.key||e.key==='ds.web.save.v1')refresh()});
   lock(false);
   refresh();
+}
+
+function friendLobby($,pick){
+  const invite=()=>/^#room=([1-9]\d{5})$/.exec(location.hash)?.[1];
+  const fromLink=()=>location.hash==='#friends'||!!invite();
+  const notice=text=>{$('friendNotice').textContent=text};
+  const guide={full:'完整模拟',simple:'简易扩散',off:'零辅助'};
+  let active=false,room=null,nonce=null,writing=false,checking=false,revision=0;
+  const url=()=>location.origin+'/match#room='+room.code;
+  const request=(cmd,body)=>SnookerClient.request('friend/'+cmd,body,AbortSignal.timeout?.(10000),nonce);
+  function render(){
+    const invited=!!invite();
+    $('setup').classList.toggle('friends',active);
+    $('friends').hidden=!active;
+    $('start').hidden=active;
+    $('guidance').hidden=active&&(!!room||invited);
+    if(!active)return;
+    $('entrance').hidden=!!room;
+    $('lobby').hidden=!room;
+    $('createRoom').hidden=invited;$('cancelInvite').hidden=!invited;
+    $('codeLabel').textContent=invited?'好友邀请你加入房间':'已有房间号 · 加入后沿用房主的瞄准辅助';
+    $('joinRoom').classList.toggle('primary',invited);
+    for(const id of ['joinRoom','createRoom','readyRoom','leaveRoom'])$(id).disabled=writing;
+    if(!room)return;
+    const waiting=room.phase==='waiting',joined=room.peer!=='empty';
+    $('roomNumber').textContent=room.code;
+    $('copyInvite').hidden=joined;
+    $('shareInvite').hidden=joined||!navigator.share;
+    if(joined)$('inviteLink').hidden=true;
+    $('roomRules').textContent='标准斯诺克　·　随机开球　·　'+guide[room.guide];
+    $('seatMe').textContent=room.host?'你 · 房主':'你';
+    $('seatPeer').textContent=room.host?'好友':'好友 · 房主';
+    $('myReady').textContent=waiting?(room.ready?'已准备':'未准备'):room.phase==='playing'?'比赛中':'本局已结束';
+    $('theirReady').textContent=({empty:'等待加入',away:'暂时离线',left:'已离开'})[room.peer]||
+      (waiting?(room.peerReady?'已准备':'未准备'):'在线');
+    $('myReady').classList.toggle('lit',room.ready);
+    $('theirReady').classList.toggle('lit',room.peerReady&&room.peer==='online');
+    $('readyRoom').textContent=waiting?(room.ready?'等待好友准备':'准备'):room.phase==='playing'?'返回比赛':'查看赛果';
+    $('readyRoom').disabled=writing||(waiting&&room.ready);
+    $('leaveRoom').hidden=room.phase==='playing';
+  }
+  function update(data){
+    const waiting=room?.phase==='waiting'&&room.code===data.friend?.code;
+    if(room&&!data.friend)notice('房间已关闭或超时，请重新约战。');
+    if(room?.peer==='online'&&data.friend?.peer==='empty')notice('好友已离开，可以重新邀请。');
+    if(room?.peer==='empty'&&data.friend?.peer==='online')notice('');
+    room=data.friend;
+    nonce=data.nonce;
+    if(room&&invite()&&room.code!==invite())notice('你仍在其他房间。请先结束原局再接受邀请。');
+    if(active&&waiting&&room?.phase==='playing'){location.replace('/duel');return}
+    render();
+  }
+  async function check(){
+    if(!active||writing||checking||document.hidden)return;
+    checking=true;
+    const id=revision;
+    try{
+      const data=await request('status');
+      if(id!==revision)return;
+      if($('friendNotice').textContent==='连接中断，正在重连…')notice('');
+      update(data);
+    }catch(e){if(id===revision&&e.status!==503)notice('连接中断，正在重连…')}
+    finally{checking=false}
+  }
+  async function send(cmd,body){
+    if(!active||writing)return;
+    writing=true;revision++;notice('');render();
+    try{
+      const data=await request(cmd,body??{version:room.version});
+      if(cmd==='leave'){room=null;clearInvite()}
+      update(data);
+    }catch(e){notice(e.status?e.message:'连接中断，请确认房间状态后重试。')}
+    finally{writing=false;render()}
+  }
+  function clearInvite(){
+    history.replaceState(null,'','/match#friends');
+    $('code').value='';$('inviteLink').hidden=true;notice('');render();
+  }
+  $('cancelInvite').onclick=clearInvite;
+  $('createRoom').onclick=()=>send('create',{guide:pick('guide')});
+  $('joinForm').onsubmit=e=>{e.preventDefault();send('join',{code:$('code').value.trim()})};
+  $('readyRoom').onclick=()=>room.phase==='waiting'?send('ready'):location.assign('/duel');
+  $('leaveRoom').onclick=()=>send('leave');
+  $('copyInvite').onclick=async()=>{
+    const link=url();
+    try{
+      await navigator.clipboard.writeText(link);
+      notice(['127.0.0.1','localhost'].includes(location.hostname)?
+        '已复制。本机链接仅供本机试用，跨设备请用局域网地址。':'邀请链接已复制。');
+    }catch{
+      const input=$('inviteLink');
+      input.value=link;input.hidden=false;input.select();
+      notice('复制上方链接发给好友，也可直接分享房间号。');
+    }
+  };
+  $('shareInvite').onclick=async()=>{
+    try{await navigator.share({title:'DeepSnooker 好友约战',text:'房间 '+room.code,url:url()})}
+    catch(e){if(e.name!=='AbortError')$('copyInvite').click()}
+  };
+  function select(){
+    const selected=$('friendMode').checked;
+    if(selected===active)return;
+    active=selected;
+    if(active&&invite())$('code').value=invite();
+    render();check();
+  }
+  window.addEventListener('hashchange',()=>{
+    if(!fromLink())return;
+    $('code').value=invite()||'';
+    $('friendMode').checked=true;$('setup').onchange();render();check();
+  });
+  window.addEventListener('pageshow',check);
+  document.addEventListener('visibilitychange',check);
+  setInterval(check,1200);
+  return {select,fromLink};
 }

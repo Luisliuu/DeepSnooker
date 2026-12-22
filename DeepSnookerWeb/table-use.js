@@ -11,7 +11,7 @@
     const now = performance.now();
     if (now < next) return;
     next = now + 10000;
-    fetch('/api/activity', {
+    fetch(document.documentElement.dataset.friend?'/api/friend/activity':'/api/activity', {
       method: 'POST', body: '{}', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-DeepSnooker-Room': nonce}
     }).then(response => {

@@ -60,11 +60,11 @@ const SnookerClient = (() => {
     await request('restore',{version:1,token:expected.token});
     return true;
   }
-  async function request(path,data,signal){
-    const nonce=document.documentElement?.dataset?.web;
+  async function request(path,data,signal,nonce=document.documentElement?.dataset?.web){
     const headers=nonce?{'X-DeepSnooker-Room':nonce}:{};
     const started=Date.now();
-    if(nonce)headers['X-DeepSnooker-Save']='1';
+    const personal=nonce&&!path.startsWith('friend/');
+    if(personal)headers['X-DeepSnooker-Save']='1';
     const options={headers,signal};
     if(data!==undefined){
       headers['Content-Type']='application/json';
@@ -82,7 +82,7 @@ const SnookerClient = (() => {
       throw Object.assign(new Error('球房接口返回异常（HTTP '+r.status+'）'),{status:r.status})
     }
     if(!r.ok)throw Object.assign(new Error(result?.error||'球房请求失败'),{status:r.status});
-    if(nonce && result?.state && Object.hasOwn(result,'checkpoint'))remember(result,started);
+    if(personal && result?.state && Object.hasOwn(result,'checkpoint'))remember(result,started);
     return result;
   }
   function positions(data,ms){
