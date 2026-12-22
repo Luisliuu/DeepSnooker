@@ -17,7 +17,7 @@ from deepsnooker.physics.schedule import scheduler
 from deepsnooker.physics.cue import RADIUS, ROOM_TIP_MM, MAX_DRIVE, MAX_ELEVATION, launch, endmass_for
 from deepsnooker.ai.planning import player as sp_player
 from deepsnooker.ai.routes import bearing, routes, aim_at, escape_strokes
-from deepsnooker.common.stroke import POCKET, Stroke, Player
+from deepsnooker.common.stroke import POCKET, Stroke, CrownedStroke, Player
 from deepsnooker.ai.planning import practice
 from deepsnooker.environment.presets import PRESETS, PRACTICE_SHOTS, preset
 
@@ -30,16 +30,18 @@ FAIL = {'compound_contact':'复合碰撞求解未收敛，请微调方向或力�
 def action(data):
     if not isinstance(data,dict) or not {'drive','azimuth_deg'} <= data.keys():
         raise ValueError('请指定 drive 和 azimuth_deg。')
-    if not data.keys() <= Stroke.__dataclass_fields__.keys() or any(
+    cls = CrownedStroke if 'tip_crown_mm' in data else Stroke
+    if not data.keys() <= cls.__dataclass_fields__.keys() or any(
             (type(x) not in (float,int) or not math.isfinite(x)) for key,x in data.items()
             if not (key=='deflection_deg' and x is None)):
         raise ValueError('未知或无效的出杆参数。')
-    return Stroke(**{**data,'azimuth_deg':data['azimuth_deg']%360})
+    return cls(**{**data,'azimuth_deg':data['azimuth_deg']%360})
 
 
 def clearance(s, shot):
     x,y=s['balls']['cue']
     return sp_clearance.clearance((x-CX,y-CY),shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg,
+                                  tip_crown_mm=getattr(shot,'tip_crown_mm',0.),
                                   obstacles={k:(u-CX,v-CY) for k,(u,v) in s['balls'].items() if k!='cue'})
 
 
