@@ -17,11 +17,16 @@ function unpack([azimuth_deg,left_mm,up_mm,elevation_deg,offset]){
 
 export function liveCue(send,redraw){
   let version,seq=0,last=null,pending=null,sending=0,next=0,timer=0;
-  let pose=null,frame=0,received=0,cursor=0,open=true;
+  let pose=null,frame=0,settleTimer=0,received=0,cursor=0,open=true;
+
+  function cancelBlend(){
+    cancelAnimationFrame(frame);frame=0;
+    clearTimeout(settleTimer);settleTimer=0;
+  }
 
   function reset(info){
     clearTimeout(timer);timer=0;
-    cancelAnimationFrame(frame);frame=0;
+    cancelBlend();
     version=info.version;seq=info.seq;cursor=0;
     pending=last=pose=null;received=next=0;open=true;
   }
@@ -61,7 +66,7 @@ export function liveCue(send,redraw){
     if(!timer)flush();
   }
   function stop(){
-    cancelAnimationFrame(frame);frame=0;
+    cancelBlend();
     clearTimeout(timer);timer=0;pending=null;open=false;
   }
   function accept([id,values],base){
@@ -70,7 +75,7 @@ export function liveCue(send,redraw){
     const from=pose||base,to=unpack(values);
     const duration=clamp(gap,60,110);
     cursor=id;received=now;
-    cancelAnimationFrame(frame);
+    cancelBlend();
     if(!from||matchMedia('(prefers-reduced-motion: reduce)').matches){
       pose=to;redraw();return;
     }
@@ -78,8 +83,16 @@ export function liveCue(send,redraw){
       const t=clamp((performance.now()-now+12)/duration,0,1);
       pose=t===1?to:mixCue(from,to,t);
       redraw();
-      frame=t<1?requestAnimationFrame(tick):0;
+      if(t<1)frame=requestAnimationFrame(tick);
+      else clearTimeout(settleTimer);
     }
+    // A saturated GPU can stall animation frames while network callbacks
+    // keep running. Submit the endpoint once, never a backlog of old poses.
+    settleTimer=setTimeout(()=>{
+      cancelAnimationFrame(frame);frame=0;
+      pose=to;
+      if(!document.hidden)redraw();
+    },duration+16);
     // Produce a visible sample on receipt, even if WebGL misses its next frame.
     tick();
   }

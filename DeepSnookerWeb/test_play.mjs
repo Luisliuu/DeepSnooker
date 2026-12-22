@@ -11,6 +11,62 @@ import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPr
 import {available,fits} from './play/editor.js';
 import {aimingDrag,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
+import {mixCue,liveCue} from './play/live.js';
+
+// Crossing north must take the 2° arc with continuous elevation, spin and pull.
+const nearNorth={shot:pose(359),offset:10};
+const pastNorth={shot:pose(1,{left_mm:2,up_mm:-4,elevation_deg:8.5}),offset:80};
+assert.deepEqual(mixCue(nearNorth,pastNorth,.5),{shot:pose(0,{left_mm:1,up_mm:-2,elevation_deg:5}),offset:45});
+assert.equal(mixCue(pastNorth,nearNorth,.25).shot.azimuth_deg,.5);
+
+// Simulate a busy compositor that never grants an animation frame.
+{
+  const globals={matchMedia:()=>({matches:false}),requestAnimationFrame:()=>1,
+    cancelAnimationFrame:()=>{},document:{hidden:false}};
+  const saved=Object.getOwnPropertyDescriptors(globalThis);
+  Object.assign(globalThis,globals);
+  const observed=[];
+  const link=liveCue(()=>{},()=>observed.push(link.pose.offset));
+  link.reset({version:3,seq:0});
+  link.accept([5,[1,0,0,3,45]],nearNorth);
+  link.accept([7,[4,0,0,3,28]],nearNorth);
+  link.accept([6,[2,0,0,3,88]],nearNorth);
+  await new Promise(resolve=>setTimeout(resolve,185));
+  assert.equal(observed.at(-1),28);
+  assert.equal(link.cursor,7);
+  assert.equal(observed.length,3);
+  link.stop();
+  for(const key of Object.keys(globals)){
+    if(saved[key])Object.defineProperty(globalThis,key,saved[key]);
+    else delete globalThis[key];
+  }
+}
+
+// Even if two requests stall, only the newest unsent pose should survive.
+{
+  const packets=[],ack=[];
+  const cancel=globalThis.cancelAnimationFrame;
+  globalThis.cancelAnimationFrame=()=>{};
+  const link=liveCue(packet=>{
+    packets.push(packet);
+    return new Promise(resolve=>ack.push(resolve));
+  },()=>{});
+  link.reset({version:7,seq:15});
+  link.offer(pose(10),0);
+  link.offer(pose(15),2);
+  await new Promise(resolve=>setTimeout(resolve,120));
+  link.offer(pose(20),10);
+  link.offer(pose(25),22);
+  assert.deepEqual(packets.map(p=>p.seq),[16,17]);
+  ack[1]();
+  await new Promise(resolve=>setTimeout(resolve,120));
+  assert.deepEqual(packets.map(p=>p.cue[0]),[10,15,25]);
+  assert.equal(packets[2].cue[4],22);
+  link.stop();
+  ack[0]({busy:true});ack[2]();
+  if(cancel)globalThis.cancelAnimationFrame=cancel;
+  else delete globalThis.cancelAnimationFrame;
+}
 
 assert.equal(Object.keys(cloths).length,8);
 assert.deepEqual(Object.keys(butts),Object.keys(designs));
