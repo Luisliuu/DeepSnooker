@@ -99,7 +99,7 @@ let view,state,last=null,angle=90,firstAngle;
 let preStroke=0;
 let phase='loading',gesture=null,amount=0,film=null;
 let clearance=null,poseTimer,poseSerial=0,checking=false,polling=false;
-let previous=0,previousDrive=0,lensTimer,readyToRetry=false;
+let previous=0,previousDrive=0,lensTimer,readyToRetry=false,recoverySave=null;
 const forecast=$('forecast'),map=$('routeMap');
 const trials=previewQueue(body=>api('preview',body),paint);
 function hideForecast(){
@@ -431,8 +431,10 @@ function failure(error){
   phase='error';tools.close();view?.stop();orbit.clear();clearTimeout(poseTimer);poseSerial++;
   release();setAmount(0);
   readyToRetry=error.status!==410&&!!view;
-  $('recover').textContent=readyToRetry?'重新同步':'刷新页面';
-  say(error.status===410?'球局已过期':error.status?error.message:'连接中断，请同步球局','bad');
+  recoverySave=error.status===410?SnookerClient.saved():null;
+  $('recover').textContent=recoverySave?'恢复本机存档':readyToRetry?'重新同步':'刷新页面';
+  say(recoverySave?'球桌已断开，可恢复至第 '+recoverySave.shots+' 杆':
+    error.status===410?'球局已过期':error.status?error.message:'连接中断，请同步球局','bad');
 }
 async function sync(text){
   phase='loading';buttons();
@@ -874,7 +876,11 @@ detail.onlostpointercapture=()=>{dragCue=null};
 detail.ondblclick=()=>{roll=0;drawCue()};
 $('settings').onclick=()=>{
   $('inspectCue').hidden=!view?.rack;
-  dialog('options','球桌设置')
+  const saved=SnookerClient.savedAt(state.version);
+  $('saveStatus').hidden=state.done||state.version===1;
+  $('saveStatus').textContent=saved?'已自动保存到本机 · '+new Date(saved).toLocaleString('zh-CN')+
+    ' · '+state.shots+' 杆':'当前进度尚未在本机保存';
+  dialog('options','球桌设置');
 };
 $('close').onclick=()=>panel.close();
 panel.addEventListener('close',()=>{
@@ -917,7 +923,19 @@ $('sound').onchange=e=>{
   if(prefs.sound)audio.unlock();else{prefs.audition=false;audio.stop()}
 };
 $('southpaw').onchange=e=>preference('southpaw',e.target.checked);
-$('recover').onclick=()=>readyToRetry?sync():location.reload();
+$('recover').onclick=async()=>{
+  if(!recoverySave)return readyToRetry?sync():location.reload();
+  $('recover').disabled=true;
+  try{
+    await SnookerClient.restore(recoverySave);
+    location.reload();
+  }catch(e){
+    say(e.message||'恢复失败，请重试','bad');
+    recoverySave=SnookerClient.saved();
+    $('recover').disabled=false;
+    if(!recoverySave)$('recover').textContent='刷新页面';
+  }
+};
 $('replay').onclick=()=>{
   if(ready()&&!gesture&&last){
     if(prefs.sound)audio.unlock();

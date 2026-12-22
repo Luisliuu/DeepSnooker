@@ -17,7 +17,21 @@ async function setup(match){
     try{localStorage.setItem('ds.play.guide',mode);return '/game'}
     catch{return '/game#guide='+mode}
   }
-  resume.onclick=()=>{resume.href=gameUrl()};
+  let local=null;
+  resume.onclick=async e=>{
+    if(busy){e.preventDefault();return}
+    if(!local){resume.href=gameUrl();return}
+    e.preventDefault();
+    lock(true);revision++;$('notice').textContent='正在恢复本机存档…';
+    try{
+      const restored=await SnookerClient.restore(local);
+      if(restored)location.assign(gameUrl());
+      else {lock(false);await refresh();$('notice').textContent='其他页面已有球局，请确认当前进度。'}
+    }catch(error){
+      lock(false);
+      $('notice').textContent=error.message||'未能恢复，请刷新后重试。';
+    }
+  };
   let busy=false,revision=0,pending=null,layouts,bed;
   if(!match){
     for(const [key,drill] of Object.entries(drills)){
@@ -78,9 +92,19 @@ async function setup(match){
       (drills[t.preset]?.name||'自定义球形')+' · '+t.shots+' 杆';
   }
   function paint(t){
-    resume.hidden=!t||t.version<=1||t.done||match!==(t.mode==='match');
+    local=!t||t.version===1?SnookerClient.saved():null;
+    const expired=new URLSearchParams(location.search).has('expired');
+    t=local||t;
+    resume.hidden=!t||t.version<=1||t.done||(!expired && match!==(t.mode==='match'));
     if(!resume.hidden){
-      resume.querySelector('span').textContent=match?'继续比赛':'继续练习';
+      const label=resume.querySelector('span');
+      label.textContent=(local?'恢复':'继续')+(t.mode==='match'?'比赛':'练习');
+      if(local){
+        const stamp=document.createElement('small');
+        stamp.textContent='本机存档 · '+new Date(t.at).toLocaleString('zh-CN',
+          {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+        label.prepend(stamp);
+      }
       resume.querySelector('strong').textContent=describe(t);
     }
   }
@@ -91,7 +115,7 @@ async function setup(match){
       const t=await SnookerClient.request('session');
       if(rev===revision){
         paint(t);
-        $('notice').textContent=!t&&new URLSearchParams(location.search).has('expired')?
+        $('notice').textContent=!t&&!local&&new URLSearchParams(location.search).has('expired')?
           '当前浏览器没有可恢复的球局，请重新选择练习或比赛。':'';
       }
     }catch(e){
@@ -132,8 +156,10 @@ async function setup(match){
       document.documentElement.dataset.web=nonce;
       paint(table);
       pending={version:table.version,body};
-      if(table.version===1){await commit();return}
-      $('detail').textContent=describe(table)+'。继续将替换球位、比分、待处理判罚和上一杆回放。同一浏览器的其他页面也会同步。';
+      if(table.version===1&&!local){await commit();return}
+      $('detail').textContent=local?
+        describe(local)+'。开始新局将覆盖这份本机存档，是否继续？':
+        describe(table)+'。继续将替换球位、比分、待处理判罚和上一杆回放。同一浏览器的其他页面也会同步。';
       dialog.showModal();
     }catch(e){fail(e)}
   };
@@ -144,6 +170,7 @@ async function setup(match){
     if(e.persisted){pending=null;lock(false);if(dialog.open)dialog.close();refresh()}
   });
   document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('storage',e=>{if(!e.key||e.key==='ds.web.save.v1')refresh()});
   lock(false);
   refresh();
 }
