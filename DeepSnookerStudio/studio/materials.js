@@ -287,8 +287,14 @@ export function porcelain(pigment,field,spec,cue=false){
         float below=1.-smoothstep(-.064,.009,height);
         float outside=smoothstep(-.174,-.085,height);
         vec3 windowDir=normalize(vec3(-.57,.68,sign(point.z)));
-        vec3 highlight=vec3(1.,.87,.67)*pow(max(0.,dot(H,windowDir)),82.);
-        float returnLight=.89-.57*outside;
+        // Beneath the apron the light is a horizontal strip of room
+        // between the timber and the floor. The overhead raft is hidden.
+        vec3 railAxis=normalize(cross(windowDir,vec3(0.,1.,0.)));
+        float stripX=dot(H,railAxis),stripY=dot(H,cross(railAxis,windowDir));
+        float railGlint=(1.-smoothstep(.05,.12,abs(stripY)))*(1.-smoothstep(.19,.32,abs(stripX)));
+        railGlint*=smoothstep(.5,.9,dot(H,windowDir))*(.45+.55*smoothstep(.008,.023,abs(stripX)));
+        vec3 highlight=vec3(1.,.91,.78)*(1.86*railGlint+.31*pow(max(0.,dot(H,windowDir)),23.));
+        float returnLight=.68-.41*outside;
         float onRail=1.-smoothstep(-.186,-.163,height);
         float polishMark=smoothstep(.91,.998,dot(normalize(local),normalize(vec3(.57,.29,.87))));
         // A faint polish mark rotates with the sphere, independently of
@@ -296,9 +302,11 @@ export function porcelain(pigment,field,spec,cue=false){
         base+=vec3(.042,.038,.029)*polishMark*onRail;
         float wireShade=smoothstep(.921,.999,dot(vec2(-N.y,abs(N.z)),vec2(.715,.699)));
         returnLight*=1.-.63*wireShade*onRail;
-        diffuse=mix(diffuse,base*(.23+.65*max(0.,dot(N,windowDir)))*returnLight,below);
-        vec3 under=vec3(.13,.107,.085)+highlight*(5.8-3.*outside);
-        under+=vec3(.34,.39,.45)*smoothstep(.92,.99,abs(H.x))*(1.-outside);
+        float sideFill=.066+.61*max(0.,dot(N,windowDir))+.078*max(0.,N.z*sign(point.z));
+        diffuse=mix(diffuse,base*sideFill*returnLight,below);
+        vec3 under=vec3(.039,.028,.023)+highlight*(6.-3.*outside);
+        under+=vec3(.19,.21,.24)*smoothstep(.92,.99,abs(H.x))*(1.-outside);
+        under*=1.-.83*wireShade*onRail;
         refl=mix(refl,under,below);
         foot=mix(foot,.72+.28*smoothstep(-.92,-.48,N.y),below);
         float nearest=1.5,ao=1.;
@@ -307,13 +315,13 @@ export function porcelain(pigment,field,spec,cue=false){
           vec3 d=centers[i]-point;
           float d2=dot(d,d),front=dot(H,d);
           if(d2<.00069)continue;
-          if(d2<.013)ao*=1.-.32*max(0.,dot(N,normalize(d)))*(.00069/d2);
+            if(d2<.013)ao*=1.-(.32+.38*onRail)*max(0.,dot(N,normalize(d)))*(.00069/d2);
           float offset=d2-front*front;
           if(front>0.&&front<nearest&&offset<.00069){
             nearest=front;
             vec3 reflectedNormal=normalize(H*(front-sqrt(max(0.,.000686-offset)))-d);
             vec3 tint=tints[i]*(.34+.86*max(0.,reflectedNormal.y));
-            refl=mix(refl,tint*2.2,1.-smoothstep(.00058,.00069,offset));
+              refl=mix(refl,tint*(2.2-1.58*onRail),1.-smoothstep(.00058,.00069,offset));
           }
         }
         vec3 radiance=diffuse*(1.-fresnel)*ao+refl*fresnel;

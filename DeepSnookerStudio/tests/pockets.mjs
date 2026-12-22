@@ -72,7 +72,14 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
     assert.ok(i*(p.x-x)+s*(p.z-z)<0,'cloth crosses the rear of the bag');
   }
   const c=chute([z,x,r,i,s]);
-  const {N,K,strand,lace}=pocketNet(c,i,s,fit,L,W,tieAt);
+  const {N,K,strand,lace,crossing}=pocketNet(c,i,s,fit,L,W,tieAt);
+  for(let k=0;k<K;k++)for(let j=0;j<N;j++){
+    const knot=crossing(j,k);
+    const left=strand(j,k,1),right=strand(j+k,k,-1);
+    assert.ok(knot.distanceTo(left)<=.00121&&knot.distanceTo(right)<=.00121,'unbound cotton wrap');
+    near(knot.distanceTo(crossing(j+N,k)),0);
+    near(knot.y,left.y)
+  }
   let ties=0;
   for(let j=0;j<N;j++)for(const sign of [-1,1]){
     const upper=lace(j,sign);
