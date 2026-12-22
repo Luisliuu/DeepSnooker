@@ -61,6 +61,7 @@ class Rooms:
         self.sources = OrderedDict()
         self.admissions = Bucket(3, 12, clock())
         self.scheduler = None
+        self.record_frame = None
         self.work = BoundedSemaphore(jobs)
 
     def _event(self, kind, slot, now):
@@ -77,6 +78,7 @@ class Rooms:
             if seat.friend is not None:
                 # A shared match cannot be evicted into a private save.
                 if quiet >= self.inactive or now - seat.seen >= self.absent:
+                    seat.friend.close_frame(min(seat.touched + self.inactive, seat.seen + self.absent), 'abandon')
                     self._event('expired', seat.slot, now)
                     del self.seats[key]
                 continue
@@ -99,6 +101,15 @@ class Rooms:
             self._event('resumed', seat.slot, now)
         seat.touched = seat.seen = now
 
+    def audience(self):
+        # Snapshot separately from the sweeper. Never take a game lock during computation.
+        with self.lock:
+            now = self.clock()
+            rooms = [s.friend.occupancy(now) for s in self.seats.values() if s.friend is not None]
+        return (sum(r['phase'] == 'playing' for r in rooms),
+                sum(r['connected'] for r in rooms if r['phase'] == 'playing'),
+                sum(r['viewers'] for r in rooms))
+
     def sweep(self):
         """Run even with zero traffic. No cookies, addresses or game data on disk."""
         with self.lock:
@@ -114,6 +125,8 @@ class Rooms:
                                  busy=bool(seat.users), age=int(now - seat.joined),
                                  quiet=int(now - seat.touched), seen=int(now - seat.seen),
                                  remaining=max(0, int(remaining))))
+                if seat.friend is not None:
+                    rows[-1].update(seat.friend.occupancy(now))
             return dict(capacity=self.capacity, used=len(rows), free=self.capacity-len(rows),
                         cached=len(self.seats)-len(rows), uptime=int(now-self.started),
                         inactive=self.inactive, absent=self.absent, idle=self.idle,

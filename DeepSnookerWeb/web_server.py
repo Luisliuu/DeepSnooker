@@ -251,6 +251,7 @@ class WebApp:
             if not access:
                 return 303, 'text/html', b'', [('Location', '/match#friends')]
             seat_nonce, viewer = access
+            env['ds.viewer'] = viewer
             raw = self.assets['/game'][1].replace(b'ROOM_NONCE', seat_nonce.encode(), 1)
             tag = b'<html data-friend="watch" ' if viewer else b'<html data-friend="1" '
             return 200, 'text/html', raw.replace(b'<html ', tag, 1), []

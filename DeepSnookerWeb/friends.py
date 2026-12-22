@@ -37,7 +37,7 @@ class Player:
 
 
 class Match:
-    def __init__(self, code, guide, now, seconds, watch):
+    def __init__(self, code, guide, now, seconds, watch, record=None):
         self.code, self.guide = code, guide
         self.seconds, self.watch = seconds, watch
         self.viewers = {}
@@ -49,7 +49,23 @@ class Match:
         self.phase = 'waiting'
         self.opener = 0
         self.frame = 0
+        self.record = record
+        self.began = self.ended = None
         self.shot = None
+
+    def occupancy(self, now):
+        """Only anonymous counts. Observing a match must never renew a seat."""
+        seats = [p for p in self.players if not p.left]
+        elapsed = 0 if self.began is None else (now if self.ended is None else self.ended) - self.began
+        return dict(phase=self.phase, frame=self.frame, elapsed=max(0, int(elapsed)),
+                    players=len(seats), connected=sum(now-p.seen < 12 for p in seats),
+                    viewers=sum(not p.left and now-p.seen < VIEWER_TTL for p in self.viewers.values()))
+
+    def close_frame(self, now, kind):
+        if self.began is not None and self.ended is None:
+            self.ended = max(self.began, now)
+            if self.record:
+                self.record(kind, int(self.ended - self.began))
 
     def member(self, who):
         return self.viewers[who] if isinstance(who, str) else self.players[who]
@@ -63,6 +79,7 @@ class Match:
         self.seq, self.cue = 0, None
         self.actor = None if state['done'] or state['pending'] or state['tie_choice'] else state['turn']
         if state['done']:
+            self.close_frame(now, 'finish')
             self.phase, self.deadline = 'finished', None
         elif self.seconds and reset:
             self.deadline = now + delay + self.seconds
@@ -72,7 +89,7 @@ class Match:
             return
         for i, player in enumerate(self.players):
             if now-player.seen >= absent:
-                self.end(game, i, disconnected=True)
+                self.end(game, i, player.seen + absent, disconnected=True)
                 return
         if self.deadline is not None and now >= self.deadline:
             state = game.room.expire_clock()
@@ -101,14 +118,17 @@ class Match:
         self.opener = secrets.randbelow(2)
         self.frame += 1
         self.shot = None
+        self.began, self.ended = now, None
         self.phase = 'playing'
+        if self.record:
+            self.record('start', 0)
         self.advance(state, now, delay=4)  # initial scene setup
         for p in self.players:
             p.ready = False
 
-    def end(self, game, who, *, disconnected=False):
+    def end(self, game, who, now, *, disconnected=False):
         state = game.room.concede(who ^ self.opener, disconnected=disconnected)
-        self.advance(state, 0)
+        self.advance(state, now)
         game.last = None
 
     def snapshot(self, who, game, now, since=None, presence=None, cursor=None):
@@ -194,7 +214,8 @@ class Friends:
                 code = number()
                 seat = pool.reserve(('friend', code), source, now)
                 seat.mode = 'friend'
-                seat.friend = Match(code, guide, now, seconds, number() if watching else None)
+                seat.friend = Match(code, guide, now, seconds, number() if watching else None,
+                                    record=pool.record_frame)
             else:
                 if source not in self.attempts:
                     if len(self.attempts) >= 512:
@@ -324,7 +345,7 @@ class Friends:
         if m.phase != 'playing':
             raise Reject(409, '当前没有进行中的比赛。')
         if cmd == 'concede':
-            m.end(game, who)
+            m.end(game, who, now)
             return m.snapshot(who, game, now)
         if cmd == 'aim':
             if m.actor != (who ^ m.opener):
