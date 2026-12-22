@@ -1,0 +1,26 @@
+#updates [hidden],.board-dialog [hidden]{display:none!important}
+#updates #leave-comment{display:inline-flex;gap:6px;flex:0 0 auto;align-items:center;min-height:36px;margin:-4px 0;padding:0 2px 0 10px;background:none;border:0;border-radius:2px;color:#ecdfc9;font:inherit;letter-spacing:.015em;cursor:pointer}
+#updates #leave-comment:hover{color:#ffe09c}
+dialog.board-dialog{box-sizing:border-box;margin:auto;position:fixed;inset:0;width:min(92vw,460px);padding:22px 24px 24px;max-height:min(84dvh,750px);overflow:auto;overscroll-behavior:contain;border-radius:14px;border:1px solid #bba37966;background:#10251e;color:#f4f2e7;font:14px/1.6 system-ui,sans-serif;box-shadow:0 22px 80px #0006}
+dialog.board-dialog::backdrop{background:#020b09b8}
+.board-dialog .board-title,.board-dialog .board-label,.board-dialog .board-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+dialog.board-dialog h2{margin:0;font:600 21px/1.35 system-ui,sans-serif;letter-spacing:.02em}
+.board-dialog .board-title{margin-bottom:18px}
+dialog.board-dialog [data-dismiss]{flex:0 0 40px;width:40px;min-height:40px;height:40px;border-radius:50%;padding:0;font-size:23px;font-weight:400;display:grid;place-items:center;color:inherit;background:transparent;border:1px solid #90aa9e55;cursor:pointer}
+#feedback :is(select,textarea){display:block;box-sizing:border-box;width:100%;background:#091913;border:1px solid #9db6ac61;border-radius:7px;color:inherit;padding:10px;margin:6px 0 14px;font:16px/1.55 system-ui,sans-serif;min-height:44px;resize:vertical}
+#feedback :is(select,textarea):focus{outline:2px solid #ebcd93;outline-offset:2px}
+#feedback textarea::placeholder{color:#a6b4ab}
+#feedback #comment-privacy,#feedback #count{color:#bbcac1;font-size:13px}
+#feedback .board-bottom{margin-top:16px}
+#feedback .primary{flex:0 0 auto;min-height:44px;line-height:1.2;font-size:15px;padding:12px 18px;white-space:nowrap;cursor:pointer}
+#feedback #comment-done p{margin-bottom:18px}
+#feedback #comment-state{font-size:13px;color:#e4ba86}
+#inbox{width:min(94vw,620px);background:#fffefa;color:#132f26}
+#inbox .board-label,#inbox-state{color:#587064;font-size:13px}
+#inbox-state:not(:empty){padding:18px 0}
+#inbox-list article{border-top:1px solid #d6dfda;margin-top:14px;padding-top:14px}
+#inbox-list strong{font-size:13px;color:#1d6146}
+#inbox-list p{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;font-size:15px;line-height:1.65;margin:5px 0 0}
+#inbox #more-comments{margin:16px auto 0}
+@media(max-width:540px){dialog.board-dialog{padding:14px 16px 18px}#views:has(#open-inbox){gap:13px}#views:has(#open-inbox) button{font-size:14px}#updates #leave-comment{min-height:42px;margin:-6px 0}}
+@media(max-height:500px){dialog.board-dialog{max-height:94dvh}}

@@ -1,0 +1,39 @@
+    @boardAPI path /notices/comments /monitor/comments
+    handle @boardAPI {
+        request_body {
+            max_size 4096
+        }
+        reverse_proxy 127.0.0.1:8805 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    @boardFiles {
+        method GET HEAD
+        path /notices/feedback.js /notices/inbox.js /notices/board.css
+    }
+    handle @boardFiles {
+        root * /opt/deepsnooker-board/public
+        header X-Content-Type-Options "nosniff"
+        header Cache-Control "no-cache"
+        file_server
+    }
+    @boardMonitor {
+        method GET HEAD
+        path /monitor /monitor/
+    }
+    handle @boardMonitor {
+        root * /opt/deepsnooker-board/public
+        header {
+            Cache-Control "private, no-store"
+            X-Content-Type-Options "nosniff"
+            X-Frame-Options "DENY"
+            X-Robots-Tag "noindex, nofollow, noarchive"
+            Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'"
+            Referrer-Policy "no-referrer"
+            Cross-Origin-Resource-Policy "same-origin"
+        }
+        rewrite * /monitor/index.html
+        file_server {
+            disable_canonical_uris
+        }
+    }

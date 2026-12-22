@@ -69,6 +69,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python DeepSnookerWeb/monitor/test_combined.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python DeepSnookerWeb/deploy/noticeboard/test_board.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python DeepSnookerWeb/check_rollout.py
       - name: Web controls and replay
         run: node DeepSnookerWeb/test_play.mjs
@@ -116,3 +118,8 @@ jobs:
           node DeepSnookerWeb/test_friends.cjs --clock
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/monitor/test_dashboard.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out = Join-Path $env:RUNNER_TEMP "noticeboard"
+          python DeepSnookerWeb/deploy/noticeboard/build.py DeepSnookerWeb/home/index.html DeepSnookerWeb/monitor/index.html $out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/deploy/noticeboard/test_board.cjs $out

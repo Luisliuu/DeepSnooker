@@ -1,0 +1,15 @@
+<dialog id="feedback" aria-labelledby="feedback-heading" class="board-dialog">
+  <div class="board-title"><h2 id="feedback-heading">意见反馈</h2><button type="button" data-dismiss aria-label="关闭">×</button></div>
+  <form id="comment-form" autocomplete="off">
+    <label for="comment-kind">评论类型</label>
+    <select id="comment-kind"><option value="idea">建议</option><option value="problem">问题反馈</option><option value="other">其他评论</option></select>
+    <div class="board-label"><label for="comment-message">评论内容</label><span id="count">0 / 500</span></div>
+    <textarea id="comment-message" required maxlength="500" rows="5" placeholder="描述你的体验、建议或遇到的问题…" aria-describedby="comment-privacy"></textarea>
+    <p id="comment-privacy">匿名提交，仅管理员可见，保留 90 天。请勿填写联系方式、口令或房间号。</p>
+    <div class="board-bottom"><span role="status" id="comment-state"></span><button class="primary" id="send-comment" type="submit">提交评论</button></div>
+  </form>
+  <div hidden id="comment-done" role="status">
+    <p>评论已收到，谢谢你的反馈。</p>
+    <button type="button" data-dismiss class="primary">完成</button>
+  </div>
+</dialog>
