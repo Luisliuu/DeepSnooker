@@ -4,6 +4,8 @@
 
 ## 体验与教学
 
+[操作与实验指南](GUIDE.md) · [Player and experiment guide](GUIDE_EN.md) · [离线包与校验](GUIDE.md#安装和开发)
+
 | 目标 | 入口 |
 | --- | --- |
 | 浏览器直接试打 | [人机或双人对战](https://direct.deepsnookerstudio.com/match) · [摆球练习](https://direct.deepsnookerstudio.com/practice) · [操作指南](https://direct.deepsnookerstudio.com/docs) |
@@ -24,6 +26,8 @@
 
 ## 版本与维护
 
+- [开发分支与发布版本](BRANCHES.md)说明两条开发线的功能和对照方式。[反馈问题与建议](https://github.com/Luisliuu/DeepSnooker/issues/new/choose)时，请注明版本或提交号。
+
 - [版本清单](../versions.toml)对应当前源码。[项目更新记录](CHANGELOG.md)与 [Studio 更新记录](../DeepSnookerStudio/CHANGELOG.md)按版本列出变化。
 - [项目路线图](ROADMAP.md) · [网页操作改造计划](PLAY.md) · [构建与验收](../DeepSnooker/docs/RELEASE.md)
-- [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权](../COMMERCIAL.md) · [第三方声明](../THIRD_PARTY_LICENSES.md)
+- [非商业源码公开许可 1.1](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [授权范围与申请](../COMMERCIAL.md) · [第三方声明](../THIRD_PARTY_LICENSES.md)
