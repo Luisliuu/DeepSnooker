@@ -1,25 +1,32 @@
-DeepSnooker 非商业源码公开许可 1.0
-DeepSnooker Noncommercial Source-Available License 1.0
+DeepSnooker 非商业源码公开许可 1.1
+DeepSnooker Noncommercial Source-Available License 1.1
 
 项目维护者　Luisliuu
-著作权归各自权利人所有。
 官方仓库　https://github.com/Luisliuu/DeepSnooker
+著作权归各自权利人所有。中文条款为准。
 
 一、适用范围
 
-本许可适用于附有本许可或明确引用本许可的 DeepSnooker 和 DeepSnooker Studio
-版本中，各权利人有权许可的原创源代码、随附文档及软件。模型权重另适用随权重
-提供的 MODEL_LICENSE.md。第三方组件、数据和素材适用各自的条款。以前发布且
-未附本许可的版本，其授权范围不因本文件的加入而改变。
+本许可适用于随附或明确引用本许可 1.1 的 DeepSnooker、DeepSnooker Studio 和
+DeepSnooker Web 中，各权利人有权许可的原创源代码、软件和文档。原版与修改版
+中的项目部分均受本许可约束。官方模型权重另受随附的 MODEL_LICENSE.md 约束。
+第三方组件、数据和素材适用各自的条款。
 
-二、非商业使用
+本次修订不追溯改变已发布版本或既有贡献的授权。使用历史版本时，请查阅该版本
+所附的许可。另有书面协议的，在协议明确约定的范围内按该协议执行。
+
+二、免费非商业使用
 
 在遵守本许可的前提下，各权利人就自己有权许可的部分，向你授予全球范围内、
 免费、非独占、不可转许可的许可。你可以为非商业目的下载、复制、安装、运行、
-学习、修改和自行构建软件，并为这些目的在个人设备或机构内部使用。
+研究、修改和自行构建软件。允许的用途包括个人娱乐、学习、非商业教学和研究。
 
-非商业指相关使用不以获取商业利益或金钱报酬为目的。例如个人娱乐、学习、
-非商业教学及非商业研究。是否收费或使用者所属机构的性质不能单独决定用途。
+你可以在个人设备、仅供本人访问的服务器或机构内部受限环境中使用本项目。
+例如，教师可在非商业课程中让本班师生通过受限网络使用。使用云服务器时也应
+限制访问对象。第三条规定的源码分享和第四条规定的对外服务分别处理。
+
+非商业使用指相关活动不以直接或间接获取商业利益或金钱报酬为目的。是否向
+玩家收费、是否盈利或使用者所属机构的性质不能单独决定用途。
 
 三、分享修改版源码
 
@@ -28,47 +35,95 @@ DeepSnooker Noncommercial Source-Available License 1.0
 
 1. 在显著位置注明 DeepSnooker、原项目维护者 Luisliuu 和官方仓库地址。
 2. 保留本许可全文、原有署名、版权及第三方许可声明，标明你做了哪些修改。
-3. 明确标注为非官方修改版，不得暗示获得官方认可。接收人依据本许可取得对
-   原项目部分的相同权限。你不得扩大原项目的授权范围。
-4. 移除便携包、编译产物、安装程序和模型权重，包括修改、转换或重新打包的
-   副本。请提供官方链接，让接收人自行下载。
+3. 明确标注为非官方修改版，不得暗示获得官方认可。接收人依据本许可直接取得
+   对原项目部分的相同权限。你不得扩大原项目的授权范围。
+4. 移除编译产物、安装程序、便携包和模型权重，包括修改、转换或重新打包的副本。
+   请提供官方链接，让接收人自行下载。
 
-官方便携包　https://github.com/Luisliuu/DeepSnooker/releases
+官方下载　https://github.com/Luisliuu/DeepSnooker/releases
 官方模型　https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights
 
-完整的官方源码压缩包可能包含模型权重，请勿直接转发。上述分享许可仅涵盖
-修改版源码或补丁，不涵盖软件二进制文件、便携包或模型权重的再分发、镜像、
-捆绑及代为托管。GitHub 服务条款允许的站内查看和 Fork 不受本许可限制。
+完整的官方源码压缩包可能包含模型权重，请勿直接转发。即使免费，分发、镜像、
+捆绑或代为托管 APK、EXE、便携包等软件成品或模型权重，也须取得明确覆盖该行为
+的事先书面授权。本许可不限制 GitHub 服务条款允许的站内查看和 Fork。
 
-四、商业授权
+四、对外服务和商业使用
 
-将本项目用于商业产品、收费教学、付费服务、商业平台、企业经营或商业研发，
-包括以修改版提供这些服务，须事先另行取得相关权利人的书面商业授权。
-如需分发便携包或权重，也须获得明确覆盖该行为的单独书面许可。申请方式见
-COMMERCIAL.md。提交申请本身不授予任何额外权利。
+下列使用均须事先取得相关权利人明确覆盖相应用途的书面授权。
 
-五、权利保留与责任
+1. 超出第二条范围，向他人提供可直接游玩、运算或调用的服务，包括公开游戏站、
+   镜像站、小程序、联机房间、托管实例和 API。免费、邀请制或要求注册均不自动
+   获得授权。仅分享官方链接或按第三条分享源码，不属于提供游戏服务。
+2. 用于商业产品、收费教学、商业球房经营、付费服务、商业平台或商业研发。
+3. 借本项目、修改版或相关服务收取会员费、出售功能或优先权、获取广告或推广
+   收入、为经营活动引流，或者向用户募集赞助、打赏、捐款或服务器费用。
+   第三方即使声明自愿支付、无额外权益或仅补偿成本，也须事先获得书面授权。
 
-各权利人保留未明确授予的权利。本许可不授予商标或品牌授权，不限制适用法律
-赋予你的权利，也不改变第三方许可。你独立创作的成果归属不因使用本软件而改变。
+官方支持渠道指维护者通过官方仓库或该仓库指明的官方网站公布的渠道。个人
+自愿通过该渠道支持原项目，不影响其非商业使用资格。赞赏不换取软件、功能、
+优先权或任何额外许可。仅链接官方支持渠道且不代收、不分成、不暗示官方合作，
+不视为第三方募款。
 
-如违反本许可，你须停止未经授权的使用或传播。软件及随附材料按现状提供。
-在适用法律允许的范围内，权利人不保证软件无错误、适合特定用途或仿真结果
-符合真实球桌表现，不承担因使用本项目造成的损失。依法不能免除的责任除外。
+五、AI 训练和蒸馏
+
+在第二条范围内，可以在本地或机构内部开展非商业 AI 研究和评测。使用本项目
+的代码、引擎、官方权重或推理服务进行商业训练、微调、蒸馏、模型提取或商业
+评测，须事先取得相应书面授权。为这些目的运行或调用本项目，批量生成、采集
+或整理模拟球局、击球轨迹、决策、评分或其他训练数据，也在此列。委托他人
+实施上述活动或免费提供最终产品，不免除授权要求。
+
+本条约束的是对本项目的使用。各权利人不因本条取得你独立创作的成果或模型
+的权利。模型权重的使用及再分发另见 MODEL_LICENSE.md。
+
+六、名称及官方身份
+
+允许为注明来源、介绍兼容性或说明修改内容而如实引用项目名称和官方链接。
+本许可不授予商标、标志或品牌经营权。未经书面授权，不得将项目名称、标志、
+维护者身份或近似标识用于会使人误认为官方出品、授权、合作或背书的域名、
+账号、应用名称、图标、下载页或收款页面。对外展示修改版时应显著标明非官方
+身份和实际提供者，不得冒充官方收款。
+
+七、贡献和额外授权
+
+贡献者保留其著作权。除另有约定外，向本仓库提交的贡献按所投版本的许可提供。
+提交、合并或署名不自动授权维护者将贡献用于商业发行、向客户再授权或超出本
+许可范围的对外服务及成品分发。维护者须在此类使用前取得相应权利人的明确书面
+同意，记录贡献范围和授权条件。未同意或未回复不视为授予额外权利。
+
+对外服务、商业使用、成品或权重分发、品牌使用和再授权应分别明确，可以在同一
+协议中约定。授权其中一项不自动涵盖其他事项。申请方式见 COMMERCIAL.md。
+提交申请本身不授予任何额外权利。
+
+八、权利保留与责任
+
+各权利人保留未明确授予的权利。本许可不限制适用法律赋予你的权利，也不改变
+第三方许可。如违反本许可，你须停止未经授权的使用或传播。
+
+软件及随附材料按现状提供。在适用法律允许的范围内，权利人不保证软件无错误、
+适合特定用途或仿真结果符合真实球桌表现，不承担因使用本项目造成的损失。
+依法不能免除的责任除外。
 
 English summary
 
-The Chinese terms above govern. This is a custom source-available license.
+The Chinese terms govern. This custom source-available license covers the
+versions that carry or expressly reference version 1.1. Earlier grants stand.
 You may use, study, modify and build the covered software for noncommercial
-purposes. You may share modified source or patches free of charge for
-noncommercial purposes. Credit DeepSnooker and Luisliuu, link to the official
-repository, preserve this license and all notices, describe your changes
-and identify your version as unofficial.
+personal or restricted internal use. You may share modified source or patches
+free of charge for noncommercial purposes. Credit DeepSnooker and Luisliuu,
+link to the official repository, keep the license and notices, describe your
+changes and clearly identify your version as unofficial. Exclude compiled
+builds, installers, portable packages and model weights. GitHub's on-platform
+viewing and forking permissions remain unaffected.
 
-Exclude compiled builds, portable packages, installers and model weights,
-including modified or repackaged copies. Link to the official downloads above.
-GitHub's on-platform viewing and forking permissions remain unaffected.
-Commercial use requires a separate prior written license. Distribution of
-builds or weights requires specific written permission. Third-party terms
-and statutory rights remain unaffected. Provided as is to the extent allowed
-by law. See COMMERCIAL.md and the MODEL_LICENSE.md supplied with the weights.
+Obtain prior written permission for services beyond private or internal use
+even if free, commercial use, advertising, fundraising for a third-party
+deployment or fork, and redistribution of builds or weights. Voluntary
+support for the official project grants no extra rights. Commercial AI
+training, fine-tuning, distillation, model extraction, evaluation and using
+the project to collect data for those purposes require prior written
+permission. Independent work remains yours. Do not imply endorsement or
+impersonate the project. Contributors retain their rights. Any additional
+rights, including commercial use and sublicensing, require express written
+agreement. See COMMERCIAL.md and the accompanying MODEL_LICENSE.md.
+Third-party terms and statutory rights remain unaffected. Provided as is
+to the extent permitted by law.
