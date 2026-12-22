@@ -16,7 +16,7 @@ Choose Studio to switch between 3D and 2D in the same frame. Studio 0.8.0 and th
 
 | System | Official ZIP | Open |
 | --- | --- | --- |
-| Android 8+ | [Offline APK](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | Install and rotate to landscape |
+| Android 8+ | [ARM64 phones](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | Use landscape. Prefer ARM64 on phones. |
 | Windows x64 | [Offline EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | Open the executable |
 | Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | `DeepSnookerStudio.exe` |
 | Windows x64 · 2D only | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | `DeepSnooker.exe` |

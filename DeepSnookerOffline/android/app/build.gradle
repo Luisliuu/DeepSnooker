@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+// Optional standalone phone build. The original universal release remains the default.
+def armPhone = providers.gradleProperty("dsArmPhone").orNull == "true"
+android {
+    namespace 'com.deepsnookerstudio.offline'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.deepsnookerstudio.offline'
+        minSdk 26
+        targetSdk 35
+        versionCode (armPhone ? 4 : 3)
+        versionName (armPhone ? '0.8.0-offline.2' : '0.8.0-offline.1')
+        ndk {
+            abiFilters 'arm64-v8a'
+            if (!armPhone) { abiFilters 'x86_64' }
+        }
+    }
+    if (armPhone) {
+        packaging { jniLibs { useLegacyPackaging = true } }
+    }
+    buildTypes { release { minifyEnabled false } }
+    androidResources { noCompress += ['zip'] }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        buildPython(System.getenv('DS_PYTHON') ?: 'python')
+        pip {
+            install 'numpy==1.26.2'
+            install 'waitress==3.0.2'
+        }
+    }
+}

@@ -1,0 +1,8 @@
+<resources>
+  <style name="Pool" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#081612</item>
+    <item name="android:windowFullscreen">true</item>
+    <item name="android:navigationBarColor">#081612</item>
+    <item name="android:colorAccent">#d59d54</item>
+  </style>
+</resources>

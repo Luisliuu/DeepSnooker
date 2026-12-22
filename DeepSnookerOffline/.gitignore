@@ -1,0 +1,14 @@
+.tools/
+.private/
+out/
+dist/
+**/.gradle/
+**/build/
+android/app/src/main/assets/
+android/app/src/main/res/drawable-nodpi/
+android/local.properties
+**/__pycache__/
+*.p12
+*.jks
+*.keystore
+*.key

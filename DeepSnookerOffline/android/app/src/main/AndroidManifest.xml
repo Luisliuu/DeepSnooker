@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
+  <application android:label="DeepSnooker" android:icon="@drawable/snooker"
+      android:allowBackup="false" android:hardwareAccelerated="true"
+      android:networkSecurityConfig="@xml/network_security_config" android:theme="@style/Pool">
+    <activity android:name=".GameActivity" android:exported="true"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+        android:screenOrientation="sensorLandscape" android:launchMode="singleTask">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

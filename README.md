@@ -16,7 +16,7 @@
 
 | 系统 | 官方 ZIP | 启动方式 |
 | --- | --- | --- |
-| Android 8+ | [离线游戏 APK](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | 安装后横屏使用 |
+| Android 8+ | [ARM64 手机](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | 手机优先选 ARM64，安装后横屏使用。 |
 | Windows x64 | [离线游戏 EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | 双击启动 |
 | Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
 | Windows x64 · 仅 2D | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | 双击 `DeepSnooker.exe` |

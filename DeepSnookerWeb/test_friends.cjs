@@ -11,6 +11,16 @@ async function freePort(){
   await new Promise(ok=>sock.close(ok));
   return port
 }
+// Playwright 1.54 injects eval in waitForFunction. Keep the site's production
+// script policy intact by polling directly from the driver instead.
+async function until(page,predicate,arg){
+  const deadline=Date.now()+90000;
+  do{
+    if(await page.evaluate(predicate,arg))return;
+    await new Promise(ok=>setTimeout(ok,80));
+  }while(Date.now()<deadline);
+  throw Error('Timed out waiting for '+predicate);
+}
 async function run(){
   const packaged=!!process.env.WEB_PACKAGE,root=packaged?path.resolve(process.env.WEB_PACKAGE):__dirname;
   const python=packaged?path.join(root,'runtime/python.exe'):process.env.STUDIO_PYTHON||'python';
@@ -124,7 +134,7 @@ async function run(){
     await phone.setViewportSize(landscape);await fit(phone);await shot(phone,'mobile-room-wide');
     await phone.setViewportSize(portrait);await fit(phone);
     await pc.locator('#readyRoom').click();
-    await phone.waitForFunction(()=>document.querySelector('#theirReady').textContent==='已准备');
+    await until(phone,()=>document.querySelector('#theirReady').textContent==='已准备');
     await shot(phone,'mobile-room');
     assert.equal((await call(pc,'status')).friend.phase,'waiting');
     console.log('OK link, separate seats, responsive lobby, ready gate');
@@ -170,9 +180,9 @@ async function run(){
       const result=await (await next).json();
       console.log('Shot',result.state.shots,'drive',result.action.drive,'duration',result.duration);
       steps.push(result);
-      await watcher.waitForFunction(()=>window.sawStroke);
+      await until(watcher,()=>window.sawStroke);
       for(const p of [page,watcher]){
-        await p.waitForFunction(n=>Number(document.querySelector('#shots').textContent)===n,result.state.shots);
+        await until(p,n=>Number(document.querySelector('#shots').textContent)===n,result.state.shots);
         const data=await call(p,'state');
         assert.deepEqual(data.state.balls,result.state.balls);
         assert.deepEqual(data.last.paths,result.paths);
@@ -188,7 +198,7 @@ async function run(){
     await second.locator('#resolve').click();
     await byName(second,'自己打').click();await armed(second);
     await first.context().setOffline(false);
-    await first.waitForFunction(()=>document.querySelector('#recover').hidden&&
+    await until(first,()=>document.querySelector('#recover').hidden&&
       document.querySelector('#turnStatus').textContent==='对手出杆');
     assert.deepEqual((await call(first,'state')).state,(await call(second,'state')).state);
     assert.equal(writes.length,1);
@@ -206,7 +216,7 @@ async function run(){
     await byName(first,'再来一局').click();await byName(first,'等待对手同意').waitFor();
     await byName(second,'再来一局').click();
     for(const p of [first,second]){
-      await p.waitForFunction(()=>!document.querySelector('#panel').open&&document.querySelector('#shots').textContent==='0');
+      await until(p,()=>!document.querySelector('#panel').open&&document.querySelector('#shots').textContent==='0');
       const data=await call(p,'state');
       assert.equal(data.friend.frame,2);assert.deepEqual(data.state.scores,[0,0]);
     }
@@ -227,7 +237,14 @@ async function run(){
     console.log('OK concede, rematch, exit and manual code join');
   }finally{
     if(browser)await browser.close();
-    host.kill()
+    // A force-quit Python process on Windows leaves its pool holding the CI pipes.
+    if(host.exitCode===null&&host.signalCode===null){
+      if(process.platform==='win32'){
+        const {spawnSync}=require('node:child_process');
+        const done=spawnSync('taskkill.exe',['/T','/F','/PID',String(host.pid)],{windowsHide:true});
+        if(done.status!==0)host.kill();
+      }else host.kill();
+    }
   }
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
