@@ -13,20 +13,27 @@ const table={
   end:[[.034,.068],[.041,.044],[.055,.023],[.077,.008],[.100,.001],[.129,0]],
   corner:[[.008,.065],[.024,.039],[.043,.020],[.064,.007],[.092,.001],[.116,0]]
 };
-const fit=railFit(table.profile);
+const fit=railFit(table.profile,table.end);
 near(fit.wood,.0425);
 const mirrors=new Map();
 for(const s of [-1,1])for(const i of [-1,0,1]){
   const x=i*1.8095,z=s*(i?.91414:.95978),r=i?.067:.067095;
   const spec=[x,z,r,i,s];
-  const {skin,arch,tieAt}=pocketIron(spec,L,W,fit);
+  const {skin,arch,tieAt,gussets}=pocketIron(spec,L,W,fit);
+  assert.equal(gussets.length,i?0:2);
+  for(const piece of gussets){
+    for(const name of ['position','normal','uv','alongArch']){
+      assert.ok(piece.attributes[name].array.every(Number.isFinite))
+    }
+    piece.dispose()
+  }
   const {position,normal,uv,alongArch}=skin.attributes;
   for(const attr of [position,normal,uv,alongArch]){
     assert.equal(attr.count,position.count);
     assert.ok(attr.array.every(Number.isFinite));
   }
   assert.ok(skin.index.array.every(n=>n<position.count));
-  const half=i?ironJoint.corner:ironJoint.middle;
+  const half=i?ironJoint.corner:fit.middle;
   const middle=arch(.5,0,.025);
   near(Math.hypot(middle.x-x,middle.z-z),r-(i?.009:.011));
   // The wooden end faces must meet the hide near both outside shoulders.
@@ -43,7 +50,7 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
   for(let k=0;k<position.count;k++){
     const dx=position.getX(k)-x,dz=position.getZ(k)-z,y=position.getY(k);
     assert.ok(Math.hypot(dx,dz)>radius,'iron blocks a centred ball');
-    if(!i&&y>=0)assert.ok(s*dz>=-1e-6,'leather reaches in front of the middle jaws');
+    if(!i&&y>=0)assert.ok(s*position.getZ(k)>=W+fit.join-1e-6,'leather reaches in front of the cloth seam');
     points.push(dx*(i||1),dz*s,y);
     crown=Math.max(crown,y);
     lowest=Math.min(lowest,y);
@@ -52,14 +59,18 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
   // rise above the wood at the centre, even if the rail height changes.
   near(crown,fit.wood+(i?.00065:.00045));
   const changed=table.profile.map(([d,h],n)=>[d,n===3?h+.001:h]);
-  const higher=pocketIron(spec,L,W,railFit(changed));
+  const higher=pocketIron(spec,L,W,railFit(changed,table.end));
   near(Math.max(...higher.skin.attributes.position.array.filter((_,n)=>n%3===1))-crown,.001);
   higher.skin.dispose();
   for(const t of [0,1]){
     const inner=arch(t,0,fit.wood),outer=arch(t,1,fit.wood);
     const depth=q=>(!i||t)?s*q.z-W:i*q.x-L;
     near(depth(outer),fit.outside);
-    near(depth(inner),i?fit.inside:Math.abs(z)-W);
+    if(i)near(depth(inner),fit.inside);
+    else{
+      assert.ok(depth(inner)>fit.depth&&depth(inner)<depth(middle));
+      near(Math.abs(inner.x),fit.mouth+.00065)
+    }
     const flange=arch(t,.5,fit.wood);
     near(flange.y,fit.wood);
     const overlap=i?(t?L-i*flange.x:W-s*flange.z):Math.abs(flange.x);
@@ -140,6 +151,35 @@ function checkBank(origin,along,out,span,side){
   }
   const {position:p,uv}=parts[0].attributes;
   assert.ok(parts[0].index.array.every(i=>i<p.count));
+  if(side){
+    // Each green nose meets the dark cheek at contact height. The
+    // leather rolls between the cap ends farther back in the pocket.
+    const s=Math.sign(out.z),t=along.x>0?0:1;
+    const {arch,skin,cheek}=pocketIron([0,s*.95978,.067095,0,s],L,W,fit);
+    const start=V().fromBufferAttribute(p,nose);
+    near(start.distanceTo(cheek(along.x,0,section[nose][1])),0);
+    near(start.dot(along),table.end[1][0]);
+    assert.ok(fit.middle>fit.mouth&&fit.middle-fit.mouth<fit.roll);
+    near(arch(t,.24,.032).dot(along)-fit.middle,.00065);
+    near(arch(t,0,.032).dot(along)-start.dot(along),.00065);
+    for(let j=0;j<p.count;j++){
+      const point=V().fromBufferAttribute(p,j).sub(origin);
+      if(point.dot(along)>.110)continue;
+      assert.ok(point.dot(along)>=table.end[1][0]-1e-6,'baize protrudes into the middle pocket');
+      if(point.dot(along)<fit.mouth+.003)assert.ok(point.dot(out)<=fit.join+.00016);
+    }
+    const reach=arch(t,0,.032).dot(out)-W;
+    const rear=cheek(along.x,(fit.depth-fit.join)/(reach-fit.join),.032);
+    near(rear.dot(along),table.end[0][0]);near(rear.dot(out)-W,table.end[0][1]);
+    // Require a smooth single arch, with no second projecting shoulder.
+    let last=Infinity,depth=0;
+    for(let k=0;k<=256;k++){
+      const q=arch(t+(1-2*t)*k/512,0,.032);
+      assert.ok(q.dot(along)<=last+1e-7&&q.dot(out)>=depth-1e-7);
+      last=q.dot(along);depth=q.dot(out)
+    }
+    skin.dispose()
+  }
   let ends=0;
   for(let j=0;j<p.count;j+=section.length){
     const q=V().fromBufferAttribute(p,j+nose).sub(origin);
@@ -161,4 +201,4 @@ for(const s of [-1,1]){
   checkBank(V(s*L,0,-W),V(0,0,1),V(s,0,0),2*W,false);
   for(const i of [-1,1])checkBank(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
 }
-console.log('PASS six level cushion tops, jaw control points, throat width and tangent transitions');
+console.log('PASS level cushion tops, matched middle-pocket seams, jaw stations and throat widths');

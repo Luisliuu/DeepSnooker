@@ -75,6 +75,12 @@ export function finishes(texture,random){
         float glancing=pow(1.-abs(dot(n,v)),3.);
         vec3 shell=vec3(.158,.127,.105)*(.22+.78*max(0.,ray.y));
         outgoingLight+=shell*glancing*.51*smoothstep(-.04,.038,roomPoint.y);
+        // The recessed timber bearer alongside a middle pocket is seen
+        // through the hanging net at table level. Its outer face stays lit.
+        float lining=(1.-smoothstep(.075,.112,abs(roomPoint.x)))
+          *(1.-smoothstep(.012,.035,roomPoint.y))
+          *(1.-smoothstep(.136,.155,abs(roomPoint.z)-.889));
+        outgoingLight*=1.-.95*lining;
         #include <opaque_fragment>
       `)
     }

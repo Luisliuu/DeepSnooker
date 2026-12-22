@@ -107,26 +107,64 @@ const SnookerBoard = (() => {
     }catch(error){
       console.warn('浏览器限制画布像素读取，已跳过台呢纹理。',error)
     }
-    function rail(x,y,rot,length,a,b){
+    // A recessed half iron between two straight cap ends. The green
+    // cheeks are drawn over the slate opening, not behind a round icon.
+    const mouth=41;
+    function middlePocket(){
+      g.save();g.translate(AW/2,0);
+      const cap=mouth+8;
+      rect(g,-cap,5,2*cap,79,2,'#261814');
+      g.beginPath();g.moveTo(-mouth,41);g.lineTo(-mouth,84);
+      g.lineTo(-51,102);g.quadraticCurveTo(0,151,51,102);
+      g.lineTo(mouth,84);g.lineTo(mouth,41);g.closePath();
+      g.fillStyle=gradient(g.createRadialGradient(0,71,4,0,71,63),['#030403','#0c100f','#181d16']);
+      g.fill();g.save();g.clip();
+      for(let i=-8;i<=8;i++)for(const sign of [-1,1]){
+        stroke(g,i*14,28,i*14+sign*41,128,'#c4b69d38',1.45)
+      }
+      g.restore();
+      g.beginPath();g.moveTo(-mouth,46);g.quadraticCurveTo(0,1,mouth,46);
+      g.lineTo(mouth,67);g.quadraticCurveTo(0,21,-mouth,67);g.closePath();
+      g.fillStyle=gradient(g.createLinearGradient(0,25,0,61),['#945f3d','#40291d','#100f0b']);g.fill();
+      g.beginPath();g.moveTo(-cap,5);g.quadraticCurveTo(0,-1,cap,5);
+      g.lineTo(cap,40);g.lineTo(mouth,46);g.quadraticCurveTo(0,1,-mouth,46);g.lineTo(-cap,40);g.closePath();
+      g.fillStyle=gradient(g.createLinearGradient(-mouth,0,mouth,0),['#945c3b','#d4aa76','#ebc593','#d9ad7e','#8c593b']);
+      g.fill();g.lineWidth=2;g.strokeStyle='#2a1714a6';g.stroke();
+      for(let j=-7;j<=7;j++){
+        const x=j*5;
+        stroke(g,x-1.6,20+.013*(x-1.6)**2,x+1.6,20+.013*(x+1.6)**2,'#fff2ceaf',1.35)
+      }
+      g.restore()
+    }
+    middlePocket();
+    g.save();g.translate(0,AH);g.scale(1,-1);middlePocket();g.restore();
+    function rail(x,y,rot,length,startMiddle=false,endMiddle=false){
       g.save();g.translate(x,y);g.rotate(rot);
-      g.beginPath();g.moveTo(a-38,-48);g.quadraticCurveTo(a-24,-2,a+17,0);
-      g.lineTo(length-b-17,0);g.quadraticCurveTo(length-b+24,-2,length-b+38,-48);g.closePath();
+      g.beginPath();
+      if(startMiddle){
+        g.moveTo(mouth,-48);g.lineTo(mouth,-44);g.bezierCurveTo(53,-10,86,0,129,0)
+      }else{g.moveTo(59,-48);g.quadraticCurveTo(73,-2,114,0)}
+      if(endMiddle){
+        g.lineTo(length-129,0);g.bezierCurveTo(length-86,0,length-53,-10,length-mouth,-44);
+        g.lineTo(length-mouth,-48)
+      }else{g.lineTo(length-114,0);g.quadraticCurveTo(length-73,-2,length-59,-48)}
+      g.closePath();
       // Keep the rail footprint tied to the cushion even on rotated
       // rails. Canvas shadow offsets otherwise stay in screen pixels.
       g.shadowBlur=22*scale;g.shadowColor='#001912bc';
       g.shadowOffsetX=-Math.sin(rot)*6*scale;g.shadowOffsetY=Math.cos(rot)*6*scale;
       g.fillStyle=gradient(g.createLinearGradient(0,-49,0,3),cushion);
       g.fill();g.shadowBlur=g.shadowOffsetX=g.shadowOffsetY=0;
-      stroke(g,a-22,-42,length-b+22,-42,classic?'#86c76a45':'#56bf8747',3);
+      stroke(g,startMiddle?46:75,-42,length-(endMiddle?46:75),-42,classic?'#86c76a45':'#56bf8747',3);
       g.restore()
     }
     for(let i=0;i<2;i++){
-      rail(B+i*L/2,B,0,L/2,i?87:97,i?97:87);
-      rail(AW-B-i*L/2,AH-B,Math.PI,L/2,i?87:97,i?97:87)
+      rail(B+i*L/2,B,0,L/2,i===1,i===0);
+      rail(AW-B-i*L/2,AH-B,Math.PI,L/2,i===1,i===0)
     }
-    rail(B,AH-B,-Math.PI/2,W,97,97);rail(AW-B,B,Math.PI/2,W,97,97);
-    function hole(x,y,middle){
-      const r=middle?65:68;
+    rail(B,AH-B,-Math.PI/2,W);rail(AW-B,B,Math.PI/2,W);
+    function hole(x,y){
+      const r=68;
       circle(g,x,y,r+4,'#1c1613');
       circle(g,x,y,r+1,gradient(g.createLinearGradient(x-r,y-r,x+r,y+r),['#74533e','#190f0c','#98674a']));
       circle(g,x,y,r-6,gradient(g.createRadialGradient(x,y-12,0,x,y,r),['#020608','#030807','#0d1513','#222824']));
@@ -135,9 +173,6 @@ const SnookerBoard = (() => {
     for(let flipped of [false,true]){
       g.save();
       if(flipped){g.translate(0,AH);g.scale(1,-1)}
-      let brass=gradient(g.createLinearGradient(AW/2-98,0,AW/2+98,0),
-        ['#674933','#ad8c5b','#d4b583','#91704a','#61452e']);
-      rect(g,AW/2-99,3,198,73,12,brass);hole(AW/2,65,true);
       for(let right of [false,true]){
         g.save();
         if(right){g.translate(AW,0);g.scale(-1,1)}
@@ -145,7 +180,7 @@ const SnookerBoard = (() => {
         g.lineTo(197,76);g.lineTo(162,80);g.quadraticCurveTo(104,90,77,152);g.lineTo(77,197);g.closePath();
         g.fillStyle=gradient(g.createLinearGradient(12,9,145,149),['#70533a','#c19d68','#dbbf8a','#95704a','#583d28']);g.fill();
         for(let p of [[40,173],[173,40]])circle(g,...p,5,'#654321');
-        hole(107,107,false);g.restore()
+        hole(107,107);g.restore()
       }
       g.restore()
     }

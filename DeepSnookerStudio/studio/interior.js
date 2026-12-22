@@ -51,12 +51,12 @@ export function cushionSection(profile){
 // A cubic joins the straight bank with zero slope and never interpolates
 // across the full length of a cushion.
 export function jawPath(stations,side){
-  const folds=side?[[.061,.098],[.044,.087],[.036,.078]]:[[-.010,.087],[.000,.077]];
+  const folds=side?[]:[[-.010,.087],[.000,.077]];
   const pts=[...folds,...stations].map(p=>new T.Vector2(...p));
   const tangents=pts.map((p,k)=>{
     const incoming=k?p.clone().sub(pts[k-1]).normalize():new T.Vector2();
     const outgoing=k+1<pts.length?pts[k+1].clone().sub(p).normalize():new T.Vector2();
-    if(k===0)return outgoing;
+    if(k===0)return side?new T.Vector2(0,-1):outgoing;
     if(k===pts.length-1)return new T.Vector2(1,0);
     // Limit each handle to half the change on either adjoining span.
     // In particular, a 1 mm station before the straight must not send
@@ -81,8 +81,8 @@ export function jawPath(stations,side){
 }
 
 export function coveredRail(spec,origin,tangent,normal,span,middle){
-  const fit=railFit(spec.profile),corner=jawPath(spec.corner,false);
-  const path=[...(middle?jawPath(spec.end,true):corner),
+  const fit=railFit(spec.profile,spec.end),corner=jawPath(spec.corner,false);
+  const path=[...(middle?jawPath(spec.end,true).filter(([,d])=>d<=fit.join):corner),
     ...corner.map(([u,d])=>[span-u,d]).reverse()];
   const sections=cushionSection(spec.profile);
   const g=new T.BufferGeometry(),vertices=[],index=[],uv=[];
@@ -102,17 +102,23 @@ export function coveredRail(spec,origin,tangent,normal,span,middle){
     const side=middle&&u<span*.5;
     // Only turn down the hidden return into the iron. A dip along
     // the approach would make the level crown look like a ramp.
-    const back=side?T.MathUtils.smoothstep(d,.068,.104):T.MathUtils.smoothstep(d,.048,.081);
+    const back=side?0:T.MathUtils.smoothstep(d,.048,.081);
     const tuck=side?0:T.MathUtils.smoothstep(d,.019,.067);
     const skirt=T.MathUtils.smoothstep(d,.007,.049);
     for(let k=0;k<width;k++){
       const [r,y]=sections[k];
       const under=1-T.MathUtils.smoothstep(y,-.002,.027);
       const radius=r*(1-.35*back)*(1-.63*skirt*under);
-      const depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
+      let depth=d+radius*T.MathUtils.lerp(Math.max(.08,du/len),.28,tuck);
       const along=u+radius*T.MathUtils.lerp(-dd/len,Math.sign(u-span/2)*.08,tuck);
+      // Cut across the roll at the shared nose. The outer edge of the
+      // fold has to continue below the rounded corner of the wood.
+      if(side){
+        const behind=T.MathUtils.smoothstep(along,fit.mouth+.003,fit.middle+.009);
+        depth=Math.min(depth,fit.join+.00015+.021*behind)
+      }
       // Roll the end into the leather, keeping the underside open for the net.
-      const fold=side?T.MathUtils.smoothstep(d,.063,.095):T.MathUtils.smoothstep(depth,fit.inside,.076);
+      const fold=side?0:T.MathUtils.smoothstep(depth,fit.inside,.076);
       const dip=.022*fold*T.MathUtils.smoothstep(y,-.009,.045);
       const hem=y<-.004?T.MathUtils.lerp(-.004,y,skirt):y;
       const point=origin.clone().addScaledVector(tangent,along)
@@ -161,7 +167,7 @@ export function build(scene,spec){
   const {felt,bank:green,facing:rubber,cover,receivers,select}=cloth(texture,spec,L,W);
   hideGrain(leather,texture,receivers);
   const wellLighting=pocketShade(spec);
-  const fit=railFit(spec.profile);
+  const fit=railFit(spec.profile,spec.end);
   const stamp=(text,bg,fg,w=768,h=128,size=74)=>unlit(0xffffff,texture(w,h,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='500 '+size+'px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h*.54)
   }));
@@ -196,7 +202,7 @@ export function build(scene,spec){
     // the central break for the two straight flanges of the side iron.
     // Undercut the inside faces of the wooden caps behind the jaws.
     // The playing-side corner of a rectangular block would show in the throat.
-    const {middle:gap,corner:setback}=ironJoint;
+    const gap=fit.middle,setback=ironJoint.corner;
     function cap(length,x,z,short){
       // The cap and its support have different stop lines. The upright
       // below the cover must stay behind the entire cloth-covered jaw.

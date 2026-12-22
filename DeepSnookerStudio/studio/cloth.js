@@ -440,6 +440,12 @@ export function cloth(texture,spec,L,W){
           float folded=texture2D(napMap,cutUv*vec2(2.7,.37)).r-.5;
           outgoingLight*=.84+.23*folded+.18*max(0.,normalW.y);
           outgoingLight*=1.-.83*jawShade(roomPoint.xz);
+          // A little grazing light catches the rounded slate fall. Only
+          // the upper few millimetres are visible from the playing side.
+          if(abs(roomPoint.x)<.14){
+            float edge=smoothstep(-.005,.0,height)*max(0.,normalW.y);
+            outgoingLight+=diffuseColor.rgb*nap*edge*occluded*.39*(1.-jawShade(roomPoint.xz));
+          }
         `:`
           float recess=1.-smoothstep(-.032,.008,depth);
           float toe=1.-smoothstep(-.015,.028,height);
