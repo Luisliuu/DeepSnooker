@@ -24,6 +24,11 @@ def start():
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        elif os.name == 'posix':
+            # Android WebView scopes its storage to the port. A quick restart can
+            # leave accepted connections in TIME_WAIT. Reuse only those, never a
+            # live listener (SO_REUSEPORT remains off).
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         # A stable origin preserves local preferences. If busy use a private free port.
         try:
             sock.bind(('127.0.0.1', 38671))

@@ -4,7 +4,7 @@ const {spawn}=require('node:child_process');
 const path=require('node:path'),fs=require('node:fs'),url=require('node:url'),assert=require('node:assert/strict');
 process.chdir(path.join(__dirname,'..'));
 const base=path.resolve('out/DeepSnooker/resources');
-const proc=spawn(path.join(base,'runtime/python.exe'),['-I','-B','-u','-X','utf8','app/offline.py'],{cwd:base,windowsHide:true});
+const proc=spawn(path.join(base,'runtime/python.exe'),['-I','-B','-u','-X','utf8','app/offline.py'],{cwd:base,windowsHide:true,env:{...process.env,LOCALAPPDATA:path.resolve('out/test-profile')}});
 const errors=[],external=[],actions=[];
 proc?.stderr.on('data',b=>process.stderr.write(b));
 async function run(){
@@ -39,8 +39,9 @@ async function run(){
     await p.locator('#replay').tap(); await p.waitForSelector('#leave:visible');
     await p.locator('#leave').tap();
     await p.locator('#settings').tap();
+    assert.match(await p.locator('#saveStatus').innerText(),/已自动保存到本机/);
     await p.locator('#musicSettings').tap();await p.locator('#music-toggle').tap();
-    await p.waitForFunction(()=>document.getElementById('music').dataset.playing==='true');
+    await p.waitForSelector('#music[data-playing="true"]',{state:'attached'});
     await p.goto(origin+'/match');assert.equal(await p.locator('#friendMode').count(),0);
     await p.locator('#level').selectOption('club');await p.locator('#opener').selectOption('0');
     await p.locator('#start').tap();
