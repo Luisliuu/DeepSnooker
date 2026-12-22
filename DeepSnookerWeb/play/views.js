@@ -3,7 +3,7 @@ import {rear,blend,ease,delta,planCamera,during,inspect,walk,pocketView,fixedVie
 import {clamp} from './stroke.js';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Start the nested scene imports in one round trip, only when 3D is requested.
+// Start the nested scene imports in one round trip when entering the table.
 // These hints do not execute modules. The normal import remains the fallback.
 function preloadScene(){
   for(const name of ['vendor/three','scene','materials','returns','cloth','cues',
@@ -18,12 +18,14 @@ function preloadScene(){
 export async function playerViews(canvas,geometry,prefs,onChange){
   const $=id=>document.getElementById(id),gl=$('perspective');
   const flat=tableView(canvas,$('cloth'),$('loupe'),geometry,prefs);
+  // spatial selects the rear/free camera and its controls. Both camera
+  // modes use the same stage whenever WebGL is available.
   let stage,spatial=false,last=null,shown=null,transition=null,track=null,tail=null;
   let rig=null,subject=null,preset='follow',walking=false;
   let raf=0,height=12,failed=false;
   const aspect=()=>Math.max(.25,gl.clientWidth/Math.max(1,gl.clientHeight));
   function resize(){
-    if(spatial)stage.resize();else flat.resize();
+    if(stage)stage.resize();else flat.resize();
     if(track)track=null;
     if(last)request();
   }
@@ -37,20 +39,21 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   function setMode(value){
     spatial=value&&!!stage;
     document.body.classList.toggle('spatial',spatial);
+    document.body.classList.toggle('webgl',!!stage);
     $('mode').textContent=spatial?'全台':'杆后';
-    $('mode').title=spatial?'切换到 2D 俯视图':'切换到 3D 杆后视角';
+    $('mode').title=spatial?'切换到 3D 全台俯视图':'切换到 3D 杆后视角';
     canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，竖拖改变观察高度。双指捏合或按住 Shift 滚动调整前后距离。':'全台俯视。点选目标或横拖瞄准。');
     shown=transition=track=tail=rig=subject=null;walking=false;preset='follow';
     resize();
   }
   async function select(value){
-    if(value&&!stage&&!failed){
+    if(!stage&&!failed){
       try{
         preloadScene();
         const {createSpatial}=await import('./spatial.js');
         stage=createSpatial(gl,geometry,prefs);
       }catch(e){
-        console.warn('无法创建杆后视图',e);
+        console.warn('无法创建 3D 球桌',e);
         fallback();return;
       }
     }
@@ -74,10 +77,11 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   }
   function render(now){
     if(!last)return;
-    if(!spatial){flat.draw(last);return}
+    if(!stage){flat.draw(last);return}
     const {result:r,time=0,shot}=last;
     const live=r&&time>=0;
     const frame={...last,playing:live?r:null,pull:last.offset};
+    if(!spatial){drawScene({...frame,overhead:true});return}
     const sight=CuePivot.sight(shot,last.pivot,prefs.followCue);
     let goal=rear((r?.start||last.balls).cue,sight,height,aspect(),prefs.cueDepth);
     if(r){
@@ -118,7 +122,10 @@ export async function playerViews(canvas,geometry,prefs,onChange){
       if(t===1){transition=null;onChange()}else if(!r||last.paused)request();
     }
     shown=goal;
-    try{stage.draw({...frame,framing:goal})}
+    drawScene({...frame,framing:goal});
+  }
+  function drawScene(frame){
+    try{stage.draw(frame)}
     catch(e){console.warn('3D 渲染失败',e);fallback()}
   }
   function observe(on,angle){
@@ -181,19 +188,19 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   await select(prefs.three);
   return {draw,resize,glide,settle,overview:flat.overview,select,observe,visitPocket,adjust,focus,replayCamera,pin,recall,
     get walking(){return walking},get preset(){return preset},get subject(){return subject},
-    get rack(){return spatial?stage.rack:null},
+    get rack(){return stage?.rack??null},
     returnSounds(r){return stage?.returnSounds(r)},
     soundPosition(p){
       if(!p)return {pan:0,attenuation:1};
       if(spatial)return stage.soundPosition(p);
-      const pan=canvas.clientHeight>canvas.clientWidth?1-2*p[0]/geometry.width:2*p[1]/geometry.length-1;
+      const pan=canvas.clientHeight>canvas.clientWidth?2*p[0]/geometry.width-1:2*p[1]/geometry.length-1;
       return {pan:clamp(pan*.68,-.85,.85),attenuation:1};
     },
     get spatial(){return spatial},get failed(){return failed},get moving(){return !!transition},
     get height(){return height},
     set height(value){height=clamp(value,6,54);request()},
     stop:resetRig,
-    point(e,balls){return spatial?stage.point(e,balls):flat.point(e,balls,prefs.guide!=='off')},
+    point(e,balls){return stage?stage.point(e,balls):flat.point(e,balls,prefs.guide!=='off')},
     magnify(balls,angle){if(!spatial)flat.magnify(balls,angle)}
   };
 }

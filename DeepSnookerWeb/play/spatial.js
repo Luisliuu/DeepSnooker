@@ -4,6 +4,7 @@ import * as T from '../vendor/three.js';
 import {makeStage,orientation} from '../scene.js';
 import {clamp} from './stroke.js';
 import {followThrough} from './camera.js';
+import {tableFit} from './view.js';
 
 const rad=Math.PI/180;
 export function createSpatial(canvas,table,prefs){
@@ -15,13 +16,14 @@ export function createSpatial(canvas,table,prefs){
     transparent:true,depthWrite:false,side:T.DoubleSide,vertexColors:true,toneMapped:false
   }));
   marks.renderOrder=2;
-  let painted=null;
-  function drawMarks(data){
+  let painted=null,paintedWidth=0;
+  function drawMarks(data,minWidth=0){
     marks.visible=!!data;
-    if(!data||painted===data)return;
-    painted=data;
+    if(!data||painted===data&&paintedWidth===minWidth)return;
+    painted=data;paintedWidth=minWidth;
     const vertices=[],colours=[];
     function strip(points,ink,size,alpha,fan){
+      size=Math.max(size,minWidth);
       const rgb=new T.Color(ink);
       function vertex(p,x,z,a){
         vertices.push(p[1]-length/2+x,.0015+Math.max(0,p[2]||0),p[0]-width/2+z);
@@ -49,9 +51,20 @@ export function createSpatial(canvas,table,prefs){
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
     geo.setAttribute('color',new T.Float32BufferAttribute(colours,4));
   }
-  let camera=null;
+  // The table lies on XZ. From the baulk end, world +X goes up the
+  // table and world +Z is the player's right. Never reflect either axis.
+  const top=new T.OrthographicCamera(-1,1,1,-1,3.2,8);
+  top.position.set(0,4,0);
+  let camera=null,scale=0;
   function compose(scene,cam,input){
-    if(!camera){scene.add(marks);camera=cam}
+    if(!camera)scene.add(marks);
+    if(input.overhead){
+      camera=top;
+      scene.userData.fixture.visible=false;
+      drawMarks(input.showGuide,.00125/scale);
+      return top;
+    }
+    camera=cam;
     const {framing:f,showGuide}=input;
     const focus=world([f.x,f.y],radius+(f.z??0));
     const arm=f.dist*Math.cos(f.pitch*rad);
@@ -67,6 +80,14 @@ export function createSpatial(canvas,table,prefs){
   let density=1,slow=0;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
+    const fit=tableFit(w,h);
+    scale=fit.scale;
+    if(!scale)return;
+    top.right=w/(2000*scale);top.left=-top.right;
+    top.top=h/(2000*scale);top.bottom=-top.top;
+    if(fit.vertical)top.up.set(1,0,0);else top.up.set(0,0,-1);
+    top.lookAt(0,0,0);
+    top.updateProjectionMatrix();top.updateMatrixWorld();
     const dpr=Math.min(window.devicePixelRatio||1,1.75,Math.sqrt(1600000/Math.max(1,w*h)))*density;
     stage.resize([Math.max(1,Math.round(w*dpr)),Math.max(1,Math.round(h*dpr))]);
   }
@@ -82,6 +103,7 @@ export function createSpatial(canvas,table,prefs){
     return rotations.get(clip).end;
   }
   function draw(frame){
+    if(!scale)return;
     const before=performance.now();
     let restSpin=spin(frame.rest);
     if(frame.result){
@@ -95,7 +117,7 @@ export function createSpatial(canvas,table,prefs){
     if(slow>=5&&density>.64){density*=.8;slow=0;resize()}
   }
   function point(e,balls,observe=false){
-    if(!camera)return null;
+    if(!camera||!scale)return null;
     const r=canvas.getBoundingClientRect();
     let pick=null,best=Infinity;
     for(const [id,p] of Object.entries(balls)){
@@ -104,11 +126,16 @@ export function createSpatial(canvas,table,prefs){
       if(Math.abs(projected.z)>1)continue;
       const px=r.left+r.width*(1+projected.x)/2,py=r.top+r.height*(1-projected.y)/2;
       const gap=Math.hypot(px-e.clientX,py-e.clientY);
-      const size=radius*r.height/(2*Math.tan(camera.fov*rad/2)*v.distanceTo(camera.position));
+      const size=camera===top?radius*1000*scale:
+        radius*r.height/(2*Math.tan(camera.fov*rad/2)*v.distanceTo(camera.position));
       if(gap<Math.max(size,e.pointerType==='mouse'?6:15)&&gap<best){pick=p;best=gap}
     }
     if(pick)return pick;
-    const [x,y]=stage.coords(e);
+    const [x,y]=stage.coords(e,camera);
+    if(camera===top){
+      const border=SnookerBoard.B/1000;
+      return x>=-border&&x<=width+border&&y>=-border&&y<=length+border?[x,y]:null;
+    }
     return x>=-.11&&x<=width+.11&&y>=-.11&&y<=length+.11?[clamp(x,0,width),clamp(y,0,length)]:null;
   }
   resize();

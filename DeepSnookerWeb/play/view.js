@@ -4,21 +4,29 @@ import {spread} from './guides.js';
 const overviewCloth={classic:'#095316',tournament:'#00673d',emerald:'#084707',vivid:'#086417',
   pine:'#105736',meadow:'#12522f',brushed:'#19553d',teal:'#164852'};
 
+// Fit the same rails in the WebGL overhead camera, editor and 2D fallback.
+// Scale is in CSS pixels per millimetre, independent of render resolution.
+export function tableFit(width,height){
+  const {AW,AH}=SnookerBoard,vertical=height>width;
+  const margin=Math.max(6,Math.min(width,height)*.025);
+  const scale=Math.min((width-margin*2)/(vertical?AH:AW),(height-margin*2)/(vertical?AW:AH));
+  return {vertical,scale:width<24||height<24?0:scale};
+}
+
 export function tableView(canvas,bed,loupe,table,prefs={}){
   const {AW,AH,B,R,at,build,circle,bedShadow,sphere,cue}=SnookerBoard;
   const color=id=>id==='cue'&&prefs.cueColour?prefs.cueColour:SnookerBoard.color(id);
   const ctx=canvas.getContext('2d');
-  let vertical=false,ratio=1,scale=1,surface=null,baize;
+  let vertical=false,ratio=1,scale=1,surface=null,baize,layoutWidth,layoutHeight;
 
   function resize(){
     const width=canvas.clientWidth,height=canvas.clientHeight;
+    layoutWidth=width;layoutHeight=height;
     // Dialog opening/closing and rotation can transiently report a 1px
     // box. Do not build a negative table scale or use the stale projection.
-    if(width<24||height<24){scale=0;return}
-    vertical=height>width;
+    ({vertical,scale}=tableFit(width,height));
+    if(!scale)return;
     ratio=clamp(window.devicePixelRatio||1,1.5,3);
-    const margin=Math.max(6,Math.min(width,height)*.025);
-    scale=Math.min((width-margin*2)/(vertical?AH:AW),(height-margin*2)/(vertical?AW:AH));
     const px=scale*ratio;
     if(!surface||baize!==prefs.baize||surface.width<Math.min(AW,px*AW)*.85){
       baize=prefs.baize;
@@ -29,7 +37,9 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
       const g=layer.getContext('2d');
       g.translate(layer.width/2,layer.height/2);
       if(vertical)g.rotate(-Math.PI/2);
-      g.scale(px,px);
+      // SnookerBoard.at puts +x at the top. Looking down on the 3D bed,
+      // +x runs down in landscape and right after the portrait rotation.
+      g.scale(px,-px);
       g.translate(-AW/2,-AH/2);
     }
     const g=bed.getContext('2d');
@@ -40,8 +50,11 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
   function point(e,balls,snap=true){
     if(!scale)return null;
     const box=canvas.getBoundingClientRect();
-    const x=(e.clientX-box.left-box.width/2)/scale,y=(e.clientY-box.top-box.height/2)/scale;
-    const px=AW/2+(vertical?-y:x),py=AH/2+(vertical?x:y);
+    if(!box.width||!box.height)return null;
+    const {x:px,y:py}=ctx.getTransform().inverse().transformPoint({
+      x:(e.clientX-box.left)*canvas.width/box.width,
+      y:(e.clientY-box.top)*canvas.height/box.height
+    });
     if(px<0||py<0||px>AW||py>AH)return null;
     const p=[(AH-B-py)/1000,(px-B)/1000];
     if(!snap)return p;
@@ -86,7 +99,7 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
   // Reuse the same simulation and cloth transform for a small plan view.
   function overview(map,marks,balls){
     const c=map.getContext('2d'),u=map.width/AW;
-    c.setTransform(u,0,0,u,0,0);
+    c.setTransform(u,0,0,-u,0,u*AH);
     c.fillStyle='#071511';c.fillRect(0,0,AW,AH);
     c.fillStyle=overviewCloth[prefs.baize]||overviewCloth.classic;
     c.fillRect(B,B,AW-2*B,AH-2*B);
@@ -96,6 +109,8 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
     for(const [id,p] of Object.entries(balls))sphere(c,...at(p),R*1.12,color(id),false);
   }
   function magnify(balls,angle){
+    // In WebGL overhead mode only the loupe needs the flat texture.
+    if(layoutWidth!==canvas.clientWidth||layoutHeight!==canvas.clientHeight||baize!==prefs.baize)resize();
     if(!scale||!loupe)return;
     const g=guide(balls,angle,table);
     const center=g.hit?balls[g.hit].map((v,i)=>(v+g.contact[i])/2):g.contact;
@@ -112,7 +127,7 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
     lens.clearRect(0,0,loupe.width,loupe.height);
     lens.translate(loupe.width/2,loupe.height/2);
     if(vertical)lens.rotate(-Math.PI/2);
-    lens.scale(zoom,zoom);lens.translate(-x,-y);
+    lens.scale(zoom,-zoom);lens.translate(-x,-y);
     lens.drawImage(surface,0,0,AW,AH);
     aiming(lens,spread(balls,angle,table),loupe.clientWidth/280);
     for(const [id,p] of Object.entries(balls)){
