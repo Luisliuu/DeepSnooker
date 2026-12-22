@@ -53,8 +53,9 @@ const SnookerBoard = (() => {
     rect(g,26,25,AW-52,AH-56,108,'#c6925655');
     rect(g,30,29,AW-60,AH-64,104,gradient(g.createLinearGradient(0,0,0,AH),['#643822','#361d18','#4d2a20']));
     rect(g,69,69,AW-138,AH-138,92,'#16130f');
+    const classic=baize==='classic';
     const [pigment,cushion]=({
-      classic:[['#11981d','#10921e','#0e821c','#086417'],['#074614','#23a632','#158324','#09621a','#033e11']],
+      classic:[['#0c820e','#0a7d0c','#076c0c','#054707'],['#083407','#218720','#157412','#0b550c','#032808']],
       brushed:[['#168d3b','#148338','#107532','#0a5729'],['#17422b','#418853','#297746','#20653c','#113922']],
       teal:[['#256f7d','#226574','#1a5868','#164852'],['#123540','#327385','#255d71','#184d5d','#103540']]
     })[baize];
@@ -64,8 +65,20 @@ const SnookerBoard = (() => {
     g.save();rounded(g,81,81,AW-162,AH-162,72);g.clip();
     for(const x of [AW/2-1050,AW/2,AW/2+1050]){
       const light=g.createRadialGradient(x,AH/2,20,x,AH/2,1040);
-      light.addColorStop(0,'#f6f9dd0e');light.addColorStop(1,'#e4f6eb00');
+      light.addColorStop(0,classic?'#b8ed940b':'#f6f9dd0e');light.addColorStop(1,'#e4f6eb00');
       g.fillStyle=light;g.fillRect(0,0,AW,AH);
+    }
+    if(classic){
+      // Overlap the two cushion shadows at the corners, as on the 3D bed.
+      for(const [x,y] of [[AW,0],[0,AH]]){
+        const edge=g.createLinearGradient(0,0,x,y);
+        const extent=x+y;
+        for(const [mm,alpha] of [[110,'59'],[155,'2b'],[290,'00']]){
+          edge.addColorStop(mm/extent,'#021503'+alpha);
+          edge.addColorStop(1-mm/extent,'#021503'+alpha);
+        }
+        g.fillStyle=edge;g.fillRect(0,0,AW,AH)
+      }
     }
     g.restore();
     // Pixel readback is optional. The felt gradient already covers the table.
@@ -74,13 +87,15 @@ const SnookerBoard = (() => {
       const pixels=g.getImageData(inset,inset,buf.width-inset*2,buf.height-inset*2), data=pixels.data;
       // Correlated fibres lie along the length of the table. Use a
       // fixed sequence and a lower contrast at small render scales.
-      const contrast=(baize==='brushed'?10:8.6)*Math.sqrt(scale);
+      const contrast=(classic?7:baize==='brushed'?10:8.6)*Math.sqrt(scale);
+      const red=classic ? .32 : 1,blue=classic ? .23 : 1;
       let tuft=0;
       for(let i=0;i<data.length;i+=4){
         const grain=rand()+rand()-1;
         tuft=tuft*.67+grain*.33;
         const t=(grain+.86*tuft)*contrast;
-        data[i]+=t;data[i+1]+=t;data[i+2]+=t
+        // Most of the return comes from the dyed wool, even at bright tips.
+        data[i]+=t*red;data[i+1]+=t;data[i+2]+=t*blue
       }
       g.putImageData(pixels,inset,inset);
     }catch(error){
@@ -96,7 +111,7 @@ const SnookerBoard = (() => {
       g.shadowOffsetX=-Math.sin(rot)*6*scale;g.shadowOffsetY=Math.cos(rot)*6*scale;
       g.fillStyle=gradient(g.createLinearGradient(0,-49,0,3),cushion);
       g.fill();g.shadowBlur=g.shadowOffsetX=g.shadowOffsetY=0;
-      stroke(g,a-22,-42,length-b+22,-42,'#56bf8747',3);
+      stroke(g,a-22,-42,length-b+22,-42,classic?'#86c76a45':'#56bf8747',3);
       g.restore()
     }
     for(let i=0;i<2;i++){

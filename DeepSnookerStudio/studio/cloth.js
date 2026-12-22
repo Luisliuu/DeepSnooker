@@ -44,6 +44,23 @@ function nap(texture,rand){
       c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+.46*l,y+d*.31,x+l,y+d);c.stroke();
       if(x+l>w){c.beginPath();c.moveTo(x-w,y);c.lineTo(x+l-w,y+d);c.stroke()}
     }
+    // R retains the brushed strands. Pack a short, dense pile into the
+    // two spare channels of this tile. The slope and height share the same
+    // tufts, including across both seams. Mip filtering averages both.
+    const image=c.getImageData(0,0,w,h),pixels=image.data;
+    const tips=new Float32Array(w*h);
+    for(let i=0;i<tips.length;i++)tips[i]=rand()-.5;
+    for(let y=0;y<h;y++){
+      const row=y*w,up=((y+h-1)%h)*w,down=((y+1)%h)*w;
+      for(let x=0;x<w;x++){
+        const i=row+x,l=(x+w-1)%w,r=(x+1)%w;
+        const height=tips[i]+.53*(tips[row+l]+tips[row+r])+.34*(tips[up+x]+tips[down+x]);
+        const slope=tips[up+x]-tips[down+x]+.46*(tips[row+l]-tips[row+r]);
+        pixels[4*i+1]=127.5+131*height;
+        pixels[4*i+2]=127.5+111*slope;
+      }
+    }
+    c.putImageData(image,0,0);
   });
   cloth.colorSpace=T.NoColorSpace;
   return cloth
@@ -112,7 +129,8 @@ function occlusion(texture,spec,L,W){
 }
 
 const pile=`
-  uniform sampler2D wool;
+  uniform sampler2D wool,napMap;
+  uniform bool classic;
   vec3 fibres(vec2 uv, float grazing, float along){
     vec3 hair=texture2D(wool,uv*10.25).rgb-.5;
     vec3 tuft=texture2D(wool,uv*vec2(4.27,6.93)+.413).rgb-.5;
@@ -124,6 +142,18 @@ const pile=`
     float fluff=(1.10*hair.r+.37*hair.b+.72*tuft.r+.32*tuft.b)*(.35+.65*fine)
       +.14*tuft.g+.068*comb.g+.062*comb.r;
     float back=grazing*grazing*(.60-.34*along);
+    if(classic){
+      // One texel is about 0.11 mm at the nose. Use the same physical
+      // scale for the slate, the rolled cushion and the inside of the jaw.
+      vec2 tip=texture2D(napMap,uv*vec2(15.4,18.7)).gb-.5;
+      // Keep only the brushed lay when individual tufts fall below a pixel.
+      // Soft roll-off keeps the unlit tips from becoming black pinholes.
+      float closeUp=1.-smoothstep(.00019,.00145,footprint);
+      float relief=.76*tip.x+(.29+.14*grazing)*tip.y;
+      float level=.61*fluff+closeUp*relief;
+      float lift=1.+level*inversesqrt(1.+3.7*level*level)+.026*along;
+      return vec3(lift)+vec3(.12,.085,.045)*back*(1.+.4*hair.r);
+    }
     vec3 glint=vec3(.20,.11,.064)*back*(1.+hair.r+.39*tuft.g);
     return vec3(1.+fluff+.039*along)+glint;
   }
@@ -175,8 +205,7 @@ export function cloth(texture,spec,L,W){
     s.vertexShader='varying vec3 textile;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ntextile=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=pile+mouths+bedLight+`
-      uniform sampler2D bankAO,baizeMap,napMap;
-      uniform bool classic;
+      uniform sampler2D bankAO,baizeMap;
       uniform vec2 halfBed;
       varying vec3 textile;
       // Filter the ink in screen space without broadening it at long range.
@@ -236,11 +265,19 @@ export function cloth(texture,spec,L,W){
       float edgeFade=smoothstep(.42,1.07,length(pos/halfBed*vec2(.74,.61)));
       vec3 light=diffuserTint*lampField(pos)*(1.-.173*edgeFade);
       light*=1.-.061*smoothstep(-.16,-.005,shoulder);
+      if(classic){
+        // At a pocket both adjacent cushions screen the overhead panels.
+        // Fade the fill over the shelf, keeping the inside lip in shadow.
+        float recess=1.-smoothstep(.0,.20,dist);
+        light*=1.-.16*edgeFade-.18*smoothstep(-.22,.0,shoulder);
+        shadow*=1.-.54*recess;
+        grain*=.72;
+      }
       float density=1.+grain+lay*(.22+.31*grazing);
-      vec3 woolLight=dye*density*mix(vec3(1.),fibre,classic ? .89 : 1.);
+      vec3 woolLight=dye*density*fibre;
       // An unpigmented surface return sits on top of the dyed fibres.
       // Keep white marks bedded in the wool instead of floating over it.
-      vec3 sheen=classic ? vec3(.022,.025,.013)+dye*.061 : vec3(.043,.037,.032)+dye*.094;
+      vec3 sheen=classic ? vec3(.005,.012,.005)+dye*.039 : vec3(.043,.037,.032)+dye*.094;
       woolLight+=sheen*nap*(1.+.54*brush+.56*tuft.r+.61*tuft.b+.32*lay);
       woolLight=mix(woolLight,vec3(.68,.74,.56)*density*fibre,marks*.71);
       diffuseColor.rgb=woolLight*light*shadow;
@@ -260,7 +297,7 @@ export function cloth(texture,spec,L,W){
       Object.assign(s.uniforms,{centers:receivers.centers,count:receivers.count});
       s.vertexShader='varying vec2 cutUv;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ncutUv=uv;');
-      s.fragmentShader=pile+mouths+bedLight+'uniform sampler2D napMap; varying vec2 cutUv;\n'+
+      s.fragmentShader=pile+mouths+bedLight+'varying vec2 cutUv;\n'+
         pocketContact+
         s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eyeDir=normalize(cameraPosition-roomPoint);
@@ -275,6 +312,11 @@ export function cloth(texture,spec,L,W){
         outgoingLight*=nap*(.51+.51*bounce)*(.77+.23*tip);
         outgoingLight+=diffuseColor.rgb*(.054+.106*grazing)*bounce;
         outgoingLight*=localShade(roomPoint,normalW)*diffuserTint*(.31+.69*lampField(roomPoint.xz));
+        if(classic){
+          float top=smoothstep(-.22,1.,normalW.y);
+          float exposure=smoothstep(.0,.118,depth);
+          outgoingLight*=(.48+.45*top)*(.42+.58*exposure);
+        }
         ${turn?`
           float edgeLight=smoothstep(-.035,.0008,height);
           outgoingLight*=.15+1.36*edgeLight;
@@ -307,7 +349,7 @@ export function cloth(texture,spec,L,W){
     // Nearly neutral match lighting, a slightly warmer club and hall.
     diffuserTint.value.setRGB(...(venue==='theatre'?[.964,1.,1.055]:venue==='hall'?[1.055,.993,.907]:[1.026,1.,.966]));
     const [base,nose,fold,bounce]=({
-      classic:[0x0d9517,0x0d8720,0x0e6022,0x158f20],
+      classic:[0x0b810e,0x0e7210,0x08460b,0x0b770d],
       brushed:[0x148b3a,0x167c34,0x105731,0x168837],
       teal:[0x236c79,0x20586a,0x173d4d,0x236c79]
     })[name];
