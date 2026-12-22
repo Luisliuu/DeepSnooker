@@ -6,7 +6,7 @@ const two=n=>String(n).padStart(2,'0');
 const clock=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'});
 const at=n=>clock.format(n*1000);
 const span=n=>n>=3600?Math.floor(n/3600)+' 时 '+Math.floor(n%3600/60)+' 分':n>=60?Math.floor(n/60)+' 分 '+two(n%60)+' 秒':n+' 秒';
-const modes={practice:'练习',ai:'人机对战',local:'同桌双人'};
+const modes={practice:'练习',ai:'人机对战',local:'同桌双人',friend:'好友约战'};
 const kind={opened:'入桌',idle:'无操作腾桌',absent:'失联腾桌',resumed:'恢复球局',expired:'暂存到期',reused:'替换最早暂存',full:'满桌请求'};
 const cell=(tag,value,cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e};
 function render(d){

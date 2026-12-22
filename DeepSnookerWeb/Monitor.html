@@ -76,7 +76,7 @@ const put = (id,s) => {el(id).textContent=s};
 const two = n=>String(n).padStart(2,'0');
 const clock = t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false});
 const duration = n=>n<60?n+' 秒':Math.floor(n/60)+' 分'+(n%60?' '+two(n%60)+' 秒':'钟');
-const modes={ai:'人机',local:'同桌双人',practice:'练习'};
+const modes={ai:'人机',local:'同桌双人',friend:'好友约战',practice:'练习'};
 const labels={opened:'入桌',idle:'无操作腾桌',absent:'失联腾桌',resumed:'恢复球局',full:'满桌请求',reused:'替换最早空闲的暂存局',expired:'球局到期'};
 const cell=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n};
 let latest;

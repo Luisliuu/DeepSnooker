@@ -35,9 +35,11 @@ class Usage:
 
     def __call__(self,env,start):
         path=env.get('PATH_INFO')
+        if path and path.startswith('/api/friend/'):
+            path='/api/'+path[len('/api/friend/'):]
         post=env.get('REQUEST_METHOD')=='POST'
         if not ((post and path in (MANUAL|COMPUTE)) or
-                (env.get('REQUEST_METHOD')=='GET' and path in ('/game','/studio','/flat'))):
+                (env.get('REQUEST_METHOD')=='GET' and path in ('/game','/duel','/studio','/flat'))):
             return self.app(env,start)
         def respond(status,headers,*args):
             try:

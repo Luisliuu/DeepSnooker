@@ -51,7 +51,7 @@ def project(d, now, port):
     for t in d['tables']:
         row=numbers(t,'slot shots quiet seen remaining age'.split())
         need(1<=row['slot']<=n and row['slot'] not in seen and type(t['busy']) is bool)
-        need(t['mode'] in ('practice','local','ai'))
+        need(t['mode'] in ('practice','local','ai','friend'))
         seen.add(row['slot'])
         rows.append(dict(row,mode=t['mode'],busy=t['busy']))
     for e in d['events']:

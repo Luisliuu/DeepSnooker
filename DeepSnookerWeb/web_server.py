@@ -25,6 +25,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+from friends import Friends
 from saves import BrowserSaves
 from table_watch import ROOT, TableWatch
 from deepsnooker.environment.presets import preset
@@ -190,6 +191,7 @@ class WebApp:
         self.site = site
         self.saves = BrowserSaves(site.origin, save_key)
         self.rooms = rooms or Rooms()
+        self.friends = Friends(self.rooms)
         self.assets = read_assets(usage=usage)
         self.layouts = encoded({name: preset(name) for name in TRAINING})
 
@@ -242,6 +244,14 @@ class WebApp:
         if get and path == '/healthz':
             return 200, JSON, encoded(dict(ok=True, studio=STUDIO)), []
         key = cookie_value(env.get('HTTP_COOKIE', ''), site.cookie)
+        friend_cookie = site.cookie + 'Friend'
+        member = cookie_value(env.get('HTTP_COOKIE', ''), friend_cookie)
+        if get and path == '/duel':
+            seat_nonce = self.friends.page_nonce(member)
+            if not seat_nonce:
+                return 303, 'text/html', b'', [('Location', '/match#friends')]
+            raw = self.assets['/game'][1].replace(b'ROOM_NONCE', seat_nonce.encode(), 1)
+            return 200, 'text/html', raw.replace(b'<html ', b'<html data-friend="1" ', 1), []
         if get and path in self.assets:
             mime, raw, compressed, etag = self.assets[path]
             if mime != 'text/html':
@@ -273,20 +283,40 @@ class WebApp:
             return 200, JSON, encoded(self.rooms.summary(key)), []
         if get and path in ('/api/versions', '/api/table'):
             return 200, JSON, encoded(VERSIONS if path == '/api/versions' else TABLE), []
+        friend = path.startswith('/api/friend/')
+        cmd = path[len('/api/friend/'):] if friend else path[5:]
+        nonce = env.get('HTTP_X_DEEPSNOOKER_ROOM')
+        if get and friend and cmd in ('status','state'):
+            query = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4)
+            result = self.friends.handle(cmd, member, nonce, since=query.get('since', [None])[0],
+                                         presence=query.get('peer', [None])[0])
+            return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
         data, since = None, None
         if get and path == '/api/state':
             cmd = 'state'
             since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
-        elif method == 'POST' and path.startswith('/api/') and (path[5:] in ALLOWED or path in ('/api/enter', '/api/activity')):
+        elif method == 'POST' and path.startswith('/api/') and (friend or cmd in ALLOWED or cmd in ('enter','activity')):
             if origin != site.origin:
                 raise Reject(403, '不接受缺少本站来源的写操作。')
-            cmd = path[5:]
             if env.get('CONTENT_TYPE', '').split(';')[0].strip().lower() != JSON:
                 raise Reject(415, '请使用 JSON。')
             length = int(env.get('CONTENT_LENGTH') or 0)
             if not 0 < length <= 16384:
                 raise Reject(413, '请求大小无效。')
             data = json.loads(env['wsgi.input'].read(length).decode('utf8'))
+            if friend:
+                if not isinstance(data, dict):
+                    raise Reject(400, '需要房间参数。')
+                if cmd in ('create','join'):
+                    token, result = self.friends.enter(cmd, member, source, data)
+                    cookie = f'{friend_cookie}={token}; Path=/; HttpOnly; SameSite=Lax'
+                    if site.secure:
+                        cookie += '; Secure'
+                    return 200, JSON, encoded(result), [('Set-Cookie', cookie)]
+                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity'):
+                    raise Reject(403, '好友赛不允许此操作。')
+                result = self.friends.handle(cmd, member, nonce, data)
+                return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
             if cmd == 'enter':
                 # A deliberate start obtains the same credentials as entering
                 # a table page. Only /api/reset can replace the observed lie.

@@ -198,6 +198,9 @@ class Room:
     def decide(self,decision,*,ball=None,position=None,value=None):
         return self._commit(sp_rules.decide(self._state,decision,ball=ball,position=position,value=value))
 
+    def concede(self, player, *, disconnected=False):
+        return self._commit(sp_rules.concede(self._state, player, disconnected=disconnected))
+
     def set_level(self,level):
         if not isinstance(level,str) or level not in sp_player.LEVELS:
             raise ValueError('未知的球手等级。')

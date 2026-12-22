@@ -18,6 +18,15 @@ def _award(s,winner,reason):
              free_ball=False,tie_choice=False,can_claim=False)
 
 
+def concede(state, player, *, disconnected=False):
+    """End an unfinished match, preserving score and shot history."""
+    if state['mode'] != 'match' or state['done'] or type(player) is not int or player not in (0, 1):
+        raise ValueError('当前不能认输。')
+    s = deepcopy(state)
+    _award(s, 1-player, '掉线超时' if disconnected else '认输')
+    return s
+
+
 def _after_foul(s,before,foul,penalty,failed):
     offender = before['turn']
     options = any(k!='cue' and not legal(k,s['on']) for k in s['balls'])
