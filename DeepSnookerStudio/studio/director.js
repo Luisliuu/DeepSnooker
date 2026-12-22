@@ -173,7 +173,9 @@
   const normalHint=$('viewHint').innerHTML;
   let previousRig=false;
   const cueRig=()=>opt.camera==='cue'&&!edit;
-  const resetRig=()=>Object.assign(opt,{cueHeight:14,cueDistance:.72});
+  const defaultRig={cueHeight:opt.cueHeight,cueDistance:opt.cueDistance};
+  const resetRig=()=>Object.assign(opt,defaultRig);
+  const rigDistance=value=>clamp(value,.29,1.60);
   const source=()=>playing||last;
   function sync(){
     if(previousRig!==cueRig()){
@@ -335,7 +337,7 @@
     if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
     if(d.erase){if(Math.hypot(dx,dy)>=3)d.active=true;return}
     if(d.rig){
-      if(touches.size===2){opt.cueDistance=clamp(d.dist*d.pinch/pinch(),.29,1.45);repaint();return}
+      if(touches.size===2){opt.cueDistance=rigDistance(d.dist*d.pinch/pinch());repaint();return}
       // Pick one axis at the start and keep it until release. Bias diagonals
       // towards aiming, so a typical sideways stroke still has its old feel.
       if(!d.axis){
@@ -385,7 +387,7 @@
   table.addEventListener('wheel',e=>{
     stay(e);if(navDrag||capturing)return;
     if(cueRig()){
-      opt.cueDistance=clamp(opt.cueDistance*Math.exp(clamp(e.deltaY,-200,200)*.0014),.29,1.45);
+      opt.cueDistance=rigDistance(opt.cueDistance*Math.exp(clamp(e.deltaY,-200,200)*.0014));
       repaint();return
     }
     art.orbit();const p=art.coords(e),d=opt.distance;

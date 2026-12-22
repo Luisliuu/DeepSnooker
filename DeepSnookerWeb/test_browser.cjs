@@ -204,14 +204,14 @@ async function run(){
     await player.locator('#baize').selectOption('tournament');
     assert.equal(await player.locator('#dots').isChecked(),false);
     await depth.press('End');
-    assert.equal(await depth.inputValue(),'20');
+    assert.equal(await depth.inputValue(),'40');
     await depth.press('Home');
-    assert.equal(await depth.inputValue(),'-20');
+    assert.equal(await depth.inputValue(),'-50');
     await adjust.uncheck();
     assert.ok(await depth.isDisabled()&&await player.locator('#depthReset').isDisabled());
     await player.locator('#close').click();
     await player.locator('#table').dispatchEvent('wheel',{shiftKey:true,deltaY:-100});
-    assert.equal(await depth.inputValue(),'-20');
+    assert.equal(await depth.inputValue(),'-50');
     await player.locator('#settings').click();
     await adjust.check();
     await player.locator('#depthReset').click();

@@ -195,7 +195,7 @@ export function makeStage(canvas,spec,asset,player=null){
   const shade=new T.Mesh(flat,cueShadow(spec,L,W));scene.add(shade);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={baize:'classic',finish:'walnut',cueModel:'ebony',cueTone:'ivory',cueWear:'new',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  const options={baize:'classic',finish:'walnut',cueModel:'ebony',cueTone:'ivory',cueWear:'new',venue:'club',camera:'wide',cueDistance:.92,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
   const color=id=>id==='cue'?cueColour(options):colors[id.startsWith('red')?'red':id]||'#ffffff';
   let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);

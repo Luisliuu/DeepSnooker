@@ -8,7 +8,7 @@ import {musicPlayer} from './music.js';
 import {shotAudio} from './sound.js';
 import {reviewControls,lookAround} from './review.js';
 import {playerViews} from './views.js';
-import {ease} from './camera.js';
+import {ease,cueTravel} from './camera.js';
 import {poseTools} from './tools.js';
 import {cueColour} from '../resin.js';
 import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} from '../catalogue.js';
@@ -30,6 +30,7 @@ const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
 for(const [id,spec] of Object.entries(designs))$('cueModel').add(new Option(spec.name,id));
 for(const [id,name] of Object.entries(cloths))$('baize').add(new Option(name,id));
+Object.assign($('cueDepth'),cueTravel);
 for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volume','dotSize','cueDepth']){
   const el=$(key),numeric=el.type==='range';
   try{
@@ -648,7 +649,7 @@ function move(e){
     if(e.pointerId!==g.id&&e.pointerId!==g.second)return;
     g.points.set(e.pointerId,[e.clientX,e.clientY]);
     const [[x,y],[u,v]]=g.points.values();
-    moveEye(g.depth+34*Math.log(Math.max(1,Math.hypot(x-u,y-v))/g.span));
+    moveEye(g.depth+52*Math.log(Math.max(1,Math.hypot(x-u,y-v))/g.span));
     return;
   }
   if(!g||g.id!==e.pointerId)return;
@@ -769,7 +770,7 @@ canvas.addEventListener('wheel',e=>{
   if(e.shiftKey){
     if(!prefs.depthEnabled)return;
     view.glide(95);
-    moveEye(prefs.cueDepth-clamp((e.deltaY||e.deltaX)*(e.deltaMode?25:1),-180,180)*.033);
+    moveEye(prefs.cueDepth-clamp((e.deltaY||e.deltaX)*(e.deltaMode?25:1),-180,180)*.05);
     return;
   }
   view.height+=clamp(e.deltaY*(e.deltaMode?25:1),-180,180)*.025;

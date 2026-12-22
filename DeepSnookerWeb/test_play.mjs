@@ -221,10 +221,17 @@ const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,54
 for(const aspect of [.4,.7,1,1.9,3.2]){
   for(const elevation_deg of [1.5,4.4,26,55,69,85]){
     const view=rear(layout.cue,{...action,elevation_deg},12,aspect);
-    const near=rear(layout.cue,{...action,elevation_deg},12,aspect,20);
-    const far=rear(layout.cue,{...action,elevation_deg},12,aspect,-20);
-    assert.deepEqual(near,rear(layout.cue,{...action,elevation_deg},12,aspect,30));
-    assert.deepEqual(far,rear(layout.cue,{...action,elevation_deg},12,aspect,-30));
+    const near=rear(layout.cue,{...action,elevation_deg},12,aspect,40);
+    const far=rear(layout.cue,{...action,elevation_deg},12,aspect,-50);
+    assert.deepEqual(near,rear(layout.cue,{...action,elevation_deg},12,aspect,60));
+    assert.deepEqual(far,rear(layout.cue,{...action,elevation_deg},12,aspect,-60));
+    const eye=v=>{
+      const pitch=v.pitch*Math.PI/180;
+      const offset=Math.hypot(v.x-layout.cue[0],v.y-layout.cue[1]);
+      return Math.hypot(v.dist*Math.cos(pitch)-offset,v.dist*Math.sin(pitch))
+    };
+    assert.ok(Math.abs(eye(far)-eye(view)-.5)<1e-8&&Math.abs(eye(view)-eye(near)-.4)<1e-8);
+    if(elevation_deg===1.5&&aspect>=1.38)assert.ok(Math.abs(eye(view)-.84)<1e-8);
     assert.ok(near.dist<rear(layout.cue,{...action,elevation_deg},12,aspect,14).dist);
     assert.ok(far.dist>rear(layout.cue,{...action,elevation_deg},12,aspect,-16).dist);
     assert.ok(near.dist<view.dist&&view.dist<far.dist);

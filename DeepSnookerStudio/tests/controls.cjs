@@ -194,8 +194,9 @@ async function run(){
     const fine=await angle();assert.ok(Math.abs(fine-start+4.6)<1e-6);
     const height=()=>query(()=>RoomArt.options.cueHeight);
     assert.equal(await height(),14,'horizontal and fine drags should keep the camera height');
+    assert.equal(await query(()=>RoomArt.options.cueDistance),.92);
     await mouse.move(725,410);await mouse.wheel(0,-130);
-    await ready(()=>RoomArt.options.cueDistance<.72);
+    await ready(()=>RoomArt.options.cueDistance<.92);
     const zoomed=await query(()=>RoomArt.options.cueDistance);
     // Start vertically, then move mostly sideways. The drag must stay on height.
     await mouse.down();await mouse.move(727,397);await mouse.move(830,350);await mouse.up();
@@ -210,6 +211,7 @@ async function run(){
     assert.equal(await query(()=>RoomArt.options.camera),'cue');
     await mouse.dblclick(411,342);assert.equal(await angle(),fine);
     assert.equal(await height(),14);
+    assert.equal(await query(()=>RoomArt.options.cueDistance),.92);
     await mouse.move(540,370);await mouse.down();await mouse.move(548,370);
     await mouse.move(570,275);await mouse.up();
     assert.ok(Math.abs(await angle()-fine+1.26)<1e-6,'horizontal lock was lost');
