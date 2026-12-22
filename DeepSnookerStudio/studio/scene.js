@@ -422,7 +422,8 @@ export function makeStage(canvas,spec,asset,player=null){
     const finish=!!playing&&time<Math.min(player?255:190,first?.ms??Infinity);
     cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
     const handView=motion?.from&&motion.t<.5?motion.from:options;
-    bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
+    bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,
+      options.camera==='bridge'||motion?.from?.camera==='bridge',input.pivot?.bridgeSpan);
     if(cue.visible){
       const a=shot.azimuth_deg*rad,el=shot.elevation_deg*rad;
       const dir=V(Math.sin(a)*Math.cos(el),-Math.sin(el),Math.cos(a)*Math.cos(el));
@@ -448,7 +449,9 @@ export function makeStage(canvas,spec,asset,player=null){
       else renderer.render(scene,cam);
       return
     }
-    composition(playing&&options.camera!=='follow'?playing.start:b,shot);
+    // Keep the eye on the original aiming line so the cue can rotate under it.
+    const sight=input.pivot?{...shot,azimuth_deg:shot.azimuth_deg-input.pivot.turnDeg}:shot;
+    composition(playing&&options.camera!=='follow'?playing.start:b,sight);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
     render(scene,cam,view,w,h,options);
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)

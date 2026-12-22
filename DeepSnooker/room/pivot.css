@@ -1,0 +1,27 @@
+#pivotControls{
+  --pivot-ink:var(--accent,var(--gold));
+  font-size:12px;font-variant-numeric:tabular-nums;line-height:1.4;
+  margin:6px auto 9px;max-width:340px
+}
+.pivotModes{
+  display:grid;grid-template-columns: .74fr 1fr 1fr;padding:2px;gap:2px;
+  border:1px solid var(--line,#ffffff30);border-radius:7px
+}
+#pivotControls button{
+  color:inherit;min-width:0;min-height:28px;padding:3px 0;border:0;border-radius:4px;
+  font:inherit;white-space:nowrap;letter-spacing:0
+}
+#pivotControls button[aria-pressed=true]{
+  color:var(--pivot-ink);background:color-mix(in srgb,var(--pivot-ink) 14%,transparent);font-weight:600
+}
+#pivotAdjust[hidden]{display:none}
+.pivotMeasure,.pivotMotion{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.pivotMeasure span,.pivotMotion label{margin-right:auto}
+#pivotDistance{width:54px;font:inherit;text-align:center;padding:3px 2px;line-height:18px}
+#pivotAngle{color:var(--pivot-ink);font:inherit}
+#handSlide{display:block;width:100%;margin:0;height:21px;touch-action:none;accent-color:var(--pivot-ink);cursor:ew-resize}
+@media(max-width:470px){
+  .spin #pivotControls{font-size:11px}
+  .spin .pivotModes{padding:1px;gap:0;grid-template-columns:.6fr 1fr 1fr}
+  .spin #pivotDistance{width:40px}
+}

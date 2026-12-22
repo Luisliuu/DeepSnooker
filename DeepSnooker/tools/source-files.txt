@@ -81,6 +81,8 @@ room/board.js
 room/client.js
 room/desk.js
 room/desk.css
+room/pivot.css
+room/pivot.js
 room/index.html
 room/room.css
 room/room.js

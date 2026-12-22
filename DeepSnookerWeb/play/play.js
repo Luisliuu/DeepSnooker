@@ -132,14 +132,20 @@ const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.ope
   changed:()=>{if(film?.replay)review.select()}});
 const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
 const held=()=>['pull','set'].includes(gesture?.kind)||amount>0;
+const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
+function changeTip(mutate){
+  if(!ready()||gesture||!canAim())return;
+  const next={...tip};
+  const shift=pivot.adjust(next,mutate);
+  if(Math.abs(next.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
+  tip=next;
+  turn(angle+shift);
+}
 const tools=poseTools({
   read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&canAim(),
   change(values){
     if(Object.keys(values).every(k=>tip[k]===values[k]))return;
-    if(Math.abs(values.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
-    tip={...tip,...values};
-    say(hint(),state.balls.red1?'target':'info');
-    checkPose();paint();
+    changeTip(next=>Object.assign(next,values));
   },
   refresh(){hideLens();buttons();paint()}
 });
@@ -185,7 +191,8 @@ function buttons(){
   $('settings').disabled=$('help').disabled=busy||!!gesture;
   $('mode').disabled=((busy||!!gesture)&&!replay)||walking||!view||view.failed;
   const fixed=busy||!!gesture||!canAim();
-  $('centerTip').disabled=$('lift').disabled=fixed;
+  $('centerTip').disabled=$('lift').disabled=$('pivotToggle').disabled=fixed;
+  pivot.lock(fixed);
   $('face').setAttribute('aria-disabled',String(fixed));
   $('face').tabIndex=fixed?-1:0;
   $('reset').hidden=match;
@@ -217,6 +224,7 @@ function paint(){
     const pull=film.preroll?back*ease((time+film.preroll+film.send)/film.preroll):back;
     const offset=pull-(pull+14)*clamp(1+time/film.send,0,1)**2;
     view.draw({result,time,balls,scores:state.scores,turn:state.turn,replay:film.replay,paused:film.paused,rest:film.replay?null:last,shot:result.action,offset,showCue:time<0,
+      pivot:strokePivots.get(result),
       caught:result.caught_start});
     return;
   }
@@ -229,9 +237,11 @@ function paint(){
     if(next)shot.elevation_deg=Math.max(next[0],tip.elevation_deg);
     if(clearance)shot.elevation_deg=clearance.effective_deg;
   }
+  pivot.paint(tip,state.tip_radius_mm);
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
     effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg});
   view.draw({balls,shot,scores:state.scores,turn:state.turn,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:canAim(),
+    pivot:pivot.frame(shot),
     showGuide:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
 }
 function setAmount(value,redraw=true){
@@ -545,6 +555,7 @@ async function shoot(){
   const wait=setTimeout(()=>say('正在确认这一杆…'),300);
   try{
     const result=await api('step',{version,action});
+    strokePivots.set(result,pivot.frame(result.action));
     if(!state.shots){firstAngle=angle;firstTip=tip}
     playback(result,false,u,preStroke);
   }catch(e){preStroke=0;recover(e)}
@@ -757,7 +768,7 @@ function nudge(dx){
 document.addEventListener('keydown',e=>{
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.key.toLowerCase()==='f'){if(!e.repeat)toggleScreen();return}
-  if(e.target.closest('select'))return;
+  if(e.target.closest('select')||e.key!=='Escape'&&e.target.closest('#pivotPanel,#pivotToggle'))return;
   if(e.key==='Escape'&&document.body.classList.contains('immersive')&&!gesture&&!amount&&!tools.open&&!view?.walking&&!film){syncScreen();return}
   if(review.key(e))return;
   if(e.key==='Escape'){

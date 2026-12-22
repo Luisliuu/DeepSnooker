@@ -159,7 +159,8 @@
     if(!previousRig){
       const hand=opt.camera==='bridge'&&art.bridge;
       if(hand)$('viewHint').textContent=(hand.deck?'库上手架':hand.height_mm>65?'高架手架':'开放式手架')+
-        ' · 杆头至手架 '+hand.axial_mm+' mm · '+(hand.fallback?'建议加用架杆器':hand.supported+' 指支撑');
+        ' · 杆头至手架 '+hand.axial_mm+' mm · '+(hand.fallback?'建议加用架杆器':hand.supported+' 指支撑')+
+        (hand.pivotFallback?' · 手架已避让':'');
       else if($('viewHint').innerHTML!==normalHint)$('viewHint').innerHTML=normalHint
     }
     for(const b of cameras){

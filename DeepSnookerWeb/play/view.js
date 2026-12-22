@@ -115,7 +115,7 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
     }
     if(g.hit)circle(lens,x,y,2.8,'#ffde9c');
   }
-  function draw({balls,shot,offset=0,showCue=false,showGuide=false,focus=null}){
+  function draw({balls,shot,pivot,offset=0,showCue=false,showGuide=false,focus=null}){
     if(baize!==prefs.baize)resize();
     if(!scale)return;
     ctx.save();ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();
@@ -123,7 +123,7 @@ export function tableView(canvas,bed,loupe,table,prefs={}){
     // of the last ball must not paint over its neighbours.
     for(const p of Object.values(balls))bedShadow(ctx,...at(p),R,(p[2]||0)*1000);
     if(showGuide&&balls.cue)aiming(ctx,showGuide,scale);
-    if(showCue&&balls.cue)cue(ctx,balls.cue,shot.azimuth_deg,offset,shot);
+    if(showCue&&balls.cue)cue(ctx,balls.cue,shot.azimuth_deg,offset,shot,pivot);
     for(const [id,p] of Object.entries(balls)){
       const [x,y]=at(p),h=(p[2]||0)*1000;
       if(focus===id)circle(ctx,x,y,R+4/scale,'#ffe49cca',1.2/scale);

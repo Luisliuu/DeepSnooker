@@ -185,6 +185,28 @@ async function run(){
     });
     assert.ok(metal.range>30&&metal.gold>20,'Ferrule highlight lost in cue view '+JSON.stringify(metal));
     const angle=()=>query(()=>shot.azimuth_deg),start=await angle();
+    await click('#pivotBridge');await click('#hand');
+    const stance=()=>query(()=>({anchor:RoomArt.bridge.anchor,eye:RoomArt.view.eye.toArray(),
+      turn:RoomArt.current.pivot.turnDeg,pose:RoomArt.current.shot,preview:preview.action}));
+    await ready(()=>!!preview&&!!RoomArt.bridge);
+    const base=await stance();
+    await page.locator('#handSlide').fill('6');
+    await ready(()=>preview?.action.left_mm===6&&!!limitNow());
+    const backHand=await stance();
+    const span=(p,q)=>1000*Math.hypot(p[0]-q[0],p[2]-q[2]);
+    assert.ok(span(base.anchor,backHand.anchor)<1e-6,'bridge moved while pivoting around it');
+    assert.ok(span(base.eye,backHand.eye)<1e-6,'camera followed the cue');
+    assert.ok(Math.abs(backHand.preview.azimuth_deg-start-backHand.turn)<1e-8);
+    assert.equal(backHand.preview.azimuth_deg,backHand.pose.azimuth_deg);
+    await click('#pivotGrip');
+    await ready(()=>!!preview&&!!limitNow());
+    const frontHand=await stance();
+    assert.ok(Math.abs(span(base.anchor,frontHand.anchor)-4.9)<.001,'bridge should move around the rear hand');
+    assert.ok(Math.abs(frontHand.preview.azimuth_deg-start-frontHand.turn)<1e-8);
+    await click('#center');await click('#pivotParallel');await click('#hand');
+    await ready(()=>!!preview&&!!limitNow());
+    assert.ok(Math.abs(await angle()-start)<1e-8);
+    console.log('PASS: projected bridge and rear hand pivots, camera and preview');
     const mouse=page.mouse;
     await mouse.move(360,377);await mouse.move(610,141);await mouse.click(577,354);
     assert.equal(await angle(),start);

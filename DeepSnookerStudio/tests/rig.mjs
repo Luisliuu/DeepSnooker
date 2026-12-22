@@ -11,6 +11,25 @@ for(let t=1;t<=1450;t++){
 const length=(a,b)=>Math.hypot(...a.map((v,j)=>v-b[j]));
 const base={azimuth_deg:90,elevation_deg:18.3,up_mm:-4,left_mm:0};
 const cue=[.889,1.5245];
+// Fix the bridge or the rear hand in the horizontal plane. High and low
+// strikes must move along the elevated shaft to reach the requested span.
+for(const bare of [0,90,225,359])for(const side of [-9,0,9])for(const up of [-3,4]){
+  for(const distance of [220,1200]){
+    const delta=Math.asin(side/distance),a=bare*Math.PI/180;
+    const shot={azimuth_deg:bare+delta*180/Math.PI,elevation_deg:6,left_mm:side,up_mm:up};
+    const d=distance*Math.cos(delta)-(distance-220);
+    const p=solveBridge({cue},shot,[],d);
+    assert.ok(Math.abs(p.d-d)<1e-8);
+    const rear=distance-220;
+    const x=p.x-rear*Math.sin(p.a),z=p.z-rear*Math.cos(p.a);
+    assert.ok(Math.abs(x-(cue[1]*1000-1784.5-distance*Math.sin(a)))<1e-8);
+    assert.ok(Math.abs(z-(cue[0]*1000-889-distance*Math.cos(a)))<1e-8);
+  }
+}
+const steep=solveBridge({cue},{...base,elevation_deg:80},[],220);
+assert.ok(steep.d<220&&steep.h<=153&&steep.support>=2);
+const obstructed=solveBridge({cue,red:[cue[0],cue[1]-.22]},{...base,elevation_deg:5},[],220);
+assert.ok(Math.abs(obstructed.d-220)>26&&obstructed.impact<=1);
 const plain=solveBridge({cue},base),bridge=solveBridge({cue,blue:[.889,1.4085]},base);
 assert.notDeepEqual(bridge.rows,plain.rows);
 assert.ok(bridge.impact<1&&bridge.support>=2);

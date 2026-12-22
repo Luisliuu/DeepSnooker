@@ -26,22 +26,23 @@ async function start(opts={}){
       textContent:'',insertAdjacentHTML:noop,removeAttribute:noop,setAttribute:noop,addEventListener:noop,
       getContext:canvas,showModal(){this.open=true},querySelectorAll:()=>[]};
   }
-  const el=Object.fromEntries([...read('index.html').matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],element()]));
+  const el=Object.fromEntries([...(read('index.html')+read('pivot.js')).matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],element()]));
   const context=vm.createContext({document:{getElementById:id=>el[id],querySelectorAll:()=>[],
       createElement:element,addEventListener:noop},window:{devicePixelRatio:1,addEventListener:noop},
     location:{protocol:'http:',host:'127.0.0.1:8765'},ResizeObserver:class{observe(){}},
     setInterval:noop,setTimeout:noop,clearTimeout:noop,clearInterval:noop,cancelAnimationFrame:noop,
     console:{warn:noop,error:(...args)=>metrics.errors.push(args.join(' '))},
     async fetch(url){
+      if(url==='/api/clearance')return {ok:true,status:200,json:async()=>({allowed:true,ranges_deg:[[0,85]]})};
       assert.ok(url.startsWith('/api/state'));
       if(opts.offline)throw new Error('offline');
       if(opts.blocked)return {status:403,ok:false,json:async()=>{throw new Error('no body')}};
       return {status:url.includes('?since=')?204:200,ok:true,json:async()=>({state,last:null})};
     }});
   if(opts.legacy)vm.runInContext('Array.prototype.at=undefined',context);
-  for(const name of ['client.js','board.js','table.js','desk.js','room.js'])vm.runInContext(read(name),context,{filename:name});
+  for(const name of ['pivot.js','client.js','board.js','table.js','desk.js','room.js'])vm.runInContext(read(name),context,{filename:name});
   await new Promise(resolve=>setImmediate(resolve));
-  return {el,metrics,showLine:()=>vm.runInContext(`
+  return {el,metrics,shot:()=>vm.runInContext('({...shot})',context),showLine:()=>vm.runInContext(`
     lastPlan={level:'precise',position_model:'position_v1',strategy:'attack',decisions:[],
       sequence:[{target:'red15',pocket:'LT',action:{drive:1},cue:[.68,3.10]}],alternatives:[],
       reason:'test',context:{lead:0,remaining:147}};
@@ -76,6 +77,40 @@ async function start(opts={}){
     assert.equal(el.shoot.disabled,false);
     assert.equal(el.problem.hidden,true);
     if(opts.legacy)assert.ok(metrics.arcs>0);
+  }
+  {
+    const {el,shot}=await start();
+    const edit=(id,value)=>{
+      const node=el[id];node.valueAsNumber=value;
+      (node.oninput||node.onchange)()
+    };
+    const turn=(x,d)=>Math.asin(x/d)*180/Math.PI;
+    function check(angle,left,up=0){
+      const s=shot();
+      assert.ok(Math.abs((s.azimuth_deg-angle+540)%360-180)<1e-9,JSON.stringify({s,angle}));
+      assert.ok(s.left_mm===left&&s.up_mm===up);
+      assert.equal(s.drive,1.178);
+      assert.equal(s.elevation_deg,1.5);
+      assert.ok(!('pivot' in s));
+    }
+    edit('angle',359);
+    edit('side',6);check(359,6);
+    el.pivotBridge.onclick();check(359+turn(6,220),6);
+    assert.match(el.handMotion.textContent,/后手右移26.7/);
+    edit('pivotDistance',180);check(359+turn(6,180),6);
+    edit('handSlide',-6);check(359+turn(-6,180),-6);
+    el.pivotGrip.onclick();check(359+turn(-6,1200),-6);
+    assert.match(el.handMotion.textContent,/手架右移/);
+    edit('handSlide',-6);check(359+turn(6,1200),6);
+    edit('up',12);check(359+turn(5,1200),5,12);
+    assert.equal(+el.handSlide.max,5);
+    for(let i=0;i<100;i++)edit('handSlide',i%2?5:-5);
+    el.pivotBridge.onclick();check(359+turn(-5,180),-5,12);
+    el.center.onclick();check(359,0);
+    edit('handSlide',5);edit('angle',33);check(33,5);
+    el.pivotParallel.onclick();check(33-turn(5,180),5);
+    el.pivotBridge.onclick();el.neutral.onclick();check(33-turn(5,180),0);
+    console.log('Both pivots, hand direction, wrap, tip limits, re-aim and centring passed.');
   }
   assert.ok(read('index.html').includes('value="master"'));
   const master=await start({});

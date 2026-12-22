@@ -15,6 +15,7 @@ function description(tip){
 export function poseTools({read,state,change,enabled,refresh}){
   let drag=null;
   const pane=$('posePanel'),face=$('face'),angle=$('angle'),svg=$('arc');
+  const pivotPane=$('pivotPanel'),pivotButton=$('pivotToggle');
   function release(){
     const d=drag;drag=null;
     face.classList.remove('adjusting','touching');
@@ -23,14 +24,16 @@ export function poseTools({read,state,change,enabled,refresh}){
   function close(){
     release();
     if(document.activeElement===face)face.blur();
-    if(pane.hidden)return;
-    pane.hidden=true;
+    if(pane.hidden&&pivotPane.hidden)return;
+    pane.hidden=pivotPane.hidden=true;
+    pivotButton.setAttribute('aria-expanded','false');
     $('lift').setAttribute('aria-expanded','false');
     refresh();
   }
   function toggle(){
     if(!enabled()||drag)return;
     if(!pane.hidden){close();return}
+    close();
     pane.hidden=false;
     $('lift').setAttribute('aria-expanded','true');
     refresh();angle.focus({preventScroll:true});
@@ -113,5 +116,14 @@ export function poseTools({read,state,change,enabled,refresh}){
   $('centerTip').onclick=()=>{if(enabled()){close();change({left_mm:0,up_mm:0})}};
   $('done').onclick=close;
   $('lift').onclick=toggle;
-  return {paint,key,release,close,get open(){return !pane.hidden},get dragging(){return !!drag}};
+  pivotButton.onclick=()=>{
+    if(!enabled()||drag)return;
+    if(!pivotPane.hidden){close();return}
+    close();
+    pivotPane.hidden=false;
+    pivotButton.setAttribute('aria-expanded','true');
+    refresh();
+  };
+  $('pivotDone').onclick=close;
+  return {paint,key,release,close,get open(){return !pane.hidden||!pivotPane.hidden},get dragging(){return !!drag}};
 }

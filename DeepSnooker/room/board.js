@@ -174,13 +174,16 @@ const SnookerBoard = (() => {
     circle(ctx,x+.26*r,y-.49*r,.065*r,'#ffffff99');
     ctx.restore()
   }
-  function cue(c,p,angle,pull,shot){
+  function cue(c,p,angle,pull,shot,pivot){
     const [x,y]=at(p);
     c.save();c.translate(x,y);c.rotate((angle-90)*Math.PI/180);
     const left=shot.left_mm,up=shot.up_mm;
     const e=shot.elevation_deg*Math.PI/180;
     const contact=Math.sqrt(R*R-left*left-up*up);
-    c.translate(up*Math.sin(e)-(contact+14+pull)*Math.cos(e),-left);
+    const gap=(contact+14+pull)*Math.cos(e)-up*Math.sin(e);
+    // at() maps the physical left vector (-sin a, cos a) to canvas
+    // (cos a, sin a), i.e. positive local Y after the rotation above.
+    c.save();c.translate(-gap,left);
     c.scale(Math.cos(e),1);
     c.shadowBlur=9;c.shadowColor='#021b1680';c.shadowOffsetY=6;
     c.beginPath();c.moveTo(0,-5.2);c.lineTo(-1038,-13);c.lineTo(-1384,-15);c.lineTo(-1450,-15);c.lineTo(-1450,15);c.lineTo(-1384,15);c.lineTo(-1038,13);c.lineTo(0,5.2);c.closePath();
@@ -190,6 +193,11 @@ const SnookerBoard = (() => {
     c.fillStyle=gradient(c.createLinearGradient(0,-16,0,16),['#0d1015','#46474b','#141820','#080b0c']);c.fill();
     for(let i of [-995,-970,-1280])rect(c,i,-13,6,26,1,'#cba46b');
     rect(c,-32,-6.5,27,13,1,'#fff4ca');rect(c,-6,-6.6,7,13.2,2,'#6497a4');
+    c.restore();
+    if(pivot&&pivot.fixedSpan>=gap&&pivot.fixedSpan<=gap+1450*Math.cos(e)){
+      circle(c,-pivot.fixedSpan,left,18,'#142621cc',8);
+      circle(c,-pivot.fixedSpan,left,18,'#ffe39c',4)
+    }
     c.restore()
   }
   return {W,L,B,R,AW,AH,at,color,circle,stroke,gradient,build,bedShadow,sphere,cue};

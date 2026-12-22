@@ -3,6 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeepSnooker Studio · 三维教学球房</title>
 <link rel="stylesheet" href="/desk.css">
+<link rel="stylesheet" href="/pivot.css">
+<script defer src="/pivot.js"></script>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/studio.css">
 <script type="module" src="/main.js"></script>
 </head><body>
@@ -133,6 +135,7 @@
   <div class="spin">
     <div class="row heading"><h2>母球打点</h2><span class="grow"></span><small id="squirt"></small><button id="center" class="link">回中</button></div>
     <canvas id="tip" width="400" height="400" aria-label="拖动调节打点，双击回中"></canvas>
+    <div id="pivotControls"></div>
     <div class="offsets">
      <label>左右<input type="number" id="side" value="0" step=".01" min="-13" max="13"><em>mm</em></label>
      <label>高低<input type="number" id="up" value="0" step=".01" min="-13" max="13"><em>mm</em></label>
