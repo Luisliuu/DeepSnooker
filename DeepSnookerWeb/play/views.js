@@ -78,7 +78,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     const {result:r,time=0,shot}=last;
     const live=r&&time>=0;
     const frame={...last,playing:live?r:null,pull:last.offset};
-    const sight=last.pivot?{...shot,azimuth_deg:shot.azimuth_deg-last.pivot.turnDeg}:shot;
+    const sight=CuePivot.sight(shot,last.pivot,prefs.followCue);
     let goal=rear((r?.start||last.balls).cue,sight,height,aspect(),prefs.cueDepth);
     if(r){
       tail=null;
@@ -106,8 +106,9 @@ export async function playerViews(canvas,geometry,prefs,onChange){
       const t=clamp((now-transition.start)/transition.duration,0,1);
       const weight=ease(t);
       if(transition.pivot&&!r){
-        const yaw=sight.azimuth_deg+delta(goal.yaw,transition.from.yaw)*(1-weight);
-        goal=rear(last.balls.cue,{...shot,azimuth_deg:yaw},height,aspect(),prefs.cueDepth);
+        const yaw=shot.azimuth_deg+delta(goal.yaw,transition.from.yaw)*(1-weight);
+        const moving=CuePivot.sight({...shot,azimuth_deg:yaw},last.pivot,prefs.followCue);
+        goal=rear(last.balls.cue,moving,height,aspect(),prefs.cueDepth);
       }else goal=blend(transition.from,goal,weight);
       if(transition.hide){
         frame.showCue=t>.77&&last.showCue;

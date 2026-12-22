@@ -28,6 +28,7 @@
     if(b.title)b.setAttribute('aria-label',b.title)
   }
   const opt=art.options;
+  try{opt.followCue=localStorage.getItem('ds.play.followCue')==='1'}catch{}
   const woods={walnut:'胡桃木',mahogany:'红木',graphite:'石墨灰'};
   const cloths={classic:'经典绿呢',brushed:'拉绒绿呢',teal:'蓝绿台呢'};
   const venues={club:'英式会所',theatre:'克鲁斯堡风格',hall:'公共球房'};
@@ -130,7 +131,8 @@
     draw()
   };
   const cameras=Array.from(document.querySelectorAll('[data-cam]'));
-  const layers=['dots','trail','cueStick','stats','hand','guide','hold'];
+  const viewLayers=['dots','trail','cueStick','stats','hand','followCue'];
+  const layers=[...viewLayers,'guide','hold'];
   // Keep keyboard, director API and production controls on the same handlers.
   const mirrors=[];
   for(const source of [...cameras,...layers.map($)]){
@@ -168,7 +170,7 @@
       b.classList.toggle('active',active);b.setAttribute('aria-pressed',active)
     }
     $('cameraRecall').disabled=!saved;
-    for(const k of layers.slice(0,5))$(k).checked=opt[k];
+    for(const k of viewLayers)$(k).checked=opt[k];
     if(!$('production').hidden){
       for(const [source,button] of mirrors){
         button.disabled=source.disabled;
@@ -218,12 +220,12 @@
   }
   cameras.forEach(b=>b.onclick=()=>camera(b.dataset.cam));
   function cameraSettings(){
-    const {camera,azimuth,pitch,distance,target,lens,targetY,cueDistance,cueHeight}=opt;
-    return {camera,azimuth,pitch,distance,target:[...target],lens,targetY,cueDistance,cueHeight}
+    const {camera,azimuth,pitch,distance,target,lens,targetY,cueDistance,cueHeight,followCue}=opt;
+    return {camera,azimuth,pitch,distance,target:[...target],lens,targetY,cueDistance,cueHeight,followCue}
   }
   try{
     const item=JSON.parse(localStorage.getItem('deep-studio-camera-1'));
-    if(item&&Array.isArray(item.target)&&item.target.length===2&&[item.pitch,item.azimuth,item.distance,...item.target].every(Number.isFinite))saved={lens:37,targetY:.016,...item}
+    if(item&&Array.isArray(item.target)&&item.target.length===2&&[item.pitch,item.azimuth,item.distance,...item.target].every(Number.isFinite))saved={lens:37,targetY:.016,...item,followCue:item.followCue===true}
   }catch{}
   $('cameraSave').onclick=()=>{
     saved=cameraSettings();
@@ -238,7 +240,11 @@
     try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
     catch{toast('此浏览器未允许全屏，可按 F11')}
   };
-  for(const k of layers.slice(0,5))$(k).onchange=()=>{opt[k]=$(k).checked;repaint()};
+  for(const k of viewLayers)$(k).onchange=()=>{
+    opt[k]=$(k).checked;
+    if(k==='followCue')try{localStorage.setItem('ds.play.followCue',Number(opt[k]))}catch{}
+    repaint()
+  };
   function setFocus(point){
     art.orbit();opt.target=[clamp(point[0],0,1.778),clamp(point[1],0,3.569)];
     opt.distance=clamp(opt.distance,.4,1.26)
@@ -408,7 +414,7 @@
   $('help').onclick=()=>{
     originalHelp();
     const el=$('content');el.innerHTML=el.innerHTML.replace('点击台面或空白处拖动调整方向。','单击台面调整方向。').replace('自由击球时可直接拖动球摆位。双人计分请先切换到摆球。','先切换到摆球，再拖动球摆位。').replace('上方 0°，向右 90°。','俯视机位下向下 0°、向右 90°。').replace('金线是首段飞行，圆圈标出落台点。','使用侧视、跟随和慢放观察真实高度。');
-    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。在「工具 → 球杆与球房」切换场地，选择下方两个专用机位可从不同方向查看场景。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。杆后机位锁定瞄准线，按住左键横拖瞄准、竖拖升降。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，导出面板可选择是否保留击球音效。保存机位后可在首碰瞬间切到当前机位。</p><p><strong>落袋特写</strong>　在「球杆与球房」可单独选台呢和木饰。进球后选「接球滑道」，定位到绿色进袋标记，调到 0.1× 慢放可看清网兜和停球。</p>')
+    el.insertAdjacentHTML('afterbegin','<p><strong>教学镜头</strong>　数字 1 至 8 切换机位。7 看开放式手架，8 看球房全貌。在「工具 → 球杆与球房」切换场地，选择下方两个专用机位可从不同方向查看场景。可独立开关手架。空间不足时保留手部并提示需要辅助支撑。按 3 进入杆后机位，按住左键横拖瞄准、竖拖升降。勾选右下角「视角随杆」可随杆轴平移和转向，关闭后沿原瞄准线观察。拖动开始后方向锁定，松开可换方向。Shift 加左拖精调瞄准，滚轮推拉，双击复位。请用俯视摆球。其他机位单击瞄准，左键拖动环绕。请开启摆球模式移动球，Shift 拖动平移，双击聚焦，滚轮推拉。回放期间也可拖动镜头。触摸屏用两指缩放。H 切换净屏，F 切换全屏。</p><p><strong>拆解动作</strong>　勾选首碰暂停后击球。方括号键定位上一、下一事件，逗号和句号逐帧查看。导出时可选择上一杆或当前试杆，导出面板可选择是否保留击球音效。保存机位后可在首碰瞬间切到当前机位。</p><p><strong>落袋特写</strong>　在「球杆与球房」可单独选台呢和木饰。进球后选「接球滑道」，定位到绿色进袋标记，调到 0.1× 慢放可看清网兜和停球。</p>')
   };
   $('api').onclick=()=>{
     originalAPI();

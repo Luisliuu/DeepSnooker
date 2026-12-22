@@ -17,7 +17,7 @@ let geometry,cpuTimer,match=false;
 const canAim=()=>playing(state);
 const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
 const hasChoice=()=>match&&!computer(state)&&(state.pending||state.tie_choice||state.done);
-const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false,depthEnabled:true};
+const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,followCue:false,linear:true,dots:false,showStick:false,depthEnabled:true};
 for(const key of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('ds.play.'+key);
@@ -52,6 +52,7 @@ function paintOptions(){
   $('curve').setAttribute('aria-pressed',String(prefs.linear));
   $('curve').title=prefs.linear?'切至轻推力度':'切至线性力度';
   $('follow').checked=prefs.follow;$('overview').checked=prefs.overview;
+  $('followCue').checked=$('pivotFollowCue').checked=prefs.followCue;
   $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
   $('dotControl').hidden=!prefs.dots;
   $('dotValue').textContent=prefs.dotSize+' mm';
@@ -849,6 +850,7 @@ $('linear').onchange=e=>curve(e.target.checked);
 $('curve').onclick=()=>curve(!prefs.linear);
 $('strike').onclick=shoot;
 $('follow').onchange=e=>preference('follow',e.target.checked);
+$('followCue').onchange=$('pivotFollowCue').onchange=e=>preference('followCue',e.target.checked);
 $('cancel').onclick=clearPower;
 holdToNudge($('left'),()=>nudge(-.05));
 holdToNudge($('right'),()=>nudge(.05));

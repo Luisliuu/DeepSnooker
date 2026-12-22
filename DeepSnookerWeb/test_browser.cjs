@@ -153,7 +153,11 @@ async function run(){
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
     const depth=player.locator('#cueDepth'),adjust=player.locator('#depthEnabled');
+    const followCue=player.locator('#followCue'),quickFollow=player.locator('#pivotFollowCue');
     await player.locator('#settings').click();
+    assert.ok(!await followCue.isChecked());
+    await followCue.check();
+    assert.ok(await quickFollow.isChecked());
     assert.ok(await adjust.isChecked());
     await depth.press('End');
     assert.equal(await depth.inputValue(),'20');
@@ -170,6 +174,16 @@ async function run(){
     assert.equal(await depth.inputValue(),'0');
     await player.locator('#close').click();
     await ready(player,playable);
+    await player.locator('#pivotToggle').tap();
+    assert.ok(await quickFollow.isVisible());
+    const shotRequestCount=()=>requests.filter(p=>['/api/clearance','/api/preview','/api/step'].includes(p)).length;
+    const calls=shotRequestCount();
+    await quickFollow.uncheck();
+    assert.ok(!await followCue.isChecked()&&await player.locator('#follow').isChecked());
+    await quickFollow.check();
+    await player.locator('#pivotDone').tap();
+    await ready(player,playable);
+    assert.equal(shotRequestCount(),calls,'a camera change issued a new shot request');
     assert.ok(!requests.some(p=>p.endsWith('.mp3')));
     await player.locator('#music').click();
     await player.locator('#music-toggle').click();
@@ -187,6 +201,7 @@ async function run(){
     console.log('OK 3D practice shot, cue distance and music. Reloading the same game');
     await player.reload();
     await ready(player,playable);
+    assert.ok(await followCue.isChecked()&&await quickFollow.isChecked());
     assert.equal(await player.locator('#shots').innerText(),'1');
     await player.locator('#mode').click();
     await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);
@@ -315,6 +330,7 @@ async function run(){
       return (await reply).request().postDataJSON().action;
     };
     await el('pivotToggle').tap();
+    assert.ok(await quickFollow.isHidden(),'the overhead table has no moving camera');
     const centre=await afterPose(()=>el('pivotBridge').tap());
     const rear=await afterPose(()=>el('handSlide').fill('6'));
     assert.equal(rear.left_mm,6);

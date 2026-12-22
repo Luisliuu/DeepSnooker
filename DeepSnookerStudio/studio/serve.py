@@ -30,7 +30,7 @@ STATIC={
        ('main','scene','materials','interior','finishes','cloth','pockets','returns','cues','venues','theatre','hall','hand','rig','director','capture','soundtrack','vendor/three','vendor/mp4','vendor/rounded','vendor/merge')}
 }
 CAMERAS=('wide','top','cue','close','follow','side','bridge','club','orbit')
-LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
+LAYERS=('guide','trail','dots','cueStick','hand','followCue','clean','hold','stats')
 
 
 def validate_director(data):

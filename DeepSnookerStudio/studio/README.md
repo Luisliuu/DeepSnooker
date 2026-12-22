@@ -38,7 +38,11 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 
 按 3 进入杆后视角，竖拖抬高镜头，滚轮推近。铜箍会反射母球、台灯和当前球房。贴近杆轴观察时，透视缩短会让铜箍显得很窄。按 4 可以侧看杆头。皮头的使用痕迹是固定纹理，不会随击球累计变化。
 
-中杆瞄准后，在打点盘下方选择加塞方式。默认平移保持方向。固定手架时向右摆后手打左塞，固定后手时向左移手架打左塞。支点距离从母球中心沿台面量到手架或后手，初始值分别为 220 mm 和 1200 mm。回中撤销当前转角。杆后镜头保持原瞄准方向，便于看清球杆的转动。
+中杆瞄准后，在打点盘下方选择加塞方式。默认平移保持方向。固定手架时向右摆后手打左塞，固定后手时向左移手架打左塞。支点距离从母球中心沿台面量到手架或后手，初始值分别为 220 mm 和 1200 mm。回中撤销当前转角。
+
+按 **3** 切到杆后机位，在画面右下角勾选 **视角随杆**。镜头会跟着杆轴左右、上下移动，两种固定支点加塞也会带动视角转动。关闭后沿原瞄准线看球杆的变化。可以在同一杆上来回切换，打点、杆向、预览和实际出杆都保持不变。
+
+这个选项默认关闭，对杆后、手架、特写和侧视机位生效。保存机位时会一起记录，导出时沿用各个机位的选择。俯视、自由环绕和跟随母球的机位保持原有取景。
 
 勾选「近景手架」后按 7 查看支撑。固定的是台面投影，自动抬杆会改变高度。后手用几何支点表示。极端仰角、库边或挡球可能让手架无法落在指定位置，模型会避让并在机位 7 提示。避让只改变手部显示。
 
@@ -131,7 +135,7 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 - GET /api/table 返回库头、库边截面、球桌及袋口几何。POST /api/clearance 只读查询，示例为 {"version":2,"action":{"azimuth_deg":0,"up_mm":-5,"elevation_deg":1.5}}。ranges_deg 是全部可用区间的闭区间数组。min_deg 给出首段下限，rail_min_deg 为仅考虑库边的下限，blockers 列出挡杆球号和受阻角度。effective_deg 为不低于请求值的第一个可用仰角。raised 表示自动抬杆。allowed 为 false 时需调整打点或方向。at_mm 为库边约束点相对母球的后向水平投影。
 - POST /api/preview 和 /api/step 返回 clearance 及实际 action。加顶层字段 "strict_clearance":true 可在仰角落在受阻区间时直接拒绝，并保持球局不变。
 - POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 选择台呢外观，可用 classic、brushed 或 teal。cueModel 可选 ebony、olive 或 rose。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、slide、lights、house、reverse。pocket、slide、lights 分别指向进球袋口、接球滑道和顶灯全景。house、reverse 对应当前场地下方的两个专用机位。
-- speed 可选 0.1、0.25、0.5、1、2、4。seek_ms、play 控制上一杆的时间与播放。dots、trail、stats、cueStick、hand、guide、hold、clean 为布尔值。页面轮询最新指令，多个设置请合并提交。若同一版本中连续快速发送多条，仅保证读取最后一条。导出文件由用户在浏览器内触发。
+- speed 可选 0.1、0.25、0.5、1、2、4。seek_ms、play 控制上一杆的时间与播放。dots、trail、stats、cueStick、hand、followCue、guide、hold、clean 为布尔值。followCue 控制视角随杆。页面轮询最新指令，多个设置请合并提交。若同一版本中连续快速发送多条，仅保证读取最后一条。导出文件由用户在浏览器内触发。
 - 假设当前球局版本为 3，下面三条指令分别切换到手架、查看滑道、定格上一杆的第 142 毫秒。实际碰撞和落袋时刻请读取 events。
 
     {"version":3,"camera":"bridge","cueStick":true,"hand":true,"finish":"walnut"}

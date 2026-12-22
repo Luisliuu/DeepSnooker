@@ -174,7 +174,7 @@ export function makeStage(canvas,spec,asset,player=null){
   const shade=new T.Mesh(flat,cueShadow(spec,L,W));scene.add(shade);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  const options={baize:'classic',finish:'walnut',cueModel:'ebony',venue:'club',camera:'wide',cueDistance:.72,cueHeight:14,followCue:false,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
   let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
   function updateGuide(r,live,ms){
@@ -237,8 +237,12 @@ export function makeStage(canvas,spec,asset,player=null){
   }
   function camera(b,shot){
     const {camera:type}=options;
-    const a=shot.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
+    // Resolve each saved camera independently during an exported transition.
+    const followCue=options.followCue&&['cue','close','side','bridge'].includes(type);
+    const sight=CuePivot.sight(shot,last.pivot,followCue);
+    const a=sight.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
     const origin=world(b.cue||last.playing?.start.cue||last.balls.cue||[W,L]),centre=world(options.target,options.targetY);
+    origin.add(V(sight.dy,sight.dz,sight.dx));
     const c=cam.aspect,wide=type==='wide',top=type==='top';
     cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
     if(type==='club'){
@@ -450,9 +454,7 @@ export function makeStage(canvas,spec,asset,player=null){
       else renderer.render(scene,cam);
       return
     }
-    // Keep the eye on the original aiming line so the cue can rotate under it.
-    const sight=input.pivot?{...shot,azimuth_deg:shot.azimuth_deg-input.pivot.turnDeg}:shot;
-    composition(playing&&options.camera!=='follow'?playing.start:b,sight);
+    composition(playing&&options.camera!=='follow'?playing.start:b,shot);
     updateGuide(playing?(options.trail?playing:null):preview,!!playing,time);
     render(scene,cam,view,w,h,options);
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)

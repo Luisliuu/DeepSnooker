@@ -184,6 +184,12 @@ calls[2].resolve(trial);await tick();assert.equal(draws,1);
 assert.equal(delta(359,1),2);
 assert.equal(delta(1,359),-2);
 const action=pose(aim(layout)),from=rear(layout.cue,action,12,1.9);
+const shifted=rear(layout.cue,{...action,dx:-.006,dy:.002,dz:.003},12,1.9);
+assert.equal(shifted.yaw,from.yaw);
+assert.ok(Math.abs(shifted.x-from.x+.006)<1e-10);
+assert.ok(Math.abs(shifted.y-from.y-.002)<1e-10);
+assert.equal(shifted.z,.003);
+assert.equal(blend(shifted,walk(table,90,1.9),.5).z,.0015);
 assert.equal(blend({...from,yaw:359},{...from,yaw:1},.5).yaw,0);
 const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,546,2500],duration:2500,
   paths:{cue:[layout.cue,[.94,1.57],zone.center],red1:[layout.red1,layout.red1,[1.78,1.7845]]},

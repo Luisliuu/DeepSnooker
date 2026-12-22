@@ -4,6 +4,19 @@
 const CuePivot=(()=>{
   const modes={parallel:'平移',bridge:'固定手架',grip:'固定后手'};
   const radius=26.19375,crown=9.6,rad=Math.PI/180;
+  // View only. Move the eye and focus together to the shaft centreline,
+  // independent of the tip's curvature, stroke travel or ball deflection.
+  // Offsets are in table coordinates (metres), with Z pointing up.
+  function sight(shot,pose,followCue){
+    const {azimuth_deg,elevation_deg}=shot;
+    if(!followCue)return {azimuth_deg:azimuth_deg-(pose?.turnDeg||0),elevation_deg,dx:0,dy:0,dz:0};
+    const yaw=azimuth_deg*rad,pitch=elevation_deg*rad;
+    const left=shot.left_mm*.001,up=shot.up_mm*.001,forward=up*Math.sin(pitch);
+    return {azimuth_deg,elevation_deg,
+      dx:forward*Math.cos(yaw)-left*Math.sin(yaw),
+      dy:forward*Math.sin(yaw)+left*Math.cos(yaw),
+      dz:up*Math.cos(pitch)}
+  }
   // Initial tangency, before squirt or cloth motion. x/y are local to the
   // final shaft. The dial looks along the pre-pivot line at the same pitch.
   function contact(shot,pose){
@@ -131,5 +144,5 @@ const CuePivot=(()=>{
     }
     return {adjust,paint,lock,frame:shot=>frame(setup,shot.left_mm)}
   }
-  return {frame,mount,contact,mark}
+  return {frame,mount,contact,mark,sight}
 })();

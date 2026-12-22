@@ -79,7 +79,7 @@ async function start(opts={}){
     if(opts.legacy)assert.ok(metrics.arcs>0);
   }
   {
-    const {frame,contact}=vm.runInNewContext(read('pivot.js')+'\nCuePivot',{});
+    const {frame,contact,sight}=vm.runInNewContext(read('pivot.js')+'\nCuePivot',{});
     const radius=26.19375;
     // Independently project the 3D point on the line of sphere centres
     // onto a stationary camera plane, including raised and mirrored strokes.
@@ -97,6 +97,20 @@ async function start(opts={}){
         assert.ok(Math.abs(p[0]-hit.left)<1e-9);
         assert.ok(Math.abs(p[1]*S+p[2]*C-hit.up)<1e-9);
         assert.ok(Math.abs(p[2]-hit.height)<1e-9);
+        for(const base of [0,90,215,359]){
+          const yaw=(base+(pivot?.turnDeg||0)+360)%360;
+          const pose=Object.freeze({...shot,azimuth_deg:yaw});
+          const fixed=sight(pose,pivot,false),tracking=sight(pose,pivot,true);
+          assert.ok(Math.abs((fixed.azimuth_deg-base+540)%360-180)<1e-9);
+          assert.deepEqual([fixed.dx,fixed.dy,fixed.dz],[0,0,0]);
+          assert.equal(tracking.azimuth_deg,yaw);
+          // Resolve the camera shift in the actual cue's three axes.
+          const aim=yaw*Math.PI/180,{dx,dy,dz}=tracking;
+          const forward=dx*Math.cos(aim)+dy*Math.sin(aim);
+          assert.ok(Math.abs((dy*Math.cos(aim)-dx*Math.sin(aim))*1000-x)<1e-9);
+          assert.ok(Math.abs((forward*S+dz*C)*1000-y)<1e-9);
+          assert.ok(Math.abs(forward*C-dz*S)<1e-12);
+        }
       }
     }
   }
