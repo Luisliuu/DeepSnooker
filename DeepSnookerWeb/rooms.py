@@ -188,7 +188,7 @@ class Rooms:
                     if active:
                         self._touch(seat, seat.seen)
 
-    def handle(self, key, nonce, cmd, data, since):
+    def handle(self, key, nonce, cmd, data, since, *, saves=None):
         with self.lease(key, nonce, cmd, cmd not in ('state', 'clearance', 'preview')) as game:
             if cmd == 'activity':
                 return None
@@ -199,16 +199,20 @@ class Rooms:
                         return None
                     raise Reject(503, '正在计算，请稍后重试。')
                 try:
-                    return game.read(since)
+                    result = game.read(since)
+                    return saves.attach(game, result) if saves else result
                 finally:
                     game.lock.release()
 
             # Serialize writes to one table and keep spare HTTP threads for reads.
-            if not game.lock.acquire(timeout=0.15):
+            # A freshly opened 2D/Studio table can already be computing its first preview.
+            if not game.lock.acquire(timeout=1.0 if cmd == 'restore' else 0.15):
                 raise Reject(409, '球桌正在处理上一杆，请稍后再试。')
             try:
                 version = game.room.version
-                if self.scheduler is not None:
+                if cmd == 'restore' and saves:
+                    result = saves.restore(game, data)
+                elif self.scheduler is not None:
                     result = self.scheduler.execute(game, cmd, data)
                 elif cmd == 'clearance':
                     return game.command(cmd, data)
@@ -226,6 +230,8 @@ class Rooms:
                         seat.mode = 'practice' if state['mode'] != 'match' else (
                             'local' if state['cpu'] is None else 'ai')
                         seat.shots = state['shots']
+                    if saves:
+                        return saves.attach(game, result)
                 return result
             finally:
                 game.lock.release()

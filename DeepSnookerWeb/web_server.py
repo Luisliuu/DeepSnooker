@@ -25,10 +25,11 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from studio.serve import STATIC, STUDIO
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+from saves import BrowserSaves
 from table_watch import ROOT, TableWatch
 from deepsnooker.environment.presets import preset
 
-ALLOWED = frozenset(('reset', 'undo', 'redo', 'level', 'cloth', 'decision',
+ALLOWED = frozenset(('restore', 'reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
 PORTAL = ('/', '/match', '/practice', '/docs')
@@ -185,8 +186,9 @@ def cookie_value(header, name):
 
 
 class WebApp:
-    def __init__(self, site, rooms=None, *, usage=False):
+    def __init__(self, site, rooms=None, *, usage=False, save_key=None):
         self.site = site
+        self.saves = BrowserSaves(site.origin, save_key)
         self.rooms = rooms or Rooms()
         self.assets = read_assets(usage=usage)
         self.layouts = encoded({name: preset(name) for name in TRAINING})
@@ -299,7 +301,9 @@ class WebApp:
                 raise Reject(400, '缺少球局版本。')
         else:
             raise Reject(404, '没有这个资源。')
-        result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since)
+        wants_save = cmd == 'restore' or env.get('HTTP_X_DEEPSNOOKER_SAVE') == '1'
+        result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since,
+                                   saves=self.saves if wants_save else None)
         if result is None:
             return 204, JSON, b'', []
         return 200, JSON, encoded(result), []
@@ -364,6 +368,7 @@ def main():
     p.add_argument('--absent-seconds', type=int, default=90, help='无有效请求释放名额的秒数')
     p.add_argument('--jobs', type=int, default=2)
     p.add_argument('--parallel', action='store_true', help='独立进程计算击球和 AI，正式出杆优先')
+    p.add_argument('--save-key', type=Path, help='浏览器存档签名密钥路径，更新服务时保留同一私有文件')
     p.add_argument('--usage-dir', type=Path, help='在指定的私有目录记录每日汇总，仅用于 HTTPS 站点')
     args = p.parse_args()
     if not (1 <= args.jobs <= 8 and 1 <= args.tables <= 256 and 1 <= args.idle_minutes <= 1440):
@@ -383,7 +388,7 @@ def main():
         p.error('--usage-dir 需要使用 --origin 指定 HTTPS 站点。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs,
                              inactive=args.inactive_seconds, absent=args.absent_seconds),
-                 usage=args.usage_dir is not None)
+                 usage=args.usage_dir is not None, save_key=args.save_key)
     collector = None
     if args.usage_dir is not None:
         from usage import Usage
@@ -408,7 +413,7 @@ def main():
           f'3D   {site.origin}/studio\n2D   {site.origin}/flat\n'
           f'监听 {site.bind}:{site.port}  ·  {args.tables} 桌上限  ·  无操作 {app.rooms.inactive} 秒或失联 {app.rooms.absent} 秒腾桌\n'
           f'进度最多暂存 {args.idle_minutes} 分钟，满桌时优先替换。查看本机 Monitor.html#{site.port}\n'
-          '请保留窗口。按 Ctrl+C 停止，内存中的球局随之清空。', flush=True)
+          '请保留窗口。按 Ctrl+C 停止，重启后可在原浏览器恢复已保存的进度。', flush=True)
     if args.open_play or args.open_site:
         import webbrowser
         webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))

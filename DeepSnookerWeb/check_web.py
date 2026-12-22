@@ -20,7 +20,10 @@ from table_watch import TableWatch
 class WebTest(unittest.TestCase):
     def setUp(self):
         self.now = 0
-        self.app = WebApp(site_for(8791), Rooms(4, 60, 1, lambda: self.now))
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.key_path = Path(folder.name) / 'private' / 'resume.key'
+        self.app = WebApp(site_for(8791), Rooms(4, 60, 1, lambda: self.now), save_key=self.key_path)
 
     def call(self, path, expected=200, seat=None, data=None, **headers):
         env = {}
@@ -54,6 +57,89 @@ class WebTest(unittest.TestCase):
         self.assertIn('SameSite=Lax', sid)
         self.assertNotIn(sid.split(';')[0].encode(), body)
         return sid.split(';')[0], re.search(rb'data-web="([^"]+)"', body)[1].decode()
+
+    def restart(self):
+        scheduler = self.app.rooms.scheduler
+        self.app = WebApp(site_for(8791), Rooms(4, 60, 1, lambda: self.now), save_key=self.key_path)
+        self.app.rooms.scheduler = scheduler
+
+    def test_resume_after_restart(self):
+        opts = dict(HTTP_X_DEEPSNOOKER_SAVE='1')
+        a = self.join()
+        self.assertNotIn('checkpoint', self.call('/api/state', seat=a, **opts)[0])
+        opening = self.call('/api/reset', seat=a, data=dict(version=1, preset='rack', mode='match',
+                            cpu=1, level='expert'), **opts)[0]
+        action = dict(azimuth_deg=90, drive=.1)
+        args = dict(version=2, action=action)
+        self.assertNotIn('checkpoint', self.call('/api/preview', seat=a, data=args, **opts)[0])
+        shot = self.call('/api/step', seat=a, data=args, **opts)[0]
+        self.assertIsNotNone(shot['state']['pending'])
+        token = shot['checkpoint']['token']
+        self.assertNotEqual(token, opening['checkpoint']['token'])
+        self.assertNotIn('checkpoint', self.call('/api/state', seat=a, **opts)[0]['last'])
+        self.assertEqual(token, self.call('/api/state', seat=a, **opts)[0]['checkpoint']['token'])
+        self.assertLess(len(token), 15801)
+        self.restart()
+        self.call('/api/state', 410, a)
+        self.assertIsNone(self.call('/api/session', seat=a)[0])
+        b = self.join('/flat', a)
+        req = dict(version=1, token=token)
+        self.call('/api/restore', 410, a, req)
+        self.call('/api/restore', 403, b, req, HTTP_ORIGIN='https://example.org')
+        self.call('/api/restore', 400, b, dict(req, scores=[99, 0]))
+        self.call('/api/restore', 400, b, dict(req, token='!' + token[1:]))
+        self.call('/api/restore', 400, b, dict(req, token=('B' if token[0]=='A' else 'A')+token[1:]))
+        self.assertEqual(1, self.call('/api/state', seat=b)[0]['state']['version'])
+        restored = self.call('/api/restore', seat=b, data=req)[0]
+        self.assertEqual(restored['state'], dict(shot['state'],version=4,can_undo=False,can_redo=False))
+        self.assertNotEqual(shot['checkpoint']['id'],restored['checkpoint']['id'])
+        self.assertIsNone(restored['last'])
+        self.call('/api/restore', 409, b, req)
+        self.assertEqual(self.app.rooms.sweep()['tables'][0]['mode'], 'ai')
+        self.assertEqual(self.call('/api/state', seat=b)[0]['state'], restored['state'])
+        self.call('/api/cpu', seat=b, data={'version':4}, **opts)
+
+    def test_saved_custom_table_and_replacement(self):
+        opts = dict(HTTP_X_DEEPSNOOKER_SAVE='1')
+        a = self.join()
+        body = dict(version=1,mode='practice',balls={'cue':[.5,1.0], 'red1':[.7,1.4]})
+        first = self.call('/api/reset',seat=a,data=body,**opts)[0]
+        token = first['checkpoint']['token']
+        self.assertNotIn('checkpoint',self.call('/api/session',seat=a)[0])
+        self.now += 65
+        self.call('/api/state',410,a)
+        b = self.join('/studio',a)
+        game = self.call('/api/restore', seat=b, data=dict(version=1,token=token))[0]
+        self.assertEqual(game['state']['setup'],body['balls'])
+        move = self.call('/api/step', seat=b, data=dict(version=3,
+                         action=dict(azimuth_deg=90,drive=.75),noise=1.), **opts)[0]
+        again = self.call('/api/undo',seat=b,data={'version':4},**opts)[0]
+        self.assertEqual(again['state']['balls'],body['balls'])
+        self.assertNotEqual(again['checkpoint']['token'],move['checkpoint']['token'])
+        a = self.join()
+        self.call('/api/restore',seat=a,data=dict(version=1,token=again['checkpoint']['token']))
+        actions = dict(action=dict(azimuth_deg=90, drive=.65),noise=1.)
+        x = self.call('/api/step',seat=a,data=dict(version=6,**actions))[0]
+        y = self.call('/api/step',seat=b,data=dict(version=5,**actions))[0]
+        self.assertEqual(x['state']['balls'],y['state']['balls'])
+
+    def test_save_key_and_finished_frames(self):
+        a = self.join()
+        opts = dict(HTTP_X_DEEPSNOOKER_SAVE='1')
+        balls = {'cue':[.5,1.0], 'black':[.7,1.4]}
+        started = self.call('/api/reset',seat=a,data=dict(version=1,mode='match',balls=balls),**opts)[0]
+        self.assertTrue(self.key_path.is_file())
+        self.call('/runs/private/resume.key',404)
+        self.call('/saves.py',404)
+        finished = self.call('/api/step',seat=a,data=dict(version=2,
+                              action=dict(azimuth_deg=90,drive=.1)),**opts)[0]
+        self.assertTrue(finished['state']['done'])
+        self.assertIsNone(finished['checkpoint']['token'])
+        self.key_path = self.key_path.with_name('other.key')
+        self.restart()
+        other = self.join()
+        self.call('/api/restore',400,other,dict(version=1,token=started['checkpoint']['token']))
+        self.assertEqual(1,self.call('/api/state',seat=other)[0]['state']['version'])
 
     def test_portal_is_seatless(self):
         for page in ('/', '/match', '/practice', '/docs'):
