@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio, web]
+        suite: [studio, web, friends]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,15 +111,21 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/test_resume.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node DeepSnookerWeb/test_friends.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node DeepSnookerWeb/test_friends.cjs --live
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node DeepSnookerWeb/test_friends.cjs --clock
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/monitor/test_dashboard.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $out = Join-Path $env:RUNNER_TEMP "noticeboard"
           python DeepSnookerWeb/deploy/noticeboard/build.py DeepSnookerWeb/home/index.html DeepSnookerWeb/monitor/index.html $out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/deploy/noticeboard/test_board.cjs $out
+      # Keep the three live browsers and the real turn clock off a runner that
+      # has just spent several minutes rendering two other SwiftShader suites.
+      - name: Chrome live opponents, spectator, shot clock and reconnect
+        if: matrix.suite == 'friends'
+        shell: pwsh
+        run: |
+          $env:STUDIO_PYTHON=(Get-Command python).Source
+          node DeepSnookerWeb/test_friends.cjs --live
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/test_friends.cjs --clock
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/test_friends.cjs

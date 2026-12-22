@@ -97,10 +97,16 @@ async function run(){
     await click(a,'undo');await ready(a,()=>state.shots===0&&state.can_redo);
     await click(a,'redo');await ready(a,()=>state.shots===1&&state.can_undo);
     console.log('OK real stroke, same-browser handoff, undo and redo');
-    const result=await b.evaluate(async()=>{
-      const game=await api('reset',{preset:'rack',mode:'match',cpu:0,level:'club'});
-      return await api('cpu',{version:game.state.version})
-    });
+    // Let the 2D page issue its own automatic opening shot. A second, manual
+    // CPU request used to race its polling timer and result in a spurious 409.
+    await b.bringToFront();
+    await ready(b,()=>!document.hidden&&!busy&&!playing&&online);
+    const [opening]=await Promise.all([
+      b.waitForResponse(r=>r.url()===url+'/api/cpu'&&r.request().method()==='POST'),
+      b.evaluate(()=>execute('reset',{preset:'rack',mode:'match',cpu:0,level:'club'}))
+    ]);
+    assert.equal(opening.status(),200);
+    const result=await opening.json();
     assert.ok(result.plan.strategy&&result.state.shots===1);
     await ready(monitor,()=>document.getElementById('tables').textContent.includes('人机'));
     assert.equal(await monitor.locator('#tables tr').count(),2);
