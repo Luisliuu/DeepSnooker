@@ -447,10 +447,13 @@ async function run(){
     await el('skip').click();
     await ready(player,()=>document.getElementById('shots').textContent==='2');
     await ready(player,armed);await ready(player,previewed);
-    // Complete each pose check on the new position before changing the next setting.
+    // Full guides queue a preview after clearance. It holds the table lock,
+    // so wait for that preview too before the next independent pose edit.
     await el('pivotToggle').tap();
     await afterPose(()=>el('pivotParallel').tap());
+    await ready(player,previewed);
     await afterPose(()=>el('roundTip').uncheck());
+    await ready(player,previewed);
     await el('pivotDone').tap();
     await ready(player,armed);
     await el('replay').click();await el('leave').click();
