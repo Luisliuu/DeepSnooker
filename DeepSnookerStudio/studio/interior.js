@@ -515,17 +515,38 @@ export function build(scene,spec){
       // Translucent evening view behind real muntins and a deep sill.
       const panes=texture(1400,860,(c,w,h)=>{
         const g=c.createLinearGradient(0,0,0,h);
-        for(const [t,k] of [[0,'#203143'],[.54,'#4a6576'],[.83,'#bb8a69'],[1,'#413933']])g.addColorStop(t,k);
+        for(const [t,k] of [[0,'#101925'],[.41,'#2b3d54'],[.74,'#7e6973'],[1,'#433937']])g.addColorStop(t,k);
         c.fillStyle=g;c.fillRect(0,0,w,h);
+        c.save();
+        // Out-of-focus rooflines behind in-focus glass, hardware and drapes.
         for(let j=0;j<3;j++)for(let i=0;i<24;i++){
-          const x=i*67-42,y=384+rand()*322+j*90;
-          c.fillStyle=['#3e4652','#303942','#202630'][j];c.fillRect(x,y,69,h-y);
-          c.fillRect(x+8,y-12,32,16);
+          const x=i*67-42,y=423+rand()*208+j*134;
+          c.fillStyle=['#383849','#222837','#151b24'][j];c.fillRect(x,y,78,h-y);
+          c.fillRect(x+8,y-12,32,16);c.fillRect(x+21,y-34,3,34);
           for(let v=y+12;v<h;v+=20)for(let u=x+9;u<x+60;u+=16){
             if(rand()<.62)continue;
-            c.fillStyle=rand()<.3?'#d9b28199':'#86a0ab66';c.fillRect(u,v,6,10)
+            c.fillStyle=rand()<.3?'#ffb965dd':'#8692ab83';c.fillRect(u,v,8,12)
           }
         }
+        c.filter='blur(4px)';c.drawImage(c.canvas,0,0);
+        c.restore();
+        // Distant headlamps, rain on the glass and reflections from the
+        // six diffusers. The dark reveal occludes the outer reflections.
+        for(let k=0;k<124;k++){
+          const x=w*rand(),y=h*(.71+.29*rand()),r=2+rand()**2*9;
+          c.fillStyle=['#ffb15c89','#c36d43a6','#b5dcff73','#fff3d397'][k%4];
+          c.beginPath();c.arc(x,y,r,0,TAU);c.fill()
+        }
+        for(let i=0;i<480;i++){
+          const x=rand()*w,y=rand()*h;
+          c.fillStyle='#daeaff15';c.fillRect(x,y,1+rand(),rand()**4*70+2)
+        }
+        c.save();c.transform(1,.03,-.4,1,230,304);
+        for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+          c.fillStyle='#ffedd808';c.fillRect(i*322,j*68,280,55);
+          c.fillStyle='#ffebc80e';c.fillRect(i*322,j*68,280,5)
+        }
+        c.restore();
         const grad=c.createLinearGradient(0,0,w,0);
         for(const [t,k] of [[0,'#0f141bb0'],[.15,'#0f141b00'],[.6,'#0f141b00'],[1,'#0f141bba']])grad.addColorStop(t,k);
         c.fillStyle=grad;c.fillRect(0,0,w,h)
@@ -535,11 +556,17 @@ export function build(scene,spec){
       for(const y of [.495,1.021,1.523,2.015])box(0,y,z+.105,2.22,.037,.092,oak);
       box(0,.463,z+.137,2.44,.081,.29,oak2,.019);
       box(0,2.074,z+.116,2.39,.095,.201,oak,.012);
-      const velvet=lit(0x3c2524,.91);
-      for(const s of [-1,1])for(let j=0;j<6;j++){
-        const x=s*(.93+j*.055);
-        cone(x,1.269,z+.222,.045,.066,1.59,velvet,12);
-        cone(x,.834,z+.222,.069,.069,.039,trim,12)
+      const velvet=lit(0x592e2c,.96);
+      tube([V(-1.263,2.079,z+.252),V(0,2.079,z+.252),V(1.263,2.079,z+.252)],.017,trim,6);
+      for(const s of [-1,1]){
+        for(let j=0;j<7;j++){
+          const p=(x,y)=>V(s*(x+j*.057),y,z+.242+.031*Math.cos(j*1.8));
+          tube([p(.823,2.064),p(.883,1.54),p(.971,.872),p(.938,.725),p(.838,.478)],.053,velvet,15,9);
+          mesh(new T.TorusGeometry(.026,.006,6,14),trim,s*(.823+j*.057),2.073,z+.252).rotation.y=Math.PI/2
+        }
+        tube([V(s*.924,.962,z+.202),V(s*.994,.876,z+.32),V(s*1.21,.853,z+.329),
+          V(s*1.325,.903,z+.222)],.011,trim,16);
+        tube([V(s*.359,.722,z+.161),V(s*.359,.884,z+.201),V(s*.359,.971,z+.161)],.009,gold,8)
       }
     }
     for(let i=0;i<4;i++){
@@ -560,6 +587,12 @@ export function build(scene,spec){
         box(x,1.04,z+.045,.14,.37,.057,oak,.018);
         box(x,1.04,z+.09,.048,.42,.05,gold);
         cone(x,1.04,z+.136,.049,.049,.315,lamp);
+        for(const sign of [-1,1]){
+          const y=1.04+sign*.189;
+          cone(x,y,z+.136,.034,.034,.02,copper);
+          cone(x,y+sign*.027,z+.136,.017,.019,.038,gold);
+          box(x+.042*sign,1.04,z+.161,.004,.325,.005,copper)
+        }
         for(const y of [.88,1.2])cone(x,y,z+.136,.057,.057,.032,gold);
         mesh(new T.PlaneGeometry(1.37,2.28),halo,x,1.04,z+.11);
         mesh(new T.PlaneGeometry(.57,.96),halo,x,1.04,z+.202)
@@ -594,9 +627,12 @@ export function build(scene,spec){
         for(const y of [-.53,.68,1.16])box(cx,y,z+.183,.96,.075,.165,oak,.012);
         for(let j=-3;j<=3;j++){
           const x=cx+j*.108;
-          cone(x,-.28,z+.19,.014,.021,.43,dark);
-          cone(x,.464,z+.19,.0055,.014,1.06,a);
-          cone(x,1.002,z+.19,.007,.007,.018,trim)
+          cone(x,-.28,z+.19,.0127,.01465,.43,dark);
+          cone(x,.449,z+.19,.00475,.0127,1.03,a);
+          cone(x,-.065,z+.19,.0127,.0127,.011,j%3?gold:copper);
+          cone(x,.970,z+.19,.00475,.00475,.012,trim);
+          cone(x,.978,z+.19,.00475,.00475,.005,dark);
+          cone(x,-.484,z+.19,.015,.015,.006,trim)
         }
       }
       // Buttoned leather banquette, panelled front and brass-edged plinth.
@@ -608,6 +644,11 @@ export function build(scene,spec){
         const x=mid+j*.634;
         box(x,-.408,z+.60,.626,.174,.63,seat,.077);
         box(x,-.052,z+.288,.626,.625,.31,seat,.09);
+        for(const s of [-1,1]){
+          tube([V(x+s*.297,-.303,z+.394),V(x+s*.301,-.033,z+.411),
+            V(x+s*.29,.186,z+.405),V(x+s*.243,.232,z+.409),V(x,.242,z+.413)],.005,edge,12);
+          tube([V(x+s*.295,-.428,z+.89),V(x+s*.27,-.439,z+.909),V(x,-.439,z+.916)],.005,edge,6)
+        }
         for(const h of [-.144,.071])for(const side of [-1,1]){
           const button=cone(x+side*.14,h,z+.447,.012,.012,.016,trim,8);button.rotation.x=Math.PI/2
         }

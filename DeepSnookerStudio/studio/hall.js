@@ -119,20 +119,38 @@ function saloon({at,box,round,rod,tube,flare,ball,print,texture,rng,light,brass}
   box(0,1.911,.182,4.77,.806,.19,walnut);
   print(0,1.918,.283,4.65,.706,label);
   box(0,.755,.232,4.65,1.477,.203,0x230e0a);
+  const mirror=texture(1320,126,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);
+    for(const [y,col] of [[0,'#edaa64'],[.07,'#a97346'],[.47,'#503023'],[1,'#271a16']])g.addColorStop(y,col);
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    for(let i=0;i<68;i++){
+      const x=i*20,h1=28+42*rng();
+      c.fillStyle=['#331616ad','#12241dbc','#713310bc','#24171cb4'][i%4];
+      c.fillRect(x,h-h1,15,h1);c.fillRect(x+4,h-h1-18,6,19);
+      c.fillStyle='#eece9834';c.fillRect(x+3,h-h1,2,h1-12)
+    }
+    c.transform(1,0,-.32,1,0,0);
+    for(let j=0;j<10;j++){c.fillStyle='#edd5c40e';c.fillRect(j*139,0,47,126)}
+  });
   const colors=[0x425740,0x935126,0x395540,0x4f2d20,0x844020,0xb38756];
   for(let j=0;j<3;j++){
     const base=.126+j*.458;
-    box(0,base+.19,.343,4.47,.43,.025,0x834426,light);
+    print(0,base+.19,.359,4.47,.43,mirror);
     box(0,base,.433,4.683,.051,.31,wood);
+    box(0,base+.011,.59,4.681,.006,.008,gold,brass);
     box(0,base+.405,.504,4.48,.022,.026,0xffcf83,light);
     flare(0,base+.37,.567,5.51,.602,0xff9e57);
     for(let i=-19;i<=19;i++){
       if(rng()<.11)continue;
       const x=i*.111,h=.142+.102*rng(),r=.029+rng()*.016,col=colors[Math.floor(rng()*colors.length)];
-      tube(x,base+.025+h*.5,.471,r,h,col);
+      tube(x,base+.025+h*.5,.471,r,h,col,0,brass);
+      ball(x,base+.022+h,.471,r*.94,col,brass);
+      box(x-.54*r,base+.025+h*.66,.471+.82*r,.003,.58*h,.002,0xa37d50,light);
       tube(x,base+h+.064,.471,r*.41,.081,col);
       tube(x,base+h+.102,.471,r*.49,.021,gold);
-      tube(x,base+.025+h*.47,.471,r+.001,h*.54,rng()<.4?0x3e2820:0xe4bf8d)
+      tube(x,base+.025+h*.47,.471,r+.001,h*.44,rng()<.4?0x3e2820:0xe4bf8d);
+      tube(x,base+.025+h*.38,.471,r+.0014,.011,0x753b22);
+      tube(x,base+.025+h*.65,.471,r+.0014,.005,gold,0,brass)
     }
   }
   for(let j=-2;j<=2;j++)box(j*1.14,.769,.493,.059,1.456,.178,walnut);
@@ -147,7 +165,13 @@ function saloon({at,box,round,rod,tube,flare,ball,print,texture,rng,light,brass}
     tube(x,.598,1.31,.047,.531,gold,pi/2);
     for(const k of [-1,0,1]){
       rod([x+k*.177,.59,1.309],[x+k*.177,.5,1.434],.025,iron);
-      ball(x+k*.177,.612,1.373,.065,0xefe2c1)
+      const tap=x+k*.177;
+      rod([tap,.612,1.369],[tap,.612,1.403],.065,gold);
+      rod([tap,.612,1.403],[tap,.612,1.409],.055,[0xae5341,0xe8cca0,0x2a544f][k+1]);
+      rod([tap,.612,1.41],[tap,.612,1.416],.027,gold);
+      rod([tap,.504,1.428],[tap,.439,1.442],.012,gold);
+      rod([tap,.6,1.318],[tap,.743,1.267],.012,iron);
+      ball(tap,.746,1.264,.021,wood)
     }
     for(const d of [.68,1.43,2.18]){
       tube(s*d,-.482,1.972,.041,.714,iron);
@@ -165,6 +189,11 @@ function saloon({at,box,round,rod,tube,flare,ball,print,texture,rng,light,brass}
       for(let k=-3;k<=3;k++)tube(s*3.585+k*.104,y+.116,.752,.039,.196,[0x4e8e99,0xda4635,0xbbbeb2,0x8f7752,0x617f54][j])
     }
     for(let j=-1;j<=1;j++)box(s*3.585+.42*j,.248,.807,.04,1.591,.024,iron);
+    for(const k of [-1,1]){
+      const x=s*3.585+.048*k;
+      box(x,.268,.824,.013,.403,.042,gold,brass);
+      box(s*3.585+.397*k,.253,.794,.008,1.505,.013,0xa1bec0,light)
+    }
     flare(s*3.585,.419,.84,1.51,2.51,0x398fb0)
   }
   round(2.24,.338,1.237,.479,.346,.067,iron,undefined,-.14);
