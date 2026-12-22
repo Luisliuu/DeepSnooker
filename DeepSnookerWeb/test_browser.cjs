@@ -327,7 +327,9 @@ async function run(){
     const afterPose=async edit=>{
       const reply=player.waitForResponse(r=>r.url().endsWith('/api/clearance'));
       await edit();
-      return (await reply).request().postDataJSON().action;
+      const response=await reply;
+      assert.equal(response.status(),200);
+      return response.request().postDataJSON().action;
     };
     await el('pivotToggle').tap();
     assert.ok(await quickFollow.isHidden(),'the overhead table has no moving camera');
@@ -360,8 +362,14 @@ async function run(){
     assert.ok(Math.abs(shot.strike.contact_left_mm-6*26.19375/35.79375)<1e-8);
     assert.equal(shot.strike.endmass_fraction,.04);
     assert.deepEqual(shot.paths,trial.paths);
-    await el('skip').click();await ready(player,armed);
-    await el('pivotToggle').tap();await el('pivotParallel').tap();await el('roundTip').uncheck();await el('pivotDone').tap();
+    await el('skip').click();
+    await ready(player,()=>document.getElementById('shots').textContent==='2');
+    await ready(player,armed);await ready(player,previewed);
+    // Complete each pose check on the new position before changing the next setting.
+    await el('pivotToggle').tap();
+    await afterPose(()=>el('pivotParallel').tap());
+    await afterPose(()=>el('roundTip').uncheck());
+    await el('pivotDone').tap();
     await ready(player,armed);
     await el('replay').click();await el('leave').click();
     await ready(player,armed);

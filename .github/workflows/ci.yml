@@ -99,4 +99,5 @@ jobs:
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source
           node DeepSnookerWeb/test_browser.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/test_resume.cjs
