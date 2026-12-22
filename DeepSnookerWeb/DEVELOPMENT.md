@@ -4,6 +4,8 @@
 
 ## 源码试运行
 
+涉及版本切换、持久化或排队的变更，还要运行[滚动发布验收](ROLLOUT.md)。它会模拟故障并检查切换前后的球局和计算名额。
+
 ```powershell
 python -m pip install -r DeepSnooker/requirements.txt
 python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt
