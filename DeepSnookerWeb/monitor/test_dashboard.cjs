@@ -1,0 +1,83 @@
+// Synthetic, anonymous snapshots only. No service, credentials or network required.
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const now=Math.floor(Date.now()/1000),day=Math.floor((now+28800)/86400);
+const table={shots:3,quiet:15,seen:2,busy:false,age:331,remaining:83};
+const main={updated:now,used:3,free:29,capacity:32,cached:7,inactive:180,absent:90,idle:3600,uptime:4829,
+ counts:{opened:74,expired:24,full:0,absent:11,idle:21,resumed:13},
+ tables:['practice','local','ai'].map((mode,i)=>({...table,mode,slot:i+3})),
+ events:[{slot:4,kind:'opened',ago:23}]};
+const other={...main,capacity:8,free:5,cached:0,events:[{slot:2,kind:'opened',ago:2}],
+ tables:['playing','waiting','finished'].map((phase,i)=>({...table,slot:i+1,phase,mode:'friend',
+  players:i===1?1:2,connected:i===0?2:1,viewers:i===0?3:0,shots:i===1?0:4,
+  frame:i===1?0:1,elapsed:i===1?0:190}))};
+function stats(f){
+ const s={at:now,days:[],slots:[],audience:[],frames:[]};
+ for(let i=6;i>=0;i--){
+   const d=day-i,t=d*86400-28800;
+   s.days.push([d,f?13-i:58-i,3049,62,0,t,i===0?now:t+86399]);
+   for(let j=0;j<96&&t+j*900<=now;j++){
+     const n=(j%12+1),players=f?n:n+6;
+     s.slots.push([d,j,10,players*6,players,t+j*900]);
+     if(f)s.audience.push([d,j,10,12,4,26,8,17,5]);
+   }
+   if(f)s.frames.push([d,15,10,3291,1]);
+ }
+ return s;
+}
+async function run(){
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ const failures=[];
+ try{
+ for(const width of [1280,390,340]){
+   let state='ok';
+   const p=await browser.newPage({viewport:{width,height:width>600?850:844},hasTouch:width<600});
+   p.on('pageerror',e=>failures.push(String(e)));
+   p.setDefaultTimeout(6000);
+   await p.route('**/*',async route=>{
+     const resource=new URL(route.request().url()).pathname.replace('/monitor','');
+     if(['/data','/history'].includes(resource)){
+       if(state==='logout')return route.fulfill({status:401,json:{}});
+       const history=resource==='/history';
+       return route.fulfill({json:{...(history?stats(false):main),friend:state==='bad'?null:history?stats(true):other}});
+     }
+     if(resource==='/home/mark.svg')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
+     return route.fulfill({path:path.join(__dirname,resource||'index.html')});
+   });
+   const shot=async name=>{
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width+' '+name);
+     if(process.env.DASHBOARD_SHOTS&&width>350)await p.screenshot({path:path.join(process.env.DASHBOARD_SHOTS,name+'-'+width+'.png'),fullPage:true});
+   };
+   await p.goto('http://127.0.0.1:39395/monitor');
+   await p.waitForSelector('#friendRows tr');
+   assert.equal(await p.innerText('#watchNow'),'3');
+   assert.equal(await p.innerText('#playingNow'),'2');
+   assert.equal(await p.locator('#friendMap span').count(),8);
+   assert.equal(await p.locator('#map span').count(),32);
+   assert.equal(await p.locator('#friendRows tr').nth(1).locator('td').nth(6).innerText(),'—');
+   await shot('live');
+   await p.click('#histBtn');await p.waitForSelector('#primaryBtn');
+   assert.equal(await p.innerText('#people'),'58');
+   await p.click('#friendBtn');
+   assert.equal(await p.innerText('#people'),'13');
+   assert.equal(await p.innerText('#topWatch'),'5 人');
+   await p.selectOption('#hourKind','viewers');await p.selectOption('#trend','gameTime');
+   assert.equal(await p.locator('#byHour svg').count(),1);
+   assert.equal(await p.locator('#roundRows tr').count(),7);
+   await shot('history');
+   await p.click('#primaryBtn');
+   assert.equal(await p.innerText('#people'),'58');
+   assert.ok(await p.isHidden('#matchStats'));
+   await p.click('#liveBtn');state='bad';await p.click('#retry');
+   await p.waitForSelector('#friendEmpty.warn');
+   assert.equal(await p.locator('#rows tr').count(),3);
+   state='logout';await p.click('#retry');
+   await p.waitForSelector('#entry');
+   assert.equal(await p.locator('#friendRows tr').count(),0);
+   assert.equal(await p.locator('#daily tr').count(),0);
+   await p.close();console.log('OK '+width+'px live, charts, degraded feed, logout');
+ }
+ assert.deepEqual(failures,[]);
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

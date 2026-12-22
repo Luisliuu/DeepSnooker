@@ -52,6 +52,13 @@ def project(d, now, port):
         row=numbers(t,'slot shots quiet seen remaining age'.split())
         need(1<=row['slot']<=n and row['slot'] not in seen and type(t['busy']) is bool)
         need(t['mode'] in ('practice','local','ai','friend'))
+        if t['mode']=='friend' and 'phase' in t:
+            fields=numbers(t,('players','connected','viewers','frame','elapsed'))
+            need(fields['connected']<=fields['players']<=2 and fields['viewers']<=8)
+            need(t['phase'] in ('waiting','playing','finished'))
+            need((t['phase']=='waiting')==(fields['frame']==0))
+            need(fields['elapsed']<=row['age']+1)
+            row.update(fields,phase=t['phase'])
         seen.add(row['slot'])
         rows.append(dict(row,mode=t['mode'],busy=t['busy']))
     for e in d['events']:
@@ -72,7 +79,7 @@ def read_feed(path,port):
     return project(json.loads(raw[len(prefix):-2]),time.time(),port)
 
 def history(path):
-    limit=1024*1024
+    limit=2*1024*1024
     fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'rb') as f:
         need(stat.S_ISREG(os.fstat(fd).st_mode))
@@ -89,12 +96,28 @@ def history(path):
             need(type(row) is list and len(row)==cols and all(type(i) is int and 0<=i<=2**53-1 for i in row))
             need(today-90<row[0]<=today and (name=='days' or (row[1]<96 and row[2]>0)))
         result[name]=rows
+    for name,cols,limit in [('frames',5,90),('audience',9,90*96)]:
+        if name not in d:continue
+        rows=d[name]
+        need(type(rows) is list and len(rows)<=limit)
+        for row in rows:
+            need(type(row) is list and len(row)==cols and all(type(i) is int and 0<=i<=2**53-1 for i in row))
+            need(today-90<row[0]<=today and (name=='frames' or (row[1]<96 and row[2]>0)))
+        result[name]=rows
     return result
 
 
 def cookie(value,age=None):
     return f'{COOKIE}={value}; Path=/monitor; Secure; HttpOnly; SameSite=Strict'+(
         f'; Max-Age={age}' if age is not None else '')
+
+def assets():
+    files={k:(mime,(HERE/name).read_bytes()) for k,mime,name in [
+        ('/monitor','text/html','index.html'),('/monitor/ui.css','text/css','ui.css'),
+        ('/monitor/ui.js','text/javascript','ui.js')]}
+    files['/monitor/']=files['/monitor']
+    return files
+
 
 class App:
     def __init__(self, hashed, feed, host, clock=time.monotonic):
@@ -111,10 +134,7 @@ class App:
         self.sessions=OrderedDict()
         self.failures=OrderedDict()
         self.lock=threading.Lock()
-        self.assets={k:(mime,(HERE/name).read_bytes()) for k,mime,name in [
-            ('/monitor','text/html','index.html'),('/monitor/ui.css','text/css','ui.css'),
-            ('/monitor/ui.js','text/javascript','ui.js')]}
-        self.assets['/monitor/']=self.assets['/monitor']
+        self.assets=assets()
 
     def login(self,env,ip,now):
         if env.get('CONTENT_TYPE','').split(';')[0].strip()!='application/json':

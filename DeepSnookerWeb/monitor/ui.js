@@ -9,14 +9,83 @@ const span=n=>n>=3600?Math.floor(n/3600)+' 时 '+Math.floor(n%3600/60)+' 分':n>
 const modes={practice:'练习',ai:'人机对战',local:'同桌双人',friend:'好友约战'};
 const kind={opened:'入桌',idle:'无操作腾桌',absent:'失联腾桌',resumed:'恢复球局',expired:'暂存到期',reused:'替换最早暂存',full:'满桌请求'};
 const cell=(tag,value,cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e};
+const duration=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(two).join(':');
+function seatRow(table,values){
+  const labels=$(table).querySelectorAll('th'),tr=document.createElement('tr');
+  values.forEach((value,i)=>{
+    const td=cell('td','');td.dataset.name=labels[i].textContent;
+    td.append(value);tr.append(td);
+  });
+  return tr;
+}
+function occupancy(id,num,cap){
+  $(id).replaceChildren(String(num),cell('small','/ '+cap));
+}
+let ticking=[];
+function tick(){
+  const now=performance.now();
+  for(const {el,start,base} of ticking)el.textContent=duration(base+Math.min(8,Math.floor((now-start)/1000)));
+}
+setInterval(tick,1000);
+function timerCell(seconds,live){
+  const el=cell('span',duration(seconds));
+  if(live)ticking.push({el,start:performance.now(),base:seconds});
+  return el;
+}
+function friendRows(pool){
+  const f=pool?.tables||[], phases={waiting:'等待中',playing:'比赛中',finished:'已结束'};
+  const sum=(key,list=f)=>list.reduce((acc,t)=>acc+t[key],0);
+  const playing=f.filter(t=>t.phase==='playing'),map=[],rows=[];
+  const warning=pool===null;
+  visible('friends',pool!==undefined);
+  visible('friendPolicy',!!pool);
+  visible('friendEmpty',!f.length);
+  visible('friendList',!!f.length);
+  text('friendEmpty',warning?'联机快照暂不可用，正在重试。':'暂无联机房间');
+  $('friendEmpty').classList.toggle('warn',warning);
+  if(pool){
+    occupancy('fUsed',pool.used,pool.capacity);
+    text('fLoad','比赛中 '+playing.length+' · 等待 '+f.filter(t=>t.phase==='waiting').length);
+    text('playingNow',sum('connected',playing));
+    text('allSeats','全部房间已入座 '+sum('players')+' 人');
+    text('watchNow',sum('viewers'));
+    text('watchRooms',f.filter(t=>t.viewers).length+' 个房间有观众');
+    for(let i=1;i<=pool.capacity;i++){
+      const t=f.find(x=>x.slot===i),name='L'+two(i);
+      const tile=cell('span',name,t?t.phase:'free');
+      tile.append(cell('small',t?phases[t.phase]:'空闲'));map.push(tile);
+      if(!t)continue;
+      const val=[name,cell('span',phases[t.phase],'phase '+t.phase),
+        t.players+' / 2',t.connected,t.viewers,t.shots,
+        t.phase==='waiting'?'—':timerCell(t.elapsed,t.phase==='playing'),timerCell(t.age,true)];
+      const tr=seatRow('friendTable',val);
+      if(t.connected<t.players)tr.children[3].classList.add('quiet');
+      rows.push(tr);
+    }
+  }else{
+    for(const id of ['fUsed','playingNow','watchNow'])text(id,'—');
+    for(const id of ['fLoad','allSeats','watchRooms'])text(id,warning?'快照不可用':'未接入独立桌');
+  }
+  $('friendMap').replaceChildren(...map);$('friendRows').replaceChildren(...rows);
+}
 function render(d){
+  ticking=[];
+  const linked=Object.hasOwn(d,'friend');
+  const mixed=d.tables.some(t=>t.mode==='friend');
+  const main=mixed?d.tables.filter(t=>t.mode!=='friend'):d.tables;
+  const matches=mixed?d.tables.filter(t=>t.mode==='friend'&&t.phase):[];
+  const pool=linked?d.friend:mixed?{tables:matches,used:matches.length,capacity:d.capacity}:undefined;
+  friendRows(pool);
+  text('mainTitle',mixed?'共用桌位':'个人球桌');
+  text('usedLabel',mixed?'共用桌占用':'个人桌占用');
   const c=d.counts;
-  for(const key of ['used','cached','free'])text(key,d[key]);
+  occupancy('used',d.used,d.capacity);
+  for(const key of ['cached','free'])text(key,d[key]);
   text('total','共 '+d.capacity+' 桌');
   text('load','使用率 '+Math.round(100*d.used/d.capacity)+'%');
   text('released',c.absent+c.idle);
   text('reasons','无操作 '+c.idle+' · 失联 '+c.absent);
-  text('policy','无操作 '+d.inactive+' 秒或失联 '+d.absent+' 秒后腾桌。最后操作后暂存最多 '+Math.round(d.idle/60)+' 分钟，满桌时优先替换最早的暂存局。');
+  text('policy','无操作 '+d.inactive+' 秒或失联 '+d.absent+' 秒后腾桌。个人桌暂存最多 '+Math.round(d.idle/60)+' 分钟，在桌时长从首次入桌算起。');
   const map=[],rows=[],bySlot=new Map(d.tables.map(t=>[t.slot,t]));
   for(let i=1;i<=d.capacity;i++){
     const t=bySlot.get(i);
@@ -25,37 +94,36 @@ function render(d){
     tile.title=two(i)+' 号桌 · '+(!t?'可用':modes[t.mode]+' · '+t.shots+' 杆 · '+(t.busy?'处理中':span(t.remaining)+'后释放'));
     tile.setAttribute('aria-label',tile.title);
     map.push(tile);
-    if(!t)continue;
-    const row=document.createElement('tr');
-    const values=[two(i),modes[t.mode],t.shots,span(t.quiet),span(t.seen),t.busy?'处理中':span(t.remaining)];
-    values.forEach((value,j)=>{
-      const td=cell('td',value,j===5&&group==='due'?'warn':'');
-      if(j>=3)td.dataset.label=['上次操作','上次请求','预计释放'][j-3];
-      row.append(td);
-    });
+    if(!t||t.mode==='friend')continue;
+    const row=seatRow('table',['P'+two(i),modes[t.mode],t.shots,t.mode==='local'?2:1,timerCell(t.age,true),
+      span(t.quiet),span(t.seen),t.busy?'处理中':span(t.remaining)]);
+    if(group==='due')row.lastChild.className='warn';
     rows.push(row);
   }
   $('map').replaceChildren(...map);$('rows').replaceChildren(...rows);
   visible('table',!!rows.length);visible('empty',!rows.length);
-  const practice=d.tables.filter(t=>t.mode==='practice').length;
-  text('modes','练习 '+practice+' · 对战 '+(d.used-practice));
-  $('history').replaceChildren(...d.events.map(evt=>{
+  const practice=main.filter(t=>t.mode==='practice').length;
+  text('modes','练习 '+practice+' · 对战 '+(main.length-practice));
+  const events=[d,...(d.friend?[d.friend]:[])].flatMap((s,i)=>s.events.map(evt=>({
+    stamp:s.updated-evt.ago,title:(i?'联机 ':'个人 ')+(evt.slot?two(evt.slot)+' · ':'')+
+      (i&&evt.kind==='expired'?'房间释放':kind[evt.kind])})));
+  $('history').replaceChildren(...events.sort((a,b)=>b.stamp-a.stamp).slice(0,24).map(evt=>{
     const li=document.createElement('li');
-    li.append(cell('span',(evt.slot?two(evt.slot)+' 号桌 · ':'')+kind[evt.kind]),cell('time',at(d.updated-evt.ago)));
-    return li;
+    li.append(cell('span',evt.title),cell('time',at(evt.stamp)));return li;
   }));
-  visible('none',!d.events.length);
-  text('counts','本次运行累计开局 '+c.opened+' · 恢复 '+c.resumed+' · 满桌请求 '+c.full+' · 暂存到期 '+c.expired);
-  text('uptime','已运行 '+span(d.uptime)+' · 按浏览器会话统计');
+  visible('none',!events.length);
+  text('counts','个人桌累计开桌 '+c.opened+' · 恢复 '+c.resumed+' · 满桌 '+c.full+
+    (d.friend?'  /  联机累计开房 '+d.friend.counts.opened+' · 已释放 '+d.friend.counts.expired:''));
+  text('uptime','个人服务运行 '+span(d.uptime)+(d.friend?' · 联机服务运行 '+span(d.friend.uptime):''));
   text('status',at(d.updated)+' 更新');$('status').className='live';
   trends.update();
 }
 let timer,serial=0,polling=true,logged=false;
 function conceal(){
-  trends.reset();
+  trends.reset();ticking=[];
   visible('report',false);
-  for(const id of ['map','rows','history'])$(id).replaceChildren();
-  for(const id of ['free','used','total','load','cached','released','reasons','counts','uptime','modes','policy'])text(id,'');
+  for(const id of ['map','rows','history','friendRows','friendMap'])$(id).replaceChildren();
+  for(const id of ['free','used','total','load','cached','released','reasons','counts','uptime','modes','policy','playingNow','watchNow','watchRooms','allSeats','fUsed','fLoad','friendEmpty'])text(id,'');
   $('status').className='';
 }
 function state(message=''){
@@ -151,18 +219,66 @@ const trends=(()=>{
  const hourOf=t=>Math.floor((t+28800)%86400/900);
  const maxDay=()=>Math.floor((snap.at+28800)/86400);
  const dayList=()=>dates.filter(d=>d>maxDay()-period());
+ let dataset=null,isFriend=false;
+ function clearSeries(){
+   snap=null;days.clear();dates=[];point=null;
+   visible('analysis',false);
+   for(const key of ['dayPick','daily','byHour','byDay','roundRows'])$(key).replaceChildren();
+   for(const key of ['average','mean','hits','people','hours','denied','peak','when','point','dayInfo','coverage',
+       'starts','abandoned','finishes','gameTime','topTables','topPlayers','topWatch','meanWatch'])text(key,'');
+ }
+ function setPool(friends){
+   isFriend=friends;point=null;
+   const data=friends?dataset?.friend:dataset;
+   visible('pools',!!dataset&&Object.hasOwn(dataset,'friend'));
+   $('primaryBtn').setAttribute('aria-pressed',String(!friends));
+   $('friendBtn').setAttribute('aria-pressed',String(friends));
+   const extra=friends||(!dataset?.friend&&!!data?.audience?.length&&!Object.hasOwn(data,'friend'));
+   for(const k of ['frameRecord','matchStats','hourKind'])visible(k,extra);
+   visible('hourTitle',!extra);
+   const choices={users:'玩家数',meanTime:'人均时长',high:'在线峰值'};
+   if(extra)Object.assign(choices,{games:'完成对局',gameTime:'每局时长',viewers:'观战峰值',players:'在赛选手峰值'});
+   else $('hourKind').value='active';
+   const cur=$('trend').value;
+   $('trend').replaceChildren(...Object.entries(choices).map(([key,value])=>{
+     const o=cell('option',value);o.value=key;return o;
+   }));
+   $('trend').value=choices[cur]?cur:'users';
+   if(!data?.days?.length){
+     clearSeries();status('联机统计暂不可用，等待新的采样。',true);return;
+   }
+   visible('analysis',true);ingest(data);
+ }
+ $('primaryBtn').onclick=()=>setPool(false);
+ $('friendBtn').onclick=()=>setPool(true);
+ $('hourKind').onchange=()=>{point=null;if(snap)drawHour()};
  function ingest(data){
    snap=data;days.clear();
    for(const [date,users,seconds,hits,denied,from,to] of data.days){
-     days.set(date,{...first(),date,users,seconds,hits,denied,from,to,meanTime:users?seconds/users:null,slots:[]});
+     days.set(date,{...first(),date,users,seconds,hits,denied,from,to,meanTime:users?seconds/users:null,slots:[],
+       tables:{...first(),slots:[]},players:{...first(),slots:[]},viewers:{...first(),slots:[]},
+       started:0,completed:0,abandoned:0,elapsed:0,gameTime:null});
    }
    for(const [d,q,n,sum,peak,stamp] of data.slots){
      const item=days.get(d);
      if(item){item.slots.push([q,n,sum,peak,stamp]);accumulate(item,n,sum,peak,stamp)}
    }
+   for(const [d,started,completed,elapsed,abandoned] of data.frames||[]){
+     const item=days.get(d);
+     if(item)Object.assign(item,{started,completed,elapsed,abandoned,gameTime:completed?elapsed/completed:null});
+   }
+   for(const [d,q,n,ts,tp,ps,pp,vs,vp] of data.audience||[]){
+     const item=days.get(d);
+     if(!item)continue;
+     for(const [key,total,peak] of [['tables',ts,tp],['players',ps,pp],['viewers',vs,vp]]){
+       const group=item[key];group.slots.push([q,n,total,peak,0]);
+       accumulate(group,n,total,peak,0);
+     }
+   }
    dates=Array.from(days.keys()).sort((a,b)=>a-b);
    if(focusDay||!days.has(selected))selected=maxDay();
    if(!days.has(selected))selected=dates[dates.length-1];
+   if(selected<=maxDay()-period())$('window').value='90';
    const items=dates.slice().reverse().map(n=>{const o=cell('option',dayName(n));o.value=n;return o});
    $('dayPick').replaceChildren(...items);
    draw();
@@ -176,17 +292,15 @@ const trends=(()=>{
      if(id!==requestID||!enabled||!logged)return;
      if(r.status===401){logged=polling=false;state();return}
      if(r.status!==200||!r.data.days.length)throw Error();
-     visible('analysis',true);ingest(r.data);
+     dataset=r.data;setPool(isFriend&&Object.hasOwn(dataset,'friend'));
    }catch{
      if(id!==requestID)return;
      status(snap?'统计更新中断，以下为 '+at(snap.at)+' 的历史快照。':'暂未收到统计数据。采集启动后自动更新。',true);
    }
  }
  function reset(){
-   requestID++;snap=null;days.clear();dates=[];lastRead=0;
-   visible('analysis',false);visible('archive',false);visible('views',false);
-   for(const key of ['dayPick','daily','byHour','byDay'])$(key).replaceChildren();
-   for(const key of ['average','mean','hits','people','hours','denied','peak','when','point','dayInfo','coverage'])text(key,'');
+   requestID++;dataset=null;lastRead=0;clearSeries();
+   visible('archive',false);visible('views',false);visible('pools',false);
    status('正在读取统计…');
  }
  function view(history){
@@ -243,10 +357,16 @@ const trends=(()=>{
    };
  }
  function drawHour(){
-   const item=days.get(selected),size=step();
+   const item=days.get(selected),size=step(),metric=$('hourKind').value;
+   if(!item)return;
+   const data=metric==='active'?item:item[metric];
+   text('avgLegend',({active:'平均在线',tables:'平均桌数',viewers:'平均观战',players:'平均在赛'})[metric]);
    const slots=Array.from({length:96/size},first);
-   for(const [q,n,sum,p,t] of item.slots)accumulate(slots[Math.floor(q/size)],n,sum,p,t);
-   if(point==null)point=Math.floor(hourOf(item.max?item.when:item.to)/size);
+   for(const [q,n,sum,p,t] of data.slots)accumulate(slots[Math.floor(q/size)],n,sum,p,t);
+   if(point==null){
+     const peak=slots.findIndex(v=>v.count&&v.max===data.max);
+     point=data.max&&peak>=0?peak:Math.floor(hourOf(item.to)/size);
+   }
    point=Math.min(slots.length-1,Math.max(0,point));
    chart('byHour',slots.map(v=>v.count?{y:v.sum/v.count,top:v.max}:null),
      slots.map((_,i)=>quarter(i*size).slice(0,2)+'时'),point,i=>{point=i;drawHour()},String);
@@ -261,16 +381,21 @@ const trends=(()=>{
  }
  function drawDay(){
    const seq=Array.from({length:period()},(_,i)=>maxDay()-period()+1+i),metric=$('trend').value;
-   const fmt=metric==='meanTime'?n=>String(+n.toFixed(1)):String;
+   const minutes=['meanTime','gameTime'].includes(metric);
+   const fmt=minutes?n=>String(+n.toFixed(1)):String;
    const vals=seq.map(d=>{
      const v=days.get(d);if(!v||!v.count)return null;
-     if(metric==='meanTime')return v.meanTime==null?null:{y:v.meanTime/60};
+     if(minutes)return v[metric]==null?null:{y:v[metric]/60};
+     if(metric==='games')return v.tables.count?{y:v.completed}:null;
+     if(metric==='players'||metric==='viewers')return v[metric].count?{y:v[metric].max}:null;
      return {y:metric==='high'?v.max:v.users};
    });
    chart('byDay',vals,seq.map(short),seq.indexOf(selected),i=>select(seq[i]),fmt);
    const u=days.get(selected),index=dayList().indexOf(selected);
-   text('compare',(metric==='meanTime'?'单位为分钟':'单位为人')+' · 点击柱形切换日期');
-   text('dayInfo',short(selected)+' · '+u.users+' 人 · 人均 '+duration(u.meanTime));
+   text('compare',(minutes?'单位为分钟':metric==='games'?'单位为局':'单位为人')+' · 点击柱形切换日期');
+   const value=vals[seq.indexOf(selected)];
+   text('dayInfo',short(selected)+' · '+$('trend').selectedOptions[0].textContent+' '+
+     (!value?'—':minutes?duration(value.y*60):value.y+(metric==='games'?' 局':' 人')));
    $('prevD').disabled=index<=0;$('nextD').disabled=index<0||index===dayList().length-1;
  }
  function draw(){
@@ -282,6 +407,21 @@ const trends=(()=>{
    text('average',duration(u.meanTime));text('hours','合计 '+span(u.seconds));
    text('peak',u.count?u.max:'—');text('when',u.max?'首次峰值 '+at(u.when):'暂无在线玩家');
    text('mean',u.count?round(u.sum/u.count):'—');text('denied','计算繁忙 '+u.denied+' 次');
+   const total=(v,k)=>v[k].count?v[k].max:'—';
+   const tally=(v,k)=>v.tables.count?v[k]:'—';
+   const timed=(v,time)=>v.tables.count?duration(time):'—';
+   text('starts',tally(u,'started'));text('abandoned','中止 '+tally(u,'abandoned')+' 局');
+   text('finishes',tally(u,'completed'));text('gameTime','每局平均 '+timed(u,u.gameTime));
+   text('topTables',total(u,'tables')+' 桌');text('topPlayers','在赛峰值 '+total(u,'players')+' 人');
+   text('topWatch',total(u,'viewers')+' 人');
+   text('meanWatch','平均观战 '+(u.viewers.count?round(u.viewers.sum/u.viewers.count):'—')+' 人');
+   $('roundRows').replaceChildren(...dayList().reverse().map(d=>{
+     const v=days.get(d),a=cell('button',short(d));
+     a.onclick=()=>{select(d);$('archive').scrollIntoView({block:'start'})};
+     const row=seatRow('rounds',[a,tally(v,'started'),tally(v,'completed'),timed(v,v.gameTime),
+       timed(v,v.elapsed),total(v,'tables'),total(v,'players'),total(v,'viewers')]);
+     if(selected===d)row.className='chosen';return row;
+   }));
    drawHour();drawDay();
    const names=Array.from(document.querySelectorAll('#records th'),n=>n.textContent);
    $('daily').replaceChildren(...dayList().reverse().map(d=>{

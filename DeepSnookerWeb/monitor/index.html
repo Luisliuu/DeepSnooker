@@ -29,7 +29,9 @@
 </section>
 <nav id="views" aria-label="监控内容" hidden><button id="liveBtn" aria-pressed="true">实时桌况</button><button id="histBtn" aria-pressed="false">历史统计</button></nav>
 <section id="archive" hidden aria-labelledby="titleHistory">
-<div class="row"><h2 id="titleHistory">游玩统计</h2><div class="range"><select id="dayPick" aria-label="选择统计日期"></select><button id="today">今天</button></div></div>
+<div class="row historyTop"><div class="tabs" id="pools" role="group" aria-label="统计范围" hidden>
+<button id="primaryBtn" aria-pressed="true">个人球桌</button><button id="friendBtn" aria-pressed="false">联机球桌</button></div>
+<h2 id="titleHistory">游玩统计</h2><div class="range"><select id="dayPick" aria-label="选择统计日期"></select><button id="today">今天</button></div></div>
 <div id="historyState" role="status">正在读取统计…</div>
 <div id="analysis" hidden>
 <div class="stats detailStats">
@@ -38,10 +40,16 @@
 <div><span>在线峰值</span><strong id="peak"></strong><small id="when"></small></div>
 <div><span>平均在线</span><strong id="mean"></strong><small id="denied"></small></div>
 </div>
+<div id="matchStats" class="matchStats" hidden>
+<div><span>开局</span><strong id="starts"></strong><small id="abandoned"></small></div>
+<div><span>完成对局</span><strong id="finishes"></strong><small id="gameTime"></small></div>
+<div><span>同时比赛峰值</span><strong id="topTables"></strong><small id="topPlayers"></small></div>
+<div><span>观战峰值</span><strong id="topWatch"></strong><small id="meanWatch"></small></div>
+</div>
 <div class="charts">
 <div class="chart">
-<div class="row"><h3>分时在线人数</h3><select id="resolution" aria-label="时段长度"><option value="4">按小时</option><option value="1">每 15 分钟</option></select></div>
-<div class="legend"><span class="playing">平均在线</span><span class="gold">峰值</span><span class="unseen">无采样</span></div>
+<div class="row"><h3 id="hourTitle">分时在线人数</h3><select id="hourKind" aria-label="分时指标" hidden><option value="active">活跃玩家</option><option value="players">在赛选手</option><option value="viewers">观战人数</option><option value="tables">比赛桌数</option></select><select id="resolution" aria-label="时段长度"><option value="4">按小时</option><option value="1">每 15 分钟</option></select></div>
+<div class="legend"><span class="playing" id="avgLegend">平均在线</span><span class="gold">峰值</span><span class="unseen">无采样</span></div>
 <div tabindex="0" role="group" aria-label="时段图，左右键切换时段" class="plot" id="byHour"></div>
 <div class="readout"><button id="prevQ" aria-label="前一时段">‹</button><span id="point" aria-live="polite"></span><button id="nextQ" aria-label="后一时段">›</button></div>
 </div>
@@ -54,7 +62,12 @@
 </div>
 <div class="row detailTitle"><h3>每日明细</h3><small id="coverage"></small></div>
 <div class="records"><table id="records"><thead><tr><th>日期</th><th>玩家数</th><th>人均游玩</th><th>平均在线</th><th>峰值</th><th>峰值时刻</th><th>击球数</th><th>计算繁忙</th></tr></thead><tbody id="daily"></tbody></table></div>
+<div id="frameRecord" hidden>
+<div class="row detailTitle"><h3>联机对局明细</h3><small>时长按完成当日归属，未结束的对局不计均值</small></div>
+<div class="records"><table id="rounds"><thead><tr><th>日期</th><th>开局</th><th>完成</th><th>每局平均</th><th>对局总时长</th><th>比赛峰值</th><th>选手峰值</th><th>观战峰值</th></tr></thead><tbody id="roundRows"></tbody></table></div></div>
 <details><summary>统计口径与数据范围</summary>
+<p>个人与联机按各自的浏览器标记去重，同一天在两种模式下都击球的玩家会分别计数。仅观战不计入玩家和游玩时长。联机数据从接入时开始采集。</p>
+<p>双方准备开球计一次开局，再战重新计时。完成对局包含正常结束、认输及判负。未完局即被回收的桌只计中止。在线选手按比赛中最近 12 秒有请求的参赛席位统计，观众按有效观战席位统计，退出即移除，失联 45 秒失效。</p>
 <p>按北京时间自然日统计。同一浏览器当天至少成功手动击球一次才计为一位玩家。刷新、重开和暂存恢复不重复计数。更换设备或清除 Cookie 可能重复计数，同一浏览器双人同桌计一位。</p>
 <p>人均游玩为当天已击球玩家的有效操作时长总和除以人数。按相邻进桌与操作间隔估算，间隔超过 90 秒整段剔除，不追加离开后的等待时间。自动轮询、预演和 AI 操作不算玩家操作。</p>
 <p>在线指当日已击球且最近 90 秒有操作的浏览器。每 5 秒采样，按实际样本计算平均和峰值。即使球桌未释放，长时间无操作的玩家也可能已不计入在线。计算繁忙为重计算接口返回 503 的次数。</p>
@@ -62,20 +75,28 @@
 </details>
 </div></section>
 <div id="report" hidden>
-<div class="stats">
-<div><span>正在使用</span><strong id="used"></strong><small id="load"></small></div>
-<div><span>可用球桌</span><strong id="free"></strong><small id="total"></small></div>
-<div><span>暂存球局</span><strong id="cached"></strong><small>已腾桌，可续局</small></div>
-<div><span>自动腾桌</span><strong id="released"></strong><small id="reasons"></small></div>
+<div class="stats liveStats">
+<div><span id="usedLabel">个人桌占用</span><strong id="used"></strong><small id="load"></small></div>
+<div><span>联机桌占用</span><strong id="fUsed"></strong><small id="fLoad"></small></div>
+<div><span>在赛选手</span><strong id="playingNow"></strong><small id="allSeats"></small></div>
+<div><span>观战人数</span><strong id="watchNow"></strong><small id="watchRooms"></small></div>
 </div>
+<section id="friends" class="floor">
+<div class="row"><h2>联机球桌</h2><div class="legend"><span class="waiting">等待中</span><span class="playing">比赛中</span><span class="finished">已结束</span></div></div>
+<div id="friendMap"></div>
+<p id="friendEmpty" class="blank"></p>
+<div class="scroll" id="friendList"><table id="friendTable"><thead><tr><th>桌号</th><th>当前状态</th><th>对战席位</th><th>在线选手</th><th>观战人数</th><th>本局杆数</th><th>对局时长</th><th>已开房</th></tr></thead><tbody id="friendRows"></tbody></table></div>
+<p class="sub" id="friendPolicy">对局从双方准备开球时计时，再战重新计时。在线选手按最近 12 秒的连接统计。监控桌号不能用于加入房间。</p>
+</section>
 <section class="floor">
-<div class="row"><h2>桌位分布</h2><div class="legend"><span class="free">可用</span><span class="playing">使用中</span><span class="busy">处理中</span><span class="due">即将释放</span></div></div>
-<div id="map"></div><p class="sub" id="policy"></p>
+<div class="row"><h2 id="mainTitle">个人球桌</h2><div class="legend"><span class="free">可用</span><span class="playing">使用中</span><span class="busy">处理中</span><span class="due">即将释放</span></div></div>
+<div id="map"></div>
+<div class="facts"><span>可用 <b id="free"></b></span><span id="total"></span><span>暂存 <b id="cached"></b></span><span>累计自动腾桌 <b id="released"></b></span><span id="reasons"></span></div><p class="sub" id="policy"></p>
 </section>
 <div class="bottom">
-<section><div class="row"><h2>在用球桌</h2><small id="modes"></small></div>
-<div class="scroll"><table id="table"><thead><tr><th>桌号</th><th>模式</th><th>杆数</th><th>上次操作</th><th>上次请求</th><th>预计释放</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="empty" class="blank">当前没有球桌在使用</p></section>
+<section><div class="row"><h2 id="primaryTitle">个人桌详情</h2><small id="modes"></small></div>
+<div class="scroll"><table id="table"><thead><tr><th>桌号</th><th>模式</th><th>杆数</th><th>人数</th><th>在桌时长</th><th>上次操作</th><th>上次请求</th><th>预计释放</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" class="blank">当前暂无个人球桌在用</p></section>
 <section><div class="row"><h2>最近记录</h2><small>北京时间</small></div><ul id="history" class="scroll"></ul><p id="none" class="blank">尚无入桌记录</p></section>
 </div>
 <footer><p id="counts"></p><p id="uptime"></p></footer>

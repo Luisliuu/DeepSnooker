@@ -43,6 +43,23 @@ python DeepSnookerWeb/monitor/monitor.py --host play.example.org --feed DeepSnoo
 
 两个进程各自监听回环地址。历史面板读取同端口的汇总文件，未启用统计时仍可查询实时桌况。本机 `Monitor.html` 保持原有用途，不应由站点分发。验证命令为 `python DeepSnookerWeb/check_compute.py`、`python DeepSnookerWeb/check_usage.py` 和 `python DeepSnookerWeb/monitor/test_monitor.py`，测试均使用隔离会话和合成数据。
 
+### 个人桌与联机桌共用监控页
+
+联机服务单独运行时，给它单独的 `--usage-dir`，并在原监控所在主机运行 [合并监控](monitor/combined.py)。以下例子沿用上面的个人桌与登录服务，联机快照来自同机 8797 端口。
+
+```sh
+python DeepSnookerWeb/monitor/combined.py --host play.example.org --upstream 8795 --port 8798 --feed DeepSnookerWeb/runs/tables-8797.js
+```
+
+- 将 `/monitor`、`/monitor/`、`/monitor/ui.js`、`/monitor/ui.css`、`/monitor/data` 和 `/monitor/history` 代理到 8798。登录和退出仍由原监控处理。反向代理覆盖 Host 与 X-Real-IP。若原监控自定义了会话 Cookie 名，用 `--cookie` 指定相同的名称。
+- 合并监控仅监听回环地址。它先向原服务验证请求，再读取联机实时快照与汇总文件。保留个人桌响应结构，新增 `friend`。联机快照过期或无效时返回 `null`，保留个人桌数据。无需读取口令文件或统计数据库。
+- P 表示个人桌，人数按模式显示，同桌双人为两人，练习和人机为一人。个人桌显示从首次入桌起的时长。L 表示联机房间，编号只对应可重复使用的桌位。监控不展示邀请或观战码。已入座包含暂时掉线的选手，在线选手需在最近 12 秒内有请求。观众离开即移除，失联 45 秒失效。
+- 双方准备后计为开局。每次再战独立计时，正常结束、认输、判负时停表。未结束就回收的房间计为中止。开局和结束分别归入事件发生的北京时间日期，跨日完成的局按完整时长计入结束日。
+- 当日玩家在两种模式下分别去重，各自至少实际击球一次。不要把两项相加当作全站独立玩家。对局时长与按操作估算的游玩时长分开统计。每 5 秒采样比赛桌数、在赛选手与观战人数，按 15 分钟汇总，小时均值按样本数加权。两个样本之间的短时峰值可能未被记录。
+- 实时桌况每 5 秒刷新，历史面板每 30 秒刷新。联机接入前的时段没有样本，不能补作零。保留最近 90 天的汇总。迁移内存房间服务时先等待旧服务完全空闲，暂停新建房间并复核有无新增桌，保留正在使用的原服务。
+
+运行 `python DeepSnookerWeb/monitor/test_combined.py` 验证计时、认证、跨日汇总和快照失效。安装 Chrome、playwright-core 后运行 `node DeepSnookerWeb/monitor/test_dashboard.cjs` 检查桌面和手机界面的合成样本、指标切换和退出登录。
+
 ## 玩家页
 
 Web 首页为 /，项目文档为 /docs。/match 与 /practice 共享轻量的选择页，/play 跳转至 /practice。仅进入 /game、/studio 或 /flat 后才加载球桌。桌面 Studio 的根入口保持不变。静态资源在启动时读入，修改后重启。
