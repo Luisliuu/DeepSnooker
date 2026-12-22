@@ -105,3 +105,7 @@ jobs:
           node DeepSnookerWeb/test_resume.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/test_friends.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/test_friends.cjs --live
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/test_friends.cjs --clock

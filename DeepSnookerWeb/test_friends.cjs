@@ -62,12 +62,49 @@ async function run(){
     const armed=page=>page.waitForSelector('#power:enabled');
     const call=(page,cmd)=>page.evaluate(cmd=>SnookerClient.request('friend/'+cmd),cmd);
     const byName=(page,name)=>page.getByRole('button',{name,exact:true});
+    if(process.argv.includes('--clock')){
+      for(const p of [pc,phone]){
+        await p.addInitScript(()=>localStorage.setItem('ds.play.three','0'));
+        await p.goto(url+'/match#friends');
+        await p.waitForSelector('#createRoom:visible');
+      }
+      await pc.selectOption('#seconds','30');await pc.uncheck('#allowWatch');
+      await pc.click('#createRoom');await pc.waitForSelector('#roomNumber:not(:empty)');
+      assert.ok(await pc.locator('#watchInvite').isHidden());
+      await phone.fill('#code',await pc.innerText('#roomNumber'));await phone.tap('#joinRoom');
+      await phone.tap('#readyRoom');await pc.click('#readyRoom');
+      await Promise.all([pc,phone].map(p=>p.waitForURL(url+'/duel')));
+      const actor=(await call(pc,'state')).friend.me===0?pc:phone;
+      const other=actor===pc?phone:pc;
+      await armed(actor);
+      await actor.waitForSelector('#shotClock.urgent',{timeout:41000});
+      await shot(actor,'clock-final-ten');
+      await other.waitForSelector('#resolve:visible',{timeout:16000});
+      await other.click('#resolve');
+      assert.match(await other.innerText('#ruling'),/击球超时/);
+      await shot(other,'clock-decision');
+      await byName(other,'自己打').click();await armed(other);
+      for(const p of [pc,phone]){
+        const s=(await call(p,'state')).state;
+        assert.equal(s.shots,0);assert.equal(s.turn,1);assert.deepEqual(s.scores,[0,4]);
+        assert.equal(s.pending,null);
+      }
+      assert.deepEqual(errors,[]);
+      console.log('OK server clock, last 10 seconds, timeout penalty, changeover and closed spectator entrance');
+      return;
+    }
+    if(process.argv.includes('--live')){
+      await require('./test_live.cjs')({pc,phone,viewer:await open(true),url,shot,armed,call,byName,portrait,landscape});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     const fit=async page=>assert.ok(await page.evaluate(()=>{
       const r=document.querySelector('#friends').getBoundingClientRect();
       return r.x>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth;
     }));
     await pc.goto(url+'/match');
     await pc.locator('#friendMode').check();
+    await pc.selectOption('#seconds','0');
     await pc.locator('#createRoom').click();
     await pc.waitForSelector('#roomNumber:not(:empty)');
     const code=await pc.innerText('#roomNumber');
