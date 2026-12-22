@@ -61,6 +61,14 @@ Web 首页为 /，项目文档为 /docs。/match 与 /practice 共享轻量的�
 - sound.js 根据碰撞前后的速度变化决定触球强度，按投影计算声像。播放前预取本地 PCM，用户交互后解码。暂停、跳转、切出页面和重播清理上一段声音。详见 [录音来源和剪辑步骤](../DeepSnookerStudio/SOUND.md)。
 - 在桌面和小屏分别验证绕台后原线打进中袋、暂停在首碰时切到特写、保存两个机位、跟随红球、进袋前后拖动进度、回放中切换全台并退出。确认没有二次计分，下一杆可继续操作。关闭 WebGL 时保留二维回放和时间轴。
 
+## 浏览器存档与恢复
+
+Web 球桌请求用 `X-DeepSnooker-Save: 1` 选择存档。服务只在已提交的版本与非空状态读中附上 `checkpoint`，不修改旧接口的 `state` 或上一杆。未变化的轮询仍返回 204。浏览器在 `ds.web.save.v1` 保留最后一局，按桌标识和版本忽略晚到的响应，完局移除存档内容。不要记录存档正文、Cookie 或桌面标识。
+
+选择页先查 `/api/session`，仍有原局就直接继续。原桌不在时，点击恢复才通过 `/api/enter` 取新凭据，向 `/api/restore` 提交 `version=1` 与签名存档。服务持有球桌锁，只允许写入空桌。校验失败、满桌或网络中断不会自动重发击球。存档包含当前裁判状态、袋内球、随机状态以及自定义球形，不含连续动画帧、撤销或重做历史。
+
+默认密钥在 `runs/private/resume.key`，也可以用 `--save-key` 指定独立的持久文件。签名按站点和核心版本隔离。整个发布过程须保留同一密钥，不要打包运行目录或把密钥放进网站静态路径。浏览器存档用于单机和同桌续局，不提供玩家身份、排行榜或防止旧局重复恢复的保证。
+
 ## 浏览器测试
 
 需要本机 Chrome、Node.js 22+ 及 playwright-core。浏览器测试会启动独立的临时服务，自行选择回环端口，运行结束即退出。覆盖独立访客、3D 出杆、同局切换 2D、撤销重做、另一桌 AI 击球、刷新和过期恢复。
@@ -69,6 +77,7 @@ Web 首页为 /，项目文档为 /docs。/match 与 /practice 共享轻量的�
 npm install --no-save --ignore-scripts playwright-core@1.54.2
 $env:STUDIO_PYTHON=(Get-Command python).Source
 node DeepSnookerWeb/test_browser.cjs
+node DeepSnookerWeb/test_resume.cjs
 ```
 
 ## Windows 打包

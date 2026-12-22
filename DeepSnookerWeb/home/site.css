@@ -51,6 +51,9 @@ p{font-size:clamp(15px,1.13vw,18px);line-height:1.98;color:var(--dim);text-wrap:
 #setup #notice{color:#ffb6a2}#notice:empty{display:none}
 #resume{justify-content:space-between;gap:16px;margin:22px 0 0;border-block:1px solid var(--line);padding:14px 0;color:var(--gold)}
 #resume strong{font-weight:500;color:var(--ink);font-size:15px}
+#resume small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
+#resume span{flex-shrink:0}
+#resume strong{text-align:right;overflow-wrap:anywhere}
 #resume:hover strong{color:var(--gold)}
 #resume span:after{content:" →";font:18px Georgia,serif}
 fieldset,legend{border:0;margin:0;padding:0;min-width:0}
