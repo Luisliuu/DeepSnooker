@@ -181,10 +181,10 @@ export function makeStage(canvas,spec,asset,player=null){
   // Use a smoother silhouette for the few balls large enough to see it.
   // Distant reds keep the lighter shared mesh, even on a phone.
   const closeSphere=new T.SphereGeometry(R,128,96);
-  function chooseDetail(height){
-    const reach=.5*height*R/(90*Math.tan(.5*rad*cam.fov));
+  function chooseDetail(height,camera=cam){
+    const reach=camera.isOrthographicCamera?0:.5*height*R/(90*Math.tan(.5*rad*camera.fov));
     for(const ball of Object.values(objects))if(ball.visible)
-      ball.geometry=cam.position.distanceToSquared(ball.position)<reach*reach?closeSphere:sphere;
+      ball.geometry=camera.position.distanceToSquared(ball.position)<reach*reach?closeSphere:sphere;
   }
   const flat=new T.PlaneGeometry(1,1);flat.rotateX(-Math.PI/2);
   const ring=new T.Mesh(new T.RingGeometry(.031,.033,64),new T.MeshBasicMaterial({color:0xffdf98,side:T.DoubleSide}));
@@ -473,11 +473,12 @@ export function makeStage(canvas,spec,asset,player=null){
     }
 
     if(player){
-      player.compose(scene,cam,input);
-      chooseDetail(h);
+      const active=player.compose(scene,cam,input)??cam;
+      chooseDetail(h,active);
       // Outside the arena, only pocket views request the depth pass.
-      if(input.framing.macro||options.venue==='theatre')render(scene,cam,input.framing,w,h,options);
-      else renderer.render(scene,cam);
+      if(!active.isOrthographicCamera&&(input.framing.macro||options.venue==='theatre'))
+        render(scene,active,input.framing,w,h,options);
+      else renderer.render(scene,active);
       return
     }
     composition(playing&&options.camera!=='follow'?playing.start:b,shot);
@@ -486,9 +487,9 @@ export function makeStage(canvas,spec,asset,player=null){
     render(scene,cam,view,w,h,options);
     if(options.stats&&playing)showData(playing,time,pose,w,h,!!size)
   }
-  function coords(e){
+  function coords(e,camera=cam){
     const rect=canvas.getBoundingClientRect();
-    ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},cam);
+    ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
     const p=ray.ray.intersectPlane(new T.Plane(Y,-R),new T.Vector3());
     return p?[p.z+W,p.x+L]:[-20,-20]
   }

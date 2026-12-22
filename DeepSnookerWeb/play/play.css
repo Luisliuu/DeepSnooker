@@ -35,7 +35,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
  border:1px solid var(--line);background:var(--surface);border-radius:12px;box-shadow:var(--shadow);
 }
 main,#stage,.surface{position:absolute;inset:0}
-/* 3D uses the whole viewport. Keep all six pockets reachable in 2D. */
+/* Rear view fills the screen. Keep all six pockets reachable overhead. */
 body:not(.spatial){
  --west:var(--contact-width);--east:var(--meter);--foot:var(--bar);
 }
@@ -46,8 +46,9 @@ body:not(.spatial) .surface{
 }
 body.reviewing:not(.spatial){--west:0px;--east:0px;--foot:95px}
 @media(max-width:550px){
- body:not(.spatial),body.southpaw:not(.spatial){--west:0px;--east:0px;--foot:220px}
- body.reviewing:not(.spatial){--foot:98px}
+ body:not(.spatial){--west:0px;--east:var(--meter);--foot:246px}
+ body.southpaw:not(.spatial){--west:var(--meter);--east:0px}
+ body.reviewing:not(.spatial){--west:0px;--east:0px;--foot:98px}
 }
 @media(max-height:550px) and (orientation:landscape){
  body.reviewing:not(.spatial){--foot:76px}
@@ -56,8 +57,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webki
 #cloth{pointer-events:none;filter:drop-shadow(0 14px 14px #04080680)}
 #table{cursor:crosshair}
 #perspective{opacity:0;pointer-events:none}
-.spatial #perspective{opacity:1}
-.spatial #cloth,.spatial #table{opacity:0}
+.webgl #perspective{opacity:1}
+.webgl #cloth,.webgl #table{opacity:0}
 .spatial #table{cursor:grab}
 .spatial #table:active{cursor:grabbing}
 #loupe{pointer-events:none;inset:7% auto auto 4%;width:clamp(86px,22vmin,164px);height:auto;border-radius:50%;border:2px solid #f3dbad;background:#101d19;box-shadow:0 6px 24px #03080782}

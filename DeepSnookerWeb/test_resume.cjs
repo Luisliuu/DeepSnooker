@@ -31,8 +31,10 @@ async function run(){
   }
   try{
     await restart();
+    // Keep this restart test on the 2D fallback. Overhead preference alone
+    // now loads a full WebGL scene, covered by test_browser.cjs.
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
-      args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--mute-audio']});
+      args:['--disable-webgl','--mute-audio']});
     const ctx=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
     const errors=[],posts=[];
     ctx.on('page',page=>{
@@ -46,10 +48,10 @@ async function run(){
       if(process.env.DS_SAVE_SCREENSHOTS)await page.screenshot({path:path.join(process.env.DS_SAVE_SCREENSHOTS,name+'.png')});
     };
     await page.goto(origin+'/match');
-    await page.evaluate(()=>localStorage.setItem('ds.play.three','0'));
     await page.locator('[value=local]').check();
     await page.locator('#start').click();
     await page.waitForURL(origin+'/game');await ready();
+    assert.ok(await page.locator('body:not(.webgl) #mode:disabled').count());
     await page.locator('#settings').click();
     assert.match(await page.locator('#saveStatus').innerText(),/已自动保存到本机/);
     await page.locator('#close').click();

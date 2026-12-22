@@ -58,6 +58,16 @@ async function run(){
     };
     const portrait={width:390,height:844},landscape={width:844,height:390};
     const pc=await open(),phone=await open(true);
+    // Keep the two timed players on the flat renderer and the spectator
+    // on real WebGL. The overhead preference now uses WebGL as well.
+    if(process.argv.includes('--clock')||process.argv.includes('--live')){
+      for(const p of [pc,phone])await p.addInitScript(()=>{
+        const get=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(kind,...args){
+          return kind==='webgl2'?null:get.call(this,kind,...args);
+        };
+      });
+    }
     const shot=async(page,name)=>{
       const dir=process.env.FRIEND_SHOTS;
       if(dir){fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+'.png')})}
@@ -74,7 +84,6 @@ async function run(){
     const byName=(page,name)=>page.getByRole('button',{name,exact:true});
     if(process.argv.includes('--clock')){
       for(const p of [pc,phone]){
-        await p.addInitScript(()=>localStorage.setItem('ds.play.three','0'));
         await p.goto(url+'/match#friends');
         await p.waitForSelector('#createRoom:visible');
       }
@@ -87,6 +96,7 @@ async function run(){
       const actor=(await call(pc,'state')).friend.me===0?pc:phone;
       const other=actor===pc?phone:pc;
       await armed(actor);
+      assert.ok(await actor.locator('body:not(.webgl) #mode:disabled').count());
       await actor.waitForSelector('#shotClock.urgent',{timeout:41000});
       await shot(actor,'clock-final-ten');
       await other.waitForSelector('#resolve:visible',{timeout:16000});

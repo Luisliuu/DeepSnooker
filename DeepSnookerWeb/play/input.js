@@ -23,7 +23,7 @@ export function aimingDrag({spatial,touch,dial=false,width}){
     // Identical endpoints give the same turn regardless of event rate.
     const delta=fine?(x-previous)*(spatial ? .003:.006):normal(x)-normal(previous);
     previous=x;
-    return {degrees:spatial?-delta:delta,fine};
+    return {degrees:-delta,fine};
   };
 }
 

@@ -54,7 +54,8 @@ async function setup(match){
     if(!ctx)return;
     const scale=canvas.width/AW;
     bed??=build(scale);
-    ctx.setTransform(scale,0,0,scale,0,0);
+    // Same baulk-end orientation as the player's overhead camera.
+    ctx.setTransform(scale,0,0,-scale,0,scale*AH);
     ctx.drawImage(bed,0,0,AW,AH);
     for(const [id,point] of Object.entries(layouts[key]))sphere(ctx,...at(point),R,color(id));
     $('preview').querySelector('figcaption').textContent=drills[key].name+'　·　初始球形';

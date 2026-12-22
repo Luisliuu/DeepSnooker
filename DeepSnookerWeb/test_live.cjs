@@ -5,7 +5,6 @@ const assert=require('node:assert/strict');
 module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape}){
   const pages=[pc,phone,viewer];
   for(const p of pages){
-    if(p!==viewer)await p.addInitScript(()=>localStorage.setItem('ds.play.three','0'));
     await p.route('**/play/views.js',async route=>{
       const response=await route.fetch();
       const source=await response.text();
@@ -52,6 +51,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
     await until(p,()=>document.querySelector('#audience').textContent==='观战 1');
   }));
   assert.ok(await viewer.locator('body.spatial').count());
+  for(const p of [pc,phone])assert.ok(await p.locator('body:not(.webgl) #mode:disabled').count());
   assert.ok(await viewer.locator('#power').isDisabled());
   const role=(await call(pc,'state')).friend.me;
   const actor=role===0?pc:phone,peer=role===0?phone:pc;

@@ -100,10 +100,14 @@ for(const spatial of [true,false])for(const touch of [true,false]){
   const a=start();
   assert.equal(a(2,1),null);
   const p=a(21,0).degrees;
-  assert.equal(p<0,spatial);
+  assert.ok(p<0,'right drag turns clockwise in either camera');
   assert.ok(Math.abs(p)<Math.abs(a(42,0).degrees));
   assert.ok(Math.abs(a(42,0,true).degrees)<1e-12);
-  assert.ok(Math.abs(a(52,0,true).degrees-(spatial?-.03:.06))<1e-12);
+  assert.ok(Math.abs(a(52,0,true).degrees+(spatial ? .03:.06))<1e-12);
+  for(const sign of [-1,1]){
+    const dial=aimingDrag({spatial,touch,dial:true,width:800});
+    assert.equal(Math.sign(dial(20*sign,0).degrees),-sign);
+  }
   assert.ok(Math.abs(a(52,0,false).degrees)<1e-12);
   const smooth=start();
   let sum=0;

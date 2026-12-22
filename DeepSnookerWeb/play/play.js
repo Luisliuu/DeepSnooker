@@ -542,7 +542,7 @@ async function sync(text){
     if(!view){
       const table=document.querySelector('meta[name="table"]');
       geometry=table?JSON.parse(table.content):await api('table');
-      if(prefs.three)say('正在载入 3D 球桌…');
+      say('正在载入 3D 球桌…');
       // Keep the initialized renderer even if the parallel read times out.
       // A fresh state read is safe. The start, reset and shot writes are not.
       const first=api('state').then(data=>({data}),error=>({error}));
@@ -633,7 +633,7 @@ function finish(skip=false){
   music.focusShot(false);
   const {result,replay,frame,initial3D,prepared,latest}=film;
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
-  // If the user inspected a shot in 2D, return to the original address.
+  // If the user changed cameras during replay, restore the original one.
   if(replay&&initial3D!==view.spatial&&!view.failed)view.select(initial3D);
   if(!latest||!view.walking)view.settle(result,replay?angle:address(result.state),skip);
   if(replay){
@@ -917,7 +917,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 function nudge(dx){
   if(!ready()||!canAim()||gesture||tools.dragging)return;
-  tools.close();turn(angle+dx*(view.spatial?-1:1),true);
+  tools.close();turn(angle-dx,true);
 }
 document.addEventListener('keydown',e=>{
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
