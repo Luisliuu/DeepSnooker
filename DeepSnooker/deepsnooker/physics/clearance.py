@@ -9,7 +9,7 @@ from functools import lru_cache
 import math
 
 from deepsnooker.common.geometry import W, L
-from deepsnooker.physics.cue import RADIUS, MAX_ELEVATION, ROOM_TIP_MM
+from deepsnooker.physics.cue import RADIUS, MAX_ELEVATION, ROOM_TIP_MM, crown_radius
 
 LENGTH = 1.45
 BACKSWING = .124  # 14 mm setup gap plus up to 110 mm in the animation
@@ -92,13 +92,13 @@ def _clip(face,a,b,c):
 
 
 @lru_cache(maxsize=8192)
-def _limit(x,y,azimuth,left,up):
+def _limit(x,y,azimuth,left,up,apex):
     a=math.radians(azimuth)
     c,s=math.cos(a),math.sin(a)
     ca,sa=abs(c),abs(s)
     x-=left*s
     y+=left*c
-    axial=math.sqrt(RADIUS**2-left**2-up**2)+LENGTH+BACKSWING
+    axial=apex+LENGTH+BACKSWING
     reach=math.hypot(axial,abs(up)+BUTT)
     peak=0.
     reason=None
@@ -215,17 +215,20 @@ def _windows(floor,hits):
     return result
 
 
-def clearance(cue,azimuth_deg,left_mm=0.,up_mm=0.,elevation_deg=1.5,*,obstacles=None):
+def clearance(cue,azimuth_deg,left_mm=0.,up_mm=0.,elevation_deg=1.5,*,obstacles=None,tip_crown_mm=0.):
     """Centred SI coordinates. Pass {ball_id: (x,y)} for every non-cue ball."""
     x,y=cue
     if (not all(map(math.isfinite,(x,y,azimuth_deg,left_mm,up_mm,elevation_deg)))
             or not 0<=elevation_deg<=MAX_ELEVATION or math.hypot(left_mm,up_mm)>ROOM_TIP_MM):
         raise ValueError('请检查母球位置、打点和仰角。')
     left,up=left_mm*.001,up_mm*.001
-    rail,reason=_limit(float(x),float(y),azimuth_deg%360,left,up)
+    # Keep the shaft on its original axis. A rounded tip reaches the
+    # sphere with the apex slightly farther back than a point tip would.
+    crown=crown_radius(tip_crown_mm)
+    apex=math.sqrt((RADIUS+crown)**2-left**2-up**2)-crown
+    rail,reason=_limit(float(x),float(y),azimuth_deg%360,left,up,apex)
     a=math.radians(azimuth_deg%360)
     c,s=math.cos(a),math.sin(a)
-    contact=math.sqrt(RADIUS**2-left**2-up**2)
     hits=[]
     for name,(u,v) in (obstacles or {}).items():
         if not math.isfinite(u) or not math.isfinite(v):
@@ -235,7 +238,7 @@ def clearance(cue,azimuth_deg,left_mm=0.,up_mm=0.,elevation_deg=1.5,*,obstacles=
         b=-dx*s+dy*c-left
         if t<=0 or abs(b)>BALL+BUTT:
             continue
-        for start,end in _blocked(t,b,up,contact):
+        for start,end in _blocked(t,b,up,apex):
             if end>=rail:
                 hits.append((start,end,dict(ball=name,from_deg=round(start,5),to_deg=round(end,5),
                                             behind_mm=round(t*1000,3),lateral_mm=round(b*1000,3))))
@@ -261,8 +264,8 @@ def clearance(cue,azimuth_deg,left_mm=0.,up_mm=0.,elevation_deg=1.5,*,obstacles=
     return limit
 
 
-def resolve(cue,azimuth_deg,left_mm,up_mm,elevation_deg,strict=False,*,obstacles=None):
-    limit=clearance(cue,azimuth_deg,left_mm,up_mm,elevation_deg,obstacles=obstacles)
+def resolve(cue,azimuth_deg,left_mm,up_mm,elevation_deg,strict=False,*,obstacles=None,tip_crown_mm=0.):
+    limit=clearance(cue,azimuth_deg,left_mm,up_mm,elevation_deg,obstacles=obstacles,tip_crown_mm=tip_crown_mm)
     if not limit['allowed']:
         raise ValueError('球杆受阻，请提高打点或改变方向。')
     if strict and limit['raised']:

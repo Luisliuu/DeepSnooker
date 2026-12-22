@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/play/controls.css">
 <link rel="stylesheet" href="/play/review.css">
 <link rel="stylesheet" href="/play/match.css">
+<link rel="stylesheet" href="/pivot.css">
+<script defer src="/pivot.js"></script>
 <script defer src="/client.js"></script>
 <script defer src="/board.js"></script>
 <script type="module" src="/play/play.js"></script>
@@ -71,6 +73,13 @@
       <canvas id="table" tabindex="0" aria-label="俯视球桌。点选目标或左右拖动瞄准，方向键微调。"></canvas>
       <canvas id="loupe" width="360" height="360" hidden aria-hidden="true"></canvas>
     </div>
+    <section id="pivotPanel" aria-label="加塞方式" hidden>
+      <div class="toolHeader">加塞方式
+        <label class="pivotCamera"><input type="checkbox" id="pivotFollowCue">视角随杆</label>
+        <button id="pivotDone">完成</button>
+      </div>
+      <div id="pivotControls"></div>
+    </section>
     <section id="posePanel" aria-label="调整杆法" hidden>
       <div class="toolHeader"><button id="neutral">自动</button><strong>球杆仰角</strong><button id="done">完成</button></div>
       <div id="angle" role="slider" tabindex="0" aria-label="拖动杆尾调整仰角" aria-valuemin="0" aria-valuemax="85">
@@ -156,7 +165,7 @@
       </div>
       <div id="contact">
         <div id="face" role="group" tabindex="0" aria-label="母球打点，点按、拖动或用方向键调节高低杆和左右塞">
-          <div id="disc"><i></i><b></b><span id="spot"></span></div>
+          <div id="disc"><i></i><b></b><span id="spot"></span><span id="hitRing" hidden></span></div>
         </div>
         <output id="spin"></output>
         <div class="tipActions">
@@ -166,6 +175,7 @@
             <small id="degrees"></small>
           </button>
         </div>
+        <button id="pivotToggle" aria-label="加塞方式" aria-expanded="false" aria-controls="pivotPanel">平移加塞</button>
       </div>
       <div class="actions">
         <label class="aid"><svg><use href="#i-guide"/></svg>
@@ -187,12 +197,16 @@
     <p><strong>绕台</strong>　点「绕台」或按 O，横拖环绕，竖拖升降，滚轮或双指缩放，轻点切换观察中心。点「角袋」或「中袋」看近景，再按一次换到下一个袋口。点「返回杆后」保留瞄准、杆法和预设力度。</p>
     <p><strong>回放</strong>　击球后点「回放」。可暂停、拖动进度、慢放、切换机位。直接拖动进入自由镜头，点球跟随它。「保存机位」把当前角度存到本杆的机位菜单，再选中它后可删除。时间轴上短线为碰撞，金点为落袋。空格暂停，方向键逐步查看，Esc 退出。</p>
     <p><strong>打点</strong>　直接点按或拖动打点盘，上为高杆，下为低杆，左右为加塞。点下方的准星回中，角度图标调整仰角。抬杆时拖动球杆尾部，绿色弧段为可用角度。白线表示手动设定，球杆会自动避开库边和障碍球。</p>
+    <p><strong>加塞方式</strong>　先用中杆瞄准，再点打点盘下的加塞方式。平移保持杆向。固定手架时向右摆后手得到左塞，固定后手时向左移手架得到左塞。可以拖动滑条或直接选打点。支点距离按台面投影计算，回中撤销这次转角。</p>
+    <p><strong>视角随杆</strong>　在杆后视角打开加塞面板，勾选「视角随杆」让镜头随杆轴移动和转向。关闭后沿原瞄准线观察。球桌设置中也能切换，击球后的跟随球路可单独设置。</p>
+    <p><strong>击点</strong>　红点是杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点并计算速度、侧旋和挤压。</p>
     <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从金色杆把下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
     <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。重试保留首杆设置，接续击球默认回中。</p>
   </div>
   <div id="options" hidden>
     <p id="saveStatus" hidden></p>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
+    <label>瞄准时视角随杆<input id="followCue" type="checkbox"></label>
     <div class="rigDistance">
       <label for="depthEnabled">杆后距离调节
         <output for="cueDepth" id="depthText"></output>

@@ -71,7 +71,7 @@ const RoomArt = (() => {
     const h=ms==null?f.peak_mm:t>=end?f.end_height_mm:1000*(positions(data,t).cue?.[2]||0);
     sphere(g,X(t),Y(h),r,color('cue'),false)
   }
-  function paint({balls,shot,preview,playing,time,ghost,pull,hideCue,highlight,obstruction,guide,inHand}){
+  function paint({balls,shot,pivot,preview,playing,time,ghost,pull,hideCue,highlight,obstruction,guide,inHand}){
     const angle=shot.azimuth_deg;
     const dpr=Math.min(3,Math.max(2,window.devicePixelRatio));
     const w=Math.round(canvas.clientWidth*dpr),h=Math.round(w*AH/AW);
@@ -110,7 +110,7 @@ const RoomArt = (() => {
         sphere(c,x,y-lift,R*(1+lift/500),color(id),false)
       }else sphere(c,x,y,R*Math.min(1,1+h*.025),color(id))
     }
-    if(!playing&&!hideCue)cue(c,balls.cue,angle,pull||0,shot);
+    if(!playing&&!hideCue)cue(c,balls.cue,angle,pull||0,shot,pivot);
     if(ghost){const [x,y]=at(ghost.p);sphere(c,x,y,R,color(ghost.id));circle(c,x,y,R+8,ghost.valid?'#98ffda':'#ff6057',5)}
   }
   // The crosshair is a magnified view of the selectable tip offsets.
@@ -122,7 +122,7 @@ const RoomArt = (() => {
     const scale=limit/Math.max(tipR,Math.hypot(side,up));
     return [side*scale,up*scale];
   }
-  function contact(left,up,limit){
+  function contact(left,up,limit,hit){
     u.clearRect(0,0,400,400);u.save();u.translate(200,200);
     u.shadowColor='#40362426';u.shadowBlur=12;u.shadowOffsetY=7;
     circle(u,0,0,151,'#fdfcf8');
@@ -142,6 +142,7 @@ const RoomArt = (() => {
     for(const [t,x,y] of [['高',0,-181],['低',0,182],['左',-182,0],['右',182,0]])u.fillText(t,x,y);
     const x=-left*tipR/limit,y=-up*tipR/limit;
     circle(u,x,y,16,'#fff');circle(u,x,y,13,'#972d25');circle(u,x,y,4,'#fff');
+    CuePivot.mark(u,hit,tipR/limit);
     u.restore()
   }
   return {coords,paint,contact,tipPoint,color,canvasReady:!!(c&&u)};

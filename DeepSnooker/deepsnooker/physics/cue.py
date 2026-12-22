@@ -16,6 +16,8 @@ from deepsnooker.physics.motion import G, SETTLE, decel_factor
 RADIUS = .02619375
 # Optional operating envelope for the virtual room. About half a ball radius.
 ROOM_TIP_MM = 13.
+# Radius of curvature of the spherical part of the Studio leather tip.
+TIP_CROWN_MM = 9.6
 MAX_DRIVE = 8.
 MAX_ELEVATION = 85.
 MAX_LAUNCH_SPEED = CENTRE_GAIN*MAX_DRIVE
@@ -206,8 +208,15 @@ def lateral_impulse(x,y,pitch,fraction):
     return angle,lever
 
 
+def crown_radius(tip_crown_mm):
+    """Metres. Only the modelled tip and the legacy point are supported."""
+    if type(tip_crown_mm) not in (float,int) or tip_crown_mm not in (0.,TIP_CROWN_MM):
+        raise ValueError('皮头曲率半径只支持 9.6 mm 或原始点模型 0。')
+    return tip_crown_mm*.001
+
+
 def cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=None,
-               extended_tip=False,endmass_fraction=0.):
+               extended_tip=False,endmass_fraction=0.,tip_crown_mm=0.):
     """Launch vectors and separate pre-cloth diagnostics. A numeric override
     preserves the old direction-only correction, including an explicit zero.
     """
@@ -219,6 +228,12 @@ def cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=No
             or (deflection_deg is not None and (type(deflection_deg) not in (int,float)
                                                or not -10<=deflection_deg<=10))):
         raise ValueError('请检查出杆力度、仰角、击点、杆头质量比和偏角。')
+    # Check the shaft envelope first. At tangency the contact is on the
+    # line of centres. Only these local components enter the impulse model.
+    crown = crown_radius(tip_crown_mm)
+    if crown:
+        k = RADIUS/(RADIUS+crown)
+        x,y,radius = x*k,y*k,radius*k
     a,el = map(math.radians,(azimuth_deg,elevation_deg))
     ca,sa,ce,se = math.cos(a),math.sin(a),math.cos(el),math.sin(el)
     rho2 = x*x+y*y
@@ -246,14 +261,16 @@ def cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=No
     info = dict(vertical_transfer=transfer,mode=mode,endmass_fraction=endmass_fraction if mode=='endmass' else 0.,
                 deflection_deg=math.degrees(delta),effective_left_mm=lever,
                 heading_deg=(azimuth_deg+math.degrees(delta))%360,side_rad_s=float(spin[2]))
+    if crown:
+        info.update(contact_left_mm=x,contact_up_mm=y)
     return dict(velocity=velocity,angular=spin),info
 
 
 def launch(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=None,
-           extended_tip=False,endmass_fraction=0.):
+           extended_tip=False,endmass_fraction=0.,tip_crown_mm=0.):
     """Low-level replay default. Pass endmass_fraction explicitly for a physical shaft."""
     return cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,deflection_deg=deflection_deg,
-                      extended_tip=extended_tip,endmass_fraction=endmass_fraction)[0]
+                      extended_tip=extended_tip,endmass_fraction=endmass_fraction,tip_crown_mm=tip_crown_mm)[0]
 
 
 def stroke(cue, red, drive=1.2, left_mm=0., up_mm=0., azimuth_deg=90., elevation_deg=1.5,

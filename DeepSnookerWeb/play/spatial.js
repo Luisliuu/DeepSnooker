@@ -53,7 +53,7 @@ export function createSpatial(canvas,table,prefs){
   function compose(scene,cam,input){
     if(!camera){scene.add(marks);camera=cam}
     const {framing:f,showGuide}=input;
-    const focus=world([f.x,f.y]);
+    const focus=world([f.x,f.y],radius+(f.z??0));
     const arm=f.dist*Math.cos(f.pitch*rad);
     cam.position.set(focus.x-arm*Math.sin(f.yaw*rad),focus.y+f.dist*Math.sin(f.pitch*rad),
       focus.z-arm*Math.cos(f.yaw*rad));

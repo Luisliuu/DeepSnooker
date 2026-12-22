@@ -15,6 +15,54 @@ MOVE = dict(drive=1.5,azimuth_deg=90.,left_mm=6.,up_mm=0.,elevation_deg=10.)
 
 
 class SquirtTests(unittest.TestCase):
+    def test_crown_uses_spherical_contact_once_for_spin_and_deflection(self):
+        k = RADIUS/(RADIUS+.0096)
+        for side in (-6.,0.,6.):
+            for up in (-5.,0.,5.):
+                shaft = dict(MOVE,left_mm=side,up_mm=up,tip_crown_mm=9.6)
+                equivalent = dict(MOVE,left_mm=side*k,up_mm=up*k)
+                for tilt in (0.,10.,67.):
+                    a = cue_response(**dict(shaft,elevation_deg=tilt),cue_profile='standard',extended_tip=True)
+                    b = cue_response(**dict(equivalent,elevation_deg=tilt),cue_profile='standard',extended_tip=True)
+                    self.assertEqual(a['strike']['endmass_fraction'],.04)
+                    self.assertAlmostEqual(a['strike']['contact_left_mm'],side*k)
+                    self.assertAlmostEqual(a['strike']['contact_up_mm'],up*k)
+                    for key in ('deflection_deg','effective_left_mm','side_rad_s'):
+                        self.assertAlmostEqual(a['strike'][key],b['strike'][key])
+                    np.testing.assert_allclose(a['velocity_m_s'],b['velocity_m_s'],atol=1e-12)
+
+    def test_crown_pose_noise_and_roundtrip(self):
+        room = Room('spin',seed=42)
+        params = dict(MOVE,tip_crown_mm=9.6)
+        plain = room.preview(MOVE)
+        self.assertNotIn('tip_crown_mm',plain['action'])
+        self.assertNotIn('contact_left_mm',plain['strike'])
+        for bad in (True,-1.,4.75,math.nan):
+            with self.assertRaises(ValueError):
+                room.clearance(dict(MOVE,tip_crown_mm=bad))
+        with self.assertRaises(ValueError):
+            room.preview(dict(params,left_mm=14))
+        preview = room.preview(params,frames=True)
+        self.assertEqual(preview['clearance'],room.clearance(params))
+        self.assertEqual(preview['action']['left_mm'],6)
+        self.assertLess(abs(preview['strike']['side_rad_s']),abs(plain['strike']['side_rad_s']))
+        actual = room.step(preview['action'],frames=True)
+        self.assertEqual(actual['paths'],preview['paths'])
+        room.undo()
+        noisy = room.step(params,noise=.7)
+        self.assertNotEqual(noisy['action']['left_mm'],6)
+        self.assertEqual(noisy['action']['tip_crown_mm'],9.6)
+        self.assertEqual(noisy['strike'],Room('spin').preview(noisy['action'])['strike'])
+
+    def test_benchmark_uses_actual_pose_and_preserves_request(self):
+        from tools.squirt_benchmark import trials
+        row = next(trials())
+        self.assertLess(row['elevation_deg'],row['effective_deg'])
+        hit = cue_response(row['drive'],row['left_mm'],row['up_mm'],90.,row['effective_deg'],
+                           cue_profile=row['profile'],cloth=Cloth(),extended_tip=True)
+        self.assertEqual(row['first_ms_deg'],hit['first_ms_deg'])
+        self.assertEqual(row['side_rad_s'],hit['strike']['side_rad_s'])
+
     def test_level_shot_impulse_and_spin_arm(self):
         for fraction in (.025,.04,.06):
             vectors,info = cue_impact(**dict(MOVE,elevation_deg=0.),endmass_fraction=fraction)

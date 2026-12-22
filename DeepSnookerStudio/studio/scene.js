@@ -6,6 +6,7 @@ import {ballShadow,cueShadow} from './cloth.js';
 import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
 import {openBridge} from './hand.js';
+import {apexDepth} from './rig.js';
 import {build,texture,L,W,R,V} from './interior.js';
 
 const rad=Math.PI/180,clamp=T.MathUtils.clamp;
@@ -195,7 +196,7 @@ export function makeStage(canvas,spec,asset,player=null){
   const shade=new T.Mesh(flat,cueShadow(spec,L,W));scene.add(shade);
   const D=new T.Mesh(new T.CircleGeometry(.2964,96,Math.PI/2,Math.PI),new T.MeshBasicMaterial({color:0xffdb76,transparent:true,opacity:.26,depthWrite:false}));
   D.position.set(.737-L,.0007,0);D.rotation.x=-Math.PI/2;scene.add(D);
-  const options={baize:'classic',finish:'walnut',cueModel:'ebony',cueTone:'ivory',cueWear:'new',venue:'club',camera:'wide',cueDistance:.92,cueHeight:14,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
+  const options={baize:'classic',finish:'walnut',cueModel:'ebony',cueTone:'ivory',cueWear:'new',venue:'club',camera:'wide',cueDistance:.92,cueHeight:14,followCue:false,stats:false,trail:true,dots:false,cueStick:true,hand:false,azimuth:-21,pitch:37,distance:4.25,lens:37,targetY:.016,target:[W,L]};
   const color=id=>id==='cue'?cueColour(options):colors[id.startsWith('red')?'red':id]||'#ffffff';
   let activeVenue={},surfaceName='walnut',clothName='classic',venueName='club',last={},size=null,view=null,paths=null,motion=null;
   const drawGroup=new T.Group();scene.add(drawGroup);
@@ -259,8 +260,12 @@ export function makeStage(canvas,spec,asset,player=null){
   }
   function camera(b,shot){
     const {camera:type}=options;
-    const a=shot.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
+    // Resolve each saved camera independently during an exported transition.
+    const followCue=options.followCue&&['cue','close','side','bridge'].includes(type);
+    const sight=CuePivot.sight(shot,last.pivot,followCue);
+    const a=sight.azimuth_deg*rad,dir=V(Math.sin(a),0,Math.cos(a));
     const origin=world(b.cue||last.playing?.start.cue||last.balls.cue||[W,L]),centre=world(options.target,options.targetY);
+    origin.add(V(sight.dy,sight.dz,sight.dx));
     const c=cam.aspect,wide=type==='wide',top=type==='top';
     cam.up.set(0,1,0);cam.zoom=1;cam.fov=37;cam.near=.003;
     if(type==='club'){
@@ -448,7 +453,8 @@ export function makeStage(canvas,spec,asset,player=null){
     const finish=!!playing&&time<Math.min(player?255:190,first?.ms??Infinity);
     cue.visible=shade.visible=(!playing&&!hideCue||finish)&&options.cueStick&&!!start.cue;
     const handView=motion?.from&&motion.t<.5?motion.from:options;
-    bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,options.camera==='bridge'||motion?.from?.camera==='bridge');
+    bridge?.place(cue.visible&&options.hand&&showsHand(handView),start,shot,
+      options.camera==='bridge'||motion?.from?.camera==='bridge',input.pivot?.bridgeSpan);
     if(cue.visible){
       const a=shot.azimuth_deg*rad,el=shot.elevation_deg*rad;
       const dir=V(Math.sin(a)*Math.cos(el),-Math.sin(el),Math.cos(a)*Math.cos(el));
@@ -458,7 +464,7 @@ export function makeStage(canvas,spec,asset,player=null){
       const stroke=clamp(((bridge?.status?.axial_mm??193)-26)/110,0,1);
       const gap=finish&&player?player.followThrough(input,b,first):
         finish ? .094*T.MathUtils.smoothstep(time,0,190) : .014+Math.min(pull||0,(pull||0)*stroke)*.001;
-      cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
+      cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-apexDepth(shot)*.001-gap);
       cue.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(left.negate(),dir,up));
       shade.position.copy(cue.position).addScaledVector(dir,-.725);shade.position.y=.0006;
       shade.scale.set(.24,1,1.64*Math.cos(el));shade.rotation.y=a;

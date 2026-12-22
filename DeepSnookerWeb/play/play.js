@@ -24,7 +24,7 @@ const owns=()=>!online||!watching&&!!state&&state.me===state.turn;
 const canAim=()=>playing(state)&&owns();
 const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
 const hasChoice=()=>match&&!watching&&!computer(state)&&(state.done||owns()&&(state.pending||state.tie_choice));
-const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,linear:true,dots:false,showStick:false,depthEnabled:true};
+const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,followCue:false,linear:true,dots:false,showStick:false,depthEnabled:true};
 for(const key of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('ds.play.'+key);
@@ -80,6 +80,7 @@ function paintOptions(){
   $('curve').setAttribute('aria-pressed',String(prefs.linear));
   $('curve').title=prefs.linear?'切至轻推力度':'切至线性力度';
   $('follow').checked=prefs.follow;$('overview').checked=prefs.overview;
+  $('followCue').checked=$('pivotFollowCue').checked=prefs.followCue;
   $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
   $('dotControl').hidden=!prefs.dots;
   prefs.cueColour=cueColour(prefs);
@@ -164,14 +165,20 @@ const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.ope
   changed:()=>{if(film?.replay)review.select()}});
 const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
 const held=()=>['pull','set'].includes(gesture?.kind)||amount>0;
+const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
+function changeTip(mutate){
+  if(!ready()||gesture||!canAim())return;
+  const next={...tip};
+  const shift=pivot.adjust(next,mutate);
+  if(Math.abs(next.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
+  tip=next;
+  turn(angle+shift);
+}
 const tools=poseTools({
   read:()=>tip,state:()=>state,enabled:()=>ready()&&!gesture&&canAim(),
   change(values){
     if(Object.keys(values).every(k=>tip[k]===values[k]))return;
-    if(Math.abs(values.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
-    tip={...tip,...values};
-    say(hint(),state.balls.red1?'target':'info');
-    checkPose();paint();
+    changeTip(next=>Object.assign(next,values));
   },
   refresh(){hideLens();buttons();paint()}
 });
@@ -217,7 +224,8 @@ function buttons(){
   $('settings').disabled=$('help').disabled=busy||!!gesture;
   $('mode').disabled=((busy||!!gesture)&&!replay)||walking||!view||view.failed;
   const fixed=busy||!!gesture||!canAim();
-  $('centerTip').disabled=$('lift').disabled=fixed;
+  $('centerTip').disabled=$('lift').disabled=$('pivotToggle').disabled=fixed;
+  pivot.lock(fixed);
   $('face').setAttribute('aria-disabled',String(fixed));
   $('face').tabIndex=fixed?-1:0;
   $('reset').hidden=match;
@@ -253,6 +261,7 @@ function paint(){
       {shot:result.action,offset:back*t};
     const offset=pose.offset-(pose.offset+14)*clamp(1+time/film.send,0,1)**2;
     view.draw({result,time,balls,scores:state.scores,turn:state.turn,replay:film.replay,paused:film.paused,rest:film.replay?null:last,shot:pose.shot,offset,showCue:time<0,
+      pivot:strokePivots.get(result),
       caught:result.caught_start});
     return;
   }
@@ -270,11 +279,13 @@ function paint(){
     if(next)shot.elevation_deg=Math.max(next[0],tip.elevation_deg);
     if(clearance)shot.elevation_deg=clearance.effective_deg;
   }
+  const point=pivot.paint(shot,state.tip_radius_mm,pivot.frame(shot),preview?.allowed!==false);
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
-    effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg});
+    effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg},tip,point);
   const offset=backswing(amount,shot.elevation_deg)-preStroke;
   if(online&&canAim()&&phase==='ready'&&!document.hidden)live.offer(shot,offset);
   view.draw({balls,shot,scores:state.scores,turn:state.turn,rest:last,offset,showCue:canAim(),
+    pivot:pivot.frame(shot),
     showGuide:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
 }
 function setAmount(value,redraw=true){
@@ -464,7 +475,7 @@ function address(s){
   // The unassisted camera starts along the table, never on a selected ball.
   return prefs.guide==='off'?90:initialAim(s,geometry);
 }
-function adopt(data,preferred,text,saved=centered()){
+function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_crown_mm}){
   release();orbit.clear();
   if(view.walking&&(!online||data.friend.me===data.state.turn||data.state.done))view.stop();
   tools.close();tip=saved;displayPose=null;
@@ -609,7 +620,7 @@ async function change(cmd){
   const version=state.version,reset=cmd==='reset';
   try{
     const data=await api(cmd,reset?{version,...retryRequest(state)}:{version});
-    const restore=reset?firstTip:last?{left_mm:last.action.left_mm,up_mm:last.action.up_mm,
+    const restore=reset?firstTip:last?{left_mm:last.action.left_mm,up_mm:last.action.up_mm,tip_crown_mm:last.action.tip_crown_mm,
       elevation_deg:last.clearance.requested_deg}:centered();
     view.stop();
     view.glide(430);
@@ -645,7 +656,8 @@ function playback(result,replay,u,advance=0,latest=null){
   const f=film={result,replay,initial3D:view.spatial,prepared:replay?amount:0,send,preroll,time:-send-preroll,back,frame:0,
     paused:false,rate:1,lastTime:performance.now(),tick,latest,from};
   if(replay){
-    tools.paint(result.clearance,result.action);
+    const point=pivot.paint(result.action,state.tip_radius_mm,strokePivots.get(result)??null);
+    tools.paint(result.clearance,result.action,point);
     review.open();
   }
   music.focusShot(true);
@@ -697,6 +709,7 @@ async function shoot(){
     const payload={version,action};
     if(online)payload.pull=backswing(u,clearance.effective_deg);
     const result=await api('step',payload);
+    strokePivots.set(result,pivot.frame(result.action));
     if(!state.shots){firstAngle=angle;firstTip=tip}
     playback(result,false,u,preStroke);
   }catch(e){preStroke=0;recover(e)}
@@ -909,7 +922,7 @@ function nudge(dx){
 document.addEventListener('keydown',e=>{
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.key.toLowerCase()==='f'){if(!e.repeat)toggleScreen();return}
-  if(e.target.closest('select'))return;
+  if(e.target.closest('select')||e.key!=='Escape'&&e.target.closest('#pivotPanel,#pivotToggle'))return;
   if(e.key==='Escape'&&document.body.classList.contains('immersive')&&!gesture&&!amount&&!tools.open&&!view?.walking&&!film){syncScreen();return}
   if(review.key(e))return;
   if(e.key==='Escape'){
@@ -1038,6 +1051,7 @@ $('linear').onchange=e=>curve(e.target.checked);
 $('curve').onclick=()=>curve(!prefs.linear);
 $('strike').onclick=shoot;
 $('follow').onchange=e=>preference('follow',e.target.checked);
+$('followCue').onchange=$('pivotFollowCue').onchange=e=>preference('followCue',e.target.checked);
 $('cancel').onclick=clearPower;
 holdToNudge($('left'),()=>nudge(-.05));
 holdToNudge($('right'),()=>nudge(.05));

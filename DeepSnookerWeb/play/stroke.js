@@ -40,7 +40,9 @@ export function centered(){
   return {left_mm:0,up_mm:0,elevation_deg:1.5};
 }
 export function pose(angle,tip=centered()){
-  return {azimuth_deg:wrap(angle),left_mm:tip.left_mm,up_mm:tip.up_mm,elevation_deg:tip.elevation_deg};
+  const action={azimuth_deg:wrap(angle),left_mm:tip.left_mm,up_mm:tip.up_mm,elevation_deg:tip.elevation_deg};
+  if(tip.tip_crown_mm)action.tip_crown_mm=tip.tip_crown_mm;
+  return action;
 }
 export function tipAt(left,up,limit){
   const n=Math.hypot(left,up);

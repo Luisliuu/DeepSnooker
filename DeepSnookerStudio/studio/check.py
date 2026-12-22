@@ -44,7 +44,7 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(json.loads(self.get('/api/versions')), VERSIONS)
 
     def test_assets(self):
-        for path in (*STATIC, '/client.js','/board.js','/room.js','/table.js','/room.css'):
+        for path in (*STATIC, '/client.js','/board.js','/room.js','/table.js','/room.css','/pivot.js','/pivot.css'):
             self.assertTrue(self.get(path))
         self.get('/serve.py',404)
         self.get('/api/state',403,headers={'Origin':'https://example.org'})
@@ -102,8 +102,10 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.client.request('state')['state'],s)
 
     def test_obstruction_and_bridge_controls(self):
-        rig=self.client.request('director',camera='bridge',hand=True)
+        rig=self.client.request('director',camera='bridge',hand=True,followCue=True)
         self.assertTrue(rig['settings']['hand'])
+        self.assertTrue(rig['settings']['followCue'])
+        self.get('/api/director',400,dict(version=1,followCue=1))
         self.assertEqual(self.client.request('director',camera='club')['settings']['camera'],'club')
         self.get('/api/director',400,dict(version=1,hand=1))
         self.get('/hand.js')

@@ -112,9 +112,26 @@ async function run(){
     const replies=[];
     page.on('response',r=>{if(r.url().includes('/api/'))replies.push([new URL(r.url()).pathname,r.status()])});
     try{
-      // Restore reloads /flat. Wait for the rendered shot count without evaluating a script under CSP.
-      await Promise.all([page.waitForEvent('load'),page.locator('#localResume').click()]);
-      await page.locator('#count').filter({hasText:/^1$/}).waitFor({state:'attached',timeout:8000});
+      // A reload and the initial state fetch can finish in either order on a slow runner.
+      const [initial]=await Promise.all([
+        page.waitForResponse(r=>r.url()===origin+'/api/state'),
+        page.waitForEvent('load'),
+        page.locator('#localResume').click()
+      ]);
+      assert.equal(initial.status(),200);
+      const restored=(await initial.json()).state;
+      assert.equal(restored.version,6);
+      assert.equal(restored.shots,1);
+      // Poll from Node as in test_browser.cjs. The page's CSP disallows string evaluation.
+      const deadline=Date.now()+30000;
+      for(;;){
+        const view=await page.evaluate(()=>[state?.version,state?.shots,document.getElementById('count')?.textContent]);
+        if(view[0]===6||Date.now()>=deadline){
+          assert.deepEqual(view,[6,1,'1']);
+          break;
+        }
+        await page.waitForTimeout(100);
+      }
     }catch(e){
       await capture('restore-flat-failure');
       console.log(replies, errors, await page.evaluate(()=>[location.pathname,typeof state==='undefined'?null:state?.version,

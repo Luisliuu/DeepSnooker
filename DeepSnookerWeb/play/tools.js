@@ -15,6 +15,7 @@ function description(tip){
 export function poseTools({read,state,change,enabled,refresh}){
   let drag=null;
   const pane=$('posePanel'),face=$('face'),angle=$('angle'),svg=$('arc');
+  const pivotPane=$('pivotPanel'),pivotButton=$('pivotToggle');
   function release(){
     const d=drag;drag=null;
     face.classList.remove('adjusting','touching');
@@ -23,26 +24,34 @@ export function poseTools({read,state,change,enabled,refresh}){
   function close(){
     release();
     if(document.activeElement===face)face.blur();
-    if(pane.hidden)return;
-    pane.hidden=true;
+    if(pane.hidden&&pivotPane.hidden)return;
+    pane.hidden=pivotPane.hidden=true;
+    pivotButton.setAttribute('aria-expanded','false');
     $('lift').setAttribute('aria-expanded','false');
     refresh();
   }
   function toggle(){
     if(!enabled()||drag)return;
     if(!pane.hidden){close();return}
+    close();
     pane.hidden=false;
     $('lift').setAttribute('aria-expanded','true');
     refresh();angle.focus({preventScroll:true});
   }
-  function paint(clearance,tip=read()){
+  function paint(clearance,tip=read(),hit){
     const s=state();
     if(!s)return;
     $('contact').style.setProperty('--x',(50-tip.left_mm*41/s.tip_radius_mm)+'%');
     $('contact').style.setProperty('--y',(50-tip.up_mm*41/s.tip_radius_mm)+'%');
+    $('hitRing').hidden=!hit;
+    if(hit){
+      $('contact').style.setProperty('--hit-x',(50-hit.left*41/s.tip_radius_mm)+'%');
+      $('contact').style.setProperty('--hit-y',(50-hit.up*41/s.tip_radius_mm)+'%');
+    }
     const d=description(tip),requested=clearance?.requested_deg??tip.elevation_deg;
     const actual=clearance?.allowed?clearance.effective_deg:requested;
-    face.title=$('spin').textContent=d;
+    face.title=$('spin').textContent=d+(hit&&(tip.tip_crown_mm||Math.abs(hit.left-tip.left_mm)>.005)?
+      ' · '+$('impactPoint').textContent:'');
     $('degrees').textContent=actual.toFixed(1)+'°';
     $('lift').title='设定 '+requested.toFixed(1)+'°，实际 '+actual.toFixed(1)+'°';
     if(pane.hidden)return;
@@ -113,5 +122,14 @@ export function poseTools({read,state,change,enabled,refresh}){
   $('centerTip').onclick=()=>{if(enabled()){close();change({left_mm:0,up_mm:0})}};
   $('done').onclick=close;
   $('lift').onclick=toggle;
-  return {paint,key,release,close,get open(){return !pane.hidden},get dragging(){return !!drag}};
+  pivotButton.onclick=()=>{
+    if(!enabled()||drag)return;
+    if(!pivotPane.hidden){close();return}
+    close();
+    pivotPane.hidden=false;
+    pivotButton.setAttribute('aria-expanded','true');
+    refresh();
+  };
+  $('pivotDone').onclick=close;
+  return {paint,key,release,close,get open(){return !pane.hidden||!pivotPane.hidden},get dragging(){return !!drag}};
 }

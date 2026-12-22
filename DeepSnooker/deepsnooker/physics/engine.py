@@ -254,10 +254,11 @@ def propagate(cue, velocity, angular, *, red=None, targets=None, duration_ms=250
 
 
 def cue_response(drive, left_mm, up_mm, azimuth_deg, elevation_deg, *, deflection_deg=None,
-                 extended_tip=False, cue_profile='auto',cloth=None):
+                 extended_tip=False, cue_profile='auto',cloth=None,tip_crown_mm=0.):
     """Separate cue impulse, immediate cloth response and sliding curvature."""
     s,info = cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,deflection_deg=deflection_deg,
-                        extended_tip=extended_tip,endmass_fraction=endmass_for(cue_profile,cloth))
+                        extended_tip=extended_tip,endmass_fraction=endmass_for(cue_profile,cloth),
+                        tip_crown_mm=tip_crown_mm)
     deflection_deg = info['deflection_deg']
     v = s['velocity']
     b = RADIUS*s['angular'][[1,0,2]]*[1.,-1.,1.]
@@ -282,7 +283,7 @@ def cue_response(drive, left_mm, up_mm, azimuth_deg, elevation_deg, *, deflectio
 
 def trace(cue=(0.,0.), drive=1.2, left_mm=0., up_mm=0., azimuth_deg=90.,
           elevation_deg=1.5, *, deflection_deg=None, extended_tip=False,cue_profile='auto',
-          strict_clearance=False,target_names=None,**options):
+          strict_clearance=False,target_names=None,tip_crown_mm=0.,**options):
     if options.get('targets') is not None:
         positions=options['targets']=list(options['targets'])
     else:
@@ -291,22 +292,22 @@ def trace(cue=(0.,0.), drive=1.2, left_mm=0., up_mm=0., azimuth_deg=90.,
     if len(names)!=len(positions) or len(set(names))!=len(names):
         raise ValueError('目标球标识须唯一，并与坐标一一对应。')
     limit=cue_clearance(cue,azimuth_deg,left_mm,up_mm,elevation_deg,strict_clearance,
-                        obstacles=dict(zip(names,positions)))
+                        obstacles=dict(zip(names,positions)),tip_crown_mm=tip_crown_mm)
     elevation_deg=limit['effective_deg']
     result=recorded_trace(cue,drive,left_mm,up_mm,azimuth_deg,elevation_deg,
                           deflection_deg=deflection_deg,extended_tip=extended_tip,
-                          cue_profile=cue_profile,**options)
+                          cue_profile=cue_profile,tip_crown_mm=tip_crown_mm,**options)
     result.clearance=limit
     return result
 
 
 def recorded_trace(cue,drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=None,
-                   extended_tip=False,cue_profile='auto',**options):
+                   extended_tip=False,cue_profile='auto',tip_crown_mm=0.,**options):
     """Lab calibration only. Preserve a measured impulse without re-planning its cue pose."""
     fraction = endmass_for(cue_profile,options.get('cloth'))
     vectors,info = cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,
                               deflection_deg=deflection_deg,extended_tip=extended_tip,
-                              endmass_fraction=fraction)
+                              endmass_fraction=fraction,tip_crown_mm=tip_crown_mm)
     result = propagate(cue,**vectors,**options)
     result.strike = info
     return result

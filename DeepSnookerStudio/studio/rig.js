@@ -57,17 +57,21 @@ function finger(i,start,yaw,drop,pitch,bend,spread){
 }
 // The ferrule reference, positive lateral offset and vertical tangent are
 // shared with the rendered cue. Axial distance stays finite at steep angles.
+export function apexDepth(shot){
+  const crown=shot.tip_crown_mm||0;
+  return Math.sqrt(max(0,(26.19375+crown)**2-shot.left_mm**2-shot.up_mm**2))-crown
+}
 export function axis(cue,shot){
   const a=shot.azimuth_deg*rad,e=shot.elevation_deg*rad,s=sin(a),c=cos(a),S=sin(e),C=cos(e);
   const side=shot.left_mm,up=shot.up_mm,R=26.19375;
-  const heel=Math.sqrt(max(0,R*R-side*side-up*up));
+  const heel=apexDepth(shot);
   const X=cue[1]*1000-1784.5+side*c,Z=cue[0]*1000-889-side*s;
   return {a,s,c,S,C,side,at(q){
     const d=(q+heel)*C-up*S,h=R+(q+heel)*S+up*C;
     return {d,h,q,x:X-d*s,z:Z-d*c}
   }}
 }
-export function solveBridge(balls,shot,pockets=[]){
+export function solveBridge(balls,shot,pockets=[],bridgeSpan){
   const line=axis(balls.cue,shot),{s,c,S,C,a,side}=line;
   const obstacles=Object.values(balls).map(p=>[p[1]*1000-1784.5,26.19375+(p[2]||0)*1000,p[0]*1000-889]);
   const holes=pockets.map(([u,v,r])=>[1000*v,1000*u,max(66,r*1000)]);
@@ -76,6 +80,10 @@ export function solveBridge(balls,shot,pockets=[]){
   let best=null;
   const ideal=clamp((75-26-shot.up_mm*C)/max(.02,S)-20,52,193);
   const spans=[ideal,193,178,211,232,251,275,300,160,145,130,115,100,85,72,63,55,47,39,32];
+  // The UI specifies a table-plane span. The rig uses axial millimetres
+  // from the tip, including the effect of elevation and high/low contact.
+  const requested=(bridgeSpan-line.at(0).d)/C;
+  if(requested>=32&&requested<=300&&line.at(requested).h<=153)spans.unshift(requested);
   for(const q of new Set(spans)){
     const {x,z,h,d}=line.at(q);
     if(h>153&&best)continue;
@@ -192,6 +200,7 @@ export function solveBridge(balls,shot,pockets=[]){
       if(!best||score<best.score)best={x,z,h,d,q,a,S,C,body,ground,skinFloor,wrist,deck,nearby,score,contacts,support,
         pitch,yaw,roll,impact,rows:[...fingers.map(f=>f.row),thumb],angles:[...fingers.map(f=>f.angles),[oppose/rad,low/rad,.83*low/rad]]};
     }
+    if(q===requested&&best?.support>=2&&best.impact<=1)break;
     if(best?.score<.05)break
   }
   return best

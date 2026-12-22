@@ -8,7 +8,7 @@ function tipPoint(e,limit){
   const scale=limit/Math.max(125,Math.hypot(x,y));
   return [x*scale,y*scale]
 }
-function contact(x,y,limit){
+function contact(x,y,limit,hit){
   const g=id('tip').getContext('2d');
   g.save();g.clearRect(0,0,400,400);g.translate(200,200);
   const disc=(a,b,r,c,line=0)=>{
@@ -23,7 +23,8 @@ function contact(x,y,limit){
   g.strokeStyle='#55584fa6';g.stroke();g.fillStyle='#b9bbba';g.font='24px "Microsoft YaHei"';g.textAlign='center';g.textBaseline='middle';
   for(const [s,u,v] of [['高',0,-174],['低',0,178],['左',-175,2],['右',175,2]])g.fillText(s,u,v);
   const a=-x*125/limit,b=-y*125/limit;
-  disc(a,b,15,'#442816');disc(a,b,12,'#df813b');disc(a,b,4,'#fff5dc');g.restore()
+  disc(a,b,15,'#442816');disc(a,b,12,'#df813b');disc(a,b,4,'#fff5dc');
+  CuePivot.mark(g,hit,125/limit);g.restore()
 }
 function script(path){
   return new Promise((resolve,reject)=>{

@@ -448,17 +448,18 @@ export function openBridge(scene,spec,asset){
   const group=new T.Group();group.scale.setScalar(.001);scene.add(group);
   const pose=sculpt(group,asset),shadow=contactShadows(group);
   let status=null,prev='';
-  function place(show,b,shot,framing){
+  function place(show,b,shot,framing,bridgeSpan){
     group.visible=!!show;
     if(!b.cue){status=null;prev='';return}
     if(!show&&!framing)return;
-    const key=JSON.stringify([b,shot.azimuth_deg,shot.elevation_deg,shot.up_mm,shot.left_mm]);
+    const key=JSON.stringify([b,shot.azimuth_deg,shot.elevation_deg,shot.up_mm,shot.left_mm,shot.tip_crown_mm,bridgeSpan]);
     if(prev===key)return;
-    const p=solveBridge(b,shot,spec.pockets);
+    const p=solveBridge(b,shot,spec.pockets,bridgeSpan);
     group.position.set(p.x*.001,0,p.z*.001);group.rotation.y=p.a-Math.PI/2;
     pose(p);shadow(p);
     const mm=v=>Math.round(v*10)/10;
     status={visible:true,span_mm:mm(p.d),height_mm:mm(p.h),axial_mm:mm(p.q),deck:p.deck,
+      pivotFallback:bridgeSpan!=null&&Math.abs(p.d-bridgeSpan)>.01,
       supported:p.support,fallback:p.support<2||p.impact>1,angles:p.angles.map(row=>row.map(mm)),
       anchor:[p.x*.001,p.h*.001,p.z*.001]};
     prev=key

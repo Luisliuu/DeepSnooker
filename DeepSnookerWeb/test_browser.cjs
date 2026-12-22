@@ -153,7 +153,11 @@ async function run(){
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
     const depth=player.locator('#cueDepth'),adjust=player.locator('#depthEnabled');
+    const followCue=player.locator('#followCue'),quickFollow=player.locator('#pivotFollowCue');
     await player.locator('#settings').click();
+    assert.ok(!await followCue.isChecked());
+    await followCue.check();
+    assert.ok(await quickFollow.isChecked());
     assert.ok(await adjust.isChecked());
     const look=()=>player.evaluate(()=>['baize','cueTone','cueWear'].map(id=>document.getElementById(id).value));
     assert.deepEqual(await look(),['classic','ivory','new']);
@@ -218,6 +222,16 @@ async function run(){
     assert.equal(await depth.inputValue(),'0');
     await player.locator('#close').click();
     await ready(player,playable);
+    await player.locator('#pivotToggle').tap();
+    assert.ok(await quickFollow.isVisible());
+    const shotRequestCount=()=>requests.filter(p=>['/api/clearance','/api/preview','/api/step'].includes(p)).length;
+    const calls=shotRequestCount();
+    await quickFollow.uncheck();
+    assert.ok(!await followCue.isChecked()&&await player.locator('#follow').isChecked());
+    await quickFollow.check();
+    await player.locator('#pivotDone').tap();
+    await ready(player,playable);
+    assert.equal(shotRequestCount(),calls,'a camera change issued a new shot request');
     assert.ok(!requests.some(p=>p.endsWith('.mp3')));
     await player.locator('#music').click();
     await player.locator('#music-toggle').click();
@@ -237,6 +251,7 @@ async function run(){
     await ready(player,playable);
     assert.deepEqual(await look(),['tournament','cream','used']);
     assert.deepEqual(await cueParts(),['','fine','ebony','false']);
+    assert.ok(await followCue.isChecked()&&await quickFollow.isChecked());
     assert.equal(await player.locator('#shots').innerText(),'1');
     await player.locator('#mode').click();
     await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);
@@ -278,7 +293,7 @@ async function run(){
         const rect=id=>document.getElementById(id).getBoundingClientRect();
         const field=rect('table');
         const ids=['mode','orbit','settings','fullscreen','help','matchScore','drillScore','message','curve',
-          'grip','face','lift','centerTip','aid','cancel','strike','fine','replay','arrange','chooseDrill','forecast','reset','undo','manage','pauseGame','powerLabel'];
+          'grip','face','lift','centerTip','pivotToggle','aid','cancel','strike','fine','replay','arrange','chooseDrill','forecast','reset','undo','manage','pauseGame','powerLabel'];
         const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&
           Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;
         const errors=[];
@@ -359,6 +374,33 @@ async function run(){
     assert.equal(requests.filter(p=>p==='/api/preview').length,count);
     assert.equal(await el('shots').textContent(),'1');
     await player.setViewportSize({width:390,height:844});
+    // Verify the actual API azimuth, including a change of pivot with side on.
+    const afterPose=async edit=>{
+      const reply=player.waitForResponse(r=>r.url().endsWith('/api/clearance'));
+      await edit();
+      const response=await reply;
+      assert.equal(response.status(),200);
+      return response.request().postDataJSON().action;
+    };
+    await el('pivotToggle').tap();
+    assert.ok(await quickFollow.isHidden(),'the overhead table has no moving camera');
+    const centre=await afterPose(()=>el('pivotBridge').tap());
+    const rear=await afterPose(()=>el('handSlide').fill('6'));
+    assert.equal(rear.left_mm,6);
+    assert.match(await el('handMotion').innerText(),/后手右移/);
+    const front=await afterPose(()=>el('pivotGrip').tap());
+    assert.match(await el('handMotion').innerText(),/手架左移/);
+    assert.equal(front.left_mm,6);
+    for(const [action,d] of [[rear,220],[front,1200]]){
+      const shift=(action.azimuth_deg-centre.azimuth_deg+540)%360-180;
+      assert.ok(Math.abs(shift-Math.asin(6/d)*180/Math.PI)<1e-8);
+    }
+    const round=await afterPose(()=>el('roundTip').check());
+    assert.equal(round.tip_crown_mm,9.6);
+    assert.equal(round.azimuth_deg,front.azimuth_deg);
+    assert.match(await el('impactPoint').innerText(),/左4\.26/);
+    assert.ok(await el('hitRing').isVisible());
+    await el('pivotDone').tap();await ready(player,armed);
     await el('aid').selectOption('full');
     const simulated=player.waitForResponse(r=>r.url().endsWith('/api/preview')&&r.request().postDataJSON().action.drive>2.5);
     await set();await ready(player,previewed);
@@ -366,8 +408,20 @@ async function run(){
     const actual=player.waitForResponse(r=>r.url().endsWith('/api/step'));
     await el('strike').tap();
     const shot=await (await actual).json();
+    assert.equal(shot.action.azimuth_deg,front.azimuth_deg);
+    assert.equal(shot.action.left_mm,6);
+    assert.ok(Math.abs(shot.strike.contact_left_mm-6*26.19375/35.79375)<1e-8);
+    assert.equal(shot.strike.endmass_fraction,.04);
     assert.deepEqual(shot.paths,trial.paths);
-    await el('skip').click();await ready(player,armed);
+    await el('skip').click();
+    await ready(player,()=>document.getElementById('shots').textContent==='2');
+    await ready(player,armed);await ready(player,previewed);
+    // Complete each pose check on the new position before changing the next setting.
+    await el('pivotToggle').tap();
+    await afterPose(()=>el('pivotParallel').tap());
+    await afterPose(()=>el('roundTip').uncheck());
+    await el('pivotDone').tap();
+    await ready(player,armed);
     await el('replay').click();await el('leave').click();
     await ready(player,armed);
     // Leaving replay arms the cue before the full guide finishes simulating.

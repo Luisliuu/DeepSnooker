@@ -31,10 +31,11 @@ const cues={auto:'自动',low:'低挤压',standard:'标准挤压',high:'高挤�
 const levels=['精确出杆','小幅波动','基准波动','较大波动'];
 const defaultShot=()=>({drive:1.178,azimuth_deg:68.88197,left_mm:0,up_mm:0,elevation_deg:1.5});
 let shot=defaultShot(),state=null,last=null,preview=null,edit=false,placement=null,drag=null;
+const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
 let playing=null,paused=false,elapsed=0,pull=0,busy=false,online=false,auto=false,audio=true,ac=null;
 let recommendation=false;
 let railPose=null,railPending=false,railQueued=null;
-const poseKey=()=>[state?.version,shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg].join('/');
+const poseKey=()=>[state?.version,shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg,shot.tip_crown_mm].join('/');
 const limitNow=()=>playing?playing.clearance:railPose?.key===poseKey()?railPose.value:null;
 function actualShot(){
   const floor=limitNow();
@@ -43,6 +44,9 @@ function actualShot(){
 function showRail(){
   const limit=limitNow(),badge=$('railLimit');
   const a=actualShot();
+  const frame=playing?strokePivots.get(playing)??null:pivot.frame(a);
+  const hit=pivot.paint(a,tipLimit(),frame,limit?.allowed!==false);
+  art.contact(a.left_mm,a.up_mm,tipLimit(),hit);
   $('pitch').value=a.elevation_deg;$('elevation').value=format(a.elevation_deg);
   const spans=limit?.ranges_deg||[],end=state?.max_elevation_deg||85;
   let stops=[],cursor=0;
@@ -313,6 +317,7 @@ function draw(){
   // the camera back to the originally requested (potentially obstructed) tilt.
   if(!playing&&!edit&&!drag?.moved&&railPending&&railPose?.version===state.version&&!limitNow()&&!busy)return;
   art.paint({balls:state.balls,caught:state.caught,shot:actualShot(),preview:$('guide').checked&&!edit&&!state.done?preview:null,
+    pivot:playing?strokePivots.get(playing):pivot.frame(shot),
     inHand:handActive(),playing,time:elapsed,ghost:drag?.moved?drag:null,hideCue:!limitNow()?.allowed||edit||state.done||computerTurn()||needsRuling()||!!drag?.moved,pull,highlight:hover,obstruction:!edit&&$('guide').checked&&(limitNow()?.ball||limitNow()?.blockers?.[0]?.ball),guide:$('guide').checked})
 }
 function fill(el){el.style.setProperty('--v',100*(+el.value- +el.min)/(+el.max- +el.min)+'%')}
@@ -321,7 +326,7 @@ function fields(){
   $('power').value=shot.drive;$('drive').value=format(shot.drive,3);
   showRail();
   $('side').value=format(shot.left_mm);$('up').value=format(shot.up_mm);
-  $('angle').value=format(shot.azimuth_deg,4);art.contact(shot.left_mm,shot.up_mm,tipLimit());
+  $('angle').value=format(shot.azimuth_deg,4);
   fill($('power'));fill($('pitch'));
 }
 function score(){
@@ -341,6 +346,7 @@ function score(){
 function buttons(){
   if(paused)recorded?.stop();
   const lock=blocked();ruling(lock);
+  pivot.lock(lock);
   for(const key of ['guide','aim','edit','preset','mode','upload','restart','neutral','side','up','drive','power',
     'angle','plus','minus','pitch','elevation','center','settings','conditions','shoot','suggest']){
     $(key).disabled=lock||((state?.done||needsRuling())&&['shoot','suggest'].includes(key))||(needsRuling()&&key==='edit')
@@ -500,7 +506,7 @@ function playback(r,rewatch=false){
     if(elapsed>=duration&&!paused){finish(true);return}
     if(elapsed<0){
       const f=1+elapsed/210;
-      art.paint({balls:r.start,caught:r.caught_start,shot:r.action,pull:110*Math.sin(Math.PI*f)-14*f});
+      art.paint({balls:r.start,caught:r.caught_start,shot:r.action,pivot:strokePivots.get(r),pull:110*Math.sin(Math.PI*f)-14*f});
     }else{
       draw();
       if(recorded){
@@ -530,6 +536,7 @@ async function execute(kind,extra={}){
     const data=await api(kind,extra);
     busy=false;hint('');$('note').removeAttribute('title');
     if(kind==='cpu'&&!data.action){cpuElection(data);return}
+    if(kind==='step')strokePivots.set(data,pivot.frame(data.action));
     if(kind==='step'||kind==='ai'||kind==='cpu'){playback(data);return}
     if(kind==='reset'||kind==='undo'||kind==='redo'){
       lastPlan=null;cpuPaused=kind!=='reset'&&data.state.cpu===data.state.turn
@@ -589,8 +596,14 @@ function change(mutator){
   if(blocked())return;
   document.querySelectorAll('[data-route][aria-pressed=true]').forEach(b=>b.setAttribute('aria-pressed','false'));
   clearRecommendation();mutator();
-  shot.azimuth_deg=((shot.azimuth_deg%360)+360)%360;
+  if(shot.azimuth_deg<0||shot.azimuth_deg>=360)shot.azimuth_deg=((shot.azimuth_deg%360)+360)%360;
   fields();plan()
+}
+function changeTip(mutator){
+  change(()=>{
+    const turn=pivot.adjust(shot,mutator);
+    shot.azimuth_deg+=turn
+  })
 }
 function aim(p){
   const [x,y]=state.balls.cue;
@@ -677,25 +690,25 @@ function setOffset(key,value){
 }
 function setTip(e){
   const [x,y]=art.tipPoint(e,tipLimit());
-  change(()=>{
+  changeTip(()=>{
     shot.left_mm=+x.toFixed(2);
     setOffset('up_mm',+y.toFixed(2))
   })
 }
 tip.onpointerdown=e=>{if(e.button!==0||blocked())return;tip.setPointerCapture(e.pointerId);setTip(e)};
 tip.onpointermove=e=>{if(tip.hasPointerCapture(e.pointerId))setTip(e)};
-tip.ondblclick=$('center').onclick=()=>change(()=>{shot.left_mm=shot.up_mm=0});
+tip.ondblclick=$('center').onclick=()=>changeTip(()=>{shot.left_mm=shot.up_mm=0});
 for(const [id,key] of Object.entries({power:'drive',drive:'drive',angle:'azimuth_deg',pitch:'elevation_deg',elevation:'elevation_deg',side:'left_mm',up:'up_mm'})){
   const el=$(id);
   el[el.type==='range'?'oninput':'onchange']=()=>{
     if(!Number.isFinite(el.valueAsNumber)){fields();return}
-    if(id==='side'||id==='up')return change(()=>setOffset(key,el.valueAsNumber));
+    if(id==='side'||id==='up')return changeTip(()=>setOffset(key,el.valueAsNumber));
     change(()=>shot[key]=id==='angle'?el.valueAsNumber:clamp(el.valueAsNumber,+el.min,+el.max))
   };
   el.onkeydown=e=>{if(e.key==='Enter')el.blur()}
 }
 $('minus').onclick=()=>adjust(-1);$('plus').onclick=()=>adjust(1);
-$('neutral').onclick=()=>change(()=>shot={...defaultShot(),azimuth_deg:shot.azimuth_deg});
+$('neutral').onclick=()=>change(()=>shot={...defaultShot(),azimuth_deg:shot.azimuth_deg-(pivot.frame(shot)?.turnDeg??0)});
 $('aim').onclick=()=>toggleEdit(false);$('edit').onclick=()=>toggleEdit(true);
 $('guide').onchange=plan;
 $('undo').onclick=()=>execute('undo');$('redo').onclick=()=>execute('redo');
@@ -825,6 +838,8 @@ $('api').onclick=()=>show('训练接口','<p>使用 Python 控制这张球桌。
 $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击台面或空白处拖动调整方向。上方 0°，向右 90°。左右键微调 0.1°，按住 Shift 微调 0.01°，上下键调整力度。空格击球或暂停回放。</p>'+
   '<p><strong>摆球</strong>　自由击球时可直接拖动球摆位。双人计分请先切换到摆球。在摆球模式下选择工具栏里的球并点击空位添加。右键或拖出台面移除。改动球形会清零计分，可用 Ctrl+Z 或 ⌘Z 撤销。</p>'+
   '<p><strong>打点</strong>　点击或拖动母球盘，双击回中。左塞、高杆为正。外圈代表离中心 13 mm，超过原标定范围的部分是估算值。想试强低杆，可选「低杆练习」直接击球。q 是力度参数。障碍球、胶边、袋口和木库共同限制仰角。试用「越球架杆」，调整打点看可用范围。滑条暖色区表示受阻，系统会自动抬杆到下一段可用角度，按实际角度计算轨迹。</p>'+
+  '<p><strong>加塞方式</strong>　先用中杆瞄准，再选打点或拖动手位滑条。平移保持杆向。固定手架时向右摆后手得到左塞，固定后手时向左移手架得到左塞。距离按母球中心到支点的台面投影计算。方向栏显示转动后的实际杆向，回中撤销转角。</p>'+
+  '<p><strong>击点</strong>　实心点是设定的杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点，再计算击球速度、侧旋和挤压。悬停在击点读数上可看实打杆向下的坐标。</p>'+
   '<p><strong>加塞练习</strong>　开启预测轨迹，打点栏显示出杆瞬间的偏角。单球练习时，台面上方显示沿瞄准线前进 550 mm 后的净偏移。若先触库或未达到距离则不显示。可在模拟设置里更换球杆挤压强度。</p>'+
   '<p><strong>扎杆与跳球</strong>　力度最高 8 q，仰角最高 85°。选择练习球形即可试打。扎杆用高仰角配合偏心打点，跳球用高仰角靠近中心击打。金线是首段飞行，圆圈标出落台点。选择 0.1× 慢放可看清越球过程。双人计分会判罚首段腾空直接越球。</p>'+
   '<p><strong>人机对战</strong>　左上角选择我先或 AI 先。AI 会选位、出杆、处理对手犯规，得分后继续击球。可切换入门、标准、高手、大师、连杆和精控连杆。连杆档会预演最多三杆，再用走位网络估算后续机会。高手、大师和连杆的出杆误差相同。精控连杆把误差倍数从 0.55 降到 0.25。点「暂停 AI」或按 Esc，已提交的杆会完成。撤销到 AI 回合时点击「继续 AI」。在「工具 → AI 决策」查看选择依据。</p>'+
@@ -835,7 +850,7 @@ $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击�
 window.addEventListener('keydown',e=>{
   if($('dialog').open)return;
   if(e.key==='Escape'&&menu.open){menu.open=false;return}
-  if(e.target.matches('input[type=number],select,summary,#ruling *')&&e.key!=='Escape')return;
+  if(e.target.matches('input[type=number],select,summary,#ruling *,#pivotControls *')&&e.key!=='Escape')return;
   if(e.key==='Escape'&&(computerTurn()||playing?.plan?.strategy)){if(!cpuPaused)pauseCPU();return}
   if(e.key==='Escape'){stopAuto();if(!playing&&!busy)toggleEdit(false);return}
   if(e.code==='Space'){

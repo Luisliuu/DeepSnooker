@@ -8,27 +8,27 @@ const mix=(a,b,t)=>a+(b-a)*t;
 export function blend(a,b,t){
   if(!a||t>=1)return b;
   if(t<=0)return a;
-  return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),yaw:wrap(a.yaw+delta(a.yaw,b.yaw)*t),
+  return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z??0,b.z??0,t),yaw:wrap(a.yaw+delta(a.yaw,b.yaw)*t),
     macro:mix(a.macro||0,b.macro||0,t),pitch:mix(a.pitch,b.pitch,t),fov:mix(a.fov,b.fov,t),dist:mix(a.dist,b.dist,t)};
 }
 
 // Signed centimetres from neutral. Positive is towards the cue ball.
 export const cueTravel={min:-50,max:40};
-export function rear(origin,shot,height,aspect,depth=0){
+export function rear(origin,sight,height,aspect,depth=0){
   const portrait=clamp((1.38-aspect)/.9,0,1);
-  const e=shot.elevation_deg;
+  const {elevation_deg:e,azimuth_deg,dx=0,dy=0,dz=0}=sight;
   // Keep the eye above the shaft. Near-vertical strokes are seen slightly
   // from the side instead of putting the camera inside the butt.
   const tilt=clamp(Math.max(height,e+7),6,72);
-  const yaw=wrap(shot.azimuth_deg+(45-21*portrait)*ease((e-55)/24));
+  const yaw=wrap(azimuth_deg+(45-21*portrait)*ease((e-55)/24));
   const fov=32+13*portrait+11*ease((tilt-16)/38);
   const offset=Math.min(tilt*.46,fov*(.184+.064*ease((tilt-11)/20)));
-  // Dolly along the eye-to-ball ray. The cue ball keeps its screen
-  // anchor and the field of view stays constant at a given tilt.
+  // Dolly along the viewing ray. Its anchor is either the centre of
+  // the white or the point where the cue axis crosses the ball plane.
   const pitch=tilt-offset;
   const d=.84+.05*portrait+.27*ease((tilt-17)/46)-clamp(depth,cueTravel.min,cueTravel.max)*.01;
   const forward=d*Math.sin(offset*rad)/Math.sin(pitch*rad);
-  return {x:origin[0]+forward*Math.cos(yaw*rad),y:origin[1]+forward*Math.sin(yaw*rad),
+  return {x:origin[0]+dx+forward*Math.cos(yaw*rad),y:origin[1]+dy+forward*Math.sin(yaw*rad),z:dz,
     yaw,pitch,fov,dist:d*Math.sin(tilt*rad)/Math.sin(pitch*rad)};
 }
 
