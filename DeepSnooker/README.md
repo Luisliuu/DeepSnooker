@@ -1,10 +1,10 @@
-# DeepSnooker · 0.14.1
+# DeepSnooker · 0.15.0
 
 [球房操作](docs/ROOM.md) · [物理与 AI 文档索引](docs/README.md) · [配对评测](docs/BENCHMARKS.md) · [构建与验收](docs/RELEASE.md)
 
 本源码采用非商业源码公开许可 1.1。授权正文见仓库或独立源码包根目录的 `LICENSE`。对外服务、商业使用、商业 AI 训练与蒸馏及再分发成品的授权见 `COMMERCIAL.md`。分享修改版源码时请保留许可、注明来源及改动，标明非官方身份，并移除编译产物和[模型权重](weights/MODEL_LICENSE.md)。
 
-[下载 Windows x64 便携版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-win-x64.zip) · [核心源码](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1)
+[下载 Windows x64 便携版](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.15.0-win-x64.zip) · [核心源码](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/DeepSnooker-0.14.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.14.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/core-v0.14.1)
 
 DeepSnooker 是一套在本机运行的斯诺克虚拟球房和击球实验环境。可以手动摆球、改变打点和力度、回放轨迹，也可以让 Python 策略控制同一张球桌，或同时创建多个独立球局。
 
@@ -90,7 +90,7 @@ print(turn["state"]["scores"])
 
 ## 先打第一杆
 
-**Windows 便携版**　完整解压 `DeepSnooker-0.14.1-win-x64.zip`，双击 `DeepSnooker.exe`。程序会打开默认浏览器，保留控制窗口即可。已带 Python 和 NumPy，适用于 Windows 10 / 11 x64，无需安装原游戏。参阅[便携版使用说明](tools/portable/README.txt)。
+**Windows 便携版**　完整解压 `DeepSnooker-0.15.0-win-x64.zip`，双击 `DeepSnooker.exe`。程序会打开默认浏览器，保留控制窗口即可。已带 Python 和 NumPy，适用于 Windows 10 / 11 x64，无需安装原游戏。参阅[便携版使用说明](tools/portable/README.txt)。
 
 **本机源码**　环境已就绪时，双击 [room.cmd](room.cmd) 或在 [start.cmd](start.cmd) 菜单中选 T，再打开 [本机球桌](http://127.0.0.1:8765/)。新解压的源码副本请先按下文准备环境。
 

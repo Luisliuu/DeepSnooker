@@ -47,7 +47,7 @@ class Seat:
 class Rooms:
     """Entry is by document request only. Never create a table on stale API traffic."""
     def __init__(self, capacity=32, idle=3600, jobs=2, clock=time.monotonic,
-                 *, inactive=180, absent=90):
+                 *, inactive=180, absent=90, ledger=None):
         self.capacity, self.idle, self.clock = capacity, idle, clock
         if min(capacity, idle, inactive, absent) <= 0:
             raise ValueError('球桌数量与回收时间必须大于零。')
@@ -63,6 +63,20 @@ class Rooms:
         self.scheduler = None
         self.record_frame = None
         self.work = BoundedSemaphore(jobs)
+        self.ledger = ledger
+        if ledger:
+            ledger.load(self)
+
+    def identity(self, token):
+        if not self.ledger:
+            return token
+        from round_store import identity
+        return identity(token)
+
+    def discard(self, key):
+        if self.ledger:
+            self.ledger.remove(key)
+        del self.seats[key]
 
     def _event(self, kind, slot, now):
         self.counts[kind] += 1
@@ -80,12 +94,14 @@ class Rooms:
                 if quiet >= self.inactive or now - seat.seen >= self.absent:
                     seat.friend.close_frame(min(seat.touched + self.inactive, seat.seen + self.absent), 'abandon')
                     self._event('expired', seat.slot, now)
-                    del self.seats[key]
+                    self.discard(key)
                 continue
             if quiet >= self.idle:
                 self._event('expired', seat.slot, now)
-                del self.seats[key]
+                self.discard(key)
             elif seat.slot and (quiet >= self.inactive or now - seat.seen >= self.absent):
+                if self.ledger:
+                    self.ledger.occupancy(key,self.capacity,False)
                 self._event('absent' if now - seat.seen >= self.absent else 'idle', seat.slot, now)
                 seat.slot = 0
 
@@ -95,8 +111,9 @@ class Rooms:
 
     def _touch(self, seat, now):
         if not seat.slot:
-            # Total active + cached sessions is bounded by capacity. A cached
-            # session can therefore always reclaim a slot while it exists.
+            if self.ledger:
+                key = next(k for k,s in self.seats.items() if s is seat)
+                self.ledger.occupancy(key,self.capacity,True)
             seat.slot = self._free_slot()
             self._event('resumed', seat.slot, now)
         seat.touched = seat.seen = now
@@ -111,9 +128,11 @@ class Rooms:
                 sum(r['viewers'] for r in rooms))
 
     def sweep(self):
-        """Run even with zero traffic. No cookies, addresses or game data on disk."""
+        """Run even with zero traffic. Only aggregate information goes to the monitor."""
         with self.lock:
             now = self.clock()
+            if self.ledger:
+                self.ledger.stamp(self)
             self._expire(now)
             rows = []
             for seat in self.seats.values():
@@ -137,16 +156,17 @@ class Rooms:
         with self.lock:
             now = self.clock()
             self._expire(now)
-            if key in self.seats and self.seats[key].friend is None:
-                self._touch(self.seats[key], now)
-                return key, self.seats[key].nonce
+            saved = self.seats.get(self.identity(key))
+            if saved and saved.friend is None:
+                self._touch(saved, now)
+                return key, saved.nonce
             if existing_only:
                 return None
             key = secrets.token_urlsafe(32)
-            seat = self.reserve(key, source, now)
+            seat = self.reserve(self.identity(key), source, now)
             return key, seat.nonce
 
-    def reserve(self, key, source, now):
+    def reserve(self, key, source, now, match=None):
         """Called under lock after expiry, for either kind of table."""
         victim = None
         if len(self.seats) >= self.capacity:
@@ -164,6 +184,10 @@ class Rooms:
         self.sources[source].spend(now)
         self.admissions.spend(now)
         seat = Seat(now, self._free_slot())
+        if match is not None:
+            seat.mode, seat.friend = 'friend', match
+        if self.ledger:
+            self.ledger.save(self,key,seat,new=True,victim=victim)
         if victim is not None:
             del self.seats[victim]
             self._event('reused', 0, now)
@@ -175,7 +199,7 @@ class Rooms:
         """Read the lobby scoreboard without reserving a seat or renewing it."""
         with self.lock:
             self._expire(self.clock())
-            seat = self.seats.get(key)
+            seat = self.seats.get(self.identity(key))
             if seat is None or seat.friend is not None:
                 return None
             game = seat.game
@@ -199,6 +223,9 @@ class Rooms:
             seat.moves.spend(now)
             if cmd in ('ai', 'suggest', 'tactics', 'cpu'):
                 seat.plans.spend(now)
+            if active and self.ledger and not seat.slot:
+                # Claim a shared slot before allowing a cached table to mutate.
+                self._touch(seat,now)
             seat.users += 1
         completed = False
         try:
@@ -213,7 +240,37 @@ class Rooms:
                     if active:
                         self._touch(seat, seat.seen)
 
+    def replace_frame(self, key, nonce, data, old, saves):
+        """Called only for a confirmed new lobby game, never for replays or retries."""
+        with self.lock:
+            key = self.identity(key)
+            if not key or not nonce or self.ledger is None:
+                raise Reject(410,'原球桌已释放。')
+            if key in self.seats and self.ledger.owns(key):
+                raise Reject(409,'请重新确认球局。')
+            self.seats.pop(key,None)
+            self.ledger.stamp(self)
+            victim = None
+            if len(self.seats)>=self.capacity:
+                victim = min((k for k,s in self.seats.items() if not s.slot and not s.users),
+                             key=lambda k: self.seats[k].touched,default=None)
+                if victim is None:
+                    raise Reject(503,'球桌已满，请稍后再试。')
+            seat = Seat(self.clock(),self._free_slot(),nonce=nonce)
+            seat.game.room.version = data['version']
+            result = seat.game.command('reset',data)
+            state = result['state']
+            seat.mode = 'practice' if state['mode'] != 'match' else ('local' if state['cpu'] is None else 'ai')
+            result = saves.attach(seat.game,result) if saves else result
+            self.ledger.save(self,key,seat,replace=(old,data['version'],nonce),victim=victim)
+            if victim is not None:
+                del self.seats[victim]
+            self.seats[key] = seat
+            self._event('opened',seat.slot,seat.touched)
+            return result
+
     def handle(self, key, nonce, cmd, data, since, *, saves=None):
+        key = self.identity(key)
         with self.lease(key, nonce, cmd, cmd not in ('state', 'clearance', 'preview')) as game:
             if cmd == 'activity':
                 return None
@@ -256,7 +313,9 @@ class Rooms:
                             'local' if state['cpu'] is None else 'ai')
                         seat.shots = state['shots']
                     if saves:
-                        return saves.attach(game, result)
+                        result = saves.attach(game, result)
+                    if self.ledger:
+                        self.ledger.save(self,key,seat)
                 return result
             finally:
                 game.lock.release()

@@ -100,17 +100,17 @@ def preload(names):
     return ''.join(f'<link rel="modulepreload" href="/play/{name}.js">' for name in names).encode()
 
 
-def read_assets(*, usage=False):
+def read_assets(*, usage=False, portal=None):
     assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
     paths['/studio'] = paths.pop('/')
     for url in PORTAL:
-        paths[url] = (HERE / 'home' / ('docs.html' if url == '/docs' else 'index.html'), 'text/html')
+        paths[url] = ((portal or HERE / 'home') / ('docs.html' if url == '/docs' else 'index.html'), 'text/html')
     for name, mime in (('site.css', 'text/css'), ('site.js', 'text/javascript'),
                        ('arena.jpg', 'image/jpeg'), ('arena-1920.webp', 'image/webp'),
                        ('mark.svg', 'image/svg+xml')):
-        paths['/home/' + name] = (HERE / 'home' / name, mime)
+        paths['/home/' + name] = ((portal or HERE / 'home') / name, mime)
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
     for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
@@ -335,6 +335,9 @@ class WebApp:
         else:
             raise Reject(404, '没有这个资源。')
         wants_save = cmd == 'restore' or env.get('HTTP_X_DEEPSNOOKER_SAVE') == '1'
+        if cmd == 'reset' and env.get('ds.replace'):
+            result = self.rooms.replace_frame(key,nonce,data,env['ds.replace'],self.saves if wants_save else None)
+            return 200, JSON, encoded(result), []
         result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since,
                                    saves=self.saves if wants_save else None)
         if result is None:

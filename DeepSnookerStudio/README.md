@@ -1,4 +1,4 @@
-# DeepSnooker Studio　0.7.1
+# DeepSnooker Studio　0.8.0
 
 [非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
 
@@ -47,7 +47,7 @@
 - 手部使用 [Mint Open Palm Hand](https://mint.gg/free-3d-models/open-palm-hand) 的 CC0 模型，含 19,184 个三角面和三组贴图。[来源、校验及改动](studio/vendor/open-palm.LICENSE.txt)随包提供。原作者未注明真人扫描来源。浏览器直接读取本地 GLB 文件。
 - studio/director.js、capture.js 和 soundtrack.js 处理教学图层、交互、运镜与音视频编码。studio/serve.py 只绑定本机。studio/demo.py 可直接驱动当前球桌。
 - studio/Launcher.cs、host.py 和 pack.py 属于 Studio。打包时从根目录 versions.toml 读取版本。程序包包含一份匹配的物理引擎与 2D 球房，运行时不要求安装开发环境。
-- 开发时使用同级目录 DeepSnooker 的引擎、共享控件和权重。可通过 DEEPSNOOKER_ROOT 指定其他兼容源码目录。当前对应核心版本 0.14.1。物理改动集中在核心目录，Studio 只显示已校验的杆姿。独立发布前重新验证两者。
+- 开发时使用同级目录 DeepSnooker 的引擎、共享控件和权重。可通过 DEEPSNOOKER_ROOT 指定其他兼容源码目录。当前对应核心版本 0.15.0。物理改动集中在核心目录，Studio 只显示已校验的杆姿。独立发布前重新验证两者。
 - 保留旧 DeepSnooker/studio.cmd 和 Python 模块导入入口，旧发布包不受影响。
 
 ## 球房场景

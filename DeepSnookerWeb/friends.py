@@ -1,4 +1,4 @@
-"""Two authenticated players, one in-memory table and one authoritative shot."""
+"""Two authenticated players, one table and one authoritative shot."""
 from collections import OrderedDict
 from dataclasses import dataclass, field
 import math
@@ -165,6 +165,7 @@ class Friends:
     def _lookup(self, token):
         # Called under Rooms.lock. A room number never grants a seat back.
         if token:
+            token = self.rooms.identity(token)
             for seat in self.rooms.seats.values():
                 if seat.friend:
                     if token in seat.friend.viewers:
@@ -212,10 +213,11 @@ class Friends:
                             taken.add(n)
                             return n
                 code = number()
-                seat = pool.reserve(('friend', code), source, now)
-                seat.mode = 'friend'
-                seat.friend = Match(code, guide, now, seconds, number() if watching else None,
-                                    record=pool.record_frame)
+                match = Match(code, guide, now, seconds, number() if watching else None,
+                              record=pool.record_frame)
+                token = match.players[0].token
+                match.players[0].token = pool.identity(token)
+                seat = pool.reserve(('friend', code), source, now, match)
             else:
                 if source not in self.attempts:
                     if len(self.attempts) >= 512:
@@ -236,8 +238,12 @@ class Friends:
                     if len(m.viewers) >= MAX_VIEWERS:
                         raise Reject(409, '观战席已满。')
                     viewer = Player(now)
+                    token = viewer.token
+                    viewer.token = pool.identity(token)
                     m.viewers[viewer.token] = viewer
-                    return viewer.token, dict(nonce=viewer.nonce, friend=m.describe(viewer.token, seat.game, now))
+                    if pool.ledger:
+                        pool.ledger.save(pool,('friend',m.code),seat, spectator=True)
+                    return token, dict(nonce=viewer.nonce, friend=m.describe(viewer.token, seat.game, now))
                 seat = pool.seats.get(('friend', code))
                 if not seat:
                     raise Reject(404, '房间不存在或已经关闭。')
@@ -245,11 +251,16 @@ class Friends:
                     raise Reject(409, '房间状态更新中，请重新加入。')
                 if seat.friend.phase != 'waiting' or len(seat.friend.players) == 2:
                     raise Reject(409, '该房间已有两位选手。')
-                seat.friend.players.append(Player(now))
+                guest = Player(now)
+                token = guest.token
+                guest.token = pool.identity(token)
+                seat.friend.players.append(guest)
                 pool._touch(seat, now)
+                if pool.ledger:
+                    pool.ledger.save(pool,('friend',code),seat)
             m = seat.friend
             member = m.players[-1]
-            return member.token, dict(nonce=member.nonce, friend=m.describe(len(m.players)-1, seat.game, now))
+            return token, dict(nonce=member.nonce, friend=m.describe(len(m.players)-1, seat.game, now))
 
     def handle(self, cmd, token, nonce, data=None, since=None, presence=None, cursor=None):
         pool = self.rooms
@@ -270,6 +281,8 @@ class Friends:
                 raise Reject(403, '观战席只能查看比赛。')
             if viewer and cmd == 'leave':
                 p.left = True
+                if pool.ledger:
+                    pool.ledger.unwatch(who)
                 return dict(friend=None)
             (p.motion if cmd == 'aim' else p.moves).spend(now)
             game = seat.game
@@ -280,6 +293,7 @@ class Friends:
                     return None
                 raise Reject(503, '上一杆正在计算，请稍后重试。')
             seat.users += 1
+            before = game.room.version
         # Never hold the global registry lock while a worker is computing.
         ok = False
         try:
@@ -288,23 +302,28 @@ class Friends:
             ok = True
             return result
         finally:
-            with pool.lock:
-                seat.users -= 1
-                if ok and viewer:
-                    p.seen = pool.clock()
-                elif ok:
-                    stamp = pool.clock()
-                    p.seen = seat.seen = stamp
-                    if cmd not in ('state', 'status', 'preview', 'clearance', 'aim'):
-                        pool._touch(seat, stamp)
-                    if cmd in ('ready', 'again', 'step'):
-                        seat.shots = result['state']['shots'] if cmd == 'step' else 0
-                    if m.phase == 'waiting' and who == 1 and p.left:
-                        m.players.pop()
-                        m.players[0].ready = False
+            try:
+                with pool.lock:
+                    seat.users -= 1
+                    if ok and viewer:
+                        p.seen = pool.clock()
+                    elif ok:
+                        stamp = pool.clock()
+                        p.seen = seat.seen = stamp
+                        if cmd not in ('state', 'status', 'preview', 'clearance', 'aim'):
+                            pool._touch(seat, stamp)
+                        if cmd in ('ready', 'again', 'step'):
+                            seat.shots = result['state']['shots'] if cmd == 'step' else 0
+                        if m.phase == 'waiting' and who == 1 and p.left:
+                            m.players.pop()
+                            m.players[0].ready = False
                     if all(member.left for member in m.players):
-                        del pool.seats['friend', m.code]
-                        pool._event('expired', seat.slot, stamp)
+                        pool.discard(('friend',m.code))
+                        pool._event('expired', seat.slot, pool.clock())
+                    elif pool.ledger and (before != game.room.version or
+                                          ok and cmd in ('ready','again','leave')):
+                        pool.ledger.save(pool,('friend',m.code),seat)
+            finally:
                 game.lock.release()
 
     def _dispatch(self, m, game, who, cmd, data, now, since, presence, cursor):

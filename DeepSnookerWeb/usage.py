@@ -31,13 +31,14 @@ class Usage:
         self.clock=clock
         self.stop=Event()
         self.events=Queue(8192)
-        self.app.rooms.record_frame=self.frame_event
+        self.rooms=getattr(app,'rooms',app)
+        self.rooms.record_frame=self.frame_event
         self.worker=Thread(target=self.collect,daemon=True,name='table-usage')
 
-    def frame_event(self,kind,duration):
+    def frame_event(self,kind,duration,at=None):
         # The same bounded queue as manual actions. A blocked disk cannot stall play.
         try:
-            self.events.put_nowait((int(self.clock()),None,kind,duration))
+            self.events.put_nowait((int(self.clock()) if at is None else at,None,kind,duration))
         except Full:
             logging.warning('Skipped match summary: analytics queue full')
 
@@ -78,12 +79,13 @@ class Usage:
             try:
                 if db is None:
                     db=Ledger(self.folder/'history.sqlite3')
+                crowd=self.rooms.audience()
                 if not pending:
                     for _ in range(self.events.qsize()):
                         try:pending.append(self.events.get_nowait())
                         except Empty:break
                 now=int(self.clock())
-                db.update(now,pending,self.app.rooms.audience())
+                db.update(now,pending,crowd)
                 pending.clear()
                 tmp=self.report.with_suffix('.tmp')
                 tmp.write_text(json.dumps(db.snapshot(now),separators=(',',':')),encoding='ascii')
@@ -99,7 +101,7 @@ class Usage:
         self.worker.start()
         return self
     def __exit__(self,*args):
-        self.app.rooms.record_frame=None
+        self.rooms.record_frame=None
         self.stop.set()
         self.worker.join(timeout=3)
 

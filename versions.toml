@@ -1,9 +1,9 @@
 [core]
-version = "0.14.1"
+version = "0.15.0"
 
 [studio]
-version = "0.7.1"
-compatible_core = "0.14.1"
+version = "0.8.0"
+compatible_core = "0.15.0"
 
 [models]
 pot = "1.0.0"
