@@ -159,6 +159,7 @@ tests/test_sp_middle.py
 tests/test_sp_motion.py
 tests/test_sp_multiball.py
 tests/test_squirt.py
+tests/test_cue_calibration.py
 tests/test_sp_pocket.py
 tests/test_sp_spin.py
 tests/test_sp_spread.py
@@ -175,6 +176,7 @@ tools/train_position.py
 tools/break_test.py
 tools/arena.py
 tools/squirt_benchmark.py
+tools/cue_calibration.py
 tools/release.py
 tools/source-files.txt
 tools/Start_DeepSnooker.cmd
