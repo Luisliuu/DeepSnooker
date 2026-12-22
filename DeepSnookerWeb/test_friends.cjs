@@ -1,0 +1,196 @@
+// A friend match with two independent browsers, touch input and a real server.
+const {spawn}=require('node:child_process'),net=require('node:net');
+const path=require('node:path'),assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
+
+async function freePort(){
+  const sock=net.createServer();
+  await new Promise((ok,no)=>sock.once('error',no).listen(0,'127.0.0.1',ok));
+  const port=sock.address().port;
+  await new Promise(ok=>sock.close(ok));
+  return port
+}
+async function run(){
+  const packaged=!!process.env.WEB_PACKAGE,root=packaged?path.resolve(process.env.WEB_PACKAGE):__dirname;
+  const python=packaged?path.join(root,'runtime/python.exe'):process.env.STUDIO_PYTHON||'python';
+  const script=packaged?'app/web_server.py':'web_server.py',port=await freePort();
+  const url='http://127.0.0.1:'+port;
+  const host=spawn(python,['-B','-X','utf8','-u',script,'--port',String(port),'--parallel','--jobs','2'],
+    {cwd:root,windowsHide:true,stdio:['ignore','inherit','inherit']});
+  let browser;
+  const errors=[];
+  try{
+    for(let n=0;n<100;n++){
+      if(host.exitCode!==null)throw Error('Host stopped');
+      const health=await fetch(url+'/healthz').catch(()=>null);
+      if(health?.ok)break;
+      await new Promise(ok=>setTimeout(ok,130))
+    }
+    assert.ok((await fetch(url+'/healthz')).ok);
+    browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
+      args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+    const open=async(hasTouch=false)=>{
+      // SwiftShader runs on the runner's CPU. Only reduce its pixel count,
+      // retaining the real CSS viewport, input events and all WebGL checks.
+      const ctx=await browser.newContext({hasTouch,viewport:hasTouch?portrait:{width:1366,height:768},
+        deviceScaleFactor:process.env.CI ? .625:1});
+      const page=await ctx.newPage();
+      page.setDefaultTimeout(90000);
+      page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+      page.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,460))});
+      page.on('requestfailed',r=>{
+        if(r.url().startsWith(url+'/api/'))console.log('Request failed',new URL(r.url()).pathname,r.failure()?.errorText);
+      });
+      page.on('response',r=>{if(r.status()>=400){console.error(r.status(),r.url());errors.push([r.status(),r.url()])}});
+      page.on('request',r=>{if(r.url().includes('/api/director'))errors.push('Unnecessary camera polling')});
+      return page
+    };
+    const portrait={width:390,height:844},landscape={width:844,height:390};
+    const pc=await open(),phone=await open(true);
+    const shot=async(page,name)=>{
+      const dir=process.env.FRIEND_SHOTS;
+      if(dir){fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+'.png')})}
+    };
+    const seat=async page=>{
+      await page.waitForURL(url+'/duel');
+      await page.waitForSelector('body.spatial #turnStatus:visible');
+      assert.equal(await page.locator('#aid').inputValue(),'simple');
+      assert.ok(await page.locator('#aid').isDisabled());
+      assert.ok(await page.locator('#pauseGame').isHidden());
+    };
+    const armed=page=>page.waitForSelector('#power:enabled');
+    const call=(page,cmd)=>page.evaluate(cmd=>SnookerClient.request('friend/'+cmd),cmd);
+    const byName=(page,name)=>page.getByRole('button',{name,exact:true});
+    const fit=async page=>assert.ok(await page.evaluate(()=>{
+      const r=document.querySelector('#friends').getBoundingClientRect();
+      return r.x>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth;
+    }));
+    await pc.goto(url+'/match');
+    await pc.locator('#friendMode').check();
+    await pc.locator('#createRoom').click();
+    await pc.waitForSelector('#roomNumber:not(:empty)');
+    const code=await pc.innerText('#roomNumber');
+    assert.match(code,/^[1-9]\d{5}$/);
+    await shot(pc,'desktop-room');
+    await pc.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:url});
+    await pc.bringToFront();
+    await pc.locator('#copyInvite').click();
+    const link=await pc.evaluate(()=>navigator.clipboard.readText());
+    assert.equal(link,url+'/match#room='+code);
+    await phone.goto(link);await phone.waitForSelector('#code:visible');
+    assert.equal(await phone.inputValue('#code'),code);
+    assert.equal((await call(phone,'status')).friend,null);
+    await fit(phone);await shot(phone,'mobile-invite');
+    await phone.locator('#joinRoom').tap();
+    await phone.waitForSelector('#readyRoom:visible');
+    await phone.setViewportSize(landscape);await fit(phone);await shot(phone,'mobile-room-wide');
+    await phone.setViewportSize(portrait);await fit(phone);
+    await pc.locator('#readyRoom').click();
+    await phone.waitForFunction(()=>document.querySelector('#theirReady').textContent==='已准备');
+    await shot(phone,'mobile-room');
+    assert.equal((await call(pc,'status')).friend.phase,'waiting');
+    console.log('OK link, separate seats, responsive lobby, ready gate');
+    await phone.locator('#readyRoom').tap();
+    await Promise.all([seat(pc),seat(phone)]);
+    const first=(await call(pc,'state')).friend.me===0?pc:phone;
+    const second=first===phone?pc:phone;
+    await armed(first);
+    assert.ok(await second.locator('#power').isDisabled());
+    assert.equal(await second.innerText('#turnStatus'),'对手出杆');
+    await shot(pc,'desktop-duel');await shot(phone,'mobile-duel');
+    await first.locator('#manage').click();
+    await first.locator('#ruling svg').click({position:{x:137,y:56}});
+    await byName(first,'确认母球位置').click();
+    await armed(first);
+    const placed=(await call(first,'state')).state;
+    assert.deepEqual((await call(second,'state')).state.balls.cue,placed.balls.cue);
+    const steps=[],writes=[];
+    for(const p of [pc,phone])p.on('request',r=>{
+      if(r.url().endsWith('/api/friend/step'))writes.push(p===pc?'pc':'phone');
+    });
+    async function play(page,watcher){
+      await armed(page);
+      await watcher.evaluate(()=>{
+        window.sawStroke=false;
+        const observer=new MutationObserver(()=>{
+          if(document.body.classList.contains('inStroke')){window.sawStroke=true;observer.disconnect()}
+        });
+        observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+      });
+      const next=page.waitForResponse(r=>r.url().endsWith('/api/friend/step'));
+      const track=await page.locator('#track').boundingBox();
+      await page.evaluate(()=>{document.querySelector('#table').focus()});
+      if(page===phone){
+        await page.touchscreen.tap(track.x+track.width/2,track.y+.36*track.height);
+        await page.touchscreen.tap(track.x+track.width/2,track.y+.03*track.height);
+        await page.locator('#strike').waitFor({state:'visible'});
+        await page.locator('#strike').tap();
+      }else{
+        await page.keyboard.press('ArrowDown');
+        await page.locator('#strike').click();
+      }
+      const result=await (await next).json();
+      console.log('Shot',result.state.shots,'drive',result.action.drive,'duration',result.duration);
+      steps.push(result);
+      await watcher.waitForFunction(()=>window.sawStroke);
+      for(const p of [page,watcher]){
+        await p.waitForFunction(n=>Number(document.querySelector('#shots').textContent)===n,result.state.shots);
+        const data=await call(p,'state');
+        assert.deepEqual(data.state.balls,result.state.balls);
+        assert.deepEqual(data.last.paths,result.paths);
+        assert.equal(await p.innerText('#s1'),String(result.state.scores[1]));
+      }
+    }
+    // The first shot should stop short of a red, whoever breaks.
+    await play(first,second);
+    assert.ok(steps[0].state.pending);
+    assert.ok(await first.locator('#resolve').isHidden());
+    await first.context().setOffline(true);
+    await first.waitForSelector('#recover:visible');
+    await second.locator('#resolve').click();
+    await byName(second,'自己打').click();await armed(second);
+    await first.context().setOffline(false);
+    await first.waitForFunction(()=>document.querySelector('#recover').hidden&&
+      document.querySelector('#turnStatus').textContent==='对手出杆');
+    assert.deepEqual((await call(first,'state')).state,(await call(second,'state')).state);
+    assert.equal(writes.length,1);
+    console.log('OK D placement, shared replay, decision while offline and reconnection without retrying shot');
+    await phone.setViewportSize(landscape);
+    await second.reload();await seat(second);await armed(second);
+    await shot(phone,'mobile-duel-wide');
+    await play(second,first);
+    assert.deepEqual(writes.sort(),['pc','phone']);
+    console.log('OK same seat on reload, second device played');
+    await first.locator('#manage').click();await byName(first,'认输').click();
+    await byName(first,'确认认输').click();
+    await byName(first,'再来一局').waitFor();
+    await byName(second,'再来一局').waitFor();
+    await byName(first,'再来一局').click();await byName(first,'等待对手同意').waitFor();
+    await byName(second,'再来一局').click();
+    for(const p of [first,second]){
+      await p.waitForFunction(()=>!document.querySelector('#panel').open&&document.querySelector('#shots').textContent==='0');
+      const data=await call(p,'state');
+      assert.equal(data.friend.frame,2);assert.deepEqual(data.state.scores,[0,0]);
+    }
+    await pc.locator('#manage').click();await byName(pc,'认输').click();
+    await byName(pc,'确认认输').click();
+    for(const p of [pc,phone]){
+      await byName(p,'退出房间').click();
+      await p.waitForURL(url+'/match#friends');
+    }
+    await phone.locator('#createRoom').tap();
+    await phone.waitForSelector('#roomNumber:not(:empty)');
+    const number=await phone.innerText('#roomNumber');
+    await pc.locator('#code').fill(number);await pc.locator('#code').press('Enter');
+    await pc.waitForSelector('#readyRoom:visible');
+    assert.equal(await pc.innerText('#roomNumber'),number);
+    await phone.locator('#leaveRoom').tap();await pc.waitForSelector('#createRoom:visible');
+    assert.deepEqual(errors,[]);
+    console.log('OK concede, rematch, exit and manual code join');
+  }finally{
+    if(browser)await browser.close();
+    host.kill()
+  }
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

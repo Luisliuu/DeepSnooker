@@ -8,9 +8,18 @@
 python -m pip install -r DeepSnooker/requirements.txt
 python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt
 python -B DeepSnookerWeb/check_web.py
+python -B DeepSnookerWeb/check_friends.py
 node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
+
+## 好友房间
+
+在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。
+
+双方准备后进入 /duel。使用 /api/friend/ 下的接口按版本提交操作，服务器在同一张桌的锁内检查轮次、判罚和版本。状态按版本及在场标记轮询，未变化返回 204。只重试读操作。服务器保留最新一杆的轨迹，重连获取当前局面，不追播离线期间的多杆历史。房间保存在单个 Web 主进程中。可开启计算进程，不能把同一房间的请求分散给多个 Web 主进程。
+
+配置 Chrome 和 playwright-core 后运行 `node DeepSnookerWeb/test_friends.cjs`。脚本启用本机临时端口和两个独立浏览器环境，测试链接和手输房号、手机横竖屏、双方出杆、断网、判罚、再战与离桌。`WEB_PACKAGE` 指向解压后的 Windows 程序目录时改测成品。
 
 ## 可选的计算进程和统计
 

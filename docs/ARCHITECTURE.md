@@ -4,6 +4,8 @@
 
 [Web 服务器预览版](../DeepSnookerWeb/README.md) 使用独立的 Waitress 入口。一个进程保留多张球桌。每个浏览器通过会话 Cookie 和网页标识访问自己的 StudioSession，同一个浏览器下的 3D、/flat 和 /play 共用该会话。桌面启动器仍只绑定本机，并保留原来的训练和镜头接口。[开发与测试](../DeepSnookerWeb/DEVELOPMENT.md)
 
+[好友约战](../DeepSnookerWeb/friends.py) 使用独立席位 Cookie 和同一个房间内的 StudioSession。两位玩家共用一个桌位，双方准备后由服务端分配开球方。/duel 复用玩家视图，/api/friend/ 校验席位、版本和轮次。服务器统一计算球路和裁判结果，浏览器按版本拉取状态、播放上一杆。服务重启会结束好友房间，个人球局存档互相独立。
+
 ## 一杆球的路径
 
 1. [Room](../DeepSnooker/deepsnooker/environment/room.py) 接收击球动作或者请求 AI 规划。人工、AI 和训练共用出杆参数、挡杆判定和结算流程。
