@@ -210,7 +210,9 @@ python DeepSnookerStudio/studio/serve.py --no-open
 
 ## 使用与授权
 
-附有本许可的版本可免费用于个人娱乐、学习、非商业教学与研究。可按 [LICENSE](LICENSE) 注明来源、保留许可并标明修改后，免费分享非商业修改版源码或补丁。商业使用须事先取得[独立书面授权](COMMERCIAL.md)。
+本版本采用[非商业源码公开许可 1.1](LICENSE)。个人娱乐、学习、受限的非商业教学和研究可免费使用。免费分享非商业修改版源码或补丁时，请注明来源和改动，保留许可及署名，并显著标明非官方身份。
+
+第三方对外开服（包括免费站点）、借项目投放广告或收取赞助和打赏、商业使用及商业 AI 训练或蒸馏，均须事先取得[相应书面授权](COMMERCIAL.md)。玩家自愿支持官方项目不获得额外权益。请勿冒充官方或暗示获得背书。[贡献者](docs/CONTRIBUTING.md)保留著作权，商业使用和再授权需另行明确同意。
 
 **分享前请移除编译产物和权重。** 官方源码 ZIP 也含有模型权重。请引导用户到[官方发布页](https://github.com/Luisliuu/DeepSnooker/releases)下载便携包，到[官方权重目录](https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights)获取模型。历史版本的授权范围不因本次变更而改变。
 

@@ -198,7 +198,9 @@ Finger contacts are approximate. Hand poses do not influence the impulse calcula
 
 ## Licensing
 
-Versions carrying this [license](../LICENSE) permit free noncommercial use, study and modification. You may share modified source or patches free of charge for noncommercial purposes. Credit DeepSnooker and Luisliuu, link to the official repository, keep the notices and license, and mark your changes as unofficial. Commercial use requires a [separate written agreement](../COMMERCIAL.md).
+The [noncommercial source-available license 1.1](../LICENSE) permits free personal and restricted internal noncommercial use, study and modification. You may share modified source or patches free of charge for noncommercial purposes. Credit DeepSnooker and Luisliuu, link to the official repository, preserve all notices and the license, describe your changes and mark your version as unofficial.
+
+Obtain [prior written permission](../COMMERCIAL.md) for external services even if free, advertising or fundraising through a fork or deployment, commercial use, and commercial AI training or distillation. Voluntary support for the official project grants no extra rights. Do not imply official endorsement. [Contributors](CONTRIBUTING.md) retain their rights and must expressly agree to additional commercial use and sublicensing.
 
 Exclude binaries, portable packages and model weights from shared source. Official source ZIPs also contain weights. Direct users to [official releases](https://github.com/Luisliuu/DeepSnooker/releases) and [official weights](https://github.com/Luisliuu/DeepSnooker/tree/main/DeepSnooker/weights). Earlier releases retain their existing terms.
 
