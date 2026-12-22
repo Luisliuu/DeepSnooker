@@ -111,6 +111,21 @@ def verify(source, root, load=False):
         assert call(prefix)==css
         print('PASS online switch with',hits,'successful reads on the old frame')
         b = enter('green','127.0.0.2')
+        # The same browser can keep importing Studio modules after the default
+        # build changes. The HTML and the whole bootstrap must agree on a prefix.
+        versions = set()
+        for seat, label in ((a,'blue'),(b,'green')):
+            studio = call('/studio', seat, build=label)
+            flat = call('/flat', seat, build=label)
+            asset = re.search(rb'src="(/static/[0-9a-f]{24})/main.js"',studio)[1]
+            versions.add(asset)
+            assert asset+b'/pivot.js' in studio and asset+b'/room.js' in flat
+            js = call(asset.decode()+'/main.js',build=label)
+            for name in ('/room.js','/client.js','/director.js'):
+                path = asset.decode()+name
+                assert path.encode() in js and call(path,build=label)
+        assert len(versions)==2
+        print('PASS old and new Studio and 2D pages boot from their respective versions')
         if with_friends:
             guest,_ = friend('join',data={'code':room['friend']['code']},build='blue')
             observer,_ = friend('watch',data={'code':room['friend']['watch']},build='blue')

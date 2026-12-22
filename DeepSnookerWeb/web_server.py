@@ -89,7 +89,7 @@ def encoded(obj):
 def version_static(paths):
     # A shared prefix keeps relative module imports in the same generation.
     # Never alias a page, an API route, or anything outside the static allowlist.
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b"ds-static-v2\0")  # Includes Studio and flat runtime URLs.
     for url, (mime, raw) in sorted(paths.items()):
         if mime != 'text/html':
             digest.update(url.encode() + b'\0' + mime.encode() + b'\0' + hashlib.sha256(raw).digest())
@@ -155,8 +155,14 @@ def read_assets(*, usage=False, portal=None):
                                  'views', 'camera', 'tools', 'view'))
                 raw = raw.replace(b'</title>', b'</title><meta name="table" content="' + table + b'">' + hints, 1)
             raw = raw.replace(b'</head>', b'<script defer src="/table-use.js"></script></head>', 1)
-        if url in PORTAL or url == '/game':
+        if url in PORTAL or url in TABLE_PAGES:
             raw = re.sub(rb'((?:src|href|srcset)=")(/[^"]+)', link, raw)
+        elif url in ('/main.js', '/room.js', '/hand.js', '/soundtrack.js'):
+            # Studio loads classic scripts after the renderer and also fetches
+            # the hand and audio bank. These root-relative, literal paths must
+            # follow this document's build, including for an older open tab.
+            # link() only rewrites public assets; API calls remain unversioned.
+            raw = re.sub(rb"""((?:script|import|fetch)\(['"])(/[^'"]+)(?=['"])""", link, raw)
         compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg', 'image/webp', 'audio/mpeg') else None
         etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
         assets[url] = (mime, raw, compressed, etag)

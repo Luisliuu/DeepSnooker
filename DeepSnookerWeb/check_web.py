@@ -651,6 +651,35 @@ class WebTest(unittest.TestCase):
             self.assertIn('no-store', fields['Cache-Control'])
         self.call('/static/wrong/play/play.js', 404)
 
+    def test_analysis_and_flat_load_matching_assets(self):
+        seat = self.join('/studio')
+        for path in ('/studio', '/flat'):
+            html, _ = self.call(path, seat=seat)
+            files = re.findall(rb'(?:src|href)="(/[^"]+\.(?:css|js))"', html)
+            self.assertTrue(files, path)
+            versions = {re.fullmatch(rb'(/static/[a-f0-9]{24})/.+', name)[1] for name in files}
+            self.assertEqual(len(versions), 1)
+            prefix = versions.pop()
+            self.assertIn(prefix + b'/pivot.js', files)
+            self.assertIn(prefix + b'/pivot.css', files)
+            self.assertIn(prefix + (b'/main.js' if path == '/studio' else b'/room.js'), files)
+            for name in files:
+                _, headers = self.call(name.decode())
+                self.assertIn('immutable', headers['Cache-Control'])
+            for parent, deps in {
+                '/main.js': ('/client.js','/desk.js','/room.js','/director.js'),
+                '/room.js': ('/play/music.js','/play/sound.js'),
+                '/hand.js': ('/vendor/open-palm.glb',),
+                '/soundtrack.js': ('/play/table.wav',),
+            }.items():
+                raw, _ = self.call(prefix.decode() + parent)
+                for dep in deps:
+                    self.assertIn(prefix + dep.encode(), raw, parent)
+                    self.call(prefix.decode() + dep)
+                self.assertNotIn(prefix + b'/api/', raw)
+                if parent == '/main.js':
+                    self.assertIn(b"fetch('/api/table')", raw)
+
     def test_assets(self):
         for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',
                          '/play/review.css','/play/review.js','/play/sound.js',
