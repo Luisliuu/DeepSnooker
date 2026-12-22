@@ -327,6 +327,11 @@ export function cloth(texture,spec,L,W){
       shadow*=1.-.12*run*exp(30.*min(0.,shoulder));
       shadow*=1.-.66*run*smoothstep(.005,.012,shoulder);
       shadow*=1.-.35*jawShade(pos)*(1.-smoothstep(.0,.042,dist));
+      // Leave a narrow crescent of illuminated bed between the two
+      // middle jaws. Let it fade before the cloth turns over the slate.
+      float shelf=(1.-smoothstep(.016,.060,abs(pos.x)))
+        *(1.-smoothstep(.007,.044,dist))*smoothstep(0.,.005,dist);
+      shadow*=1.+.96*shelf;
       vec2 metres=vec2(pos.x,-pos.y);
       vec3 dye=diffuseColor.rgb;
       // Light rakes over the fibre ends looking back towards baulk. The
@@ -440,11 +445,12 @@ export function cloth(texture,spec,L,W){
           float folded=texture2D(napMap,cutUv*vec2(2.7,.37)).r-.5;
           outgoingLight*=.84+.23*folded+.18*max(0.,normalW.y);
           outgoingLight*=1.-.83*jawShade(roomPoint.xz);
-          // A little grazing light catches the rounded slate fall. Only
-          // the upper few millimetres are visible from the playing side.
+          // Avoid a uniformly bright outline around the side pockets.
+          // A little green spill remains on the vertical cloth return.
           if(abs(roomPoint.x)<.14){
-            float edge=smoothstep(-.005,.0,height)*max(0.,normalW.y);
-            outgoingLight+=diffuseColor.rgb*nap*edge*occluded*.39*(1.-jawShade(roomPoint.xz));
+            float roll=smoothstep(-.025,.0,height);
+            outgoingLight*=.36+.45*roll;
+            outgoingLight+=diffuseColor.rgb*nap*roll*occluded*(.30-.22*max(0.,normalW.y));
           }
         `:`
           float recess=1.-smoothstep(-.032,.008,depth);
@@ -472,6 +478,13 @@ export function cloth(texture,spec,L,W){
           }
           outgoingLight+=diffuseColor.rgb*nap*rim*(.64+.36*tip)*bounce;
           outgoingLight*=(1.-.37*crease)*(.31+.69*floorLight)*(1.+.32*lint);
+          // Light from the bed reaches the vertical roll at the two
+          // middle jaws. Keep the cloth fold under the nose in shadow.
+          if(abs(roomPoint.x)<.14){
+            float end=1.-smoothstep(.055,.14,abs(roomPoint.x));
+            float fall=smoothstep(-.006,.027,height)*(1.-crown);
+            outgoingLight+=diffuseColor.rgb*nap*occluded*end*fall*(.21+.09*nose+.19*lint);
+          }
         `}
         #include <opaque_fragment>
       `)

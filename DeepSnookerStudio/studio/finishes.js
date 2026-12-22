@@ -75,6 +75,11 @@ export function finishes(texture,random){
         float glancing=pow(1.-abs(dot(n,v)),3.);
         vec3 shell=vec3(.158,.127,.105)*(.22+.78*max(0.,ray.y));
         outgoingLight+=shell*glancing*.51*smoothstep(-.04,.038,roomPoint.y);
+        // The rubbed ends alongside the middle irons scatter the strip
+        // reflection. Retain the veneer under an overhead highlight.
+        float endGrain=(1.-smoothstep(.061,.23,abs(roomPoint.x)))*smoothstep(.03,.042,roomPoint.y);
+        float specular=max(0.,outgoingLight.g-.056);
+        outgoingLight/=1.+endGrain*specular*4.2;
         // The recessed timber bearer alongside a middle pocket is seen
         // through the hanging net at table level. Its outer face stays lit.
         float lining=(1.-smoothstep(.075,.112,abs(roomPoint.x)))

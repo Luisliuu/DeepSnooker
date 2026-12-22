@@ -57,12 +57,17 @@ export function pocketShade(spec){
     return 'vec3('+[Math.abs(x),Math.abs(z),r].map(v=>v.toFixed(6)).join(',')+')'
   }
   return `
+    float wellTransmission=1.;
     if(roomPoint.y<-.011 && cameraPosition.y>.001){
       vec2 slit=abs(mix(cameraPosition.xz,roomPoint.xz,cameraPosition.y/(cameraPosition.y-roomPoint.y)));
       vec3 hole=slit.x<.7?${hole(false)}:${hole(true)};
       float through=1.-smoothstep(hole.z-.003,hole.z+.009,length(slit-hole.xy));
       float shade=smoothstep(.014,.145,-roomPoint.y);
-      outgoingLight*=1.-through*shade*.984;
+      // The middle outlet is directly in line with a high camera. Shade
+      // the ring and the rails below it without blacking out the upper net.
+      float extinction=slit.x<.7?.9994:.984;
+      wellTransmission=1.-through*shade*extinction;
+      outgoingLight*=wellTransmission;
     }
   `
 }
@@ -168,6 +173,11 @@ export function hideGrain(hide,texture,receivers){
         outgoingLight*=1.-sides*face*(.78-.69*crown);
         outgoingLight*=mix(1.,.041+.959*smoothstep(.004,.043,roomPoint.y),face);
         outgoingLight*=1.-.93*face*(1.-smoothstep(.006,.011,roomPoint.y));
+        if(abs(roomPoint.x)<.14){
+          float returnLight=smoothstep(.012,.035,roomPoint.y)*(1.-.83*sides);
+          outgoingLight*=vec3(1.02,1.13,1.23);
+          outgoingLight+=vec3(.18,.134,.089)*returnLight*face*(.85+age);
+        }
         outgoingLight*=1.-.96*archCoord.y;
         outgoingLight*=localShade(roomPoint,n);
         #include <opaque_fragment>
@@ -187,22 +197,21 @@ export function pocketIron([x,z,r,i,s],L,W,fit){
   const cx=Math.abs(x)-L,cz=Math.abs(z)-W,radius=r-(corner?.009:.011);
   const a0=corner?-Math.asin((cz+joint)/radius):0;
   const a1=corner?Math.PI/2+Math.asin((cx+joint)/radius):Math.PI;
-  // The middle iron is a bent strip cut off at two vertical end faces.
-  // Clip every rail of its rolled edge independently against the cap.
-  // This keeps the opening round in plan, including at the last stitch.
-  const inset=fit.depth-.002;
+  // Form the U around the mouth, then turn each end forward into the
+  // wood. Control the depth of the shoulder separately from the width:
+  // cutting concentric ellipses at the cap leaves diagonal wedges here.
+  const halfAngle=1.26;
   function middleArch(t,dr){
-    const span=fit.mouth+.0017+dr;
-    // The inside face keeps the cloth width. Only the shoulder widens
-    // over the end grain, meeting the wood at the top of the roll.
-    const limit=lerp(fit.mouth+.00065,joint,dr/fit.roll);
-    const cut=Math.acos(limit/span),a=lerp(cut,Math.PI-cut,t);
-    return [span*Math.cos(a),inset+(cz+radius-inset+dr)*Math.sin(a)]
+    const f=dr/fit.roll,a=(1-2*t)*halfAngle;
+    const width=lerp(fit.mouth+.00065,joint,f);
+    const end=fit.depth+.007-.012*f;
+    const arc=(Math.cos(a)-Math.cos(halfAngle))/(1-Math.cos(halfAngle));
+    return [width*Math.sin(a)/Math.sin(halfAngle),lerp(end,cz+radius+dr,arc)]
   }
   const edge=t=>{
     if(!corner){
       const [x,z]=middleArch(t,0);
-      return [x,z,joint*(1-2*t),outside+.003*Math.sin(Math.PI*t)**2]
+      return [x,z,joint*(1-2*t),outside+.010*4*t*(1-t)]
     }
     const a=lerp(a0,a1,t);
     // The corner strap is tangent to both outside rails. Bring the two
@@ -232,9 +241,17 @@ export function pocketIron([x,z,r,i,s],L,W,fit){
       return V(i*(L+lerp(ix,ox,u+pleat)),h,s*(W+lerp(iz,oz,u+pleat)))
     }
     const [rx,rz]=middleArch(t,fit.roll*Math.min(1,k/.24));
-    if(k<=.24)return V(rx,h,s*(W+rz));
+    // Roll the last few millimetres down over the cheek. The top of the
+    // outer flange stays level with the timber all the way to the joint.
+    const heel=gather*(1-smooth(k,0,.24))*smooth(y,fit.seat-.004,wood);
+    if(k<=.24)return V(rx,h-.0046*heel,s*(W+rz));
     const f=(k-.24)/.76+pleat;
-    return V(lerp(rx,ox,f),h,s*(W+lerp(rz,oz,f)))
+    // The skirt hangs lowest at the centre. Roll the outside shoulders
+    // down into the cap ends and let the bottom binding follow that arc.
+    const rounded=(1-2*t)**2;
+    const wrap=rounded*smooth(k,.55,.995)*smooth(y,.002,wood);
+    const trim=(.016*rounded-.008*gather)*smooth(k,.74,.88)*(1-smooth(y,-.062,-.009));
+    return V(lerp(rx,ox,f),h-.009*wrap+trim,s*(W+lerp(rz,oz,f)))
   };
   // A short turned-under inner lip, a level top, the outer binding and
   // the hanging skirt. The inner raw edge sits clear of the net below.
@@ -249,6 +266,10 @@ export function pocketIron([x,z,r,i,s],L,W,fit){
     [.924,-.055],[.93,-.056],
     [.923,-.061],[.911,-.062],[.879,-.062],[.866,-.061],[.869,-.057],
     [.89,-.036],[.901,-.019],[.90,.001],[.78,.004],[.39,.005],[.088,.0062]];
+  // The side-pocket binding is laced just under a short rolled return.
+  // Leave more of the net visible above the slate from a player's eye.
+  const lift=corner?0:.008;
+  for(const p of section)if(p[0]<.1)p[1]+=lift*(1-smooth(p[1],.0093,wood-.014));
   const rows=112,skin=sweep(rows,section,arch);
   const coords=[],uv=skin.attributes.uv;
   const rim=section.findIndex(([u])=>u===.014);
@@ -275,8 +296,9 @@ export function pocketIron([x,z,r,i,s],L,W,fit){
   // points follow changes to the opening and mirrored handedness.
   const tieAt=delta=>{
     if(Math.abs(delta)>1.08)return null;
-    const t=.5+(delta+.012*Math.sin(7*delta+.42))*(i||1)*s/(a1-a0);
-    return arch(t,.031,.0076)
+    const span=corner?a1-a0:2.09;
+    const t=.5+(delta+.012*Math.sin(7*delta+.42))*(i||1)*s/span;
+    return arch(T.MathUtils.clamp(t,.012,.988),.031,.0076+lift)
   };
   // Below the end grain, the dark facing carries the original last
   // jaw station into the recess. Its top is covered by the rail cap.
@@ -291,7 +313,18 @@ export function pocketIron([x,z,r,i,s],L,W,fit){
     const undercut=(1-smooth(y,-.038,.012))*.026;
     return V(sign*(lerp(fit.mouth,width,shade)+undercut),y,s*(W+z))
   };
-  return {skin,arch,tieAt,cheek,gussets}
+  // The folded cloth ends against the lacquer on top of the lining.
+  // Give the fold its own rounded cross-section. Pulling the end of
+  // the whole cushion back over this gap would warp its vertical face.
+  const fold=(sign,u,k,drop)=>{
+    const start=fit.mouth+.003;
+    const x=lerp(start,fit.middle+.006,k);
+    const reach=(fit.depth-.005-fit.join)*smooth(k,0,.59);
+    const z=lerp(fit.join-.003,fit.join+reach,u);
+    const hem=.0017*smooth(u,.73,1)*smooth(k,0,.5);
+    return V(x*sign,fit.cloth-drop-hem,s*(W+z))
+  };
+  return {skin,arch,tieAt,cheek,gussets,lift,fold}
 }
 
 // Only the slate-facing part of each opening is covered with baize.
@@ -311,7 +344,7 @@ export function slateArc([x,z,r,i,s],L,W,fit){
 // the back of the weave until it has cleared the skirt, then leave the
 // existing centre line and the rolling outlet untouched.
 export function pocketNet(c,i,s,fit,L,W,tieAt){
-  const N=36,K=10,angle=Math.atan2(s,i);
+  const N=i?36:40,K=i?10:12,angle=Math.atan2(s,i);
   const strand=(j,k,sign)=>{
     const f=k/K,theta=TAU*(j+sign*k*.5)/N;
     const offset=Math.sin(Math.PI*f),slack=Math.sin(k*Math.PI)**2;
@@ -334,6 +367,11 @@ export function pocketNet(c,i,s,fit,L,W,tieAt){
         p.z-=s*dz*(1-bound/r)*shield;
       }
     }else{
+      // Gather the first rows into the width of the sewn return before
+      // the bag spreads under the rail. Keep the outlet on its old axis.
+      const tuck=rear*(1-smooth(f,0,.37));
+      p.x-=.24*(p.x-cx)*tuck;
+      p.z-=s*.009*tuck;
       p.z-=s*shield*Math.max(0,s*p.z-W-fit.sideLimit);
     }
     return p
@@ -341,26 +379,60 @@ export function pocketNet(c,i,s,fit,L,W,tieAt){
   // Lace the fixed top row through the return of the leather. Each
   // pair of adjacent diagonals shares a hole and meets the moving net
   // at netTop, where the deformation field is zero.
+  function anchor(j,extend=false){
+    const a=TAU*j/N-angle;
+    const d=Math.atan2(Math.sin(a),Math.cos(a));
+    return tieAt(extend?T.MathUtils.clamp(d,-1.08,1.08):d)
+  }
+  // The centre of each crossing belongs to both helices. A tight wrap
+  // traps them against one another without welding the whole bag solid.
+  const crossing=(j,k)=>strand(j,k,1).lerp(strand(j+k,k,-1),.5);
+  // The top row is tied to the leather. Four alternating half steps
+  // bridge the longer gap to the free net. Adjacent threads share the
+  // same knot centre, with an over/under offset along the bag radius.
+  function bridge(j,row,turn){
+    const p=anchor(j,true).lerp(crossing(j,0),row/4);
+    const inward=V(c.x-p.x,0,c.z-p.z).normalize();
+    const sag=Math.sin(row*Math.PI/4);
+    p.y+=.00135*Math.sin(j*2.54+row)*sag;
+    return p.addScaledVector(inward,.0041*sag+.00108*turn*(row%2?1:-1))
+  }
   const lace=(j,turn)=>{
-    const a=TAU*(j-turn)/N-angle;
-    const end=tieAt(Math.atan2(Math.sin(a),Math.cos(a)));
+    const end=anchor(j-turn);
     if(!end)return [];
     const start=strand(j,0,turn),bend=end.clone().lerp(start,.50);
     const inward=V(c.x-bend.x,0,c.z-bend.z).normalize();
     bend.addScaledVector(inward,.0029+.00085*turn);
     const loop=end.clone().addScaledVector(inward,.0019);
     loop.y-=.00195;
-    return [end,loop,bend,start]
+    if(i)return [end,loop,bend,start];
+    return [end,loop,bridge(j-turn*.5,1,turn),bridge(j,2,turn),bridge(j+turn*.5,3,turn),start]
   };
-  // The centre of each crossing belongs to both helices. A tight wrap
-  // traps them against one another without welding the whole bag solid.
-  const crossing=(j,k)=>strand(j,k,1).lerp(strand(j+k,k,-1),.5);
-  return {N,K,strand,lace,crossing}
+  return {N,K,strand,lace,crossing,anchor,bridge}
 }
 
-export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold}){
+export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,green,dark,gold}){
   const lining=lit(0x130c07,.92),wire=lit(0x29282d,.31,.39);
   lining.side=T.DoubleSide;
+  // The last part of the dark facing turns down into the shadow of
+  // the roll. Only the exposed strip picks up light reflected by cloth.
+  lining.userData.pocket=previous=>{
+    lining.customProgramCacheKey=()=>'pocket-facing';
+    lining.onBeforeCompile=s=>{
+      previous(s);
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        if(abs(roomPoint.x)<.10){
+          float d=abs(roomPoint.z)-${W};
+          float edge=smoothstep(${fit.throat},${fit.mouth+.001},abs(roomPoint.x));
+          float spill=1.-smoothstep(${fit.join},${fit.depth},d);
+          float shoulder=smoothstep(.012,.036,roomPoint.y);
+          outgoingLight*=.035+.965*edge*(.24+.76*shoulder);
+          outgoingLight+=vec3(.0004,.0051,.00065)*spill*edge*shoulder;
+        }
+        #include <opaque_fragment>
+      `)
+    }
+  };
   wire.userData.pocket=previous=>{
     wire.customProgramCacheKey=()=>'return-wire';
     wire.onBeforeCompile=s=>{
@@ -374,7 +446,7 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
         }
         vec3 shiny=reflect(-normalize(vViewPosition),normal);
         float strip=pow(max(0.,1.-abs(shiny.y-.41)),14.);
-        outgoingLight+=vec3(.13,.11,.092)*strip;
+        outgoingLight+=vec3(.13,.11,.092)*strip*wellTransmission;
         outgoingLight*=.16+.84*smoothstep(.026,.061,nearest);
         #include <opaque_fragment>
       `)
@@ -457,18 +529,26 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
         // than the freely hanging net on the outside of the table.
         float incident=localShade(roomPoint,inverseTransformDirection(normal,viewMatrix));
         outgoingLight*=incident*incident;
+        vec3 cotton=outgoingLight;
         float tie=smoothstep(-.027,-.006,height)*(1.-smoothstep(.011,.017,height));
         outgoingLight*=1.-(.90-.29*inner)*tie;
         float skylight=smoothstep(.33,.72,sight)*(1.-.81*well);
         outgoingLight*=1.-inner*(.67+.27*well-.32*skylight)*(1.-smoothstep(-.01,.011,height));
         outgoingLight*=1.-.74*inner*smoothstep(.028,.075,-height);
-        // In the overhead view the mouth shades the near wall of the
-        // bag. Let light through the centre and under the back binding.
-        if(abs(roomPoint.x)<.16){
-          float lateral=1.-smoothstep(.024,.062,abs(roomPoint.x));
-          float front=1.-smoothstep(.025,.084,abs(roomPoint.z)-${W});
-          float level=smoothstep(-.120,-.046,height);
-          outgoingLight*=1.-inner*level*clamp(.69*front+.48*(1.-lateral),0.,.91);
+        // The slate shadows the front of the cotton bag. The higher
+        // lacing receives daylight through the gap between the two jaws.
+        if(abs(roomPoint.x)<.16 && height<.025){
+          float lateral=1.-smoothstep(.020,.059,abs(roomPoint.x));
+          float back=smoothstep(.036,.123,abs(roomPoint.z)-${W});
+          float level=smoothstep(-.134,-.026,height);
+          float shade=(.018+.982*back)*(.034+.966*lateral)*level;
+          float lip=1.-.48*smoothstep(.002,.016,height);
+          float underHide=smoothstep(.091,.122,abs(roomPoint.z)-${W})*smoothstep(.5,.97,sight);
+          // The tight first rows receive less fill behind the binding.
+          float seam=1.-.25*smoothstep(-.021,-.006,height);
+          vec3 bounce=diffuseColor.rgb*incident*(.092+.09*exposure)*(1.-.54*stress);
+          vec3 lit=(cotton*.68+bounce)*shade*lip*seam*(1.-.62*underHide);
+          outgoingLight=mix(cotton,lit,inner);
         }
         #include <opaque_fragment>
       `)
@@ -493,7 +573,7 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
       [-.001,-.0325],[.001,-.0334],[.004,-.034]],collar),rubber);
     mesh(sweep(52,[[.001,-.025],[0,-.033],[.001,-.035],[.005,-.037]],collar),lining);
 
-    const {skin,arch,tieAt,cheek,gussets}=pocketIron(mouth,L,W,fit);
+    const {skin,arch,tieAt,cheek,gussets,lift,fold}=pocketIron(mouth,L,W,fit);
     mesh(skin,leather);
     for(const g of gussets)mesh(g,leather);
     // Close the two exposed cut ends under the wood. The pocket itself
@@ -515,15 +595,18 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
         };
         const side=[[.012,.0359],[.003,.036],[.001,.0357],
           ...[.035,.033,.032,.027,.022,.015,.009,.002,-.004,-.012,-.024,-.036,-.050].map(y=>[0,y])];
-        mesh(sweep(48,side,face),lining)
+        mesh(sweep(48,side,face),lining);
+        const tuck=[[0,.003],[.04,.001],[.09,.0003],[.15,.00009],[.25,.00006],
+          [.36,.0001],[.47,.00022],[.55,.0004],[.64,.00066],[1,.0012]];
+        mesh(sweep(12,tuck,(u,k,drop)=>fold(t?1:-1,u,k,drop)),green)
       }
     }
     const seam=Array.from({length:65},(_,j)=>arch(j/64,.971,.01975));
     tube(seam,.00095,brim,72);
     // A fine inset saddle stitch on the rolled edge. Use the same section
     // coordinates as the hide, including the wider middle-pocket shoulders.
-    const fine=corner?26:17;
-    const puncture=new T.SphereGeometry(.00116,8,4);
+    const fine=corner?26:19;
+    const puncture=new T.SphereGeometry(corner?.00116:.00082,8,4);
     const hole=t=>arch(t,.053,fit.wood-.00327);
     for(let j=0;j<=fine;j++){
       const t=.028+.944*j/fine;
@@ -531,7 +614,7 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
       if(j===fine)break;
       const back=t+.944/fine;
       cord([p,arch(t+.12/fine,.05,fit.wood-.00265),arch(t+.49/fine,.056,fit.wood-.00246),
-        arch(back-.11/fine,.057,fit.wood-.00249),hole(back)],.00058,6,5)
+        arch(back-.11/fine,.057,fit.wood-.00249),hole(back)],corner?.00058:.00043,6,5)
     }
     const n=corner?19:10;
     const awl=new T.SphereGeometry(.00195,8,5);
@@ -553,16 +636,26 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
     // Shift the bottom hoop towards the outside so it clears the apron.
     // The net fans across the underside of the iron before drawing in.
     const base=V(c.baseX,hoopY,c.baseZ);
-    const {N,K,strand,lace,crossing}=pocketNet(c,i,s,fit,L,W,tieAt);
-    const binding=Array.from({length:49},(_,k)=>arch(.10+.8*k/48,.004,.0072));
+    const {N,K,strand,lace,crossing,anchor:eyelet,bridge}=pocketNet(c,i,s,fit,L,W,tieAt);
+    const binding=Array.from({length:49},(_,k)=>arch(.10+.8*k/48,.004,.0072+lift));
     tube(binding,.00095,lining,52,6);
+    // Waxed twine passes back through the holes at the base of the hide.
+    if(!corner)for(let j=0;j<N;j++){
+      const a=eyelet(j),b=eyelet(j+1);
+      if(!a||!b)continue;
+      const bow=a.clone().lerp(b,.5);
+      const inward=V(c.x-bow.x,0,c.z-bow.z).normalize();
+      bow.addScaledVector(inward,.0038);
+      bow.y+=.0012;
+      cord([a,bow,b],.00117,7)
+    }
     const drawstring=Array.from({length:N+1},(_,j)=>crossing(j,0));
-    cord(drawstring,.0015,2*N);
+    cord(drawstring,corner?.0015:.00114,2*N);
     for(let j=0;j<N;j++)for(const turn of [-1,1]){
       const upper=lace(j,turn);
       const knots=Array.from({length:K*2+1},(_,k)=>strand(j,k*.5,turn));
       if(upper.length){
-        cord(upper,.00112,10);
+        cord(upper,corner?.00112:.00123,corner?10:19);
         if(turn===1){
           const p=upper[0];mesh(awl,brim,p.x,p.y,p.z)
         }
@@ -572,6 +665,14 @@ export function fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leat
     // Oblique wraps show the over/under crossing through the opening.
     const knot=new T.TorusGeometry(.00158,.0009,4,7);
     knot.scale(.83,1.18,1);
+    if(!corner)for(let j=0;j<N;j++)if(eyelet(j)){
+      for(let row=1;row<=3;row++){
+        if(!eyelet(j+row))continue;
+        const u=j+row*.5,p=bridge(u,row,0);
+        const wrap=mesh(knot,rope,p.x,p.y,p.z);
+        wrap.rotation.set(Math.PI/2+(row%2?.32:-.32),-TAU*u/N,0,'YXZ')
+      }
+    }
     for(let k=0;k<K;k++)for(let j=0;j<N;j++){
       const p=crossing(j,k);
       const wrap=mesh(knot,rope,p.x,p.y,p.z);

@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from './vendor/rounded.js';
 import {theatre} from './theatre.js';
 import {hall} from './hall.js';
 
-function workshop(root,texture,stage){
+function workshop(root,texture,stage,wellLighting){
   const sets=new Map(),frame=new T.Matrix4(),dummy=new T.Object3D();
   const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,16,10);
   const padded=new RoundedBoxGeometry(1,1,1,1,.12);
@@ -79,6 +79,14 @@ function workshop(root,texture,stage){
       c.putImageData(img,0,0)
     });
     const deck=new T.Mesh(new T.PlaneGeometry(26,19.5),new T.MeshBasicMaterial({map}));
+    // These two rooms use a baked carpet. It must receive the same
+    // pocket occlusion as the club floor when visible through the net.
+    deck.material.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 roomPoint;\n'+s.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nroomPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
+      s.fragmentShader='varying vec3 roomPoint;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+        wellLighting+'\n#include <opaque_fragment>')
+    };
     deck.rotation.x=-Math.PI/2;deck.position.y=-.841;root.add(deck)
   }
   function shade(code){
@@ -111,11 +119,11 @@ function workshop(root,texture,stage){
   return {root,at,box,round,tube,ball,light,brass,print,floor,done,texture,put,rod,flare,shadow,shade,rng}
 }
 
-export function installVenues(root,club,texture,fixture){
+export function installVenues(root,club,texture,fixture,wellLighting=''){
   const rooms=new Map([['club',club]]);
   return id=>{
     if(!rooms.has(id)){
-      const room=new T.Group(),kit=workshop(room,texture,id==='theatre');
+      const room=new T.Group(),kit=workshop(room,texture,id==='theatre',wellLighting);
       if(id==='hall')hall(kit);
       else{
         const truss=new T.Group(),rig=workshop(truss,texture,true);

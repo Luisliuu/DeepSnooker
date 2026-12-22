@@ -215,7 +215,14 @@ export function build(scene,spec){
           const corner=short||u*s*x>0;
           const inset=crown?0:(corner?.057:.043);
           const inside=1-T.MathUtils.smoothstep(v,-fit.width/2,fit.width/2);
-          pos.setX(k,u-Math.sign(u)*inside*inset)
+          if(crown&&!corner&&v<0){
+            // Ease just the two inner corners either side of the middle
+            // pocket. Keep the small vertical radius on the lacquer.
+            const n=g.attributes.normal,dx=Math.abs(n.getX(k)),dz=Math.abs(n.getZ(k));
+            const r=Math.max(1e-6,Math.hypot(dx,dz)),cut=.0048;
+            pos.setX(k,u-Math.sign(u)*cut*(1-dx/r));
+            pos.setZ(k,v+cut*(1-dz/r))
+          }else pos.setX(k,u-Math.sign(u)*inside*inset)
         }
         const o=mesh(g,short?woodEnd:wood,x,(crown?fit.wood:fit.seat)-height/2,z);
         o.rotation.y=short?s*Math.PI/2:s<0?Math.PI:0
@@ -247,7 +254,7 @@ export function build(scene,spec){
     for(const i of [-1,1])cushion(V(0,0,s*W),V(i,0,0),V(0,0,s),L,true);
     cushion(V(s*L,0,-W),V(0,0,1),V(s,0,0),W*2,false)
   }
-  receivers.load=fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,dark,gold});
+  receivers.load=fitPockets(mouths,{L,W,fit,receivers,mesh,box,tube,cone,lit,leather,brim,rope,rubber,green,dark,gold});
   for(const side of [-1,1]){
     const x=side*.89;
     box(x,-.147,.972,.34,.066,.008,trim,.003);
@@ -356,7 +363,7 @@ export function build(scene,spec){
       for(const p of gs)p.dispose()
     }
   }
-  scene.userData.venue=installVenues(root,club,texture,scene.userData.fixture);
+  scene.userData.venue=installVenues(root,club,texture,scene.userData.fixture,wellLighting);
   return receivers
 
   function furnish(){

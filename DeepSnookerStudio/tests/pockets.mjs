@@ -69,7 +69,14 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
     if(i)near(depth(inner),fit.inside);
     else{
       assert.ok(depth(inner)>fit.depth&&depth(inner)<depth(middle));
-      near(Math.abs(inner.x),fit.mouth+.00065)
+      near(Math.abs(inner.x),fit.mouth+.00065);
+      const heel=arch(t,.24,fit.wood);
+      assert.ok(depth(heel)<depth(inner)&&depth(heel)>fit.join,'side roll must turn forward into the cap');
+      assert.ok(heel.y-inner.y>.003,'hide does not roll down into the cheek');
+      assert.ok(depth(arch(.5,1,fit.wood))>depth(outer)+.005,'flat rear apron');
+      assert.ok(arch(t,.922,-.0607).y>arch(.5,.922,-.0607).y+.010,'skirt must turn up at the ends');
+      const end=s>0?t:1-t;
+      assert.ok(tieAt(t?1.08:-1.08).distanceTo(arch(end,.031,.0156))<.004,'side eyelet leaves the roll')
     }
     const flange=arch(t,.5,fit.wood);
     near(flange.y,fit.wood);
@@ -83,7 +90,7 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
     assert.ok(i*(p.x-x)+s*(p.z-z)<0,'cloth crosses the rear of the bag');
   }
   const c=chute([z,x,r,i,s]);
-  const {N,K,strand,lace,crossing}=pocketNet(c,i,s,fit,L,W,tieAt);
+  const {N,K,strand,lace,crossing,bridge}=pocketNet(c,i,s,fit,L,W,tieAt);
   for(let k=0;k<K;k++)for(let j=0;j<N;j++){
     const knot=crossing(j,k);
     const left=strand(j,k,1),right=strand(j+k,k,-1);
@@ -100,6 +107,17 @@ for(const s of [-1,1])for(const i of [-1,0,1]){
       near(upper.at(-1).distanceTo(strand(j,0,sign)),0);
       near(upper.at(-1).y,netTop);
       for(const p of upper)assert.ok(Math.hypot(p.x-x,p.z-z)>radius);
+      if(!i){
+        assert.ok(upper[0].y>.012&&upper[0].y<.020,'upper tie must meet the short return');
+        assert.equal(upper.length,6);
+        for(let row=1;row<=3;row++){
+          const u=j+(row-2)*sign*.5,point=upper[row+1];
+          assert.ok(upper[row].y>point.y&&point.y>netTop);
+          near(point.distanceTo(bridge(u,row,0)),.00108);
+          const other=lace(j+(row-2)*sign,-sign);
+          if(other.length)near(point.distanceTo(other[row+1]),.00216)
+        }
+      }
       ties++;
     }
     for(let k=0;k<=2*K;k++){
@@ -155,13 +173,16 @@ function checkBank(origin,along,out,span,side){
     // Each green nose meets the dark cheek at contact height. The
     // leather rolls between the cap ends farther back in the pocket.
     const s=Math.sign(out.z),t=along.x>0?0:1;
-    const {arch,skin,cheek}=pocketIron([0,s*.95978,.067095,0,s],L,W,fit);
+    const {arch,skin,cheek,fold}=pocketIron([0,s*.95978,.067095,0,s],L,W,fit);
     const start=V().fromBufferAttribute(p,nose);
     near(start.distanceTo(cheek(along.x,0,section[nose][1])),0);
     near(start.dot(along),table.end[1][0]);
     assert.ok(fit.middle>fit.mouth&&fit.middle-fit.mouth<fit.roll);
     near(arch(t,.24,.032).dot(along)-fit.middle,.00065);
     near(arch(t,0,.032).dot(along)-start.dot(along),.00065);
+    const hem=fold(along.x,1,.4,0);
+    assert.ok(hem.dot(along)<fit.middle&&hem.dot(out)-W>fit.join+.009,'uncovered cap end');
+    assert.ok(fold(along.x,1,0,0).dot(along)>=fit.mouth+.003);
     for(let j=0;j<p.count;j++){
       const point=V().fromBufferAttribute(p,j).sub(origin);
       if(point.dot(along)>.110)continue;
