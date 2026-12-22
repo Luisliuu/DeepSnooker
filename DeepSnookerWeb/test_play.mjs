@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {impacts,sample} from '../DeepSnookerStudio/studio/play/sound.js';
 import {cueColour} from '../DeepSnookerStudio/studio/resin.js';
+import {designs,shafts,butts,cloths,cueParts,configureCue} from '../DeepSnookerStudio/studio/catalogue.js';
 
 import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
@@ -10,6 +11,25 @@ import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPr
 import {available,fits} from './play/editor.js';
 import {aimingDrag,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
+
+assert.equal(Object.keys(cloths).length,8);
+assert.deepEqual(Object.keys(butts),Object.keys(designs));
+const builds=new Set(),originals=new Set();
+for(const cueShaft in shafts)for(const cueButt in butts)for(const cueJoint of [true,false]){
+  const opt={cueModel:'olive'};
+  configureCue(opt,{cueJoint});configureCue(opt,{cueShaft});configureCue(opt,{cueButt});
+  const {shaft,butt,joint,key,preset}=cueParts(opt);
+  assert.deepEqual([shaft,butt,joint],[cueShaft,cueButt,cueJoint]);
+  builds.add(key);
+  if(preset)originals.add(preset);
+  configureCue(opt,{cueModel:cueButt});
+  assert.deepEqual(cueParts(opt),cueParts(cueButt));
+  configureCue(opt,{cueModel:'olive',cueShaft,cueJoint:false});
+  assert.equal(cueParts(opt).joint,false);
+  assert.equal(cueParts(opt).shaft,cueShaft)
+}
+assert.equal(builds.size,96);assert.equal(originals.size,8);
+assert.deepEqual(cueParts({cueModel:'constructor',cueJoint:'false',cueShaft:'__proto__'}),cueParts('ebony'));
 
 const finishes=['white','ivory','cream'].flatMap(cueTone=>
   ['new','used'].map(cueWear=>cueColour({cueTone,cueWear})));

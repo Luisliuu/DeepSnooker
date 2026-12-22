@@ -34,11 +34,12 @@ LAYERS=('guide','trail','dots','cueStick','hand','clean','hold','stats')
 
 
 def validate_director(data):
-    allowed={'camera','finish','baize','cueModel','cueTone','cueWear','venue','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
+    allowed={'camera','finish','baize','cueModel','cueShaft','cueButt','cueJoint','cueTone','cueWear',
+             'venue','speed','azimuth','pitch','distance','target','seek_ms','play','focus',*LAYERS}
     spec={k:v for k,v in data.items() if k!='version'}
     if not spec or set(spec)-allowed:
         raise ValueError('未知镜头指令。')
-    for k in (*LAYERS,'play'):
+    for k in (*LAYERS,'play','cueJoint'):
         if k in spec and type(spec[k]) is not bool:
             raise ValueError(k+' 需要布尔值。')
     if 'camera' in spec and spec['camera'] not in CAMERAS:
@@ -47,8 +48,11 @@ def validate_director(data):
         raise ValueError('未知球桌材质。')
     if 'baize' in spec and spec['baize'] not in ('classic','tournament','emerald','vivid','pine','meadow','brushed','teal'):
         raise ValueError('未知台呢外观。')
-    if 'cueModel' in spec and spec['cueModel'] not in ('ebony','olive','rose','snake','burl','tulip','macassar','maple'):
-        raise ValueError('未知球杆。')
+    for k in ('cueModel','cueButt'):
+        if k in spec and spec[k] not in ('ebony','olive','rose','snake','burl','tulip','macassar','maple'):
+            raise ValueError('未知球杆或后把。')
+    if 'cueShaft' in spec and spec['cueShaft'] not in ('ash','honey','smoked','fine','maple','birdseye'):
+        raise ValueError('未知前节。')
     if 'cueTone' in spec and spec['cueTone'] not in ('white','ivory','cream'):
         raise ValueError('未知母球颜色。')
     if 'cueWear' in spec and spec['cueWear'] not in ('new','used'):

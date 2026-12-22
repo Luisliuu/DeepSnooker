@@ -11,7 +11,7 @@ import {playerViews} from './views.js';
 import {ease} from './camera.js';
 import {poseTools} from './tools.js';
 import {cueColour} from '../resin.js';
-import {designs,matchingCue,cloths} from '../catalogue.js';
+import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} from '../catalogue.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
@@ -41,18 +41,32 @@ for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volum
     preference(key,numeric?Number(el.value):el.value);
   });
 }
+restoreCue(prefs,'ds.play.');
+const custom=new Option('自选组合','');
+custom.disabled=true;
+const syncCue=cueControls($('cueBuilder'),(patch,part)=>{
+  chooseCue(patch);preview.querySelector('[data-part="'+part+'"]').click()
+});
+function chooseCue(patch){
+  configureCue(prefs,patch);saveCue(prefs,'ds.play.');
+  paintOptions();paint();drawCue()
+}
 const music=musicPlayer([$('music'),$('musicSettings')]);
 const audio=shotAudio(prefs,p=>view.soundPosition(p),r=>view.returnSounds(r));
 function preference(key,on){
+  if(key==='cueModel')return chooseCue({cueModel:on});
   prefs[key]=on;
   try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
   audio.mix();paintOptions();paint();
-  if(key==='cueModel')drawCue();
 }
 function paintOptions(){
-  const match=matchingCue(prefs);
+  const match=matchingCue(prefs),{preset,note}=syncCue(prefs);
+  if(preset)custom.remove();
+  else if(!custom.parentNode)$('cueModel').add(custom);
+  $('cueModel').value=preset??'';
+  $('cueNote').textContent=note;
   $('matchCue').textContent='按场景配杆 · '+designs[match].name;
-  $('matchCue').disabled=match===prefs.cueModel;
+  $('matchCue').disabled=match===preset;
   document.body.classList.toggle('southpaw',prefs.southpaw);
   $('aid').value=prefs.guide;
   $('curve').querySelector('span').textContent=prefs.linear?'线性':'轻推';
@@ -826,8 +840,7 @@ function drawCue(){
   inspectFrame=requestAnimationFrame(()=>{
     inspectFrame=0;
     if(preview.hidden||!view?.rack)return;
-    $('cueNote').textContent=designs[prefs.cueModel].note;
-    view.rack.inspect(detail,prefs.cueModel,cuePart,roll)
+    view.rack.inspect(detail,prefs,cuePart,roll)
   })
 }
 function showCueDetail(open){
@@ -841,10 +854,7 @@ function showCueDetail(open){
     cancelAnimationFrame(inspectFrame);inspectFrame=0;view?.rack?.release()
   }
 }
-$('matchCue').onclick=()=>{
-  $('cueModel').value=matchingCue(prefs);
-  preference('cueModel',$('cueModel').value)
-};
+$('matchCue').onclick=()=>chooseCue({cueModel:matchingCue(prefs)});
 $('inspectCue').onclick=()=>showCueDetail(preview.hidden);
 for(const b of preview.querySelectorAll('button'))b.onclick=()=>{
   for(const peer of b.parentElement.children)peer.setAttribute('aria-pressed',String(peer===b));

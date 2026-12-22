@@ -28,8 +28,16 @@ select:disabled{opacity:.5}
 #options #matchCue,#options .cueParts button[aria-pressed=true]{color:#e3bf8c}
 #options #matchCue:disabled{color:var(--muted)}
 #cuePreview{scroll-margin-top:54px}
+#options #inspectCue{color:#e3bf8c}
+#inspectCue::after{content:" ＋"}
+#inspectCue[aria-expanded=true]::after{content:" −"}
+#cueBuilder{grid-template-columns:1.18fr 1fr 1fr;gap:6px;margin:0 0 10px}
+#cueBuilder label{min-width:0}
+#cueBuilder select{width:100%;min-width:0;font-size:13px;padding:0 2px}
+@media(max-width:380px){#cueBuilder select{font-size:12px}#cueBuilder{gap:3px}}
 #options #cueDetail{position:static;display:block;width:100%;height:auto;touch-action:none;border-radius:6px;cursor:grab}
 #options .cueParts button{flex:1}
+#options .cueParts [data-part=face]{flex:1.45}
 #options #cueNote{margin:1px 0 7px;text-align:center;color:var(--muted);font-size:12px}
 #options>label{min-height:44px;font-size:14px}
 #options p{font-size:13px;margin:6px 0}

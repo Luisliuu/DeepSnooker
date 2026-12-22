@@ -168,7 +168,13 @@ class StudioTests(unittest.TestCase):
             for wear in ('new','used'):
                 options=dict(cueTone=tone,cueWear=wear,dots=False)
                 self.assertEqual(self.client.request('director',**options)['settings'],options)
-        for key in ('cueModel','venue','cueTone','cueWear'):
+        for shaft in ('ash','honey','smoked','fine','maple','birdseye'):
+            for joint in (True,False):
+                options=dict(cueModel='olive',cueShaft=shaft,cueButt='maple',cueJoint=joint)
+                self.assertEqual(self.client.request('director',**options)['settings'],options)
+        for value in ('true','false',1,0,None,{}):
+            self.get('/api/director',400,dict(version=self.client.version,cueJoint=value))
+        for key in ('cueModel','cueShaft','cueButt','venue','cueTone','cueWear'):
             for value in ('undefined',True,0,None,{}):
                 self.get('/api/director',400,dict(version=self.client.version,**{key:value}))
         self.assertEqual(current,self.client.request('state'))

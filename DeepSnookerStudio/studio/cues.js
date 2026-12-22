@@ -4,17 +4,22 @@ import * as T from './vendor/three.js';
 import {shaftRadius as radius,tipRadius} from './rig.js';
 import {texture} from './interior.js';
 import {polishedBrass} from './materials.js';
-import {designs,matchingCue} from './catalogue.js';
+import {designs,matchingCue,shafts,cueParts,configureCue,cueControls,saveCue,restoreCue} from './catalogue.js';
 
 const pi=Math.PI;
 
 const random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 
-// Reconstruct ring-porous ash at two scales. Each layer intersects the
-// turned blank on both faces. Individual vessels run with the fibres, so
-// even the dark area at the head of a chevron breaks up into small streaks.
-function ashBlank(warm){
-  const rand=random(warm?7143:9132);
+// Ring spacing (mm), grain runout and the colour of the planed blank.
+// Each front has its own cut as well as a different stain.
+const cuts={
+  ash:[9132,1.76,139,221,190,146],honey:[7143,2.13,155,209,163,102],
+  smoked:[3389,1.92,172,175,124,85],fine:[9361,1.32,106,230,205,167],
+  maple:[5811,0,0,234,199,148],birdseye:[7919,0,0,235,210,169]
+};
+
+function shaftMap(kind){
+  const [seed,gap,run,red,green,blue]=cuts[kind],rand=random(seed);
   const field=Float32Array.from({length:65536},()=>rand()*2-1);
   const sample=(u,v,count)=>{
     let x=u*count,y=v;
@@ -24,42 +29,78 @@ function ashBlank(warm){
     return (1-y)*((1-x)*field[l&65535]+x*field[r&65535])+
       y*((1-x)*field[(l+521)&65535]+x*field[(r+521)&65535])
   };
+  // A bird's eye bends the neighbouring fibres. Work in unwrapped mm
+  // and take the shortest arc across the back seam of the turned blank.
+  const eyes=[];
+  if(kind==='birdseye')for(let i=0;i<76;i++){
+    const u=rand(),t=rand()*1025,count=1+Math.floor(3*rand());
+    for(let n=0;n<count;n++)eyes.push({
+      u:(1+u+.19*(rand()-.5))%1,t:t+rand()*19,size:.44+.54*rand(),skew:rand()-.5,
+      length:.25+.47*rand(),tone:.48+.5*rand()
+    })
+  }
   return texture(512,4096,(ctx,w,h)=>{
     const image=ctx.createImageData(w,h),d=image.data;
-    const gap=warm?1.89:1.72;
+    const fine=kind==='fine';
     for(let j=0;j<h;j++){
-      const t=1050*j/h,r=radius(t),lean=.0041*Math.sin(t*.016)+.0026*Math.sin(t*.029);
-      const drift=t/(warm?145:133)+.038*Math.sin(t*.012)+.015*Math.sin(t*.032);
+      const t=1050*(j+.5)/h,r=radius(t);
+      const lean=.0041*Math.sin(t*.016)+.0026*Math.sin(t*.029+seed)+.004*sample(.1,t/160,8);
+      const drift=gap?t/run+.055*Math.sin(t*.012+seed)+.024*Math.sin(t*.032):0;
+      const nearby=eyes.filter(e=>Math.abs(t-e.t)<9);
+      const end=Math.max(0,1-t/130)**2;
       for(let i=0;i<w;i++){
-        const u=i/w,b=4*(i+j*w);
-        const layerWobble=sample(u,t/84,8);
-        const s=u+lean+.00165*layerWobble+.00053*sample(u,t/19,16);
-        const face=Math.cos(2*pi*(s-.5)),depth=1-Math.abs(face);
-        const wedge=(Math.sqrt(depth+.0036)-.06)/.94179838;
-        const layer=Math.sign(face)*(1-.685*depth-.315*wedge);
-        const p=drift+layer*r/gap+.026*layerWobble+.009*sample(s,t/9,64);
-        const phase=p+.059*Math.sin(2.1*p)+.019*Math.sin(4.63*p);
-        const edge=phase-Math.round(phase);
+        const u=(i+.5)/w,b=4*(i+j*w);
+        const wobble=sample(u,t/76,8);
+        let s=u+lean+.00145*wobble+.00048*sample(u,t/21,16);
+        let figure=0;
+        if(gap){
+          // Intersect gently wandering growth rings with the taper. The
+          // reverse face runs out the other way. Break up the earlywood
+          // lines with short longitudinal chains of open vessels.
+          const face=Math.cos(2*pi*(s-.5)),depth=1-Math.abs(face);
+          const peak=(Math.sqrt(depth+.0025)-.05)/.951249;
+          const layer=Math.sign(face)*(1-.64*depth-.36*peak);
+          const p=drift+layer*r/gap+.034*wobble+.011*sample(s,t/9,64);
+          const phase=p+.066*Math.sin(2.1*p+seed)+.019*Math.sin(4.63*p);
+          const edge=phase-Math.round(phase);
+          const pores=sample(s,t/11,128),short=sample(s,t/3.7,256);
+          const cut=edge+.023*pores+.012*short;
+          const line=Math.exp(-cut*cut*(fine?740:490));
+          const band=Math.exp(-((cut-.059)**2)*94);
+          const pigment=.52+.30*sample(s,t/22,64)+.14*sample(s,t/6,32);
+          const open=Math.max(0,short+.44*pores);
+          figure=(fine?.75:1)*(.053*Math.exp(-((cut+.146)**2)*39)
+            -line*(.043+.35*pigment+.41*open)-band*(.046+.31*open)-.024*Math.sin(phase*2*pi))
+        }else{
+          for(const e of nearby){
+            const diff=u-e.u,x=(diff-Math.round(diff))*2*pi*r/e.size,y=(t-e.t)/e.size;
+            const cross=x+y*e.skew+.15*Math.sin(y*1.5);
+            const d2=cross**2+e.length*y*y;
+            if(d2>30)continue;
+            const nick=sample(u,t*1.32,128),ring=Math.sqrt(d2)+.21*nick;
+            const halo=Math.exp(-d2*.17);
+            figure+=e.tone*(-.52*Math.exp(-ring*ring*2.1)+.064*Math.exp(-((ring-1)**2)*4)
+              -.083*Math.exp(-((ring-1.56)**2)*8)*Math.max(0,.63+cross*.62+nick)+.083*cross*halo);
+            s-=cross*.020*halo
+          }
+          // Fiddleback bands cross the longitudinal grain and taper off
+          // unevenly as the figure turns around the shaft.
+          const fold=sample(s,t/24,4),runout=sample(s,t/13,8);
+          const ripple=t*.404+3.5*fold+.84*runout+.26*sample(s,t/10,16);
+          const strength=kind==='maple'?.053+.03*wobble+.028*fold:.012;
+          figure+=strength*(Math.sin(ripple)+.27*Math.sin(2*ripple+.54))+.018*runout
+        }
         const warp=s+.0012*sample(u,t/30,32);
-        const rays=sample(warp,t/39,32),strands=sample(warp,t/17,128);
+        const rays=sample(warp,t/44,32),strands=sample(warp,t/19,128);
         const vessel=sample(warp,t/4.8,256),fuzz=sample(warp,t/2,128);
-        const cut=edge+.022*strands+.011*fuzz;
-        const line=Math.exp(-cut*cut*513);
-        const band=Math.exp(-((cut-.046)**2)*103);
-        const late=Math.exp(-((cut+.165)**2)*39);
-        const speck=Math.max(0,vessel+.29*fuzz+.22*strands);
-        // A pale band of summer growth follows the porous spring layer.
-        // Broader medullary rays survive the grazing, minified playing view.
-        const fibres=.103*rays+.094*strands+.059*vessel+.034*fuzz+.036*(rand()-.5);
-        const pigment=.5+.31*sample(warp,t/20,64)+.14*sample(warp,t/6,32);
-        const pores=Math.max(0,.57*strands+.68*vessel+.71*fuzz-.38);
-        const dark=line*(.088+.41*pigment+.43*speck)+band*(.067+.33*speck)+.072*speck**3+.23*pores;
-        const grain=fibres-dark+.046*late-.033*Math.sin(phase*2*pi);
-        const fade=Math.max(0,1-t/118);
-        const tone=(warm?-.034:0)+.049*layerWobble;
-        d[b]=220+193*grain+190*tone-26*fade;
-        d[b+1]=188+205*grain+215*tone-13*fade;
-        d[b+2]=142+193*grain+248*tone+9*fade;
+        const pores=Math.max(0,.56*strands+.71*vessel+.61*fuzz-.42);
+        const fibres=.086*rays+.087*strands+.049*vessel+.031*fuzz-.24*pores;
+        const grain=figure+(gap?1:.69)*fibres+.043*(rand()-.5)+.038*wobble;
+        // Faded traces of chalk near the ferrule cling more to open grain.
+        const chalk=end*(.65+.24*sample(u,t/15,16)+.68*pores);
+        d[b]=red+186*grain-43*chalk;
+        d[b+1]=green+199*grain-20*chalk;
+        d[b+2]=blue+203*grain+14*chalk;
         d[b+3]=255
       }
     }
@@ -68,45 +109,40 @@ function ashBlank(warm){
 }
 
 function timber(kind){
-  if(kind==='ash'||kind==='honey')return ashBlank(kind==='honey');
-  const rng=random(66+kind.charCodeAt(0)),maple=kind==='maple';
-  const base={maple:[236,205,161],ebony:[30,20,17],olive:[174,120,54],rose:[140,58,33],
+  if(Object.hasOwn(shafts,kind))return shaftMap(kind);
+  const rng=random(66+kind.charCodeAt(0));
+  const base={ebony:[30,20,17],olive:[174,120,54],rose:[140,58,33],
     snake:[154,76,39],burl:[188,122,69],tulip:[198,113,77],macassar:[74,46,34]}[kind];
-  return texture(384,maple?4096:2048,(c,w,h)=>{
+  return texture(384,2048,(c,w,h)=>{
     const img=c.createImageData(w,h),d=img.data;
     const profile=Array.from({length:w},(_,i)=>{
       const a=2*pi*(i/w-.5);
       return [Math.cos(a),Math.sin(a),Math.cos(7*a),Math.sin(16*a)]
     });
     for(let j=0;j<h;j++){
-      const t=(maple?0:800)+j/h*(maple?1050:660);
+      const t=800+660*j/h;
       const lean=.035*Math.sin(t*.013)+.014*Math.sin(t*.037);
       for(let i=0;i<w;i++){
         const [x,z,wave,burr]=profile[i],n=4*(i+j*w);
         const v=x+z*lean+.007*wave;
         const grain=i*.77+1.2*Math.sin(t*.021+wave)+.7*Math.sin(t*.014+z*4);
         let f=.021*(rng()-.5)+.019*Math.sin(grain)+.018*Math.cos(grain*2.04);
-        if(maple){
-          const stripe=t*.34+1.1*v+1.25*Math.sin(t*.086+z)+.31*wave+.16*Math.sin(t*.237+4*z);
-          f+=.034*Math.sin(stripe)+.009*Math.sin(2*stripe)+.018*Math.sin(grain*.23)+.013*wave
+        const line=18*z+6*v+wave+2.5*Math.sin(t*.061+z*4)+1.3*Math.cos(t*.117+x*7);
+        const slow=22*v-14*z+.56*Math.sin(t*.033+wave)+1.18*Math.cos(x*6+t*.016);
+        const vein=Math.sin(slow+.38*Math.sin(line))*.5+.5;
+        if(kind==='burl'){
+          const whorl=6*Math.sin(line*.48)+5*Math.cos(t*.137+3*z+wave)+3*Math.sin(slow*.56);
+          f+=.133*Math.sin(whorl)+.087*Math.cos(whorl*2.38)+.089*burr-.37*Math.cos(whorl*.495)**12
+        }else if(kind==='snake'){
+          const bar=Math.sin(t*.56+2.4*x+wave+.57*Math.sin(line))+.36*Math.sin(t*.94+z*5);
+          f+=.17*vein-.53*Math.max(0,bar)**2*(.28+.72*vein)-.21*Math.sin(line*2)**8
+        }else if(kind==='macassar'||kind==='ebony'){
+          f+=(kind==='ebony'?.26:1)*(.56*Math.sin(slow)+.23*Math.sin(slow*3.2)+.19*Math.cos(line))
         }else{
-          const line=18*z+6*v+wave+2.5*Math.sin(t*.061+z*4)+1.3*Math.cos(t*.117+x*7);
-          const slow=22*v-14*z+.56*Math.sin(t*.033+wave)+1.18*Math.cos(x*6+t*.016);
-          const vein=Math.sin(slow+.38*Math.sin(line))*.5+.5;
-          if(kind==='burl'){
-            const whorl=6*Math.sin(line*.48)+5*Math.cos(t*.137+3*z+wave)+3*Math.sin(slow*.56);
-            f+=.133*Math.sin(whorl)+.087*Math.cos(whorl*2.38)+.089*burr-.37*Math.cos(whorl*.495)**12
-          }else if(kind==='snake'){
-            const bar=Math.sin(t*.56+2.4*x+wave+.57*Math.sin(line))+.36*Math.sin(t*.94+z*5);
-            f+=.17*vein-.53*Math.max(0,bar)**2*(.28+.72*vein)-.21*Math.sin(line*2)**8
-          }else if(kind==='macassar'||kind==='ebony'){
-            f+=(kind==='ebony'?.26:1)*(.56*Math.sin(slow)+.23*Math.sin(slow*3.2)+.19*Math.cos(line))
-          }else{
-            f+=.126*Math.sin(line)+.069*Math.sin(line*3.7)+.069*burr-.24*Math.cos(line*2)**10;
-            if(kind==='tulip')f+=.16-.34*vein
-          }
-          f+=.04*Math.sin(grain*.52)+.045*(rng()-.5)
+          f+=.126*Math.sin(line)+.069*Math.sin(line*3.7)+.069*burr-.24*Math.cos(line*2)**10;
+          if(kind==='tulip')f+=.16-.34*vein
         }
+        f+=.04*Math.sin(grain*.52)+.045*(rng()-.5);
         for(let k=0;k<3;k++)d[n+k]=base[k]*(1+f*(1+.19*k));
         d[n+3]=255
       }
@@ -140,9 +176,12 @@ function blank(add,first,last,material,shaft=false,flat=false){
   for(let k=0;k<positions.length;k+=3){
     const [x,y,z]=positions.slice(k,k+3);
     if(flat&&z>=12.9+(1444+y)*.009-.0001)normals.push(0,-.009,1);
-    else normals.push(x/radius(-y),-0.0068,z/radius(-y))
+    else{
+      const r=radius(-y),slope=(radius(.1-y)-radius(-.1-y))/.2;
+      normals.push(x/r,slope,z/r)
+    }
   }
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));add(g,material)
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));return add(g,material)
 }
 // A disk UV continues over the shoulder onto the burnished hide. Mapping
 // by distance along the profile avoids a seam or a pinch at the impact point.
@@ -238,13 +277,13 @@ function hardware(field){
   return {brass:polishedBrass(field,brushed),silver,hide:leatherTip()}
 }
 
-function makeModel(id,wood,kit){
+function makeModel(id,joint,wood,kit){
   const model=new T.Group(),spec=designs[id];
   const {hide}=kit,metal=spec.silver?kit.silver:kit.brass;
   model.scale.setScalar(.001);
   const add=(g,m)=>{const mesh=new T.Mesh(g,m);model.add(mesh);return mesh};
   const mat=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map});
-  const turn=(profile,m)=>add(new T.LatheGeometry(profile.slice().reverse().map(([t,r])=>new T.Vector2(r,-t)),96),m);
+  const turn=(profile,m,steps=96)=>add(new T.LatheGeometry(profile.slice().reverse().map(([t,r])=>new T.Vector2(r,-t)),steps),m);
   const black=mat(0x120f10,.39),tip=tipRadius;
   add(hide.g,hide.m).name='Leather tip';
   turn([[4.92,tip-.04],[5.13,tip-.04]],black);
@@ -255,24 +294,28 @@ function makeModel(id,wood,kit){
   ferrule.name='Ferrule';
   const {position,uv}=ferrule.geometry.attributes;
   for(let i=0;i<uv.count;i++)uv.setY(i,(-position.getY(i)-5.13)/10.55);
-  turn([[15.68,tip-.03],[15.8,tip]],black);
+  turn([[15.68,tip-.03],[15.8,tip]],black,160);
   const fixed=t=>()=>t;
   const cut=(a,top,depth)=>top+depth*(1-Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))))/.29289322;
   // Both sides use the same radial station at a joint. Successive veneer
   // layers share the previous cut, including at the heels of the points.
   let point=a=>spec.border?cut(a,833,180):cut(a,891,137);
-  blank(add,fixed(15.8),point,wood(spec.shaft),true);
+  // The shaft timber and ferrule finish are fitted when the cue is ordered.
+  blank(add,fixed(15.8),point,black,true).name='Shaft';
   for(const color of spec.border||[]){
     const prev=point;point=a=>prev(a)+8;
     blank(add,prev,point,mat(color,.36))
   }
   const ebony=wood('ebony');
-  if(spec.joint){
+  if(joint){
     blank(add,point,fixed(1035),ebony);
-    const shoulder=(a,b)=>turn([[a,radius(a)-.052],[a+.08,radius(a)-.013],
-      [a+.14,radius(a+.14)],[b-.14,radius(b-.14)],[b-.08,radius(b)-.013],[b,radius(b)-.052]],metal);
+    // Roll both lips into a recessed dark mating line. The outside edges
+    // meet the ebony at its exact diameter, with the same radial divisions.
+    const shoulder=(a,b)=>turn([[a,radius(a)],[a+.08,radius(a+.08)],
+      [a+.16,radius(a+.16)],[b-.16,radius(b-.16)],[b-.08,radius(b-.08)],[b,radius(b)]],metal,160);
     shoulder(1035,1040.42).name='Joint shaft';
-    turn([[1040.42,radius(1040.42)-.052],[1040.68,radius(1040.68)-.052]],black);
+    turn([[1040.42,radius(1040.42)],[1040.49,radius(1040.49)-.055],
+      [1040.61,radius(1040.61)-.055],[1040.68,radius(1040.68)]],black,160);
     shoulder(1040.68,1046).name='Joint butt';
     point=fixed(1046)
   }
@@ -327,16 +370,25 @@ function makeModel(id,wood,kit){
 
 export function cueRack(renderer,field){
   const cue=new T.Group(),models=new Map(),woods=new Map(),partsKit=hardware(field);
+  // Fine longitudinal burnishing. Keep the pore relief separate from
+  // the dark growth rings so the wood never reads as carved grooves.
+  const polish=texture(512,512,(ctx,w,h)=>{
+    const rand=random(5743);
+    ctx.fillStyle='#999';ctx.fillRect(0,0,w,h);
+    for(let i=0;i<26000;i++){
+      const x=rand()*w,y=rand()*h,length=1+27*rand()**3;
+      ctx.fillStyle=rand()<.35?'#5247396b':'#f9eac840';
+      ctx.fillRect(x,y,.4+rand(),length);
+      if(y+length>h)ctx.fillRect(x,y-h,1,length)
+    }
+  });
+  polish.colorSpace=T.NoColorSpace;polish.repeat.y=13;
   function wood(kind){
     if(!woods.has(kind)){
-      if(kind==='smoked'){
-        const base=wood('ash'),smoked=base.clone();
-        smoked.onBeforeCompile=base.onBeforeCompile;smoked.color.setHex(0xdeb995);
-        woods.set(kind,smoked);return smoked
-      }
-      const map=timber(kind),satin=kind==='ash'||kind==='honey'||kind==='maple';
-      const mat=new T.MeshPhysicalMaterial({map,roughness:satin?.51:.31,clearcoat:satin?.08:.38,
-        clearcoatRoughness:satin?.42:.27,bumpMap:map,bumpScale:satin?.000042:.000018});
+      const map=timber(kind),satin=Object.hasOwn(shafts,kind);
+      const mat=new T.MeshPhysicalMaterial({name:kind,map,roughness:satin?.80:.31,clearcoat:satin?.10:.38,
+        clearcoatRoughness:satin?.39:.27,bumpMap:satin?polish:map,bumpScale:satin?.000024:.000018,
+        roughnessMap:satin?polish:null});
       if(satin){
         mat.onBeforeCompile=s=>{
           // Project the cylindrical normal across the view of the shaft.
@@ -348,12 +400,14 @@ export function cueRack(renderer,field){
             diffuseColor.rgb*=grain;`).replace('#include <roughnessmap_fragment>',`
             #include <roughnessmap_fragment>
             roughnessFactor+=.14*(.42-grain.g);`).replace('#include <opaque_fragment>',`
-            vec3 sight=normalize(vViewPosition);
+            vec3 sight=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
             vec3 across=cross(stickAxis,sight);
             float flank=dot(normal,across)/max(length(across),.0001);
-            float wash=exp2(-24.*pow(abs(flank-.34),2.));
-            outgoingLight*=1.-.34*flank*flank;
-            outgoingLight+=vec3(.070,.058,.042)*wash*clamp(grain.g*1.35,0.,1.);
+            float wash=exp2(-30.*pow(abs(flank-.34),2.));
+            float fill=exp2(-64.*pow(abs(flank+.72),2.));
+            outgoingLight*=1.-.43*flank*flank;
+            outgoingLight+=(vec3(.093,.082,.061)*wash+vec3(.022,.030,.032)*fill)
+              *clamp(grain.g*1.66,0.,1.)*clamp(1.57-roughnessFactor,.45,1.25);
             #include <opaque_fragment>`)
         }
       }else{
@@ -377,14 +431,21 @@ export function cueRack(renderer,field){
     }
     return woods.get(kind)
   }
-  function get(id){
-    if(!models.has(id))models.set(id,makeModel(id,wood,partsKit));
-    return models.get(id)
+  function fit(group,input){
+    const {shaft,butt,joint,key}=cueParts(input);
+    if(group.name===key)return;
+    // 16 possible cuts. Live and inspection copies share buffers, never
+    // the mutable mesh bindings. Changing just the shaft reuses the cut.
+    const cut=butt+Number(joint);
+    if(group.userData.cut!==cut){
+      if(!models.has(cut))models.set(cut,makeModel(butt,joint,wood,partsKit));
+      group.clear();group.add(models.get(cut).clone());group.userData.cut=cut
+    }
+    group.getObjectByName('Shaft').material=wood(shaft);
+    group.getObjectByName('Ferrule').material=shaft==='smoked'?partsKit.silver:partsKit.brass;
+    group.name=key
   }
-  function select(id){
-    if(cue.name===id)return;
-    cue.clear();cue.add(get(id));cue.name=id
-  }
+  const select=input=>fit(cue,input);
   // Render a second view of the same meshes. Offscreen only, so this never
   // changes a recording, the playing camera, or the position of the live cue.
   const gallery=new T.Scene(),swivel=new T.Group(),lens=new T.OrthographicCamera();
@@ -394,15 +455,13 @@ export function cueRack(renderer,field){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);gallery.add(light)
   }
   lens.position.z=2;
-  const parts={whole:[725,1560],tip:[13,44],face:[4,35],grain:[405,224],splice:[1090,463],butt:[1395,165]};
+  const parts={whole:[725,1560],tip:[13,44],face:[4,35],grain:[405,224],joint:[1040.55,116],splice:[1090,463],butt:[1395,165]};
   let target=null;
-  function inspect(canvas,id,part,roll){
+  function inspect(canvas,input,part,roll){
     const {width:w,height:h}=canvas;
     if(!target)target=new T.WebGLRenderTarget(w,h,{samples:4,colorSpace:T.SRGBColorSpace});
     target.setSize(w,h);
-    if(swivel.name!==id){
-      swivel.name=id;swivel.clear();swivel.add(get(id).clone())
-    }
+    fit(swivel,input);
     const [centre,span]=parts[part],width=span*.001,height=width*h/w;
     const obj=swivel.children[0];obj.position.y=centre*.001;obj.rotation.y=roll;
     const tilt={tip:-.43,face:-1.22,butt:.24,grain:-.67};
@@ -418,5 +477,6 @@ export function cueRack(renderer,field){
     for(let y=0;y<h;y++)image.data.set(pixels.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
     c.putImageData(image,0,0)
   }
-  return {cue,select,designs,matchingCue,inspect,release(){target?.dispose();target=null}}
+  return {cue,select,designs,matchingCue,configureCue,cueControls,saveCue,restoreCue,inspect,
+    release(){target?.dispose();target=null}}
 }

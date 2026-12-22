@@ -205,7 +205,7 @@
     </div>
     <div class="look">
       <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
-      <label>球杆<select id="cueModel"></select></label>
+      <label>球杆预设<select id="cueModel"></select></label>
       <label>台呢<select id="baize"></select></label>
       <label>台框<select id="finish"><option value="walnut">胡桃木</option><option value="mahogany">红木</option><option value="graphite">石墨灰</option></select></label>
       <label>母球颜色<select id="cueTone"><option value="white">亮白</option><option value="ivory" selected>象牙白</option><option value="cream">奶油黄</option></select></label>
@@ -213,14 +213,15 @@
     </div>
     <div class="cueTools">
       <button id="matchCue"></button>
-      <button id="inspectCue" aria-controls="cuePreview" aria-expanded="false">球杆细节</button>
+      <button id="inspectCue" aria-controls="cuePreview" aria-expanded="false">自选球杆</button>
     </div>
     <div id="cuePreview" hidden>
+      <div class="look" id="cueBuilder"></div>
       <canvas width="1024" height="260" aria-label="拖动旋转球杆，双击复位" id="cueDetail"></canvas>
       <div class="cueParts">
-        <button data-part="splice" aria-pressed="true">插花</button>
         <button data-part="grain">前节</button><button data-part="tip">杆头</button>
-        <button data-part="face">击球面</button><button data-part="butt">后把</button>
+        <button data-part="face">击球面</button><button data-part="joint">接牙</button>
+        <button data-part="splice" aria-pressed="true">插花</button><button data-part="butt">后把</button>
       </div>
       <p id="cueNote"></p>
     </div>

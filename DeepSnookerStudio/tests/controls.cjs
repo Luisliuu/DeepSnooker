@@ -325,6 +325,26 @@ async function run(){
       });
       assert.deepEqual(size,[name,name,9.5,1.45]);
     }
+    const choose=async (id,value)=>page.selectOption('#'+id,value);
+    await choose('cueShaft','birdseye');
+    await choose('cueButt','macassar');
+    await choose('cueJoint','true');
+    await ready(()=>RoomArt.rack.cue.name==='birdseye-macassar-1');
+    assert.deepEqual(await query(()=>{
+      const m=RoomArt.rack.cue;
+      return [m.getObjectByName('Shaft').material.name,m.getObjectByName('Joint shaft').material.name,
+        m.getObjectByName('Ferrule').material.name==='Satin nickel',!!m.getObjectByName('Joint butt')]
+    }),['birdseye','Satin nickel',false,true]);
+    await choose('cueJoint','false');
+    await ready(()=>RoomArt.rack.cue.name==='birdseye-macassar-0');
+    assert.ok(await query(()=>{
+      const m=RoomArt.rack.cue;
+      return !m.getObjectByName('Joint butt')&&!m.getObjectByName('Joint shaft')&&
+        m.getObjectByName('Shaft').material.name==='birdseye'&&
+        JSON.parse(localStorage.getItem('ds-cueParts')).cueJoint===false
+    }));
+    await click('[data-model="ebony"]');
+    await ready(()=>RoomArt.rack.cue.name==='ebony'&&$('cueShaft').value==='ash');
     await click('[data-part="tip"]');
     await ready(()=>document.querySelector('[data-part="tip"]').getAttribute('aria-pressed')==='true');
     assert.ok(await query(()=>{

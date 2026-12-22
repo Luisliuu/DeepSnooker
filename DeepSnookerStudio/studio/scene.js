@@ -380,7 +380,7 @@ export function makeStage(canvas,spec,asset,player=null){
   function paint(input=last){
     if(!input.balls)return;
     last=input;
-    rack.select(options.cueModel);
+    rack.select(options);
     if(options.baize!==clothName||options.finish!==surfaceName||options.venue!==venueName){
       clothName=options.baize;scene.userData.baize(clothName,options.venue);
       surfaceName=options.finish;scene.userData.finish(surfaceName);

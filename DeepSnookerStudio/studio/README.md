@@ -36,7 +36,7 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 
 除杆后外，单击台面瞄准，按住左键拖动连续环绕，Shift 加拖动或中键拖动平移。双击聚焦，滚轮或双指缩放。移动球请先切到「摆球」，D 区手中球仍可直接拖动。
 
-在「工具 → 球杆与球房」选择球杆。点击「按场景配杆」应用当前球房与台框对应的推荐款，单独换场地会保留手选的球杆。切到插花、后把、杆头或击球面查看细节。拖动旋转，双击复位。八款均长 1450 mm，皮头与金属箍外径 9.5 mm，后把最宽 29.3 mm。外观不改变出杆参数、手架位置或挡杆判定。
+在「工具 → 球杆与球房」选择球杆。点击「按场景配杆」应用当前球房与台框对应的推荐款，单独换场地会保留手选的球杆。可单独换前节、后把或接牙。改动后预览会自动切到对应部位，也能点选全杆、杆头或击球面。拖动旋转，双击复位。96 种组合均长 1450 mm，皮头与金属箍外径 9.5 mm，后把最宽 29.3 mm。外观不改变出杆参数、手架位置或挡杆判定。
 
 | 球杆 | `cueModel` | 前节与后把 |
 |---|---|---|
@@ -48,6 +48,18 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 | 郁金香木 | `tulip` | 虎纹枫木、单面插花、黄铜接牙 |
 | 条纹乌木 | `macassar` | 烟熏白蜡木、银色金属箍与接牙 |
 | 枫木通杆 | `maple` | 虎纹枫木配黑檀长尖和双层镶线 |
+
+#### 自选部件
+
+- `cueShaft` 可选原色白蜡木 `ash`、蜜色白蜡木 `honey`、烟熏白蜡木 `smoked`、细剑白蜡木 `fine`、虎纹枫木 `maple` 或鸟眼枫木 `birdseye`。烟熏款配银色金属箍，其余配黄铜箍。
+- `cueButt` 使用上表的八个标识符，只更换后把。`maple` 对应双线黑檀后把。条纹乌木配银色接环，其余配黄铜接环。
+- `cueJoint` 为 `true` 时，在距皮头约 1041 mm 处显示分体接牙。设为 `false` 则木面连续。尾端的延长把接口独立保留。
+
+向 `POST /api/director` 发送下面的设置，将 `version` 换成当前球局版本号，即可得到细剑白蜡木前节、红花梨后把的通杆。单发部件只改变该项。若同时传入 `cueModel`，先恢复该支整杆，再应用指定的部件。手动选择在同一浏览器和站点保存，导演指令仅作用于当前画面。
+
+```json
+{"version":1,"cueShaft":"fine","cueButt":"rose","cueJoint":false}
+```
 
 按 3 进入杆后视角，竖拖抬高镜头，滚轮推近。铜箍会反射母球、台灯和当前球房。贴近杆轴观察时，透视缩短会让铜箍显得很窄。按 4 可以侧看杆头。皮头的使用痕迹是固定纹理，不会随击球累计变化。
 
@@ -137,7 +149,7 @@ Windows x64 便携版需完整解压，双击 DeepSnookerStudio.exe。保留小�
 - paths 按球名返回 [x,y,离台高度] 米，静止球保留在 start。ticks 与 events.ms 用毫秒。cue_velocity 为母球速度向量，单位 m/s。omega 按球名返回角速度向量，单位 rad/s。
 - GET /api/table 返回库头、库边截面、球桌及袋口几何。POST /api/clearance 只读查询，示例为 {"version":2,"action":{"azimuth_deg":0,"up_mm":-5,"elevation_deg":1.5}}。ranges_deg 是全部可用区间的闭区间数组。min_deg 给出首段下限，rail_min_deg 为仅考虑库边的下限，blockers 列出挡杆球号和受阻角度。effective_deg 为不低于请求值的第一个可用仰角。raised 表示自动抬杆。allowed 为 false 时需调整打点或方向。at_mm 为库边约束点相对母球的后向水平投影。
 - POST /api/preview 和 /api/step 返回 clearance 及实际 action。加顶层字段 "strict_clearance":true 可在仰角落在受阻区间时直接拒绝，并保持球局不变。
-- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 可选 classic、tournament、emerald、vivid、pine、meadow、brushed 或 teal。cueTone 可选 white、ivory 或 cream，cueWear 可选 new 或 used。cueModel 使用上表的八种标识符。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、net、slide、lights、house、reverse。pocket、net、slide、lights 分别指向进球袋口、袋网特写、接球滑道和顶灯全景。house、reverse 对应当前场地下方的两个专用机位。
+- POST /api/director 设置镜头，不改变物理局面。camera 可选 wide、top、cue、close、side、follow、bridge、club、orbit。finish 选择木饰，可用 walnut、mahogany 或 graphite。baize 可选 classic、tournament、emerald、vivid、pine、meadow、brushed 或 teal。cueTone 可选 white、ivory 或 cream，cueWear 可选 new 或 used。cueModel 使用上表的八种标识符，cueShaft、cueButt 和 cueJoint 见配杆说明。venue 可选 club、theatre 或 hall。hand 为布尔值，默认关闭。轨道镜头可发送 target、pitch、azimuth、distance，距离用米，角度用度。focus 可选 table、cue、contact、pocket、net、slide、lights、house、reverse。pocket、net、slide、lights 分别指向进球袋口、袋网特写、接球滑道和顶灯全景。house、reverse 对应当前场地下方的两个专用机位。
 - speed 可选 0.1、0.25、0.5、1、2、4。seek_ms、play 控制上一杆的时间与播放。dots、trail、stats、cueStick、hand、guide、hold、clean 为布尔值。页面轮询最新指令，多个设置请合并提交。若同一版本中连续快速发送多条，仅保证读取最后一条。导出文件由用户在浏览器内触发。
 - 假设当前球局版本为 3，下面四条指令分别切换到手架、查看滑道、选用赛事绿呢和奶油黄旧球、定格上一杆的第 142 毫秒。实际碰撞和落袋时刻请读取 events。
 

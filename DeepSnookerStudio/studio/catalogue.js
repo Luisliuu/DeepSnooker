@@ -26,6 +26,74 @@ const pairings={
 };
 export const matchingCue=({venue,finish})=>pairings[venue]?.[finish]??'ebony';
 
+// Keep the names independent of the complete cue. A long ebony splice with
+// maple veneers can just as well be ordered with an ash shaft and a joint.
+export const shafts={
+  ash:'原色白蜡木',honey:'蜜色白蜡木',smoked:'烟熏白蜡木',fine:'细剑白蜡木',
+  maple:'虎纹枫木',birdseye:'鸟眼枫木'
+};
+export const butts={
+  ebony:'四面黑檀',olive:'橄榄木',rose:'红花梨',snake:'蛇纹木',burl:'黄金樟瘤',
+  tulip:'郁金香木',macassar:'条纹乌木',maple:'双线黑檀'
+};
+const valid=(items,k)=>typeof k==='string'&&Object.hasOwn(items,k);
+export function cueParts(input){
+  const opt=typeof input==='string'?{cueModel:input}:input;
+  const base=valid(designs,opt.cueModel)?opt.cueModel:'ebony';
+  const shaft=valid(shafts,opt.cueShaft)?opt.cueShaft:designs[base].shaft;
+  const butt=valid(butts,opt.cueButt)?opt.cueButt:base;
+  const joint=typeof opt.cueJoint==='boolean'?opt.cueJoint:!!designs[base].joint;
+  const preset=designs[butt].shaft===shaft&&!!designs[butt].joint===joint?butt:null;
+  return {shaft,butt,joint,preset,key:preset||[shaft,butt,Number(joint)].join('-')}
+}
+
+// Choosing a complete cue resets previous overrides. A partial director
+// command, including an explicit false, leaves the other two parts intact.
+export function configureCue(opt,patch){
+  if(valid(designs,patch.cueModel)){
+    opt.cueModel=patch.cueModel;
+    delete opt.cueShaft;delete opt.cueButt;delete opt.cueJoint
+  }
+  if(valid(shafts,patch.cueShaft))opt.cueShaft=patch.cueShaft;
+  if(valid(butts,patch.cueButt))opt.cueButt=patch.cueButt;
+  if(typeof patch.cueJoint==='boolean')opt.cueJoint=patch.cueJoint
+}
+export function restoreCue(opt,prefix){
+  try{
+    const stored=JSON.parse(localStorage.getItem(prefix+'cueParts'));
+    if(stored?.cueModel===opt.cueModel&&valid(designs,opt.cueModel))configureCue(opt,stored)
+  }catch{}
+}
+export function saveCue(opt,prefix){
+  const {cueModel,cueShaft,cueButt,cueJoint}=opt;
+  try{
+    localStorage.setItem(prefix+'cueModel',cueModel);
+    localStorage.setItem(prefix+'cueParts',JSON.stringify({cueModel,cueShaft,cueButt,cueJoint}))
+  }catch{}
+}
+
+// Shared controls for both clients. Keep the preview on the changed part.
+export function cueControls(container,onChange){
+  function field(label,key,items,detail){
+    const wrap=document.createElement('label'),el=document.createElement('select');
+    el.id=key;wrap.append(label,el);container.append(wrap);
+    for(const [id,name] of Object.entries(items))el.add(new Option(name,id));
+    el.onchange=()=>onChange({[key]:key==='cueJoint'?el.value==='true':el.value},detail);
+    return el
+  }
+  const front=field('前节','cueShaft',shafts,'grain');
+  const back=field('后把','cueButt',butts,'splice');
+  const coupling=field('接牙','cueJoint',{false:'无 · 通杆',true:'有 · 分体'},'joint');
+  return opt=>{
+    const {shaft,butt,joint,preset}=cueParts(opt);
+    front.value=shaft;back.value=butt;coupling.value=String(joint);
+    const metal=designs[butt].silver?'银色':'黄铜';
+    const note=preset?designs[preset].note:
+      [shafts[shaft],butts[butt],joint?metal+'接牙':'一体通杆'].join(' · ');
+    return {preset,note}
+  }
+}
+
 // The web selector and Studio swatches use the same names and order.
 export const cloths={
   classic:'经典绿呢',tournament:'赛事绿呢',emerald:'深翠短绒',vivid:'鲜绿台呢',

@@ -37,6 +37,7 @@
     const stored=localStorage.getItem('ds-'+key);
     if(Object.hasOwn(items,stored))opt[key]=stored
   }catch{}
+  rack.restoreCue(opt,'ds-');
   // Use the ordinary orbit camera so these views can be adjusted, saved
   // and exported exactly like a manually framed teaching shot.
   function detailCamera(key,at=playing?elapsed:Infinity){
@@ -84,9 +85,10 @@
     let part='splice',roll=0;
     show('球杆与球房','<div class="equipment">'+
       '<div class="cueModels">'+buttons(rack.designs,'model',opt.cueModel)+'</div>'+
+      '<div id="cueBuilder"></div>'+
       '<div class="lightbox"><canvas id="cueDetail" width="1248" height="408" aria-label="球杆细节，拖动旋转"></canvas>'+
       '<span>拖动旋转 · 双击复位</span></div>'+
-      '<div class="detailNav">'+buttons({whole:'全杆',tip:'皮头与铜箍',face:'击球面',grain:'剑纹',splice:'插花',butt:'后把'},'part',part)+'</div>'+
+      '<div class="detailNav">'+buttons({whole:'全杆',grain:'前节',tip:'杆头',face:'击球面',joint:'接牙',splice:'插花',butt:'后把'},'part',part)+'</div>'+
       '<p id="timber"></p><button id="matchCue">按场景配杆 · '+rack.designs[rack.matchingCue(opt)].name+'</button>'+
       '<h3>球桌木饰</h3><div class="finishes">'+buttons(woods,'finish',opt.finish)+'</div>'+
       '<div class="ballOptions"><div><h3>母球颜色</h3><div class="rackOptions">'+buttons(tones,'tone',opt.cueTone)+'</div></div>'+
@@ -101,12 +103,17 @@
       ({theatre:'看台全景',hall:'临窗卡座',club:'会所反向'})[opt.venue]+'</button></div></div>');
     const canvas=$('cueDetail');
     let frame=0,drag=null;
+    const syncCue=rack.cueControls($('cueBuilder'),(patch,detail)=>{
+      rack.configureCue(opt,patch);rack.saveCue(opt,'ds-');
+      $('content').querySelector('[data-part="'+detail+'"]').click();repaint()
+    });
     function draw(){
       frame=0;
-      $('content').querySelector('[data-part="grain"]').textContent=rack.designs[opt.cueModel].shaft==='maple'?'枫木纹':'剑纹';
-      $('matchCue').disabled=opt.cueModel===rack.matchingCue(opt);
-      $('timber').textContent=rack.designs[opt.cueModel].note+' · 杆头 9.5 mm';
-      rack.inspect(canvas,opt.cueModel,part,roll)
+      const {preset,note}=syncCue(opt);
+      for(const b of $('content').querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===preset);
+      $('matchCue').disabled=preset===rack.matchingCue(opt);
+      $('timber').textContent=note+' · 杆头 9.5 mm';
+      rack.inspect(canvas,opt,part,roll)
     }
     function refresh(){
       if(!frame)frame=requestAnimationFrame(draw)
@@ -133,11 +140,15 @@
       for(const peer of item.parentElement.children)peer.setAttribute('aria-pressed',peer===item);
       const {model,venue,finish,baize,tone,wear,part:section}=item.dataset;
       if(section){part=section;roll=0;refresh();return}
-      const values={cueModel:model,venue,baize,finish,cueTone:tone,cueWear:wear};
+      if(model){
+        rack.configureCue(opt,{cueModel:model});rack.saveCue(opt,'ds-');
+        refresh();repaint();return
+      }
+      const values={venue,baize,finish,cueTone:tone,cueWear:wear};
       const key=Object.keys(values).find(k=>values[k]);
       opt[key]=values[key];
       try{localStorage.setItem('ds-'+key,opt[key])}catch{}
-      if(model)refresh();else if(!tone&&!wear)$('dialog').close();
+      if(!tone&&!wear)$('dialog').close();
       repaint()
     };
     $('dialog').addEventListener('close',()=>{cancelAnimationFrame(frame);rack.release()},{once:true});
@@ -444,6 +455,7 @@
       if(item.version<version)return;
       const v=item.settings;
       for(const key in choices)if(v[key])opt[key]=v[key];
+      rack.configureCue(opt,v);
       if(v.camera)camera(v.camera);
       if(['pocket','net','slide','lights','house','reverse'].includes(v.focus))detailCamera(v.focus,v.seek_ms);
       if(v.focus==='table')camera('wide');

@@ -159,6 +159,7 @@ async function run(){
     assert.deepEqual(await look(),['classic','ivory','new']);
     const cueSelect=player.locator('#cueModel');
     assert.equal(await cueSelect.locator('option').count(),8);
+    assert.equal(await player.locator('#baize option').count(),8);
     await player.locator('#matchCue').click();
     assert.equal(await cueSelect.inputValue(),'burl');
     await player.locator('#inspectCue').click();
@@ -178,9 +179,21 @@ async function run(){
       const [r,g,b]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
       return b>r+20&&g>r
     });
+    const cueParts=()=>player.evaluate(()=>['cueModel','cueShaft','cueButt','cueJoint'].map(id=>document.getElementById(id).value));
+    await player.selectOption('#cueShaft','fine');
+    await player.selectOption('#cueButt','rose');
+    await player.selectOption('#cueJoint','false');
+    assert.deepEqual(await cueParts(),['','fine','rose','false']);
+    assert.ok(await player.locator('#matchCue').isEnabled());
+    assert.equal(await player.locator('[data-part="joint"]').getAttribute('aria-pressed'),'true');
+    await cueSelect.selectOption('macassar');
+    assert.deepEqual(await cueParts(),['macassar','smoked','macassar','true']);
+    await cueSelect.selectOption('olive');
+    await player.selectOption('#cueShaft','fine');
+    await player.selectOption('#cueButt','ebony');
+    await player.selectOption('#cueJoint','false');
     await player.locator('#inspectCue').click();
     assert.ok(await note.isHidden());
-    await cueSelect.selectOption('ebony');
     const resin=()=>player.evaluate(()=>document.body.style.getPropertyValue('--cue-resin'));
     const ivory=await resin();
     await player.locator('#cueTone').selectOption('cream');
@@ -223,6 +236,7 @@ async function run(){
     await player.reload();
     await ready(player,playable);
     assert.deepEqual(await look(),['tournament','cream','used']);
+    assert.deepEqual(await cueParts(),['','fine','ebony','false']);
     assert.equal(await player.locator('#shots').innerText(),'1');
     await player.locator('#mode').click();
     await ready(player,()=>!document.body.classList.contains('spatial')&&!document.querySelector('#power').disabled);

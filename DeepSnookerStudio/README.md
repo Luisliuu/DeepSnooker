@@ -35,8 +35,8 @@
 ## 结构和依赖
 
 - studio/scene.js、materials.js、interior.js 负责机位、球体和房间。桌面尺寸、库鼻位置、球杆避让包络及袋口控制点由引擎的 /api/table 提供。
-- studio/cues.js 生成 1450 mm 球杆与离屏选杆预览，和 rig.js 共用 9.5 mm 杆头与锥度。手架默认关闭。在「工具 → 球杆与球房」中可旋转查看八款球杆，或按场景和台框选用推荐款。按 3 观察瞄准面。网页与 Studio 共用 studio/catalogue.js 中的配杆表。
-- studio/venues.js 按需生成阶梯看台与多桌球房，按 8 查看。导演接口可独立发送 `cueModel`（ebony、olive、rose）和 `venue`（club、theatre、hall）。切换外观不会修改球局或物理参数。
+- studio/cues.js 生成 1450 mm 球杆与离屏选杆预览，和 rig.js 共用 9.5 mm 杆头与锥度。手架默认关闭。在「工具 → 球杆与球房」中可旋转查看八支预设、按场景配杆，或将六种前节、八种后把与有无接牙自由搭配。按 3 观察瞄准面。网页与 Studio 共用 studio/catalogue.js 中的配杆表。
+- studio/venues.js 按需生成阶梯看台与多桌球房，按 8 查看。导演接口可独立发送 `cueModel`，或用 `cueShaft`、`cueButt`、`cueJoint` 单独更换部件。用 `venue` 选择球房（club、theatre、hall）。切换外观不会修改球局或物理参数。
 - studio/cloth.js 绘制台呢、包库和接触阴影，studio/pockets.js 生成带皮革包边的底袋和中袋、交织绳网及接球轨，studio/finishes.js 生成木纹、漆层和表面配色。可独立切换三种木饰、八款台呢和母球颜色与成色。studio/resin.js 提供母球色板，磨痕固定在球面上，随母球旋转。纹理由程序离线生成，项目没有打包网页照片。
 - studio/returns.js 根据落袋事件以 2 毫秒步长演算袋内下落、网绳阻尼形变、双轨滚动与排队停靠。渲染、拖动时间轴和导出视频共用同一条记录。Studio 在独立的球局历史中保留进球顺序，不改变台面求解和判分。
 - 六段直库的绿呢平顶距台面 38 毫米，横向宽 38.5 毫米。朝球一侧过渡到高 32 毫米的库鼻，袋肩沿控制点平滑弯入袋内。尺寸是本模型的设计值。外形参考 [L77 胶边截面](https://discountpooltables.ca/shop/snooker-table-l77-cushion-rubber-set-6/) 和 [星牌球台的袋口近照](https://store.snookerpot.com/products/star-xing-pai-xw105-12s-professional-snooker-table-usa)。

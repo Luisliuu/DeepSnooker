@@ -88,8 +88,8 @@ export function createSpatial(canvas,table,prefs){
       spin(frame.result,restSpin);
       restSpin=rotations.get(frame.result).base;
     }
-    const {venue,cueModel,baize,finish,dots,dotSize,cueTone,cueWear}=prefs;
-    Object.assign(stage.options,{venue,cueModel,baize,finish,dots,dotSize,cueTone,cueWear});
+    const {venue,cueModel,cueShaft,cueButt,cueJoint,baize,finish,dots,dotSize,cueTone,cueWear}=prefs;
+    Object.assign(stage.options,{venue,cueModel,cueShaft,cueButt,cueJoint,baize,finish,dots,dotSize,cueTone,cueWear});
     stage.paint({...frame,restSpin,obstruction:frame.focus,hideCue:!frame.showCue,pull:frame.offset});
     if(performance.now()-before>32)slow++;else slow=Math.max(0,slow-1);
     if(slow>=5&&density>.64){density*=.8;slow=0;resize()}
