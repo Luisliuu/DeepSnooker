@@ -140,7 +140,7 @@ async function setup(match){
     const {version,body}=pending;
     pending=null;
     try{
-      await SnookerClient.request('reset',{version,...body});
+      await SnookerClient.request('reset',{version,...body,newFrame:true});
       if(match)try{
         localStorage.setItem('ds.play.match',JSON.stringify({local:body.cpu===null,
           level:$('level').value,opener:$('opener').value}));

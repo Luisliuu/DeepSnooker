@@ -41,7 +41,7 @@ def build(out, wheel):
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
         for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','usage.py',
-                     'check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
+                     'round_store.py','rollout.py','rollout_worker.py','check_rollout.py','check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
                      'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
                      'play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
                      'play/review.css','play/review.js',
@@ -50,7 +50,8 @@ def build(out, wheel):
             base.copy(HERE / file, dst / 'app' / file)
         for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Start-Site.cmd','Check.cmd','Monitor.html'):
             base.copy(HERE / file, dst / file)
-        for src, name in [(HERE / 'README.md','README.txt'),(pack.HERE / 'README.md','Studio-Guide.txt')]:
+        for src, name in [(HERE / 'README.md','README.txt'),(HERE / 'ROLLOUT.md','ROLLOUT.md'),
+                          (pack.HERE / 'README.md','Studio-Guide.txt')]:
             (dst / name).write_text(src.read_text(encoding='utf8'),encoding='utf-8-sig')
         for test in ('check_web', 'check_friends'):
             subprocess.run([str(dst / 'runtime/python.exe'),'-I','-B','-X','utf8',f'app/{test}.py'],
