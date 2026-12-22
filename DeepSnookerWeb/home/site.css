@@ -167,11 +167,22 @@ article a:hover{color:white}
 #match .split span{white-space:nowrap}
 .friends :is(#notice,#resume),#friendNotice:empty{display:none!important}
 #friends{margin-top:22px;min-width:0}
+#friendSettings,#watchInvite,.watchOpt{display:flex;align-items:center;gap:10px}
+#friendSettings,#watchInvite{color:var(--dim);font-size:14px}
+#friendSettings{margin-bottom:12px}
+#friendSettings select{width:auto;min-height:40px;padding:0 9px;font-size:16px}
+.watchOpt{margin-left:auto;min-height:44px;cursor:pointer;gap:7px}
+#friends #allowWatch{width:17px;height:17px;accent-color:var(--gold);padding:0;margin:0}
+#watchInvite{margin-top:11px;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+#watchNumber{font-size:18px;color:var(--ink);font-weight:500;letter-spacing:.1em;user-select:all}
+#friends #copyWatch{font-size:14px;min-height:42px;padding:0 12px}
 #friends button{font-size:15px;padding:0 15px}
 #createRoom,#inviteLink,#cancelInvite{width:100%}
 #joinForm,.roomActions{display:flex;align-items:center;gap:10px}
 #joinForm{margin-top:19px;padding-top:15px;border-top:1px solid var(--line);flex-wrap:wrap}
 #joinForm label{width:100%;color:var(--dim);font-size:14px}
+#friends #joinForm button{padding:0 12px}
+#friends #code{font-size:17px;padding:0 9px;letter-spacing:.12em}
 #createRoom[hidden]+#joinForm{margin:0;padding:0;border:none}
 #friends input{min-width:0;flex:1;height:50px;background:#091510c9;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:0 13px;font-size:16px}
 #friends input:focus{outline:1px solid var(--gold)}
@@ -195,6 +206,10 @@ article a:hover{color:white}
 #readyRoom:disabled{cursor:default}
 @media(max-width:400px){
   .roomTitle strong{font-size:28px}
+  #friends #joinForm{gap:6px}
+  #friends #joinForm button{font-size:14px;padding:0 9px}
+  #friends #code{letter-spacing:.06em}
+  #friendSettings{gap:6px;font-size:13px}
   #friends .roomTitle button{font-size:13px;padding:0 8px}
 }
 @media(orientation:landscape) and (max-height:550px) and (min-width:625px){
@@ -203,6 +218,12 @@ article a:hover{color:white}
   #setup.friends #match{grid-area:2/1}
   #setup.friends #guidance{grid-area:3/1}
   #setup.friends #friends{grid-area:1/2/5/3;margin:0;align-self:center}
+  #friends #watchInvite{margin-top:5px;padding-top:4px}
+  #friends #joinForm{gap:6px;margin-top:8px;padding-top:9px}
+  #friends #joinForm button{padding:0 8px;font-size:13px}
+  #friends #code{letter-spacing:.04em}
+  #friendSettings{gap:6px;font-size:12px}
+  #friendSettings select{padding:0 4px;font-size:14px}
   #setup.friends .seats{margin:9px 0 12px}
   #setup.friends .seats li{min-height:40px}
   #setup.friends .roomTitle strong{font-size:26px}

@@ -63,7 +63,15 @@ export function ruling(root,s,submit,close,paused,friend,control){
   const p=s.pending;
   if(friend){
     const peer={online:'对手在线',away:'对手离线',left:'对手已离开'}[friend.peer];
-    node(root,'p','房间 '+friend.code+'　·　第 '+friend.frame+' 局　·　'+peer);
+    const label=friend.viewer?'观战码 '+friend.watch:'房间 '+friend.code;
+    node(root,'p',label+'　·　第 '+friend.frame+' 局　·　'+(friend.viewer?'观战 '+friend.viewers+' 人':peer));
+    if(friend.seconds)node(root,'p','每杆 '+friend.seconds+' 秒，超时按犯规计分。判罚选择超时将默认自己打。');
+    if(friend.viewer){
+      const links=group(root);
+      choice(links,'返回球桌',close);
+      choice(links,'退出观战',()=>control('leave'));
+      return;
+    }
   }
   if(!s.done&&!paused&&!computer(s)&&(!friend||friend.me===s.turn)){
     if(s.tie_choice){
@@ -111,6 +119,18 @@ export function ruling(root,s,submit,close,paused,friend,control){
         choice(links,'取消',close);
         choice(links,'确认认输',()=>control('concede'),true);
       });
+      if(friend.watch){
+        node(root,'p','观战码　'+friend.watch+'　·　'+friend.viewers+' 人观战').className='watchCode';
+        const link=location.origin+'/match#watch='+friend.watch;
+        const copy=choice(group(root),'复制观战链接',async()=>{
+          try{await navigator.clipboard.writeText(link);copy.textContent='观战链接已复制'}
+          catch{
+            const input=node(root,'input');
+            input.type='text';input.readOnly=true;input.value=link;
+            input.setAttribute('aria-label','观战链接');input.select();copy.hidden=true;
+          }
+        });
+      }
     }
     return;
   }

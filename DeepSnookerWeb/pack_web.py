@@ -21,7 +21,7 @@ def build(out, wheel):
     expected = (HERE / 'requirements.txt').read_text(encoding='ascii').partition('--hash=sha256:')[2].strip()
     if base.sha(wheel) != expected:
         raise ValueError('Unexpected web dependency hash')
-    archive = out / f'{NAME}-{pack.VERSION}-friends-preview-win-x64.zip'
+    archive = out / f'{NAME}-{pack.VERSION}-live-preview-win-x64.zip'
     if (out / NAME).exists() or archive.exists() or (out / 'SHA256SUMS.txt').exists():
         raise FileExistsError('Select a new output path to preserve previous builds')
     out.mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,7 @@ def build(out, wheel):
         for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','usage.py',
                      'check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
                      'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
-                     'play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
+                     'play/live.js','play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
                      'play/review.css','play/review.js',
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
                      'play/spatial.js','play/views.js','play/tools.js','play/play.js'):

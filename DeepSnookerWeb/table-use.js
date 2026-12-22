@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const nonce = document.documentElement.dataset.web;
-  if (!nonce) return;
+  if (!nonce || document.documentElement.dataset.friend==='watch') return;
   let next = 0, expired = false;
   function signal(event) {
     if (expired || document.hidden || !event.isTrusted || event.repeat) return;

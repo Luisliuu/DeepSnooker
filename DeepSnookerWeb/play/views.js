@@ -64,8 +64,8 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   }
   function draw(input){
     last=input;
-    if(input.result){
-      // The replay clock already runs on requestAnimationFrame.
+    if(input.result||input.remote){
+      // Playback and live interpolation already schedule their own frames.
       cancelAnimationFrame(raf);raf=0;render(performance.now());
     }else request();
   }
@@ -99,7 +99,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
         const [x,y]=position(r,subject,Math.min(stop,Math.max(0,time)));
         goal={...rig,x,y};
       }
-      if(!r){frame.showCue=!!prefs.showStick&&last.showCue;frame.showGuide=false}
+      if(!r){frame.showCue=(last.remote||!!prefs.showStick)&&last.showCue;frame.showGuide=false}
     }
     if(transition){
       const t=clamp((now-transition.start)/transition.duration,0,1);

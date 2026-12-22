@@ -114,7 +114,7 @@ def read_assets(*, usage=False):
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
     for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
-                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'play.js'):
+                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'live.js', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
     files = {url: (mime, path.read_bytes()) for url, (path, mime) in paths.items()}
@@ -247,11 +247,13 @@ class WebApp:
         friend_cookie = site.cookie + 'Friend'
         member = cookie_value(env.get('HTTP_COOKIE', ''), friend_cookie)
         if get and path == '/duel':
-            seat_nonce = self.friends.page_nonce(member)
-            if not seat_nonce:
+            access = self.friends.page_access(member)
+            if not access:
                 return 303, 'text/html', b'', [('Location', '/match#friends')]
+            seat_nonce, viewer = access
             raw = self.assets['/game'][1].replace(b'ROOM_NONCE', seat_nonce.encode(), 1)
-            return 200, 'text/html', raw.replace(b'<html ', b'<html data-friend="1" ', 1), []
+            tag = b'<html data-friend="watch" ' if viewer else b'<html data-friend="1" '
+            return 200, 'text/html', raw.replace(b'<html ', tag, 1), []
         if get and path in self.assets:
             mime, raw, compressed, etag = self.assets[path]
             if mime != 'text/html':
@@ -289,7 +291,7 @@ class WebApp:
         if get and friend and cmd in ('status','state'):
             query = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4)
             result = self.friends.handle(cmd, member, nonce, since=query.get('since', [None])[0],
-                                         presence=query.get('peer', [None])[0])
+                                         presence=query.get('peer', [None])[0], cursor=query.get('cue', [None])[0])
             return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
         data, since = None, None
         if get and path == '/api/state':
@@ -307,13 +309,13 @@ class WebApp:
             if friend:
                 if not isinstance(data, dict):
                     raise Reject(400, '需要房间参数。')
-                if cmd in ('create','join'):
+                if cmd in ('create','join','watch'):
                     token, result = self.friends.enter(cmd, member, source, data)
                     cookie = f'{friend_cookie}={token}; Path=/; HttpOnly; SameSite=Lax'
                     if site.secure:
                         cookie += '; Secure'
                     return 200, JSON, encoded(result), [('Set-Cookie', cookie)]
-                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity'):
+                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity','aim'):
                     raise Reject(403, '好友赛不允许此操作。')
                 result = self.friends.handle(cmd, member, nonce, data)
                 return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])

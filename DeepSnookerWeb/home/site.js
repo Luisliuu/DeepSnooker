@@ -179,7 +179,8 @@ async function setup(match){
 }
 
 function friendLobby($,pick){
-  const invite=()=>/^#room=([1-9]\d{5})$/.exec(location.hash)?.[1];
+  const invite=()=>/^#(?:room|watch)=([1-9]\d{5})$/.exec(location.hash)?.[1];
+  const watching=()=>!!invite()&&location.hash.startsWith('#watch=');
   const fromLink=()=>location.hash==='#friends'||!!invite();
   const notice=text=>{$('friendNotice').textContent=text};
   const guide={full:'完整模拟',simple:'简易扩散',off:'零辅助'};
@@ -195,17 +196,32 @@ function friendLobby($,pick){
     if(!active)return;
     $('entrance').hidden=!!room;
     $('lobby').hidden=!room;
-    $('createRoom').hidden=invited;$('cancelInvite').hidden=!invited;
-    $('codeLabel').textContent=invited?'好友邀请你加入房间':'已有房间号 · 加入后沿用房主的瞄准辅助';
+    $('friendSettings').hidden=$('createRoom').hidden=invited;$('cancelInvite').hidden=!invited;
+    $('codeLabel').textContent=watching()?'好友邀请你观战':invited?'好友邀请你加入房间':'输入房间号参赛，或输入观战码观看比赛';
+    $('joinRoom').hidden=watching();
+    $('watchRoom').hidden=invited&&!watching();
+    $('watchRoom').classList.toggle('primary',watching());
     $('joinRoom').classList.toggle('primary',invited);
-    for(const id of ['joinRoom','createRoom','readyRoom','leaveRoom'])$(id).disabled=writing;
+    for(const id of ['joinRoom','watchRoom','createRoom','readyRoom','leaveRoom'])$(id).disabled=writing;
     if(!room)return;
     const waiting=room.phase==='waiting',joined=room.peer!=='empty';
     $('roomNumber').textContent=room.code;
-    $('copyInvite').hidden=joined;
-    $('shareInvite').hidden=joined||!navigator.share;
-    if(joined)$('inviteLink').hidden=true;
-    $('roomRules').textContent='标准斯诺克　·　随机开球　·　'+guide[room.guide];
+    $('codeKind').textContent=room.viewer?'观战码':'房间号';
+    $('copyInvite').hidden=joined||room.viewer;
+    $('shareInvite').hidden=joined||room.viewer||!navigator.share;
+    $('watchInvite').hidden=!room.watch||room.viewer;
+    $('watchNumber').textContent=room.watch||'';
+    $('roomRules').textContent=['随机开球',guide[room.guide],room.seconds?'每杆 '+room.seconds+' 秒':'不限时',
+      room.watch?'观战 '+room.viewers+' 人':'关闭观战'].join(' · ');
+    $('leaveRoom').textContent=room.viewer?'退出观战':'退出房间';
+    $('leaveRoom').hidden=!room.viewer&&room.phase==='playing';
+    if(room.viewer){
+      $('seatMe').textContent='你 · 观众';$('myReady').textContent='只读';
+      $('seatPeer').textContent='比赛';$('theirReady').textContent=waiting?'等待双方准备':'已开局';
+      $('readyRoom').textContent=waiting?'等待开球':'进入观战';
+      $('readyRoom').disabled=waiting||writing;
+      return;
+    }
     $('seatMe').textContent=room.host?'你 · 房主':'你';
     $('seatPeer').textContent=room.host?'好友':'好友 · 房主';
     $('myReady').textContent=waiting?(room.ready?'已准备':'未准备'):room.phase==='playing'?'比赛中':'本局已结束';
@@ -215,7 +231,6 @@ function friendLobby($,pick){
     $('theirReady').classList.toggle('lit',room.peerReady&&room.peer==='online');
     $('readyRoom').textContent=waiting?(room.ready?'等待好友准备':'准备'):room.phase==='playing'?'返回比赛':'查看赛果';
     $('readyRoom').disabled=writing||(waiting&&room.ready);
-    $('leaveRoom').hidden=room.phase==='playing';
   }
   function update(data){
     const waiting=room?.phase==='waiting'&&room.code===data.friend?.code;
@@ -246,6 +261,7 @@ function friendLobby($,pick){
     try{
       const data=await request(cmd,body??{version:room.version});
       if(cmd==='leave'){room=null;clearInvite()}
+      if(cmd==='watch'&&data.friend.phase!=='waiting'){location.replace('/duel');return}
       update(data);
     }catch(e){notice(e.status?e.message:'连接中断，请确认房间状态后重试。')}
     finally{writing=false;render()}
@@ -255,12 +271,16 @@ function friendLobby($,pick){
     $('code').value='';$('inviteLink').hidden=true;notice('');render();
   }
   $('cancelInvite').onclick=clearInvite;
-  $('createRoom').onclick=()=>send('create',{guide:pick('guide')});
-  $('joinForm').onsubmit=e=>{e.preventDefault();send('join',{code:$('code').value.trim()})};
+  $('createRoom').onclick=()=>send('create',{guide:pick('guide'),seconds:Number($('seconds').value),watch:$('allowWatch').checked});
+  $('joinForm').onsubmit=e=>{
+    e.preventDefault();
+    send(watching()||e.submitter===$('watchRoom')?'watch':'join',{code:$('code').value.trim()});
+  };
   $('readyRoom').onclick=()=>room.phase==='waiting'?send('ready'):location.assign('/duel');
   $('leaveRoom').onclick=()=>send('leave');
-  $('copyInvite').onclick=async()=>{
-    const link=url();
+  $('copyInvite').onclick=()=>copyLink(url());
+  $('copyWatch').onclick=()=>copyLink(location.origin+'/match#watch='+room.watch);
+  async function copyLink(link){
     try{
       await navigator.clipboard.writeText(link);
       notice(['127.0.0.1','localhost'].includes(location.hostname)?
@@ -268,7 +288,7 @@ function friendLobby($,pick){
     }catch{
       const input=$('inviteLink');
       input.value=link;input.hidden=false;input.select();
-      notice('复制上方链接发给好友，也可直接分享房间号。');
+      notice('请复制上方链接发给好友。');
     }
   };
   $('shareInvite').onclick=async()=>{
