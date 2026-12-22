@@ -201,6 +201,12 @@ class Room:
     def concede(self, player, *, disconnected=False):
         return self._commit(sp_rules.concede(self._state, player, disconnected=disconnected))
 
+    def expire_clock(self):
+        result = sp_rules.expire_clock(self._state)
+        if result['tie_choice']:
+            result['turn'] = self._lots.randrange(2)
+        return self._commit(result)
+
     def set_level(self,level):
         if not isinstance(level,str) or level not in sp_player.LEVELS:
             raise ValueError('未知的球手等级。')

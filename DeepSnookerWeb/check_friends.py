@@ -27,8 +27,8 @@ class FriendsTest(unittest.TestCase):
         self.assertIn('SameSite=Lax', cookie)
         return (cookie.split(';')[0], data['nonce']), data['friend']
 
-    def pair(self, guide='simple'):
-        host, room = self.enter(guide=guide)
+    def pair(self, guide='simple', **options):
+        host, room = self.enter(guide=guide, **options)
         guest, info = self.enter('join', code=room['code'])
         self.assertNotEqual(guest, host)
         self.assertFalse(info['host'])
@@ -153,6 +153,108 @@ class FriendsTest(unittest.TestCase):
         self.web.now = 61
         self.assertEqual(self.rooms.sweep()['used'], 0)
         self.request('state', b, expected=410)
+
+    def test_motion_is_transient_and_bound_to_both_turn_and_position(self):
+        a, b = self.pair(watch=True)
+        info = self.request('status', a)['friend']
+        spectator, _ = self.enter('watch', code=info['watch'])
+        version = info['version']
+        before = self.request('state', a)
+        frame = dict(version=version, seq=7, cue=[359.9, 2, -3, 12, 45])
+        self.request('aim', b, frame, 403)
+        for cue in ([], [float('nan'),0,0,0,0], [1,11,12,0,0], [1,0,0,100,0],
+                    [0,0,0,0,-1], [False,0,0,0,0]):
+            self.request('aim', a, dict(frame, cue=cue), 400)
+        self.request('aim', a, frame, 204)
+        self.request('aim', a, dict(frame, seq=5, cue=[0]*5), 204)
+        path = 'state?since=%d&peer=online00.1&cue=' % version
+        for client in (b, spectator):
+            self.assertEqual(self.request(path+'0', client), dict(motion=[7,frame['cue']]))
+            self.request(path+'7', client, expected=204)
+        self.assertEqual(before['state'], self.request('state', a)['state'])
+        self.request('decision', a, dict(version=version, decision='place', position=[.709,.58]))
+        self.request('aim', a, frame, 409)
+        self.assertNotIn('motion', self.request('state', b))
+        hit = self.request('step', a, dict(version=version+1, pull=14, action=dict(azimuth_deg=90, drive=.1)))
+        self.assertEqual(hit['action']['azimuth_deg'], 90)
+        self.assertEqual(self.request('state', spectator)['last']['pull'], 14)
+        self.request('aim', b, dict(frame, version=version+2), 403)
+
+    def test_spectators_cannot_play_or_keep_a_room_alive(self):
+        a, b = self.pair(watch=True)
+        info = self.request('status', a)['friend']
+        self.assertNotEqual(info['code'], info['watch'])
+        self.request('watch', data={'code':info['code']}, expected=404)
+        self.request('join', data={'code':info['watch']}, expected=404)
+        visitor, view = self.enter('watch', code=info['watch'])
+        self.assertTrue(view['viewer'])
+        self.assertEqual(view['me'], -1)
+        self.assertEqual(view['code'], info['watch'])
+        self.assertIn(b'data-friend="watch"', self.web.call('/duel', seat=visitor)[0])
+        self.assertEqual(self.rooms.sweep()['used'], 1)
+        self.assertEqual(self.request('status', b)['friend']['viewers'], 1)
+        for cmd in ('activity','aim','step','decision','concede','again','ready','preview','clearance'):
+            self.request(cmd, visitor, dict(version=info['version']), 403)
+        self.request('leave', visitor, {})
+        self.request('state', visitor, expected=410)
+        self.assertEqual(self.request('status', b)['friend']['viewers'], 0)
+        visitor, _ = self.enter('watch', code=info['watch'])
+        self.web.now = 22
+        self.request('state', visitor)
+        self.web.now = 31
+        self.request('state', visitor, expected=410)
+        self.assertEqual(self.rooms.sweep()['used'], 0)
+
+    def test_viewer_limit_and_expiration(self):
+        a, b = self.pair(watch=True)
+        watch = self.request('status', a)['friend']['watch']
+        self.rooms.absent = 70
+        for i in range(8):
+            self.web.now += 3
+            self.enter('watch', code=watch)
+        self.assertEqual(self.request('status', b)['friend']['viewers'], 8)
+        self.request('watch', data={'code':watch}, expected=409)
+        self.web.now = 49
+        self.assertEqual(self.request('status', a)['friend']['viewers'], 7)
+        self.enter('watch', code=watch)
+        self.assertEqual(self.rooms.sweep()['used'], 1)
+
+    def test_clock_expiration_is_atomic_and_not_a_stroke(self):
+        self.rooms.absent = 90
+        self.rooms.inactive = 180
+        self.request('create', data=dict(seconds=-1), expected=400)
+        a, b = self.pair(seconds=30)
+        start = self.request('state', a)
+        v = start['state']['version']
+        self.web.now = 18
+        placed = self.request('decision', a, dict(version=v, decision='place', position=[.709,.58]))
+        self.assertEqual(placed['friend']['remainingMs'], start['friend']['remainingMs']-18000)
+        self.web.now = start['friend']['remainingMs']/1000
+        self.request('step', a, dict(version=v+1,action=dict(azimuth_deg=90,drive=.1)), 409)
+        expired = self.request('state', b)
+        self.assertEqual(expired['state']['shots'], 0)
+        self.assertEqual(expired['state']['scores'], [0,4])
+        self.assertEqual(expired['state']['pending']['reason'], '击球超时')
+        self.assertEqual(expired['state']['turn'], 1)
+        self.assertEqual(expired['state']['balls'], placed['state']['balls'])
+        self.assertTrue(expired['state']['in_hand'])
+        self.assertIsNone(expired['last'])
+        self.assertEqual(self.request('state', a)['state']['version'], v+2)
+        self.web.now += 30
+        after = self.request('state', b)
+        self.assertIsNone(after['state']['pending'])
+        self.assertEqual(after['state']['scores'], [0,4])
+        self.assertEqual(after['friend']['remainingMs'], 30000)
+
+    def test_shot_animation_does_not_consume_the_next_clock(self):
+        a, b = self.pair(seconds=60)
+        v = self.request('state', a)['state']['version']
+        hit = self.request('step', a, dict(version=v,action=dict(azimuth_deg=90, drive=.1)))
+        self.assertGreaterEqual(hit['friend']['remainingMs'], 60000+hit['duration'])
+        self.web.now = 3
+        self.assertEqual(self.request('state', b)['friend']['remainingMs'], hit['friend']['remainingMs']-3000)
+        decision = self.request('decision', b, dict(version=v+1, decision='accept'))
+        self.assertEqual(decision['friend']['remainingMs'], 60000)
 
     def test_busy_shot_locks_one_table(self):
         a, b = self.pair()

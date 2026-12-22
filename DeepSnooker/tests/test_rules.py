@@ -30,6 +30,16 @@ def free_position(**balls):
 
 
 class HandAndSight(unittest.TestCase):
+    def test_optional_clock_last_black_does_not_invent_a_hit(self):
+        room = Room()
+        room.reset(mode='match', balls={'cue':[.5,.6], 'black':SPOTS['black']})
+        end = room.expire_clock()
+        self.assertEqual((end['done'], end['winner'], end['scores'], end['shots']), (True,1,[0,7],0))
+        with self.assertRaises(ValueError):
+            room.expire_clock()
+        with self.assertRaises(ValueError):
+            Room().expire_clock()
+
     def test_in_hand_and_validated_boundary(self):
         room = Room('rack',mode='match')
         s = room.observe()
