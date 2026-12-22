@@ -162,11 +162,12 @@ export function publish(env){
         art.motion=mode==='cut'?(afterHit?null:{from:saved,t:0}):
           mode==='none'?null:{from:mode==='ab'?saved:null,t:ease};
         const paintClip=record=>{
+          const pivot=env.frameFor(record);
           if(t<0){
             const f=Math.max(0,1+t/290);
-            renderer({scores:before.scores,turn:before.turn,balls:record.start,caught:record.caught_start,shot:record.action,pull:110*Math.sin(Math.PI*f)-14*f})
+            renderer({scores:before.scores,turn:before.turn,balls:record.start,caught:record.caught_start,shot:record.action,pivot,pull:110*Math.sin(Math.PI*f)-14*f})
           }else{
-            renderer({scores:before.scores,turn:before.turn,balls:record.start,shot:record.action,playing:record,time:Math.min(art.duration(record),tick),hideCue:true})
+            renderer({scores:before.scores,turn:before.turn,balls:record.start,shot:record.action,pivot,playing:record,time:Math.min(art.duration(record),tick),hideCue:true})
           }
           if(audio&&record===audioRecord)audio.capture(i,art.soundPosition);
         };

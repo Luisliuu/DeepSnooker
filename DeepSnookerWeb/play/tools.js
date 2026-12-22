@@ -38,14 +38,20 @@ export function poseTools({read,state,change,enabled,refresh}){
     $('lift').setAttribute('aria-expanded','true');
     refresh();angle.focus({preventScroll:true});
   }
-  function paint(clearance,tip=read()){
+  function paint(clearance,tip=read(),hit){
     const s=state();
     if(!s)return;
     $('contact').style.setProperty('--x',(50-tip.left_mm*41/s.tip_radius_mm)+'%');
     $('contact').style.setProperty('--y',(50-tip.up_mm*41/s.tip_radius_mm)+'%');
+    $('hitRing').hidden=!hit;
+    if(hit){
+      $('contact').style.setProperty('--hit-x',(50-hit.left*41/s.tip_radius_mm)+'%');
+      $('contact').style.setProperty('--hit-y',(50-hit.up*41/s.tip_radius_mm)+'%');
+    }
     const d=description(tip),requested=clearance?.requested_deg??tip.elevation_deg;
     const actual=clearance?.allowed?clearance.effective_deg:requested;
-    face.title=$('spin').textContent=d;
+    face.title=$('spin').textContent=d+(hit&&(tip.tip_crown_mm||Math.abs(hit.left-tip.left_mm)>.005)?
+      ' · '+$('impactPoint').textContent:'');
     $('degrees').textContent=actual.toFixed(1)+'°';
     $('lift').title='设定 '+requested.toFixed(1)+'°，实际 '+actual.toFixed(1)+'°';
     if(pane.hidden)return;

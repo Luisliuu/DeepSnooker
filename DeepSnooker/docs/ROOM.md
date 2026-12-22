@@ -62,6 +62,15 @@ for q in (2.5, 4.0):
 
 右塞方向相反。两处距离分别设置，取台面投影，初始值是操作预设。设杆轴横向偏移为 x，支点距离为 D，转角为 asin(x / D)。改变支点或打点只叠加新旧转角之差，回中消去当前转角。手动输入的方向始终是实打杆向。旧回放、预设和 AI 给出的绝对角度直接使用。转角与母球离杆时的挤压角分开计算。
 
+### 读懂击球点
+
+实心点表示打点盘设定的杆轴偏移。青色圈标出球杆碰到母球的位置，按实际仰角从转杆前的瞄准方向看。自动抬杆时读数跟着更新。发生旋转后面板会列出两组坐标。
+
+- **原线投影** 用于对照瞄准时看到的位置。原线与实打方向采用相同的实际仰角。
+- **沿杆击点** 是从转动后的球杆方向看到的初触点。引擎用这组横向和竖向分量计算出球速度、侧旋和挤压。鼠标悬停在原线读数上还可查看相对球心的垂直高度。
+
+默认沿用原有点接触模型。勾选「弧面皮头」后，按 Studio 皮头球冠的 9.6 mm 曲率半径计算首次相切位置。三种加塞方式均可独立开关，比较时应保持同一设置。以仰角 1.5°、左塞 6 mm、高低 0、手架距离 220 mm 为例，固定手架后左转 1.56°。默认沿杆击点在左侧 6 mm，原线投影在左侧约 5.30 mm。勾选后分别为 4.39 mm 和 3.69 mm。以上是模型计算值，实际皮头会变形，仍须实台验证。
+
 ### 比较加塞后的偏角与弯曲
 
 选「加塞练习」，保持预测轨迹开启。左塞 6 mm、仰角 10°、力度 1.5 时，标准台呢和自动球杆会显示初始向右挤压 1.13°，前进 550 mm 后净偏右 3.06 mm。从「工具 → 模拟设置 → 球杆挤压」选择关闭，台呢仍使母球向左弯。可切换到低、标准或高挤压对比。详见[加塞模型及试验](SQUIRT.md)。
@@ -251,7 +260,8 @@ for r in reports:
 - Room、reset、POST /api/reset、POST /api/cloth 和 set_cloth 支持 cue_profile，可选 auto、off、low、standard、high。auto 在标准和快速台呢选择 standard，回放台呢选择 off。保存的球形含球杆配置。训练时可指定 --cue-profile。
 - state 中的 max_drive 与 max_elevation_deg 给出上限。扎杆和跳球球形尚未击球时，practice_shot 提供可直接使用的动作。自由击球时，推荐一杆会先验证这组参数能否首碰红球。
 - flight 给出母球首段腾空的 peak_mm、peak_ms、end_ms、end_height_mm、landing_ms，以及 over 列表中的球号、经过时间和当时高度。没有腾空时为 null，首次落台前有碰撞或飞出时 landing_ms 为 null。off_table 列出飞出球号，对应事件 kind 为 out，不计入 pots。母球落袋或飞出时 scratch 为 true。
-- strike.vertical_transfer 是高仰角下的竖直传递系数。strike 给出出杆瞬间的 mode、有效质量比 endmass_fraction、偏角 deflection_deg、等效侧向力臂 effective_left_mm、初始水平方位 heading_deg 和绕竖轴角速度 side_rad_s。frames=True 时，left_at_550_mm 为沿瞄准方向前进 550 mm 后相对瞄准线的横移，左正右负，未到达或先触库、触球返回 null。
+- action 可选 tip_crown_mm，省略或 0 沿用点接触，9.6 使用弧面皮头。启用时 left_mm 和 up_mm 仍是杆轴偏移，strike.contact_left_mm 和 strike.contact_up_mm 给出沿实打杆向看的初触点。回放直接用 action，避免再次换算接触坐标。前端手位和支点只影响提交前的方位角与画面，不随 action 保存。
+- strike.vertical_transfer 是高仰角下的竖直传递系数。strike 给出出杆瞬间的 mode、有效质量比 endmass_fraction、偏角 deflection_deg、等效侧向力臂 effective_left_mm、初始水平方位 heading_deg 和绕竖轴角速度 side_rad_s。frames=True 时，left_at_550_mm 为沿实打杆向前进 550 mm 后相对实打杆向的横移，左正右负，未到达或先触库、触球返回 null。
 - noise 为 0 至 5 的波动倍数。0 表示精确出杆。1 倍按瞄准 0.10°、相对力度 3%、两个打点方向各 0.5 mm、仰角 0.25° 的标准差独立采样。它们是演示假设。每杆先抽样再计算，停点由物理模拟给出。
 - 结果中 first_contacts 列出母球首次直接碰到的全部目标球，不包括之后受力的相邻球。first 兼容旧接口，取列表首项，无首碰时为 null。计分模式允许同时首碰多颗红球或指定自由球与原应击球，其他混碰会按涉及的最高分值计算罚分。pots 为球号到袋号的映射。events 的 ms 对应整毫秒回放帧，time_ms 为帧内事件时刻，wave 表示同一时刻的传力顺序。持续挤压的相邻记录已合并，support 为 true 时不播放撞球音效。points 是本杆得分，penalty 是对手所得罚分，reward 等于两者之差。player 和 state.turn 分别为出杆方和下一杆一方，A 与 B 用 0 和 1 表示。
 - frames=True 时返回 start、duration、ticks 和 paths。用 ticks[i] 查找第 i 帧的毫秒时刻，用 paths[球号][i] 读取 [x, y, z]，z 为相对台面静止高度的偏移。没有移动的目标球沿用 start。回放通常每 16 毫秒采样一次，首段飞行高度达到 1 mm 时每 4 毫秒采样，另保留所有事件时刻。复位后的最终球位以 state.balls 为准。

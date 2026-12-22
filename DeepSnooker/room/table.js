@@ -122,7 +122,7 @@ const RoomArt = (() => {
     const scale=limit/Math.max(tipR,Math.hypot(side,up));
     return [side*scale,up*scale];
   }
-  function contact(left,up,limit){
+  function contact(left,up,limit,hit){
     u.clearRect(0,0,400,400);u.save();u.translate(200,200);
     u.shadowColor='#40362426';u.shadowBlur=12;u.shadowOffsetY=7;
     circle(u,0,0,151,'#fdfcf8');
@@ -142,6 +142,7 @@ const RoomArt = (() => {
     for(const [t,x,y] of [['高',0,-181],['低',0,182],['左',-182,0],['右',182,0]])u.fillText(t,x,y);
     const x=-left*tipR/limit,y=-up*tipR/limit;
     circle(u,x,y,16,'#fff');circle(u,x,y,13,'#972d25');circle(u,x,y,4,'#fff');
+    CuePivot.mark(u,hit,tipR/limit);
     u.restore()
   }
   return {coords,paint,contact,tipPoint,color,canvasReady:!!(c&&u)};

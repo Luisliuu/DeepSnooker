@@ -11,6 +11,11 @@ for(let t=1;t<=1450;t++){
 const length=(a,b)=>Math.hypot(...a.map((v,j)=>v-b[j]));
 const base={azimuth_deg:90,elevation_deg:18.3,up_mm:-4,left_mm:0};
 const cue=[.889,1.5245];
+const rounded={...base,left_mm:12,tip_crown_mm:9.6};
+const apex=axis(cue,rounded).at(0);
+const e=base.elevation_deg*Math.PI/180;
+assert.ok(Math.abs(Math.hypot(apex.d+9.6*Math.cos(e),rounded.left_mm,
+  apex.h-26.19375+9.6*Math.sin(e))-(26.19375+9.6))<1e-8);
 // Fix the bridge or the rear hand in the horizontal plane. High and low
 // strikes must move along the elevated shaft to reach the requested span.
 for(const bare of [0,90,225,359])for(const side of [-9,0,9])for(const up of [-3,4]){

@@ -82,6 +82,10 @@
  width:max(11%,8px);aspect-ratio:1;border:1.5px solid #fffde8;border-radius:50%;
  background:radial-gradient(ellipse at 33% 25%,#ff7166,#cf2619 30%,#910b11);box-shadow:0 0 0 1px #9e271981,0 2px 4px #0003;
 }
+#hitRing{
+ position:absolute;left:var(--hit-x);top:var(--hit-y);transform:translate(-50%,-50%);pointer-events:none;
+ width:max(16%,11px);aspect-ratio:1;border:1.5px solid #007d73;box-shadow:0 0 0 1px #fff9;border-radius:50%;
+}
 #spin{
  position:absolute;bottom:calc(100% + 8px);font-size:11px;line-height:1.6;
  text-align:center;opacity:0;pointer-events:none;transition:opacity .16s;width:100%;
@@ -89,7 +93,8 @@
 #face:is(.adjusting,:focus-visible)+#spin{opacity:1}
 #face.touching+#spin:before{
  content:"";display:block;width:min(95%,88px);aspect-ratio:1;margin:0 auto 5px;border-radius:50%;
- background:radial-gradient(circle at var(--x) var(--y),#c7261d 0 4px,#fff 4.5px 5px,transparent 6px),
+ background:radial-gradient(circle at var(--hit-x) var(--hit-y),transparent 5px,#007d73 5.5px 6.5px,transparent 7px),
+  radial-gradient(circle at var(--x) var(--y),#c7261d 0 4px,#fff 4.5px 5px,transparent 6px),
   linear-gradient(transparent 49%,#26312b55 50%,transparent 51%),
   linear-gradient(90deg,transparent 49%,#26312b55 50%,transparent 51%),
   radial-gradient(circle at 50% 26%,#fffef9,#e8e6dc 58%,#a5aa9f);
@@ -216,7 +221,10 @@
  }
  #contact{top:auto;transform:none;bottom:calc(var(--bottom) + 89px)}
  #posePanel,#pivotPanel{left:var(--left);bottom:calc(var(--bottom) + 94px);width:min(208px,65vw)}
- #pivotPanel{width:min(240px,72vw);max-height:calc(100dvh - var(--bottom) - 106px)}
+ #pivotPanel{
+  width:min(240px,72vw);top:calc(var(--top) + var(--head) + 46px);bottom:auto;
+  max-height:max(155px,calc(100dvh - var(--top) - var(--bottom) - var(--head) - 300px))
+ }
  .southpaw :is(#posePanel,#pivotPanel){right:var(--right);left:auto}
  #angle{height:122px}
  #footer #controls{grid-template-columns:1fr 1fr}

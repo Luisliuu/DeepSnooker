@@ -57,10 +57,14 @@ function finger(i,start,yaw,drop,pitch,bend,spread){
 }
 // The ferrule reference, positive lateral offset and vertical tangent are
 // shared with the rendered cue. Axial distance stays finite at steep angles.
+export function apexDepth(shot){
+  const crown=shot.tip_crown_mm||0;
+  return Math.sqrt(max(0,(26.19375+crown)**2-shot.left_mm**2-shot.up_mm**2))-crown
+}
 export function axis(cue,shot){
   const a=shot.azimuth_deg*rad,e=shot.elevation_deg*rad,s=sin(a),c=cos(a),S=sin(e),C=cos(e);
   const side=shot.left_mm,up=shot.up_mm,R=26.19375;
-  const heel=Math.sqrt(max(0,R*R-side*side-up*up));
+  const heel=apexDepth(shot);
   const X=cue[1]*1000-1784.5+side*c,Z=cue[0]*1000-889-side*s;
   return {a,s,c,S,C,side,at(q){
     const d=(q+heel)*C-up*S,h=R+(q+heel)*S+up*C;

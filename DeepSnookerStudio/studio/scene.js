@@ -4,6 +4,7 @@ import {ballShadow,cueShadow} from './cloth.js';
 import {cueRack} from './cues.js';
 import * as T from './vendor/three.js';
 import {openBridge} from './hand.js';
+import {apexDepth} from './rig.js';
 import {build,texture,L,W,R,V} from './interior.js';
 
 const rad=Math.PI/180,clamp=T.MathUtils.clamp;
@@ -433,7 +434,7 @@ export function makeStage(canvas,spec,asset,player=null){
       const stroke=clamp(((bridge?.status?.axial_mm??193)-26)/110,0,1);
       const gap=finish&&player?player.followThrough(input,b,first):
         finish ? .094*T.MathUtils.smoothstep(time,0,190) : .014+Math.min(pull||0,(pull||0)*stroke)*.001;
-      cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-Math.sqrt(R*R-x*x-y*y)-gap);
+      cue.position.copy(world(start.cue)).addScaledVector(left,x).addScaledVector(up,y).addScaledVector(dir,-apexDepth(shot)*.001-gap);
       cue.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(left.negate(),dir,up));
       shade.position.copy(cue.position).addScaledVector(dir,-.725);shade.position.y=.0006;
       shade.scale.set(.24,1,1.64*Math.cos(el));shade.rotation.y=a;

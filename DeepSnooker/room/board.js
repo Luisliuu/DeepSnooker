@@ -179,7 +179,8 @@ const SnookerBoard = (() => {
     c.save();c.translate(x,y);c.rotate((angle-90)*Math.PI/180);
     const left=shot.left_mm,up=shot.up_mm;
     const e=shot.elevation_deg*Math.PI/180;
-    const contact=Math.sqrt(R*R-left*left-up*up);
+    const crown=shot.tip_crown_mm||0;
+    const contact=Math.sqrt((R+crown)**2-left*left-up*up)-crown;
     const gap=(contact+14+pull)*Math.cos(e)-up*Math.sin(e);
     // at() maps the physical left vector (-sin a, cos a) to canvas
     // (cos a, sin a), i.e. positive local Y after the rotation above.

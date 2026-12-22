@@ -35,7 +35,7 @@ const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
 let playing=null,paused=false,elapsed=0,pull=0,busy=false,online=false,auto=false,audio=true,ac=null;
 let recommendation=false;
 let railPose=null,railPending=false,railQueued=null;
-const poseKey=()=>[state?.version,shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg].join('/');
+const poseKey=()=>[state?.version,shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg,shot.tip_crown_mm].join('/');
 const limitNow=()=>playing?playing.clearance:railPose?.key===poseKey()?railPose.value:null;
 function actualShot(){
   const floor=limitNow();
@@ -44,6 +44,9 @@ function actualShot(){
 function showRail(){
   const limit=limitNow(),badge=$('railLimit');
   const a=actualShot();
+  const frame=playing?strokePivots.get(playing)??null:pivot.frame(a);
+  const hit=pivot.paint(a,tipLimit(),frame,limit?.allowed!==false);
+  art.contact(a.left_mm,a.up_mm,tipLimit(),hit);
   $('pitch').value=a.elevation_deg;$('elevation').value=format(a.elevation_deg);
   const spans=limit?.ranges_deg||[],end=state?.max_elevation_deg||85;
   let stops=[],cursor=0;
@@ -302,11 +305,10 @@ function draw(){
 function fill(el){el.style.setProperty('--v',100*(+el.value- +el.min)/(+el.max- +el.min)+'%')}
 function tipLimit(){return state?.tip_radius_mm??13}
 function fields(){
-  pivot.paint(shot,tipLimit());
   $('power').value=shot.drive;$('drive').value=format(shot.drive,3);
   showRail();
   $('side').value=format(shot.left_mm);$('up').value=format(shot.up_mm);
-  $('angle').value=format(shot.azimuth_deg,4);art.contact(shot.left_mm,shot.up_mm,tipLimit());
+  $('angle').value=format(shot.azimuth_deg,4);
   fill($('power'));fill($('pitch'));
 }
 function score(){
@@ -809,6 +811,7 @@ $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击�
   '<p><strong>摆球</strong>　自由击球时可直接拖动球摆位。双人计分请先切换到摆球。在摆球模式下选择工具栏里的球并点击空位添加。右键或拖出台面移除。改动球形会清零计分，可用 Ctrl+Z 或 ⌘Z 撤销。</p>'+
   '<p><strong>打点</strong>　点击或拖动母球盘，双击回中。左塞、高杆为正。外圈代表离中心 13 mm，超过原标定范围的部分是估算值。想试强低杆，可选「低杆练习」直接击球。q 是力度参数。障碍球、胶边、袋口和木库共同限制仰角。试用「越球架杆」，调整打点看可用范围。滑条暖色区表示受阻，系统会自动抬杆到下一段可用角度，按实际角度计算轨迹。</p>'+
   '<p><strong>加塞方式</strong>　先用中杆瞄准，再选打点或拖动手位滑条。平移保持杆向。固定手架时向右摆后手得到左塞，固定后手时向左移手架得到左塞。距离按母球中心到支点的台面投影计算。方向栏显示转动后的实际杆向，回中撤销转角。</p>'+
+  '<p><strong>击点</strong>　实心点是设定的杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点，再计算击球速度、侧旋和挤压。悬停在击点读数上可看实打杆向下的坐标。</p>'+
   '<p><strong>加塞练习</strong>　开启预测轨迹，打点栏显示出杆瞬间的偏角。单球练习时，台面上方显示沿瞄准线前进 550 mm 后的净偏移。若先触库或未达到距离则不显示。可在模拟设置里更换球杆挤压强度。</p>'+
   '<p><strong>扎杆与跳球</strong>　力度最高 8 q，仰角最高 85°。选择练习球形即可试打。扎杆用高仰角配合偏心打点，跳球用高仰角靠近中心击打。金线是首段飞行，圆圈标出落台点。选择 0.1× 慢放可看清越球过程。双人计分会判罚首段腾空直接越球。</p>'+
   '<p><strong>人机对战</strong>　左上角选择我先或 AI 先。AI 会选位、出杆、处理对手犯规，得分后继续击球。可切换入门、标准、高手、大师、连杆和精控连杆。连杆档会预演最多三杆，再用走位网络估算后续机会。高手、大师和连杆的出杆误差相同。精控连杆把误差倍数从 0.55 降到 0.25。点「暂停 AI」或按 Esc，已提交的杆会完成。撤销到 AI 回合时点击「继续 AI」。在「工具 → AI 决策」查看选择依据。</p>'+

@@ -452,7 +452,7 @@ export function openBridge(scene,spec,asset){
     group.visible=!!show;
     if(!b.cue){status=null;prev='';return}
     if(!show&&!framing)return;
-    const key=JSON.stringify([b,shot.azimuth_deg,shot.elevation_deg,shot.up_mm,shot.left_mm,bridgeSpan]);
+    const key=JSON.stringify([b,shot.azimuth_deg,shot.elevation_deg,shot.up_mm,shot.left_mm,shot.tip_crown_mm,bridgeSpan]);
     if(prev===key)return;
     const p=solveBridge(b,shot,spec.pockets,bridgeSpan);
     group.position.set(p.x*.001,0,p.z*.001);group.rotation.y=p.a-Math.PI/2;

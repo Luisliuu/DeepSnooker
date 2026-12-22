@@ -237,9 +237,9 @@ function paint(){
     if(next)shot.elevation_deg=Math.max(next[0],tip.elevation_deg);
     if(clearance)shot.elevation_deg=clearance.effective_deg;
   }
-  pivot.paint(tip,state.tip_radius_mm);
+  const point=pivot.paint(shot,state.tip_radius_mm,pivot.frame(shot),preview?.allowed!==false);
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
-    effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg});
+    effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg},tip,point);
   view.draw({balls,shot,scores:state.scores,turn:state.turn,rest:last,offset:backswing(amount,shot.elevation_deg)-preStroke,showCue:canAim(),
     pivot:pivot.frame(shot),
     showGuide:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
@@ -386,7 +386,7 @@ function address(s){
   // The unassisted camera starts along the table, never on a selected ball.
   return prefs.guide==='off'?90:initialAim(s,geometry);
 }
-function adopt(data,preferred,text,saved=centered()){
+function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_crown_mm}){
   release();orbit.clear();if(view.walking)view.stop();tools.close();tip=saved;displayPose=null;
   if(panel.open&&!$('ruling').hidden)panel.close();
   if(editor.open)editor.cancel();
@@ -474,7 +474,7 @@ async function change(cmd){
   const version=state.version,reset=cmd==='reset';
   try{
     const data=await api(cmd,reset?{version,...retryRequest(state)}:{version});
-    const restore=reset?firstTip:last?{left_mm:last.action.left_mm,up_mm:last.action.up_mm,
+    const restore=reset?firstTip:last?{left_mm:last.action.left_mm,up_mm:last.action.up_mm,tip_crown_mm:last.action.tip_crown_mm,
       elevation_deg:last.clearance.requested_deg}:centered();
     view.stop();
     view.glide(430);
@@ -507,7 +507,8 @@ function playback(result,replay,u,advance=0){
   const f=film={result,replay,initial3D:view.spatial,prepared:replay?amount:0,send,preroll,time:-send-preroll,back,frame:0,
     paused:false,rate:1,lastTime:performance.now(),tick};
   if(replay){
-    tools.paint(result.clearance,result.action);
+    const point=pivot.paint(result.action,state.tip_radius_mm,strokePivots.get(result)??null);
+    tools.paint(result.clearance,result.action,point);
     review.open();
   }
   music.focusShot(true);

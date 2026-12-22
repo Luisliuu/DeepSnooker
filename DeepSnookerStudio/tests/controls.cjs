@@ -198,6 +198,15 @@ async function run(){
     assert.ok(span(base.eye,backHand.eye)<1e-6,'camera followed the cue');
     assert.ok(Math.abs(backHand.preview.azimuth_deg-start-backHand.turn)<1e-8);
     assert.equal(backHand.preview.azimuth_deg,backHand.pose.azimuth_deg);
+    assert.match(await query(()=>$('impactPoint').textContent),/左5\.30/);
+    await click('#roundTip');
+    await ready(()=>preview?.action.tip_crown_mm===9.6&&!!limitNow());
+    const rounded=await stance();
+    assert.ok(span(base.anchor,rounded.anchor)<1e-6);
+    assert.ok(Math.abs(await query(()=>preview.strike.contact_left_mm)-6*26.19375/35.79375)<1e-8);
+    assert.match(await query(()=>$('impactPoint').textContent),/左3\.69/);
+    await click('#roundTip');
+    await ready(()=>!!preview&&!preview.action.tip_crown_mm&&!!limitNow());
     await click('#pivotGrip');
     await ready(()=>!!preview&&!!limitNow());
     const frontHand=await stance();

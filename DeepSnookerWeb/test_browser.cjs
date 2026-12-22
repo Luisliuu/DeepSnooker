@@ -326,6 +326,11 @@ async function run(){
       const shift=(action.azimuth_deg-centre.azimuth_deg+540)%360-180;
       assert.ok(Math.abs(shift-Math.asin(6/d)*180/Math.PI)<1e-8);
     }
+    const round=await afterPose(()=>el('roundTip').check());
+    assert.equal(round.tip_crown_mm,9.6);
+    assert.equal(round.azimuth_deg,front.azimuth_deg);
+    assert.match(await el('impactPoint').innerText(),/左4\.26/);
+    assert.ok(await el('hitRing').isVisible());
     await el('pivotDone').tap();await ready(player,armed);
     await el('aid').selectOption('full');
     const simulated=player.waitForResponse(r=>r.url().endsWith('/api/preview')&&r.request().postDataJSON().action.drive>2.5);
@@ -336,9 +341,11 @@ async function run(){
     const shot=await (await actual).json();
     assert.equal(shot.action.azimuth_deg,front.azimuth_deg);
     assert.equal(shot.action.left_mm,6);
+    assert.ok(Math.abs(shot.strike.contact_left_mm-6*26.19375/35.79375)<1e-8);
+    assert.equal(shot.strike.endmass_fraction,.04);
     assert.deepEqual(shot.paths,trial.paths);
     await el('skip').click();await ready(player,armed);
-    await el('pivotToggle').tap();await el('pivotParallel').tap();await el('pivotDone').tap();
+    await el('pivotToggle').tap();await el('pivotParallel').tap();await el('roundTip').uncheck();await el('pivotDone').tap();
     await ready(player,armed);
     await el('replay').click();await el('leave').click();
     await ready(player,armed);

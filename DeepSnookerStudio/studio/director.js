@@ -461,6 +461,7 @@
     try{
       const {publish}=await import('./capture.js');
       publish({art,renderer:basePaint,trial:(action=shot)=>api('preview',{action}),show,toast,$,preview,last,playing,shot,state,elapsed,saved,cameraSettings,
+        frameFor:record=>record===last?strokePivots.get(record):pivot.frame(record.action),
         freeze(v){capturing=v;if(v){if(playing)paused=true;syncShotAudio();stopAuto();clearTimeout(cpuTimer)}
           else{repaint();scheduleCPU()}}})
     }catch(e){toast(e.message)}

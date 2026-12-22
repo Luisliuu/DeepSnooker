@@ -79,6 +79,28 @@ async function start(opts={}){
     if(opts.legacy)assert.ok(metrics.arcs>0);
   }
   {
+    const {frame,contact}=vm.runInNewContext(read('pivot.js')+'\nCuePivot',{});
+    const radius=26.19375;
+    // Independently project the 3D point on the line of sphere centres
+    // onto a stationary camera plane, including raised and mirrored strokes.
+    for(const mode of ['parallel','bridge','grip'])for(const crown of [0,9.6]){
+      for(const x of [-12,0,12])for(const y of [-5,0,5])for(const elevation of [0,10,85]){
+        const shot={left_mm:x,up_mm:y,elevation_deg:elevation,tip_crown_mm:crown};
+        const pivot=frame({mode,bridge:220,grip:1200},x);
+        const hit=contact(shot,pivot);
+        const a=(pivot?.turnDeg||0)*Math.PI/180,e=elevation*Math.PI/180;
+        const c=Math.cos(a),s=Math.sin(a),C=Math.cos(e),S=Math.sin(e);
+        const d=Math.sqrt((radius+crown)**2-x*x-y*y);
+        const axes=[[s*C,c*C,-S],[c,-s,0],[s*S,c*S,C]];
+        const p=axes[0].map((v,i)=>(-d*v+x*axes[1][i]+y*axes[2][i])*radius/(radius+crown));
+        assert.ok(Math.abs(Math.hypot(...p)-radius)<1e-9);
+        assert.ok(Math.abs(p[0]-hit.left)<1e-9);
+        assert.ok(Math.abs(p[1]*S+p[2]*C-hit.up)<1e-9);
+        assert.ok(Math.abs(p[2]-hit.height)<1e-9);
+      }
+    }
+  }
+  {
     const {el,shot}=await start();
     const edit=(id,value)=>{
       const node=el[id];node.valueAsNumber=value;
@@ -97,6 +119,12 @@ async function start(opts={}){
     edit('side',6);check(359,6);
     el.pivotBridge.onclick();check(359+turn(6,220),6);
     assert.match(el.handMotion.textContent,/后手右移26.7/);
+    assert.match(el.impactPoint.textContent,/左5\.30/);
+    el.roundTip.checked=true;el.roundTip.onchange();check(359+turn(6,220),6);
+    assert.equal(shot().tip_crown_mm,9.6);
+    assert.match(el.impactPoint.textContent,/左3\.69/);
+    el.roundTip.checked=false;el.roundTip.onchange();
+    assert.ok(!('tip_crown_mm' in shot()));
     edit('pivotDistance',180);check(359+turn(6,180),6);
     edit('handSlide',-6);check(359+turn(-6,180),-6);
     el.pivotGrip.onclick();check(359+turn(-6,1200),-6);
