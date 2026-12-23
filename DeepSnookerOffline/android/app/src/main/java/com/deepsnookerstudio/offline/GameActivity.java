@@ -176,7 +176,9 @@ public final class GameActivity extends Activity {
         @JavascriptInterface public void choose(String id,String ext) {
             if (!id.matches("[0-9]{1,20}") || !("mp4".equals(ext)||"png".equals(ext))) return;
             runOnUiThread(()->{
-                if (saveId!=null || page==null || !page.getUrl().equals(origin+"/studio")) return;
+                if (saveId!=null || page==null) return;
+                String current=page.getUrl();
+                if (!(origin+"/studio").equals(current) && !(origin+"/en/studio").equals(current)) return;
                 saveId=id;
                 Intent dest=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("png".equals(ext)?"image/png":"video/mp4")

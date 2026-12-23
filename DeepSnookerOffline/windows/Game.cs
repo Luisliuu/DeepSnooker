@@ -197,7 +197,7 @@ sealed class GameWindow:Form {
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         if(!check && Result==0 && e.CloseReason==CloseReason.UserClosing && game!=null &&
-           game.Source!=null && Array.IndexOf(new[]{"/game","/studio","/flat"},game.Source.AbsolutePath)>=0){
+           game.Source!=null && Array.IndexOf(new[]{"/game","/studio","/flat","/en/game","/en/studio","/en/flat"},game.Source.AbsolutePath)>=0){
             if(MessageBox.Show(this,"退出后当前球局将结束。确定退出？","DeepSnooker",
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){e.Cancel=true;return;}
         }
