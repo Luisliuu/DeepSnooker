@@ -40,6 +40,16 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(score['points'],13)
         self.assertEqual(state['balls'],dict(rest,black=SPOTS['pink'],blue=SPOTS['brown']))
 
+    def test_only_removed_colours_are_replaced_in_fixed_drills(self):
+        for key in ('lineup','pink_t','around_black','cushions'):
+            with self.subTest(preset=key):
+                original = Room(key).observe()
+                end = dict(original['balls'], brown=[.33,1.2])
+                for k in ('black','blue','red1'):
+                    del end[k]
+                after,_ = rules(original,end,'black',{'black':'LT','red1':'RT'},off_table=('blue',))
+                self.assertEqual(after['balls'],dict(end,black=SPOTS['black'],blue=SPOTS['blue']))
+
     def test_practice_respots_on_scratch_and_keeps_preview_read_only(self):
         env = Room()
         env.reset(balls=dict(cue=[.49,CY],black=[1.22,CY]))

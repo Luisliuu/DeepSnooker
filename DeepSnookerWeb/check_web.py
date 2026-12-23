@@ -197,6 +197,33 @@ class WebTest(unittest.TestCase):
         self.assertGreater(result['initial_speed_m_s'], 0)
         self.assertEqual(result['state']['shots'], 1)
 
+    def test_fixed_practice_colour_returns_through_the_game_api(self):
+        seat = self.join()
+        version = 1
+        for preset,angle,drive,colour,spot in (
+                ('lineup',135.8404,1.6,'black',[.889,3.245]),
+                ('pink_t',230.00233,1.6,'blue',[.889,1.7845]),
+                ('around_black',116.28317,2.1,'black',[.889,3.245]),
+                ('cushions',201.46968,1.6,'blue',[.889,1.7845])):
+            with self.subTest(preset=preset):
+                start = self.call('/api/reset', seat=seat, data=dict(
+                    version=version, mode='practice', preset=preset))[0]['state']
+                data = dict(version=start['version'], action=dict(azimuth_deg=angle,
+                            drive=drive, elevation_deg=1.5))
+                if preset in ('lineup','pink_t'):
+                    trial = self.call('/api/preview', seat=seat, data=data)[0]
+                    self.assertEqual(trial['state']['balls'][colour],spot)
+                    self.assertEqual(self.call('/api/state',seat=seat)[0]['state'],start)
+                shot = self.call('/api/step',seat=seat,data=data)[0]
+                self.assertIn(colour,shot['pots'])
+                end = self.call('/api/state',seat=seat)[0]['state']
+                self.assertEqual(end,shot['state'])
+                self.assertEqual(end['balls'][colour],spot)
+                self.assertEqual(end['caught'],[])
+                undo = self.call('/api/undo',seat=seat,data=dict(version=end['version']))[0]['state']
+                self.assertEqual(undo['balls'],start['balls'])
+                version = undo['version']
+
     def test_practice_repeated_undo_and_restart_restore_spots_score_and_bags(self):
         seat = self.join()
         def play(cmd,state,**values):
