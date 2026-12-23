@@ -730,6 +730,7 @@ async function shoot(){
     live?.stop();
     const payload={version,action};
     if(online)payload.pull=backswing(u,clearance.effective_deg);
+    await trials.beforeShot();
     const result=await api('step',payload);
     strokePivots.set(result,pivot.frame(result.action));
     if(!state.shots){firstAngle=angle;firstTip=tip}
