@@ -154,11 +154,11 @@
     </div>
     <div id="controls" hidden>
       <div class="actions">
-        <button id="arrange" aria-label="摆球" title="自由摆球" hidden><svg><use href="#i-rack"/></svg><span>摆球</span></button>
+        <button id="arrange" aria-haspopup="dialog" aria-controls="arranger" title="打开俯视球桌，自由移动、添加或移除球" hidden><svg aria-hidden="true"><use href="#i-rack"/></svg><span>手动摆球</span></button>
         <button id="manage" title="球局与选位" hidden><i id="target"></i><span>球局</span><small id="onBall"></small></button>
         <button id="pauseGame" aria-label="暂停" title="暂停比赛" hidden><svg><use href="#i-pause"/></svg></button>
-        <button id="undo" aria-label="撤销" title="撤销上一杆" disabled><svg><use href="#i-undo"/></svg><span>撤销</span></button>
-        <button id="reset" aria-label="重试" title="恢复初始球形"><svg><use href="#i-retry"/></svg><span>重试</span></button>
+        <button id="undo" aria-label="撤回上一杆" title="撤回上一杆，恢复出杆前的球位和分数" hidden disabled><svg><use href="#i-undo"/></svg><span>撤回上一杆</span><span class="short">撤回</span></button>
+        <button id="reset" aria-label="重新开始" title="重新开始，恢复初始球形并清零"><svg><use href="#i-retry"/></svg><span>重新开始</span><span class="short">重开</span></button>
       </div>
       <div id="fine">
         <button id="left" title="向左微调，按住连续调整" aria-label="向左微调"><svg><use href="#i-left"/></svg></button>
@@ -203,7 +203,7 @@
     <p><strong>视角随杆</strong>　在杆后视角打开加塞面板，勾选「视角随杆」让镜头随杆轴移动和转向。关闭后沿原瞄准线观察。球桌设置中也能切换，击球后的跟随球路可单独设置。</p>
     <p><strong>击点</strong>　红点是杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点并计算速度、侧旋和挤压。</p>
     <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从金色杆把下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
-    <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。重试保留首杆设置，接续击球默认回中。</p>
+    <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。</p>
   </div>
   <div id="options" hidden>
     <section class="appearance" aria-label="球杆与球桌外观">

@@ -2,16 +2,12 @@
 import {aim,bearing,distance,names,guide,nextTarget} from './stroke.js';
 
 export const drills={
-  practice:{name:'自由练习',guide:'自选目标连续击球。进入球桌后点「摆球」，可以任意移动、添加和移除目标球。',hint:'点选目标，或摆放自己的球形'},
-  solo:{name:'只留母球',guide:'单独控制母球。观察不同打点、杆速和入射角对回弹的影响。',hint:'控制母球，观察碰库后的路线'},
-  draw:{name:'低杆练习',guide:'瞄准红球中心，降低打点，观察碰撞后母球回拉的距离。',hint:'调低打点，观察母球回拉'},
-  rail:{name:'贴库练习',guide:'母球贴近左库。调整打点，比较库边对球杆仰角的限制。',hint:'沿横向击打红球，注意杆尾高度'},
-  line:{name:'红球排阵',guide:'沿台面中线依次打进红球，尽量为下一杆保留角度。',hint:'依次打进红球，保留下一杆角度'},
-  pack:{name:'炸球练习',guide:'从红球堆的正面或侧翼切入。比较红球散开后留下的走位空间。',hint:'选择入射角，打散红球堆'},
-  freeball:{name:'解球练习',guide:'蓝球挡住了直线路径。尝试借库让母球先碰到红球。',hint:'绕过蓝球，先碰到红球'},
-  bridge:{name:'越球架杆',guide:'蓝球靠近杆身。比较抬杆或改变打点后球杆的可用空间。',hint:'越过后方蓝球，击打红球'},
-  masse:{name:'扎杆练习',guide:'抬高杆尾，配合偏心打点，观察曲线能否绕过蓝球。',hint:'抬杆加塞，尝试弧线解球'},
-  jump:{name:'跳球实验',guide:'观察母球离台、越球与落地。此项仅作物理实验，比赛仍执行跳球判罚。',hint:'抬高杆尾，观察母球腾空与落地'}
+  practice:{name:'自由练习',guide:'选择起手球，连续围彩。进桌后点左下角「手动摆球」可自定球形。',hint:'点选目标球，或点左下角「手动摆球」'},
+  longpot:{name:'长台直线',guide:'沿直线将红球送入右侧底袋。试着打出定杆，让母球停在红球原位。',hint:'打进右侧底袋，母球定在原位'},
+  lineup:{name:'十五红蛇彩',guide:'从黑球一端开始，一红一彩。母球尽量留在中线同一侧，避免撞散红球。',hint:'一红一彩，保持红球阵形'},
+  pink_t:{name:'粉球 T 阵',guide:'从横排外侧向粉球推进，再处理纵排。用小范围走位衔接粉球和黑球。',hint:'由外向内，留出粉球线路'},
+  around_black:{name:'五红围黑',guide:'每进一颗红球就衔接黑球。控制母球落在黑球两侧，争取五红五黑连得 40 分。',hint:'五红五黑，争取单杆 40 分'},
+  cushions:{name:'六红贴库',guide:'沿两侧长库各摆三颗红球。先练顺库进袋，再把母球带回台内衔接彩球。',hint:'顺库进袋，母球回到台内'}
 };
 export function practiceRequest(key){
   if(!Object.hasOwn(drills,key))throw new Error('未知练习球形');
@@ -59,7 +55,7 @@ export function matchPrompt(s){
   return who+'应击'+nameOf(s.nomination||s.on)+extra;
 }
 export function practicePrompt(s){
-  if(!nextTarget(s.balls))return s.preset==='solo'||s.preset==='custom'?drills.solo.hint:'只剩母球 · 可重试';
+  if(!nextTarget(s.balls))return s.shots?'已清台 · 可撤回上一杆或重新开始':'只剩母球 · 可点「手动摆球」添加目标球';
   if(s.preset==='custom')return '自由击球 · 可随时调整球位';
   return drills[s.preset]?.hint||drills.practice.hint;
 }

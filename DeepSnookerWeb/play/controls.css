@@ -140,8 +140,20 @@
 .actions{justify-self:start;gap:6px}
 .actions:last-child{justify-self:end}
 .actions button{padding:0 10px;gap:7px;min-width:var(--bar)}
-.actions :is(#undo,#reset,#pauseGame){padding:0}
-.actions :is(#undo,#reset) span{display:none}
+.actions #pauseGame{padding:0}
+.actions #arrange{border:1px solid var(--line);background:#07100d66}
+.actions #arrange span{display:inline}
+.actions :is(#undo,#reset){white-space:nowrap}
+.actions .short{display:none}
+.actions #undo{color:var(--gold)}
+@media(max-width:1040px),(max-height:550px){
+ .actions :is(#undo,#reset) span{display:none}
+ .actions :is(#undo,#reset) .short{display:inline}
+}
+@media(max-width:760px),(max-height:550px){
+ .actions #arrange{padding:0 7px}
+ .actions :is(#arrange,#undo,#reset) svg{display:none}
+}
 .actions svg{width:18px}
 .aid{display:flex;align-items:center;position:relative}
 .aid svg{pointer-events:none;position:absolute;left:9px}

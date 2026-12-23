@@ -148,7 +148,7 @@ const editor=ballEditor(async(version,balls)=>{
   try{
     const data=await api('reset',{version,balls,mode:'practice',cloth:state.cloth,cue_profile:state.cue_profile});
     previousDrive=0;
-    view.stop();adopt(data,undefined,'球形已应用 · 可重试这一布局');
+    view.stop();adopt(data,undefined,'已将当前摆球保存为初始球形');
   }catch(e){
     if(e.status===400){phase='ready';buttons();throw e}
     editor.cancel();recover(e);
@@ -231,7 +231,7 @@ function buttons(){
   pivot.lock(fixed);
   $('face').setAttribute('aria-disabled',String(fixed));
   $('face').tabIndex=fixed?-1:0;
-  $('reset').hidden=match;
+  $('reset').hidden=match||!state?.shots;
   $('undo').hidden=match||!state?.shots||!state?.can_undo;
   $('replay').hidden=!last;
   $('manage').hidden=!match;
@@ -371,7 +371,7 @@ function setScoreboard(){
   $('drillScore').hidden=match;
   $('matchScore').hidden=!match;
   $('lesson').textContent=match?'在左下角的球局菜单中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
-    (drills[state.preset]||drills.practice).guide;
+    (drills[state.preset]||drills.practice).guide+' 彩球进袋后自动回点。球停稳后，点「撤回」重打上一杆，点「重开」恢复初始球形并清零。';
   if(!match)return;
   for(const i of [0,1]){
     $('p'+i).textContent=player(state,i);
@@ -627,7 +627,8 @@ async function change(cmd){
       elevation_deg:last.clearance.requested_deg}:centered();
     view.stop();
     view.glide(430);
-    adopt(data,reset?firstAngle:last?.action?.azimuth_deg,undefined,restore);
+    if(reset)previousDrive=0;
+    adopt(data,reset?firstAngle:last?.action?.azimuth_deg,reset?'已恢复初始球形':'已撤回上一杆',restore);
   }catch(e){recover(e)}
 }
 

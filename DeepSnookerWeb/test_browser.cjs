@@ -147,6 +147,11 @@ async function run(){
     assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
     assert.ok(!requests.some(p=>p.endsWith('arena.jpg')));
     await player.goto(url+'/practice');
+    await player.locator('#diagram').waitFor();
+    assert.equal(await player.locator('#drills input').count(),6);
+    await player.locator('[name=drill][value=lineup]').check();
+    assert.match(await player.locator('#preview figcaption').textContent(),/十五红蛇彩.*15 红/);
+    await player.locator('[name=drill][value=practice]').check();
     // Simulate one dropped read during the first 3D load. Only the GET should repeat.
     await player.route('**/api/state',route=>route.abort('timedout'),{times:1});
     assert.equal(await player.locator('[name=guide]:checked').inputValue(),'simple');
@@ -159,6 +164,12 @@ async function run(){
     assert.ok(!requests.includes('/api/table'));
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
+    const arrange=player.getByRole('button',{name:'手动摆球'});
+    assert.equal(await arrange.innerText(),'手动摆球');
+    await arrange.click();
+    await player.locator('#empty').click();await player.locator('#discard').click();
+    await ready(player,playable);
+    assert.equal(requests.filter(p=>p==='/api/reset').length,1);
     // Issue #5: from the baulk end, red1 in free practice is on the right.
     // Tap its expected screen location, independently of the game's projection,
     // then check the real angle sent to the engine, including fine adjustment.
@@ -416,6 +427,9 @@ async function run(){
     for(const [width,height] of [[390,844],[667,375],[844,390],[320,568]]){
       await player.setViewportSize({width,height});
       await layoutCheck();
+      assert.equal(await arrange.innerText(),'手动摆球');
+      assert.equal(await el('undo').innerText(),'撤回');
+      assert.equal(await el('reset').innerText(),'重开');
       const rail=await el('track').boundingBox();
       assert.ok(rail.height>=height*(height>width ? .34:.46),JSON.stringify({width,height,rail}));
     }
@@ -516,6 +530,7 @@ async function run(){
     assert.equal(await el('aid').inputValue(),'off');
     assert.equal(await player.locator('#layout,#layoutChoice').count(),0);
     assert.equal(await player.locator('.turn #p0').innerText(),'选手 A');
+    for(const id of ['arrange','undo','reset'])assert.ok(await el(id).isHidden());
     assert.match(await el('remaining').innerText(),/147/);
     await layoutCheck();
     await player.setViewportSize({width:844,height:390});await layoutCheck();

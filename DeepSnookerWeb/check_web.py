@@ -165,7 +165,8 @@ class WebTest(unittest.TestCase):
             self.assertNotIn('中袋走位', self.call(path)[0].decode())
         self.call('/game', REQUEST_METHOD='HEAD')
         self.assertEqual(self.call('/game', 303)[1]['Location'], '/practice?expired')
-        self.assertEqual(len(self.call('/api/layouts')[0]), 10)
+        self.assertEqual(set(self.call('/api/layouts')[0]),
+                         {'practice','longpot','lineup','pink_t','around_black','cushions'})
         self.assertIsNone(self.call('/api/session')[0])
         self.call('/api/session', 403, HTTP_SEC_FETCH_SITE='cross-site')
         self.call('/api/enter', 403, data={}, HTTP_ORIGIN='')
@@ -195,6 +196,28 @@ class WebTest(unittest.TestCase):
                            action=dict(drive=1.25, azimuth_deg=90)))[0]
         self.assertGreater(result['initial_speed_m_s'], 0)
         self.assertEqual(result['state']['shots'], 1)
+
+    def test_practice_repeated_undo_and_restart_restore_spots_score_and_bags(self):
+        seat = self.join()
+        def play(cmd,state,**values):
+            return self.call('/api/'+cmd, seat=seat,
+                             data=dict(version=state['version'],**values))[0]['state']
+        initial = play('reset',dict(version=1),mode='practice',
+                       balls=dict(cue=[.49,1.7845],black=[1.22,1.7845]))
+        after = play('step',initial,action=dict(azimuth_deg=0,drive=1))
+        self.assertEqual(after['balls']['black'],[.889,3.245])
+        self.assertEqual(after['scores'],[7,0])
+        self.assertEqual(after['caught'],[])
+        second = play('step',after,action=dict(azimuth_deg=90,drive=.5))
+        def same_table(actual,expected):
+            for k in ('balls','scores','shots','break_score','best','caught','setup'):
+                self.assertEqual(actual[k],expected[k],k)
+        once = play('undo',second)
+        same_table(once,after)
+        twice = play('undo',once)
+        same_table(twice,initial)
+        retry = play('step',twice,action=dict(azimuth_deg=0,drive=1))
+        same_table(play('reset',retry,mode='practice',balls=retry['setup']),initial)
 
     def test_lobby_resume_is_read_only_and_expires(self):
         entry, headers = self.call('/api/enter', data={})

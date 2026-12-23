@@ -28,14 +28,13 @@ from rooms import Rooms, Reject
 from friends import Friends
 from saves import BrowserSaves
 from table_watch import ROOT, TableWatch
-from deepsnooker.environment.presets import preset
+from deepsnooker.environment.presets import TRAINING, preset
 
 ALLOWED = frozenset(('restore', 'reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
 PORTAL = ('/', '/match', '/practice', '/docs')
 TABLE_PAGES = ('/studio', '/flat', '/game')
-TRAINING = ('practice', 'solo', 'draw', 'rail', 'line', 'pack', 'freeball', 'bridge', 'masse', 'jump')
 PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
