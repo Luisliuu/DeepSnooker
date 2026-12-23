@@ -1,5 +1,7 @@
 # DeepSnooker Web · 实时约战与观战本地预览
 
+[中文官网](https://direct.deepsnookerstudio.com/) · [English site](https://direct.deepsnookerstudio.com/en) · [官网双语界面与验证说明](english/README.md)
+
 本地预览增加了双人好友约战。手机和电脑需访问同一台服务器，房间号只在该服务中生效。香港直连站单独部署，本地房间与线上房间互不相通。
 
 基于 Studio 0.8.0 和核心 0.15.0。供一台 Windows 10 / 11 x64 电脑托管，多位体验者用浏览器各自练习或与 AI 对局。服务端负责击球、判罚和 AI，浏览器负责 2D、3D 和视频导出。无需在服务器上打开或保持游戏画面。

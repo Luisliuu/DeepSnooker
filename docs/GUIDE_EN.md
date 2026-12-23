@@ -8,7 +8,7 @@ The examples use simulated shots. [Capture notes](../preview/README.md) list the
 
 On the main branch, idle tables are released and games remain in memory for up to 60 minutes. Capacity limits or a service restart can clear them earlier. See [development branches](BRANCHES.md) for browser recovery.
 
-Start [practice](https://direct.deepsnookerstudio.com/practice) or a [match](https://direct.deepsnookerstudio.com/match) on the Hong Kong site. Select full, simple or no aiming aids. Press **F** for full screen.
+Start [practice](https://direct.deepsnookerstudio.com/en/practice) or a [match](https://direct.deepsnookerstudio.com/en/match) on the Hong Kong site. Select full, simple or no aiming aids. Press **F** for full screen.
 
 - **Cue view**　Move up to 50 cm back or 40 cm toward the cue ball using the slider in table settings, Shift and the mouse wheel, or a two-finger pinch. Switch distance adjustment off to lock the view. Turn it back on to reset.
 - **Cloth and sound**　Look for directional nap and tighter contact shadows. Sliding, rolling, collisions, cushions and pocket returns respond to ball motion. [Sound design and sources](../DeepSnookerStudio/SOUND.md)
