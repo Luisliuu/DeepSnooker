@@ -156,22 +156,34 @@ async function run(){
     // Tap its expected screen location, independently of the game's projection,
     // then check the real angle sent to the engine, including fine adjustment.
     await player.locator('#mode').click();
-    await ready(player,()=>!!document.querySelector('body.webgl:not(.spatial) #power:enabled'));
+    const overhead=()=>!!document.querySelector('body.webgl:not(.spatial) #power:enabled');
+    await ready(player,overhead);
     const aimAfter=async change=>{
-      const reply=player.waitForResponse(r=>r.url().endsWith('/api/clearance'));
-      await change();
-      return (await reply).request().postDataJSON().action.azimuth_deg;
+      const [reply]=await Promise.all([
+        player.waitForResponse(r=>r.url()===url+'/api/clearance'&&r.request().method()==='POST'),
+        change()
+      ]);
+      assert.equal(reply.status(),200);
+      await reply.finished();
+      // Headers can arrive while the previous camera glide is still running.
+      await ready(player,overhead);
+      return reply.request().postDataJSON().action.azimuth_deg;
     };
+    const table=player.locator('#table');
     for(const [width,height] of [[390,844],[1366,768]]){
       await player.setViewportSize({width,height});
-      await player.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
-      const box=await player.locator('#table').boundingBox(),portrait=box.height>box.width;
+      // A resize cancels gestures. Wait for a stable, composited frame, then
+      // let Playwright hit-test each tap relative to the live canvas.
+      await table.screenshot();
+      const box=await table.boundingBox(),portrait=box.height>box.width;
+      assert.equal(portrait,height>width);
       const margin=Math.max(6,.025*Math.min(box.width,box.height));
       const scale=Math.min((box.width-2*margin)/(portrait?2.038:3.829),(box.height-2*margin)/(portrait?3.829:2.038));
       for(const [x,y] of [[.889,1.7845],[1.17,1.795]]){ // blue, then restore red1
-        const px=box.x+box.width/2+scale*(portrait?x-.889:y-1.7845);
-        const py=box.y+box.height/2+scale*(portrait?1.7845-y:x-.889);
-        const angle=await aimAfter(()=>player.touchscreen.tap(px,py));
+        const px=box.width/2+scale*(portrait?x-.889:y-1.7845);
+        const py=box.height/2+scale*(portrait?1.7845-y:x-.889);
+        console.log('Overhead tap',width,height,x,y);
+        const angle=await aimAfter(()=>table.tap({position:{x:px,y:py}}));
         assert.ok(Math.abs(angle-Math.atan2(y-1.09,x-.615)*180/Math.PI)<1e-6);
       }
       const right=await aimAfter(()=>player.keyboard.press('ArrowRight'));
