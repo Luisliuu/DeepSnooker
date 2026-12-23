@@ -34,6 +34,14 @@ async function setup(match){
   };
   let busy=false,revision=0,pending=null,layouts,bed;
   if(!match){
+    const compact=matchMedia('(max-width:880px), (orientation:landscape) and (max-height:550px)');
+    const locatePreview=()=>{
+      const preview=$('preview');
+      if(compact.matches)$('practice').append(preview);
+      else $('setup').after(preview);
+    };
+    locatePreview();
+    compact.addEventListener('change',locatePreview);
     for(const [key,drill] of Object.entries(drills)){
       const label=document.createElement('label');
       const input=document.createElement('input');
@@ -58,7 +66,10 @@ async function setup(match){
     ctx.setTransform(scale,0,0,-scale,0,scale*AH);
     ctx.drawImage(bed,0,0,AW,AH);
     for(const [id,point] of Object.entries(layouts[key]))sphere(ctx,...at(point),R,color(id));
-    $('preview').querySelector('figcaption').textContent=drills[key].name+'　·　初始球形';
+    const ids=Object.keys(layouts[key]),reds=ids.filter(id=>id.startsWith('red')).length;
+    const colours=ids.length-reds-1;
+    $('preview').querySelector('figcaption').textContent=drills[key].name+'　·　'+reds+' 红'+(colours?' '+colours+' 彩':'');
+    canvas.setAttribute('aria-label',drills[key].name+'初始球形俯视图');
     $('preview').hidden=false;
   }
   const friends=match?friendLobby($,pick):null;

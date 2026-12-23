@@ -147,6 +147,11 @@ async function run(){
     assert.ok(requests.some(p=>p.endsWith('/home/arena-1920.webp')));
     assert.ok(!requests.some(p=>p.endsWith('arena.jpg')));
     await player.goto(url+'/practice');
+    await player.locator('#diagram').waitFor();
+    assert.equal(await player.locator('#drills input').count(),6);
+    await player.locator('[name=drill][value=lineup]').check();
+    assert.match(await player.locator('#preview figcaption').textContent(),/十五红蛇彩.*15 红/);
+    await player.locator('[name=drill][value=practice]').check();
     // Simulate one dropped read during the first 3D load. Only the GET should repeat.
     await player.route('**/api/state',route=>route.abort('timedout'),{times:1});
     assert.equal(await player.locator('[name=guide]:checked').inputValue(),'simple');
@@ -159,6 +164,12 @@ async function run(){
     assert.ok(!requests.includes('/api/table'));
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
+    const arrange=player.getByRole('button',{name:'手动摆球'});
+    assert.equal(await arrange.innerText(),'手动摆球');
+    await arrange.click();
+    await player.locator('#empty').click();await player.locator('#discard').click();
+    await ready(player,playable);
+    assert.equal(requests.filter(p=>p==='/api/reset').length,1);
     // Issue #5: from the baulk end, red1 in free practice is on the right.
     // Tap its expected screen location, independently of the game's projection,
     // then check the real angle sent to the engine, including fine adjustment.
@@ -213,6 +224,16 @@ async function run(){
     const cueSelect=player.locator('#cueModel');
     assert.equal(await cueSelect.locator('option').count(),8);
     assert.equal(await player.locator('#baize option').count(),8);
+    await ready(player,()=>document.getElementById('cueDetail')?.dataset.view==='butt');
+    await player.locator('.openCue').click();
+    await ready(player,()=>document.querySelector('#fullCue')?.dataset.zoom==='3');
+    const scan=player.locator('#cueShowroom .scanArea');
+    await scan.press('Home');
+    await ready(player,()=>document.querySelector('#fullCue').dataset.station==='0');
+    await scan.press('End');
+    await ready(player,()=>document.querySelector('#fullCue').dataset.station==='1450');
+    await player.keyboard.press('Escape');
+    assert.ok(await player.locator('#panel').isVisible());
     await player.locator('#matchCue').click();
     assert.equal(await cueSelect.inputValue(),'burl');
     await player.locator('#inspectCue').click();
@@ -235,6 +256,7 @@ async function run(){
     const cueParts=()=>player.evaluate(()=>['cueModel','cueShaft','cueButt','cueJoint'].map(id=>document.getElementById(id).value));
     await player.selectOption('#cueShaft','fine');
     await player.selectOption('#cueButt','rose');
+    await ready(player,()=>document.querySelector('#cueDetail').dataset.view==='butt');
     await player.selectOption('#cueJoint','false');
     assert.deepEqual(await cueParts(),['','fine','rose','false']);
     assert.ok(await player.locator('#matchCue').isEnabled());
@@ -255,6 +277,9 @@ async function run(){
     await player.locator('#cueWear').selectOption('used');
     assert.notEqual(await resin(),cream);
     await player.locator('#baize').selectOption('tournament');
+    await ready(player,()=>document.querySelector('#panel[open] #cueDetail[data-view=cloth]')?.dataset.cloth==='tournament');
+    await player.locator('#cuePreview [data-part=whole]').click();
+    await ready(player,()=>document.querySelector('#cueDetail').dataset.view==='whole');
     assert.equal(await player.locator('#dots').isChecked(),false);
     await depth.press('End');
     assert.equal(await depth.inputValue(),'40');
@@ -402,6 +427,9 @@ async function run(){
     for(const [width,height] of [[390,844],[667,375],[844,390],[320,568]]){
       await player.setViewportSize({width,height});
       await layoutCheck();
+      assert.equal(await arrange.innerText(),'手动摆球');
+      assert.equal(await el('undo').innerText(),'撤回');
+      assert.equal(await el('reset').innerText(),'重开');
       const rail=await el('track').boundingBox();
       assert.ok(rail.height>=height*(height>width ? .34:.46),JSON.stringify({width,height,rail}));
     }
@@ -489,19 +517,36 @@ async function run(){
     assert.equal(await el('shots').textContent(),'2');
     console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
 
+    // The editor must also be reachable on an untouched fixed layout.
+    await player.goto(url+'/practice');
+    await player.locator('[name=drill][value=lineup]').check();
+    await player.locator('[name=guide][value=simple]').check();
+    await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');
+    await ready(player,armed);
+    await arrange.tap();await el('arranger').waitFor();
+    await el('empty').tap();await el('discard').tap();await ready(player,armed);
+    assert.equal(await el('tableTitle').innerText(),'十五红蛇彩');
+    await player.setViewportSize({width:1366,height:768});await layoutCheck();
+    await arrange.click();await el('empty').click();await el('apply').click();
+    await ready(player,()=>document.querySelector('#tableTitle').textContent==='自由练习');
+    await ready(player,armed);
+    assert.equal(await el('shots').textContent(),'0');
+    console.log('OK fixed drill editing, cancel on mobile and apply on desktop');
+
     await player.evaluate(()=>localStorage.setItem('ds.play.outside','1'));
     const [summary]=await Promise.all([
       player.waitForResponse(r=>r.url()===url+'/api/session'),
       player.goto(url+'/match')
     ]);
     assert.equal(summary.status(),200);
-    assert.equal((await summary.json()).shots,2);
+    assert.equal((await summary.json()).shots,0);
     await player.locator('[value=local]').check();
     await player.locator('[name=guide][value=off]').check();
     await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');await ready(player,armed);
     assert.equal(await el('aid').inputValue(),'off');
     assert.equal(await player.locator('#layout,#layoutChoice').count(),0);
     assert.equal(await player.locator('.turn #p0').innerText(),'选手 A');
+    for(const id of ['arrange','undo','reset'])assert.ok(await el(id).isHidden());
     assert.match(await el('remaining').innerText(),/147/);
     await layoutCheck();
     await player.setViewportSize({width:844,height:390});await layoutCheck();
@@ -525,7 +570,12 @@ async function run(){
     await player.mouse.move(mx,my);await player.mouse.down();
     await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.mouse.up();
     assert.equal(await dial(),aim);
-    await el('orbit').click();await el('returnAim').click();await ready(player,armed);
+    await el('orbit').click();
+    await el('stickView').click();
+    await ready(player,()=>document.querySelector('#message').textContent.includes('后把'));
+    await el('stickView').click();
+    await ready(player,()=>document.querySelector('#message').textContent.includes('整杆'));
+    await el('returnAim').click();await ready(player,armed);
     assert.equal(await dial(),aim);
     assert.equal(await el('powerLabel').innerText(),'36%');
     await player.keyboard.press('Escape');

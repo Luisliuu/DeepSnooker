@@ -44,7 +44,13 @@ def project(d, now, port):
     need(d['port']==port and d['running'] is True and -3<=now-d['updated']<=16)
     out=numbers(d,CRITERIA)
     n=out['capacity']
-    need(1<=n<=256 and d['used']+d['free']==n and d['cached']<=d['free'])
+    need(1<=n<=256 and d['used']+d['free']==n)
+    # The gateway shares active slots. Each draining or current worker
+    # keeps its own bounded set of active and resumable games.
+    workers=d.get('workers')
+    overlap=(isinstance(workers,dict) and len(workers)==2
+             and isinstance(d.get('active'),str) and d['active'] in workers)
+    need(d['used']+d['cached'] <= n*(2 if overlap else 1))
     need(len(d['tables'])==d['used'] and len(d['events'])<=16)
     out['counts']=numbers(d['counts'],LABELS)
     rows=[]; events=[]; seen=set()

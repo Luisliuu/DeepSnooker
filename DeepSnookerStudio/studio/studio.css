@@ -168,55 +168,50 @@ body.clean #restore:hover,body.clean #restore:focus{opacity:1}
 [data-finish=graphite]{--board:#262327;--hide:#b2997d}
 @media(min-width:841px){main:has(#desk[data-view=film]) :is(.cameraRail,.layers){display:none}}
 
-dialog:has(.equipment){width:min(678px,96vw);padding:18px 22px}
-.equipment h3{font-size:13px;color:#d6d8d8;font-weight:500;margin:15px 0 7px}
-.equipment .rackOptions,.detailNav{display:flex;gap:5px;justify-content:center}
+dialog:has(.equipment){width:min(1020px,96vw);max-height:94dvh;padding:16px 22px 20px}
+#dialog:has(.equipment) .modalTitle{position:sticky;top:-16px;padding:10px 0;background:#1d2022;z-index:3}
+.equipment{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(338px,1fr);gap:24px;margin-top:17px;align-items:start}
+.equipment h3{font-size:13px;color:#c5c0b4;font-weight:500;margin:16px 0 6px}
+.equipment .tableColumn>h3:first-child{margin-top:0}
+.equipment .tableColumn{border-left:1px solid #ffffff17;padding-left:22px}
+.equipment .rackOptions{display:flex;gap:5px;justify-content:center}
 .equipment .cueModels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.equipment #cueBuilder{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin-top:10px}
+.equipment #cueBuilder{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin-top:12px}
 .equipment #cueBuilder label{display:grid;gap:4px;text-align:left;min-width:0;font-size:12px;color:#bdb8ae}
-.equipment #cueBuilder select{min-width:0;width:100%;height:34px;border-radius:6px;border:1px solid #ffffff24;background:#292a29;color:#f2eadf;font:inherit;padding:0 3px;cursor:pointer}
-.equipment #matchCue{display:block;margin:0 auto;background:transparent;border:0;color:#ecc695}
-.equipment #matchCue:disabled{color:#afafae}
-@media (max-width:420px){.equipment .cueModels button{font-size:12px;padding:7px 1px}}
-.ballOptions{display:grid;grid-template-columns:3fr 2fr;gap:15px}
-.ballOptions [data-tone]:before{content:"";display:inline-block;width:13px;height:13px;margin-right:6px;border-radius:50%;vertical-align:-2px;background:radial-gradient(circle at 36% 21%,white,transparent 30%,#14241560),var(--swatch)}
+#content .equipment #cueBuilder select{min-width:0;width:100%;height:36px;border-radius:6px;border:1px solid #ffffff24;background:#292a29;color:#f2eadf;font-size:13px;padding:0 3px;cursor:pointer}
+#content .equipment button{margin:0;font-size:13px;min-width:0;padding:6px;flex:1;border:1px solid #ffffff1a;background:#ffffff07;min-height:35px}
+#content .equipment button:hover:enabled{background:#ffffff14}
+#content .equipment button[aria-pressed=true]{color:#f5d29e;background:#493b2e;border-color:#cda470}
+#content .equipment #matchCue{display:block;margin:0 auto;background:transparent;border:0;color:#ecc695}
+#content .equipment #matchCue:disabled{color:#afafae}
+.ballOptions{display:grid;grid-template-columns:3fr 2fr;gap:13px}
+.ballOptions [data-tone]:before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;background:radial-gradient(circle at 36% 21%,white,transparent 30%,#14241560),var(--swatch)}
 [data-tone=ivory]{--swatch:#fff8e6}
 [data-tone=white]{--swatch:#fffefd}
 [data-tone=cream]{--swatch:#ffe9ad}
-@media (max-width:520px){.ballOptions{grid-template-columns:1fr;gap:0}}
-.equipment button{font-size:13px;min-width:0;padding:6px;flex:1;border:1px solid #ffffff1a}
-.equipment button[aria-pressed=true]{color:#f5d29e;background:#493b2e;border-color:#cda470}
-#content .tableDetails button{background:transparent;border-color:#ffffff2b;color:#e0dcd1}
-#content .tableDetails button:hover{background:#ffffff0e}
-.equipment .lightbox{margin-top:10px;position:relative}
-#cueDetail{width:100%;height:auto;display:block;border-radius:7px;cursor:grab;touch-action:none}
-#cueDetail:active{cursor:grabbing}
-.lightbox span{pointer-events:none;position:absolute;right:12px;bottom:7px;font-size:11px;color:#b9b6b1}
-.equipment .detailNav{margin-top:6px}
-.equipment .detailNav button{border:0;background:transparent;color:#aaa;font-size:12px;padding:5px 0}
-.equipment .detailNav button[aria-pressed=true]{color:#fad9ac;background:#373330}
-.equipment #timber{text-align:center;color:#d8d2ca;font-size:13px;margin:6px 0 12px}
+#content .tableDetails{margin-top:6px;flex-wrap:wrap}
+#content .tableDetails button{background:transparent;color:#e0dcd1;font-size:12px;padding:6px 3px}
+#content .equipment #timber{text-align:center;color:#c8c5bf;font-size:12px;margin:9px 0 2px}
 [data-baize=classic]{--nap:#148229;--edge:#064414}
 [data-baize=tournament]{--nap:#009a59;--edge:#004529}
 [data-baize=emerald]{--nap:#0b810e;--edge:#08460b}
 [data-baize=vivid]{--nap:#0d9517;--edge:#0e6022}
 [data-baize=pine]{--nap:#208952;--edge:#10673b}
 [data-baize=meadow]{--nap:#2b8749;--edge:#195936}
-.finishes.cloths{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:440px){.finishes.cloths{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.finishes.cloths{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 [data-baize=brushed]{--nap:#2e9046;--edge:#26763b}
 [data-baize=teal]{--nap:#27718b;--edge:#1f5263}
 .cloths button span{background:radial-gradient(ellipse at 48% 22%,var(--nap),var(--edge))}
-.equipment .finishes button span{height:32px;margin-bottom:5px}
-.equipment .tableDetails{margin-top:10px}
-@media(min-width:521px) and (max-height:860px){
-  dialog:has(.equipment){padding:12px 20px}
-  .equipment #cueDetail{max-height:16vh;object-fit:contain;background:#141414}
-  .equipment h3{margin:8px 0 4px}
-  .equipment .finishes button span{height:22px;margin-bottom:4px}
-  .equipment #timber{margin:3px 0 6px}
-  .equipment .tableDetails{margin-top:6px}
+.equipment .finishes button span{height:27px;margin-bottom:5px}
+#content .equipment .cloths button{font-size:12px;padding:5px 3px}
+@media(max-width:800px){
+  dialog:has(.equipment){width:min(590px,96vw);padding-inline:14px}
+  .equipment{display:block;margin-top:8px}
+  .equipment .cueColumn{display:contents}
+  .equipment .tableColumn{border-left:0;border-top:1px solid var(--line);padding:14px 0 0;margin-top:12px}
 }
-@media(max-width:520px){dialog:has(.equipment){padding:12px}.equipment button{font-size:12px;white-space:normal}.equipment .detailNav button{font-size:11px}}
-
-.equipment .detailNav [data-part=face]{flex:1.5}
+@media(max-width:460px){
+  #content .equipment button{font-size:12px;padding-inline:3px;gap:3px}
+  #content .equipment #cueBuilder select{font-size:12px;padding:0}
+  .equipment .finishes{gap:4px}
+}

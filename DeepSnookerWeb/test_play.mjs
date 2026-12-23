@@ -156,7 +156,10 @@ const layout = {
 };
 const zone = {center:[1.205,1.64], radius:.13};
 const table={width:1.778,length:3.569,radius:.02619375};
-assert.equal(Object.keys(drills).length,10);
+assert.deepEqual(Object.keys(drills),['practice','longpot','lineup','pink_t','around_black','cushions']);
+for(const key of ['solo','draw','rail','line','pack','freeball','bridge','masse','jump']){
+  assert.throws(()=>practiceRequest(key));
+}
 assert.throws(()=>practiceRequest('middle'));
 for(const key of Object.keys(drills)){
   const request=practiceRequest(key);
@@ -207,7 +210,13 @@ for(const touch of [true,false]){
 }
 const shot={start:layout,pots:{red1:'RM'},points:1,first:'red1',state:{mode:'practice',setup:layout,balls:{cue:zone.center}}};
 assert.match(feedback(shot),/红球入袋/);
+assert.match(feedback({...shot,pots:{black:'RT'},points:7,state:{balls:{black:[.889,3.245]}}}),/黑球已回点.*7 分/);
+assert.match(feedback({...shot,state:{preset:'longpot',balls:{cue:layout.red1}}}),/0.0 厘米/);
+assert.match(feedback({...shot,state:{preset:'around_black',balls:{cue:zone.center}}}),/红球已清完/);
 assert.match(feedback({...shot,foul:'母球落袋'}),/母球落袋/);
+assert.match(feedback({...shot,pots:{cue:'LT'},off_table:['blue'],state:{balls:{blue:[.889,1.7845]}},
+  foul:'母球落袋'}),/母球落袋.*蓝球已回点/);
+assert.doesNotMatch(feedback({...shot,state:{balls:{blue:[.48,1.17]}}}),/已回点/);
 const soloShot={start:{cue:[.5,1]},state:{preset:'custom'},events:[{kind:'rail',ball:'cue'}],initial_speed_m_s:1.25};
 assert.match(feedback(soloShot),/1.25 m.s · 触库 1 次/);
 assert.match(feedback({...soloShot,events:[]}),/触库 0 次/);

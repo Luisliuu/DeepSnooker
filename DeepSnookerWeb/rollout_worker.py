@@ -1,6 +1,5 @@
 """A private pipe to a version-pinned WebApp. No worker listens on a network port."""
-from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
-from multiprocessing.connection import wait
+from concurrent.futures import Future, ThreadPoolExecutor
 from io import BytesIO
 import logging
 import multiprocessing
@@ -10,17 +9,6 @@ import sys
 import threading
 from queue import SimpleQueue, Empty
 import time
-
-
-def guard_parent():
-    """Stop a pool child if its release process dies without closing the queue."""
-    parent = multiprocessing.parent_process()
-
-    def watch():
-        wait([parent.sentinel])
-        os._exit(1)
-
-    threading.Thread(target=watch,daemon=True).start()
 
 
 def serve_worker(pipe, folder, build, config):
@@ -37,9 +25,10 @@ def serve_worker(pipe, folder, build, config):
         from compute import Scheduler
 
     class ReleaseScheduler(Scheduler):
+        # Compatibility for releases predating Scheduler._start_pool.
         def _new_pool(self):
-            return ProcessPoolExecutor(max_workers=self.workers,mp_context=multiprocessing.get_context('spawn'),
-                                       initializer=guard_parent)
+            from solver_pool import pinned_pool
+            return pinned_pool(self.workers, folder)
 
     site = web.site_for(config['port'], origin=config.get('origin'))
     ledger = Ledger(config['db'],build,site.origin)

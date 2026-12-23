@@ -120,14 +120,20 @@ article a:hover{color:white}
 [data-page=practice] body:before{background:linear-gradient(90deg,var(--bg) 15%,#091210e6 45%,#091210a8),#07100ec2}
 [data-page=practice] main{grid-template-columns:minmax(315px,440px) minmax(0,1fr);gap:6vw;padding:28px 0 max(36px,7vh)}
 [data-page=practice] .drills{gap:8px}
+html:not([data-page=practice]) #description{display:none}
+#practice legend{width:100%;line-height:22px}
+#practice .spotRule{float:right;font-size:12px;color:var(--gold)}
 [data-page=practice] .drills span{min-height:44px}
 [data-page=practice] #start{margin-top:16px}
 #preview{margin:0;width:100%;max-width:790px;justify-self:center}
 #preview canvas{display:block;max-width:100%;height:auto;filter:drop-shadow(0 12px 22px #0007)}
 #preview figcaption{font-size:14px;letter-spacing:.08em;color:var(--dim);margin-top:22px;text-align:center}
 @media(max-width:880px){
-  [data-page=practice] main{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:18px}
-  #preview{display:none}
+  [data-page=practice] main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:14px 0 24px}
+  [data-page=practice] #setup fieldset{margin:12px 0 0}
+  [data-page=practice] #setup #description{font-size:13px;min-height:3.2em;margin-top:8px}
+  #practice #preview{margin:14px auto 0;width:min(100%,360px,37svh)}
+  #preview figcaption{display:none}
 }
 @media(max-width:740px) and (orientation:portrait){
   [data-page=home] .arena{height:59%;object-position:50% 58%}
@@ -143,8 +149,8 @@ article a:hover{color:white}
   #setup h1{grid-area:1/1;font-size:24px}
   #resume{grid-area:2/1;margin-top:12px;padding:6px 0;font-size:14px;gap:8px}
   #resume strong{font-size:13px}
-  #practice{display:contents}
-  #practice fieldset,#match{grid-area:1/2/6/3;align-self:center}
+  #practice,#match{grid-area:1/2/6/3;align-self:center}
+  [data-page=practice] #setup #practice fieldset{margin:0}
   #setup fieldset{margin:0}
   #setup legend{margin-bottom:6px;font-size:12px}
   [data-page=practice] .drills{gap:5px}
@@ -153,7 +159,8 @@ article a:hover{color:white}
   #description{grid-area:3/1}
   #setup #start{grid-area:4/1;margin-top:16px;min-height:44px}
   #setup #notice{grid-area:5/1}
-  #preview{display:none}
+  #practice #preview{margin:12px auto 0;width:min(88%,54svh)}
+  #preview figcaption{display:none}
 }
 .guides{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .guides span{flex-direction:column;gap:4px;font-size:14px;padding:8px 0;pointer-events:none}
@@ -251,4 +258,14 @@ article a:hover{color:white}
 @media(orientation:landscape) and (max-height:500px){
  #setup p,#setup .split span{font-size:13px}
  #setup .guides span{font-size:12px}
+}
+@media(max-width:550px) and (max-height:755px){
+  [data-page=practice] header{padding:5px 0}
+  [data-page=practice] main{padding:6px 0 10px}
+  [data-page=practice] #setup fieldset{margin-top:8px}
+  #practice #preview{width:33svh;margin-top:9px}
+  #setup #practice legend{margin-bottom:6px}
+  [data-page=practice] #setup #description{line-height:1.5;min-height:3em}
+  [data-page=practice] #setup .guides span{padding:4px 0;gap:0}
+  [data-page=practice] #start{margin-top:9px}
 }
