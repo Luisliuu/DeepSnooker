@@ -19,7 +19,10 @@ async function run(){
     args:process.env.FLAT?['--disable-webgl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   for(const mobile of process.env.PHONE?[true]:[false,true]){
    const tag=mobile?'phone':'pc',viewport=mobile?{width:390,height:844}:{width:1366,height:768};
-   page=await browser.newPage({hasTouch:mobile,viewport,reducedMotion:'reduce'});
+   // Keep the same CSS viewport and input paths on software-rendered CI.
+   page=await browser.newPage({hasTouch:mobile,viewport,reducedMotion:'reduce',
+     deviceScaleFactor:process.env.CI ? .625:1});
+   require('../tools/browser-diagnostics.cjs').watch(page);
    page.setDefaultTimeout(30000);
    const errors=[],steps=[],actions=[];
    page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
@@ -29,6 +32,14 @@ async function run(){
    });
    const el=s=>page.locator(s);
    const press=async s=>mobile?el(s).tap():el(s).click();
+   // The /game URL changes before the renderer and the new table are ready.
+   // Wait for the expected mode and an unlocked control before sending input.
+   const enterTable=async(match=false)=>{
+     await page.waitForURL(base+'/game');
+     const mode=match?'.competing':':not(.competing)';
+     const graphics=process.env.FLAT?':not(.webgl)':'.webgl';
+     await el('body'+mode+graphics+' #help:enabled').waitFor({state:'attached',timeout:90000});
+   };
    const view=async stage=>{
      await el('#coach[data-step="'+stage+'"]:visible').waitFor();
      const a=await el('#coach .lessonCard').boundingBox(),b=await el('#coach .spotlight').boundingBox();
@@ -69,7 +80,7 @@ async function run(){
    await page.goto(base);await press('.firstLesson');await el('#start:enabled').waitFor();
    assert(await el('[value=stroke]').isChecked());assert(await el('[value=full]').isChecked());
    await shot(tag+'-setup');assert.equal(actions.length,0);await press('#start');
-   await page.waitForURL(base+'/game');await el('#coach:visible').waitFor();
+   await enterTable();await el('#coach:visible').waitFor();
    if(await el('#coach[data-step=view]').count())await press('#mode');
    await view('adjust');await press('#right');await view('target');await shot(tag+'-target');await tapHere();
    await view('preset');await el('#power:enabled').waitFor();await shot(tag+'-preset');await tapHere();
@@ -122,7 +133,7 @@ async function run(){
    for(const mode of ['map','tip','view']){
     await page.goto(base+'/tutorial');
     await el('#lessons [value="'+mode+'"]').check();await press('#start');await press('#confirm');
-    await page.waitForURL(base+'/game');
+    await enterTable();
     if(mode==='map'){
      await press('[data-part=grip]');await shot(tag+'-grip');await press('#atlas [data-end]');
     }else if(mode==='tip'){
@@ -142,7 +153,7 @@ async function run(){
     assert.equal((await snap()).shots,0);
    }
    await page.goto(base+'/match');await el('[name=opponent][value=local]').check();
-   await press('#start');await press('#confirm');await page.waitForURL(base+'/game');
+   await press('#start');await press('#confirm');await enterTable(true);
    await press('#help');assert(await el('#teachStroke').isHidden());await press('#mapTable');
    await press('[data-part=matchScore]');await shot(tag+'-score');await press('#atlas [data-end]');
    assert.equal(steps.length,2);
