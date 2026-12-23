@@ -11,13 +11,14 @@ import {playerViews} from './views.js';
 import {ease,cueTravel} from './camera.js';
 import {clockDisplay,liveCue,mixCue} from './live.js';
 import {poseTools} from './tools.js';
+import {tableCoach} from './coach.js';
 import {cueColour} from '../resin.js';
 import {equipmentPreview} from '../equipment.js';
 import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} from '../catalogue.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
-let geometry,cpuTimer,match=false;
+let geometry,cpuTimer,coach,match=false;
 const online=!!document.documentElement.dataset.friend;
 const watching=document.documentElement.dataset.friend==='watch';
 let friend=null,retryTimer;
@@ -32,7 +33,9 @@ for(const key of Object.keys(prefs)){
     if(v!==null)prefs[key]=v==='1';
   }catch{}
 }
-const fromSetup=new URLSearchParams(location.hash.slice(1)).get('guide');
+const setupOptions=new URLSearchParams(location.hash.slice(1));
+const fromSetup=setupOptions.get('guide');
+const lessonMode=!online&&setupOptions.get('lesson');
 prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
 for(const [id,spec] of Object.entries(designs))$('cueModel').add(new Option(spec.name,id));
 for(const [id,name] of Object.entries(cloths))$('baize').add(new Option(name,id));
@@ -62,7 +65,10 @@ const audio=shotAudio(prefs,p=>view.soundPosition(p),r=>view.returnSounds(r));
 function preference(key,on){
   if(key==='cueModel')return chooseCue({cueModel:on});
   prefs[key]=on;
-  try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
+  // Switching to overhead for a lesson must not change the next regular game's camera.
+  if(!(lessonMode&&key==='three')){
+    try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
+  }
   audio.mix();paintOptions();paint();
   if(['baize','finish','cueTone','cueWear','venue'].includes(key))equipment?.show('cloth');
   else if(key==='dots'||key==='dotSize')equipment?.show();
@@ -224,7 +230,8 @@ function buttons(){
   $('arrange').disabled=locked;
   $('chooseDrill').hidden=match;
   $('music').disabled=!!gesture;
-  $('settings').disabled=$('help').disabled=busy||!!gesture;
+  $('settings').disabled=busy||!!gesture;
+  $('help').disabled=(busy&&!replay)||!!gesture;
   $('mode').disabled=((busy||!!gesture)&&!replay)||walking||!view||view.failed;
   const fixed=busy||!!gesture||!canAim();
   $('centerTip').disabled=$('lift').disabled=$('pivotToggle').disabled=fixed;
@@ -252,6 +259,7 @@ function buttons(){
   $('strike').hidden=$('cancel').hidden=!amount||!!gesture||busy||walking;
   $('pullHint').hidden=!$('cancel').hidden;
   bar.classList.toggle('busy',held()||film!==null);
+  coach?.update();
   scheduleCPU();
 }
 function paint(){
@@ -562,6 +570,15 @@ async function sync(text){
       if(view.failed)say('3D 暂不可用，切换到全台视角');
     }else snapshot=await api('state');
     adopt(snapshot,undefined,text||(view.failed?'3D 暂不可用 · 已切换至全台':undefined));
+    const lesson=setupOptions.get('lesson');
+    if(!online&&['stroke','map','tip','view'].includes(lesson)){
+      setupOptions.delete('lesson');
+      history.replaceState(null,'',location.pathname+location.search);
+      if(editable()&&state.preset==='longpot'&&!state.shots){
+        if(lesson==='map'){openHelp();$('mapTable').click()}
+        else coach.start(lesson);
+      }
+    }
   }catch(e){failure(e)}
 }
 async function recover(error){
@@ -660,6 +677,7 @@ function playback(result,replay,u,advance=0,latest=null){
   const f=film={result,replay,initial3D:view.spatial,prepared:replay?amount:0,send,preroll,time:-send-preroll,back,frame:0,
     paused:false,rate:1,lastTime:performance.now(),tick,latest,from};
   if(replay){
+    coach.replay();
     const point=pivot.paint(result.action,state.tip_radius_mm,strokePivots.get(result)??null);
     tools.paint(result.clearance,result.action,point);
     review.open();
@@ -802,6 +820,7 @@ function move(e){
   if(g.version!==state.version){cancelInput();return}
   if(g.meter){
     const u=g.meter.value(x,y);
+    if(g.kind==='pull'&&u>0)g.pulled=true;
     if(u===null){cancelInput();return}
     if(u!==amount)setAmount(u);
     return;
@@ -820,6 +839,7 @@ function end(e){
   const g=gesture;
   if(!g||g.id!==e.pointerId)return;
   release();buttons();
+  coach.released(g.kind,!!amount,g.pulled);
   if(g.kind==='set'){
     if(!amount)say(hint());
     paint();
@@ -828,6 +848,7 @@ function end(e){
   }else if(isAimTap(g,e,view.spatial)){
     const point=view.point(e,state.balls);
     if(point&&distance(point,state.balls.cue)>.035){
+      coach.target(state.balls.red1&&distance(point,state.balls.red1)<.001);
       view.glide(265,0,!view.moving);
       turn(bearing(state.balls.cue,point));
     }
@@ -924,7 +945,7 @@ function nudge(dx){
   tools.close();turn(angle-dx,true);
 }
 document.addEventListener('keydown',e=>{
-  if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('#coach'))return;
   if(e.key.toLowerCase()==='f'){if(!e.repeat)toggleScreen();return}
   if(e.target.closest('select')||e.key!=='Escape'&&e.target.closest('#pivotPanel,#pivotToggle'))return;
   if(e.key==='Escape'&&document.body.classList.contains('immersive')&&!gesture&&!amount&&!tools.open&&!view?.walking&&!film){syncScreen();return}
@@ -974,9 +995,26 @@ function dialog(name,title){
   hideLens();cancelInput();tools.close();
   for(const id of ['how','options','ruling'])$(id).hidden=id!==name;
   $('heading').textContent=title;
-  panel.showModal();panel.scrollTop=0;buttons();
+  if(!panel.open)panel.showModal();
+  panel.scrollTop=0;buttons();
 }
-$('help').onclick=()=>dialog('how','操作说明');
+let handbookLoaded=false;
+function openHelp(){
+  if(film?.replay)review.pause();
+  coach.help();
+  dialog('how','操作说明');
+  if(!handbookLoaded)import('./tutorial.js').then(({handbook})=>{
+    if(handbookLoaded)return;
+    handbook($('topics'),film?.replay?'replay':online?'friends':match?'match':'first');
+    $('plainHelp').hidden=true;
+    handbookLoaded=true;
+  }).catch(()=>{$('plainHelp').hidden=false});
+}
+$('help').onclick=openHelp;
+$('settingsHelp').onclick=()=>{
+  equipment?.close();equipment=null;customize(false);
+  openHelp();
+};
 $('matchCue').onclick=()=>chooseCue({cueModel:matchingCue(prefs)});
 function customize(open){
   $('cueBuilder').hidden=$('cueNote').hidden=!open;
@@ -1089,6 +1127,14 @@ async function toggleScreen(){
 }
 $('fullscreen').onclick=toggleScreen;
 for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>syncScreen());
+coach=tableCoach(()=>({
+  practice:editable(),preset:state?.preset,shots:state?.shots,red:state?.balls.red1,
+  busy:phase!=='ready',walk:view?.walking,spatial:view?.spatial,drag:!!gesture||tools.dragging,
+  pulling:gesture?.kind==='pull',
+  angle,guide:prefs.guide,amount,percent:state?percent(amount):'',
+  x:tip.left_mm,y:tip.up_mm,elevation:tip.elevation_deg,lift:!$('posePanel').hidden,
+  online,watching,failed:view?.failed
+}));
 sync();
 if(online)setInterval(()=>{
   if(!friend||phase!=='ready'||document.hidden)return;

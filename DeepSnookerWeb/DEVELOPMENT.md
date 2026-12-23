@@ -15,6 +15,12 @@ node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
 
+## 新手教程
+
+运行 `node DeepSnookerWeb/test_tutorial.cjs`，在独立的临时端口和两个无头 Chrome 上下文中检查首页、目录、实际操作、提交次数、回放、点读和旧局保护。支持与浏览器回归相同的 `PLAYWRIGHT_CORE`、`STUDIO_PYTHON` 和 `STUDIO_BROWSER`。设置 `FLAT=1` 可单测 WebGL 不可用时的 2D 回退，`SHOTS` 可指定已有截图目录。
+
+页面上的三杆力度示范来自固定长台直线球形的本地仿真。运行 `python DeepSnookerWeb/make_lesson.py --check` 核对轨迹。更新模型后须先核对三杆结果，再用不带参数的命令重新生成 `play/lesson-data.js`。演示不请求正式击球接口。实际跟练仍由玩家控制出杆，教学层只观察当前操作和服务器确认的球局。
+
 ## 好友房间
 
 在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。

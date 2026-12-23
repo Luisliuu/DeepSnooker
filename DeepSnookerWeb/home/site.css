@@ -21,6 +21,18 @@ header,nav,.links,#resume,.setting{display:flex;align-items:center}
 header{justify-content:space-between;gap:12px;padding:clamp(18px,4vh,46px) 0 8px}
 .brand{font:bold 24px Georgia,serif;letter-spacing:-.03em;gap:12px}
 header nav{gap:clamp(20px,2.4vw,42px);font-size:14px}
+.learnLink,#openBook{color:var(--gold)}
+#home .links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:clamp(428px,39vw,574px)}
+#home .links a{padding-inline:5px}
+@media(max-width:850px),(orientation:portrait){
+ #home .links{width:100%;grid-template-columns:1fr 1fr}
+}
+@media(max-height:530px) and (orientation:landscape) and (min-width:621px){
+ #home .links{width:400px;grid-template-columns:repeat(4,1fr)}
+}
+.learnLink:before{content:"?";display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:16px;height:16px;margin-right:6px;font:14px Georgia,serif}
+@media(max-width:505px){html:not([data-page=home]) header nav a[target="_blank"]{display:none}}
+@media(max-width:355px){.learnLink:before{display:none}}
 header svg{stroke:var(--gold);fill:none;stroke-width:1.4;width:14px;margin-left:7px}
 .arena,body:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
 .arena{object-fit:cover;width:85%;left:15%;object-position:6% 50%}

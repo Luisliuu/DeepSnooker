@@ -142,7 +142,7 @@ class WebTest(unittest.TestCase):
         self.assertEqual(1,self.call('/api/state',seat=other)[0]['state']['version'])
 
     def test_portal_is_seatless(self):
-        for page in ('/', '/match', '/practice', '/docs'):
+        for page in ('/', '/match', '/practice', '/tutorial', '/docs'):
             body, fields = self.call(page)
             self.assertNotIn('Set-Cookie', fields)
             self.assertNotIn(b'data-web=', body)
@@ -154,10 +154,11 @@ class WebTest(unittest.TestCase):
         self.assertNotIn(b'<script', home)
         self.assertIn(b'/home/site.js', self.call('/match')[0])
         self.assertIn(b'/board.js', self.call('/practice')[0])
-        for url in ('/docs', '/match', '/practice', '/studio'):
+        for url in ('/docs', '/match', '/practice', '/studio', '/tutorial'):
             self.assertIn(('href="' + url + '"').encode(), home)
         for url in ('/home/site.js', '/home/site.css', '/home/arena.jpg', '/home/mark.svg',
-                    '/play/match.css', '/play/game.js', '/play/ruling.js'):
+                    '/play/match.css', '/play/game.js', '/play/ruling.js', '/play/coach.js',
+                    '/play/tutorial.js', '/play/tutorial.css', '/play/lesson-data.js'):
             self.call(url)
         self.assertEqual(self.call('/play', 303)[1]['Location'], '/practice')
         self.assertNotIn('中袋走位', home.decode())
@@ -688,7 +689,8 @@ class WebTest(unittest.TestCase):
         page, _ = self.call('/game', seat=seat)
         self.assertIn(b'<meta name="table"', page)
         self.assertIn(b'rel="modulepreload"', page)
-        for path in ('/home/arena-1920.webp', '/play/game.js', '/play/play.css', '/vendor/three.js',
+        for path in ('/play/tutorial.js','/play/tutorial.css','/play/lesson-data.js','/play/coach.js',
+                     '/home/arena-1920.webp', '/play/game.js', '/play/play.css', '/vendor/three.js',
                      '/play/table.wav', '/table-use.js'):
             raw, fields = self.call(prefix + path, seat=seat, HTTP_ACCEPT_ENCODING='gzip')
             self.assertIn('immutable', fields['Cache-Control'])
@@ -696,7 +698,7 @@ class WebTest(unittest.TestCase):
             plain, legacy = self.call(path)
             self.assertEqual(raw, plain)
             self.assertNotIn('immutable', legacy['Cache-Control'])
-        for path in ('/game', '/studio', '/practice', '/api/state', '/api/table', '/runs/latest.js'):
+        for path in ('/game', '/studio', '/practice', '/tutorial', '/api/state', '/api/table', '/runs/latest.js'):
             _, fields = self.call(prefix + path, 404, seat=seat)
             self.assertIn('no-store', fields['Cache-Control'])
         self.call('/static/wrong/play/play.js', 404)
