@@ -44,10 +44,14 @@ async function check(){
     await p.goto(url+'/en/tutorial');await el('#start:enabled').waitFor();
     assert.equal(await el('#lessons input').count(),4);
     assert.equal(await el('#start').innerText(),'Start lesson');
-    await el('#language').click();await el('#start:enabled').waitFor();
+    await el('#language').click();await p.waitForURL(url+'/tutorial');
+    await el('#start:enabled').waitFor();
     assert.equal(await el('#start').innerText(),'开始跟练');
-    await el('#language').click();await el('#start:enabled').waitFor();
-    await el('#start').click();await p.waitForURL(url+'/en/game');
+    await el('#language').click();await p.waitForURL(url+'/en/tutorial');
+    await el('#start:enabled').waitFor();
+    await el('#start').click();
+    // The game consumes #lesson=... after the table loads. Both URL states are valid.
+    await p.waitForURL(u=>u.origin===url&&u.pathname==='/en/game');
     await el('body.webgl #coach:visible').waitFor();
     assert.doesNotMatch(await el('#coach').innerText(),/[一-鿿]/);
     await el('#coach [data-end]').first().click();
