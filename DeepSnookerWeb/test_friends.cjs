@@ -46,13 +46,19 @@ async function run(){
       const ctx=await browser.newContext({hasTouch,viewport:hasTouch?portrait:{width:1366,height:768},
         deviceScaleFactor:process.env.CI ? .625:1});
       const page=await ctx.newPage();
+      require('../tools/browser-diagnostics.cjs').watch(page);
       page.setDefaultTimeout(90000);
       page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
       page.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,460))});
       page.on('requestfailed',r=>{
         if(r.url().startsWith(url+'/api/'))console.log('Request failed',new URL(r.url()).pathname,r.failure()?.errorText);
       });
-      page.on('response',r=>{if(r.status()>=400){console.error(r.status(),r.url());errors.push([r.status(),r.url()])}});
+      page.on('response',r=>{
+        if(r.status()>=400){
+          const path=new URL(r.url()).pathname;
+          console.error(r.status(),path);errors.push([r.status(),path]);
+        }
+      });
       page.on('request',r=>{if(r.url().includes('/api/director'))errors.push('Unnecessary camera polling')});
       return page
     };
@@ -80,6 +86,16 @@ async function run(){
       assert.ok(await page.locator('#pauseGame').isHidden());
     };
     const armed=page=>page.waitForSelector('#power:enabled');
+    const strike=async(page,action)=>{
+      const [response]=await Promise.all([
+        page.waitForResponse(r=>r.url()===url+'/api/friend/step'&&r.request().method()==='POST'),
+        action()
+      ]);
+      assert.equal(response.status(),200,'friend/step rejected, HTTP '+response.status());
+      const result=await response.json();
+      assert.ok(result.state&&Number.isInteger(result.state.shots),'Missing authoritative shot state');
+      return result;
+    };
     const call=(page,cmd)=>page.evaluate(cmd=>SnookerClient.request('friend/'+cmd),cmd);
     const byName=(page,name)=>page.getByRole('button',{name,exact:true});
     if(process.argv.includes('--clock')){
@@ -111,6 +127,7 @@ async function run(){
       }
       assert.deepEqual(errors,[]);
       console.log('OK server clock, last 10 seconds, timeout penalty, changeover and closed spectator entrance');
+      await Promise.all([pc,phone].map(p=>p.context().close()));
       // Test a real timed spectator room with three independent sessions.
       const seats=[await open(),await open(true),await open(true)];
       const [host,guest,viewer]=seats;
@@ -131,11 +148,23 @@ async function run(){
         await p.waitForSelector('#shotClock:visible');
         await until(p,()=>document.querySelector('#audience').textContent==='观战 1');
       }));
-      const readClock=t=>t.split(':').reduce((total,s)=>total*60+Number(s),0);
+      // Wait for each tab's own periodic clock sync after the initial load.
+      // A just-mounted clock may still show a pre-render snapshot.
+      await Promise.all(seats.map(async p=>{
+        const sync=await p.waitForResponse(r=>{
+          const u=new URL(r.url());
+          return u.pathname==='/api/friend/state'&&u.searchParams.get('peer')==='sync'&&r.status()===200;
+        });
+        assert.ok(Number.isFinite((await sync.json()).friend.remainingMs));
+        await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>done())));
+      }));
       const sample=async()=>{
-        const times=await Promise.all(seats.map(async p=>readClock(await p.innerText('#shotClock'))));
+        const readings=await Promise.all(seats.map(p=>p.evaluate(()=>({
+          value:document.querySelector('#shotClock').textContent,at:Date.now()
+        }))));
+        const times=readings.map(({value})=>value.split(':').reduce((total,s)=>total*60+Number(s),0));
         assert.ok(times.every(t=>t>0&&t<=90));
-        assert.ok(Math.max(...times)-Math.min(...times)<=1,JSON.stringify(times));
+        assert.ok(Math.max(...times)-Math.min(...times)<=1,JSON.stringify(readings));
         return times;
       };
       const start=await sample();
@@ -151,7 +180,7 @@ async function run(){
       return;
     }
     if(process.argv.includes('--live')){
-      await require('./test_live.cjs')({until,pc,phone,viewer:await open(true),url,shot,armed,call,byName,portrait,landscape});
+      await require('./test_live.cjs')({until,pc,phone,viewer:await open(true),url,shot,armed,call,byName,portrait,landscape,strike});
       assert.deepEqual(errors,[]);
       return;
     }
@@ -212,19 +241,20 @@ async function run(){
         });
         observer.observe(document.body,{attributes:true,attributeFilter:['class']});
       });
-      const next=page.waitForResponse(r=>r.url().endsWith('/api/friend/step'));
-      const track=await page.locator('#track').boundingBox();
-      await page.evaluate(()=>{document.querySelector('#table').focus()});
+      await page.locator('#table').focus();
       if(page===phone){
-        await page.touchscreen.tap(track.x+track.width/2,track.y+.36*track.height);
-        await page.touchscreen.tap(track.x+track.width/2,track.y+.03*track.height);
-        await page.locator('#strike').waitFor({state:'visible'});
-        await page.locator('#strike').tap();
+        const rail=page.locator('#power'),track=await page.locator('#track').boundingBox();
+        const box=await rail.boundingBox();
+        for(const fraction of [.36,.03]){
+          await rail.tap({position:{x:track.x+track.width/2-box.x,y:track.y+fraction*track.height-box.y}});
+          await page.locator('#strike:enabled').waitFor();
+        }
       }else{
         await page.keyboard.press('ArrowDown');
-        await page.locator('#strike').click();
       }
-      const result=await (await next).json();
+      const fire=page.locator('#strike:enabled');
+      await fire.waitFor();
+      const result=await strike(page,()=>page===phone?fire.tap():fire.click());
       console.log('Shot',result.state.shots,'drive',result.action.drive,'duration',result.duration);
       steps.push(result);
       await until(watcher,()=>window.sawStroke);

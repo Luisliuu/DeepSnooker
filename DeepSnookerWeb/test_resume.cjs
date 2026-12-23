@@ -38,6 +38,7 @@ async function run(){
     const ctx=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
     const errors=[],posts=[];
     ctx.on('page',page=>{
+      require('../tools/browser-diagnostics.cjs').watch(page);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname)});
     });
@@ -94,6 +95,7 @@ async function run(){
     assert.equal(posts.filter(x=>x==='/api/restore').length,2);
     assert(enterCount>0);
     const peer=await browser.newPage();
+    require('../tools/browser-diagnostics.cjs').watch(peer);
     await peer.goto(origin+'/match');await peer.waitForSelector('#start:enabled');
     assert.equal(await peer.evaluate(()=>SnookerClient.saved()),null);
     assert(await peer.locator('#resume').isHidden());
