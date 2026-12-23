@@ -6,9 +6,12 @@ from deepsnooker.rules.state import D, CX, CY, SPOTS
 from deepsnooker.common.stroke import Stroke
 
 
+# Studio and the player have different catalogues, sharing free practice.
 PRESETS = {'practice':'自由练习', 'line':'红球排阵', 'rack':'标准球局','freeball':'自由球练习','pack':'炸球练习',
            'cut':'中袋练习', 'draw':'低杆练习', 'spin':'加塞练习', 'masse':'扎杆练习',
            'jump':'跳球练习', 'rail':'贴库练习', 'bridge':'越球架杆', 'solo':'只留母球'}
+TRAINING = {'practice':PRESETS['practice'], 'longpot':'长台直线', 'lineup':'十五红蛇彩',
+            'pink_t':'粉球 T 阵', 'around_black':'五红围黑', 'cushions':'六红贴库'}
 PRACTICE_SHOTS = {
     'bridge': Stroke(1.45,90.,up_mm=-4.),
     'rail': Stroke(1.22,0.,up_mm=-5.),
@@ -18,13 +21,36 @@ PRACTICE_SHOTS = {
 
 
 def preset(name):
-    if name not in PRESETS:
+    if name not in PRESETS and name not in TRAINING:
         raise ValueError('未知球形。')
     balls = {'cue':[CX-.18, .58], **deepcopy(SPOTS)}
     if name == 'practice':
         balls['cue'] = [.615, 1.09]
         positions = [(1.17,1.795), (.55,2.10), (1.26,2.33), (.72,2.52), (1.01,2.78),
                      (.65,2.92), (1.21,3.06), (.37,2.74), (1.48,2.64), (.44,1.56)]
+    elif name == 'longpot':
+        # Cue, red and the right black-end pocket lie on one straight line.
+        balls = {'cue':[2*CX-1.39,L-2.78]}
+        positions = [(2*CX-.47,L-.94)]
+    elif name == 'lineup':
+        # Five reds in each gap. Number from the black end for the opening aim.
+        balls['cue'] = [CX+.32, SPOTS['black'][1]-.28]
+        marks = [SPOTS[k][1] for k in ('black','pink','blue','brown')]
+        positions = [(CX,a+(b-a)*i/6) for a,b in zip(marks,marks[1:]) for i in range(1,6)]
+    elif name == 'pink_t':
+        y = SPOTS['pink'][1]
+        balls['cue'] = [CX+.39,y-.49]
+        positions = [(CX+i*.13,y) for i in (5,4,3,2,1,-1,-2,-3,-4,-5)]
+        positions += [(CX,y-i*(y-CY)/6) for i in range(1,6)]
+    elif name == 'around_black':
+        # Leave both corner routes clear for the black.
+        y = SPOTS['black'][1]
+        balls['cue'] = [CX+.125,y-.17]
+        positions = [(CX+.39*math.cos(a),y-.39*math.sin(a))
+                     for a in map(math.radians,(24,57,90,123,156))]
+    elif name == 'cushions':
+        balls['cue'] = [2*CX-.15,CY+.27]
+        positions = [(x,y) for x in (2*CX-D/2,D/2) for y in (L-.82,CY-.45,.55)]
     elif name == 'freeball':
         # A weak opening stroke leaves the red hidden behind the blue.
         balls['cue'] = [.44,CY]
