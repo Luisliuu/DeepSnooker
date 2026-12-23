@@ -430,8 +430,11 @@ async function run(){
         player.waitForResponse(r=>r.url()===url+'/api/clearance'&&r.request().method()==='POST'),edit()
       ]);
       assert.equal(response.status(),200);
-      await response.finished();
-      await ready(player,armed);
+      // The open pivot editor deliberately locks the power rail. Validate
+      // each server decision here, then wait for arming after pivotDone.
+      assert.equal((await response.json()).allowed,true);
+      assert.ok(await el('pivotPanel').isVisible());
+      assert.ok(await el('power').isDisabled());
       return response.request().postDataJSON().action;
     };
     await el('pivotToggle').tap();
