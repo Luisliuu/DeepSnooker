@@ -1,0 +1,106 @@
+#accountEntry {
+  gap: 7px; min-height: 40px; font-size: 14px; padding: 0 15px;
+  color: var(--gold); border-color: #eccb9494; background: #0a1815b0;
+}
+#accountEntry:hover { background: #112d24; border-color: var(--gold) }
+#accountEntry svg { width: 18px; margin: 0; stroke-width: 1.7 }
+#accountPanel {
+  padding: 26px 32px 22px; width: min(426px, 94vw); max-height: 94dvh;
+  background: linear-gradient(145deg,#172e27,#0c1917 68%); border: 1px solid #a6c2b454;
+  box-shadow: 0 24px 100px #0009; border-radius: 16px; overscroll-behavior: contain;
+}
+#accountPanel::backdrop { background: #020a09af; backdrop-filter: blur(6px) }
+#accountPanel h2 { font-size: 25px; font-weight: 600; margin: 25px 0 1px; outline: none }
+#accountPanel p { font-size: 14px; color: var(--dim); margin: 0; line-height: 1.65; overflow-wrap: anywhere }
+#accountPanel button { font-size: 15px; letter-spacing: normal; min-height: 44px; flex: none }
+#accountPanel button:disabled { cursor: default }
+#accountPanel svg { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none }
+#accountPanel .account-brand {
+  display: flex; align-items: center; gap: 9px; font: bold 19px Georgia,serif; letter-spacing: -.03em;
+}
+#accountPanel .account-brand span {
+  border-left: 1px solid var(--line); padding-left: 12px; margin-left: 4px;
+  color: var(--gold); font: 13px/1.2 "Microsoft YaHei UI",sans-serif; letter-spacing: .06em; white-space: nowrap;
+}
+#accountPanel #accountClose {
+  margin: -8px -11px -8px auto; width: 40px; min-height: 40px; color: var(--dim);
+  background: transparent; border: 0;
+}
+#accountPanel #accountClose:hover { background: #ffffff0f; color: white }
+#accountPanel .account-label, #accountPanel #letter, #accountPanel .remember {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 14px; gap: 10px; min-height: 36px; margin: 14px 0 4px;
+}
+#accountPanel .account-label span { font-size: 13px; color: var(--dim) }
+#accountPanel .subtle {
+  border: 0; background: none; color: var(--gold); padding: 0; min-height: 35px; font-size: 14px;
+}
+#accountPanel .subtle:enabled:hover { text-decoration: underline; text-underline-offset: 4px }
+#accountPanel input:not([type=checkbox]) {
+  font: inherit; font-size: 16px; width: 100%; color: var(--ink); background: #061210ac;
+  min-height: 50px; border: 1px solid #98b9aa73; padding: 0 14px; border-radius: 7px;
+}
+#accountPanel input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px }
+#accountPanel input::placeholder { color: #96a8a1; letter-spacing: normal; font: 15px system-ui,sans-serif }
+#accountPanel #simulatedNotice, #accountPanel #codeExpiry {
+  font-size: 13px; margin-top: 10px; color: #afc2b8;
+}
+#accountPanel .primary, #accountPanel .secondary { width: 100%; border-radius: 7px; min-height: 48px; margin-top: 22px }
+#accountPanel .secondary { min-height: 42px; margin-top: 8px; background: none; border: 0; font-size: 14px }
+#accountPanel #recipient { overflow-wrap: anywhere; font-weight: 400 }
+#accountPanel .mock-mail { background: #27453675; border: 1px solid #b2c98d4f; border-radius: 8px }
+#accountPanel #showMail {
+  display: flex; width: 100%; align-items: center; gap: 9px; padding: 0 14px; color: var(--ink);
+  font-size: 14px; border: none; min-height: 49px; background: transparent;
+}
+#accountPanel #showMail span { margin-left: auto; color: var(--gold) }
+#accountPanel #showMail:hover { background: #ffffff08 }
+#accountPanel #letter { border-top: 1px solid var(--line); margin: 0 14px; padding: 12px 0 }
+#accountPanel #digits { font: 600 24px/1.25 Consolas,monospace; letter-spacing: .15em }
+#accountPanel #fillCode { color: var(--gold); font-size: 14px; min-height: 38px }
+#accountPanel #accountCode { font: 22px Consolas,monospace; letter-spacing: .28em }
+#accountPanel .remember { justify-content: start; margin: 10px 0 -9px; cursor: pointer }
+#accountPanel #rememberLogin { width: 17px; height: 17px; margin: 0; accent-color: var(--gold) }
+#accountPanel dl { display: grid; grid-template-columns: auto 1fr; margin: 17px 0; font-size: 14px; gap: 6px }
+#accountPanel dt { color: var(--dim) }
+#accountPanel dd { margin: 0; text-align: right }
+#accountPanel #accountStatus:not(:empty) { margin: 12px 0 0; color: #9ae1b7; text-align: center }
+#accountPanel #accountStatus.error { color: #ffb4a3 }
+@media(max-width: 610px) {
+  header nav { gap: 13px; font-size: 13px }
+  #accountEntry { padding: 0 10px; font-size: 13px; gap: 5px }
+  #accountEntry svg { width: 15px }
+  #accountPanel { padding: 22px; max-height: 92dvh }
+  #accountPanel h2 { margin-top: 18px }
+}
+@media(max-width: 440px) {
+  html:not([data-page=home]) header nav { gap: 10px }
+  header nav a[target="_blank"] svg { display: none }
+  #accountEntry { padding-inline: 8px }
+}
+@media(max-width: 365px) {
+  header nav, html:not([data-page=home]) header nav { gap: 7px; font-size: 12px }
+  header { gap: 7px }
+  #accountEntry svg { display: none }
+  #accountPanel { padding: 14px 17px; max-width: calc(100% - 24px) }
+  #accountPanel .account-brand b { font-size: 15px }
+  #accountPanel .account-brand { gap: 4px }
+  #accountPanel .account-brand span { padding-left: 7px; font-size: 12px }
+  #accountPanel .account-label { margin-top: 8px }
+  #accountPanel .primary { margin-top: 14px }
+  #accountPanel #digits { font-size: 21px }
+}
+@media(max-height: 500px) {
+  #accountPanel { padding-block: 14px }
+  #accountPanel h2 { font-size: 20px; margin-top: 10px }
+  #accountPanel .account-label { margin-top: 5px }
+  #accountPanel .primary { margin-top: 12px }
+}
+@media(min-width: 650px) and (max-height: 500px) {
+  #accountPanel:has(#codeForm:not([hidden])) { width: min(686px, 94vw); padding: 14px 22px }
+  #accountPanel #codeForm { display: grid; grid-template-columns: 1fr 1fr; gap: 22px }
+  #accountPanel #codeForm .remember { margin: 2px 0 }
+  #accountPanel #codeForm .primary { margin-top: 1px }
+  #accountPanel #codeExpiry { margin-top: 4px }
+  #accountPanel:has(#codeForm:not([hidden])) #stayGuest { margin-top: 2px; min-height: 34px }
+}

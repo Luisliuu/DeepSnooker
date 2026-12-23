@@ -15,6 +15,22 @@ node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
 
+## 邮箱验证码登录本机预览
+
+完成上面的依赖安装后，Windows 可双击 [Start-Email-Preview.cmd](Start-Email-Preview.cmd)，也可以从仓库根目录运行以下命令。
+
+```powershell
+python -B DeepSnookerWeb/email_preview/server.py
+```
+
+打开 [本机测试站](http://127.0.0.1:8797/)，点右上角「邮箱登录」→「使用示例邮箱」→「获取验证码」→「模拟收件箱」→「填入验证码」→「登录」。首次验证会创建本机账号。「个人中心」可以改昵称或退出。无需登录即可直接训练、对战或进入好友大厅。测试昵称只在个人中心使用，账号不接管球局、存档和好友席位。
+
+只使用虚构地址。模拟收件箱不发信，也无法证明真实邮箱归属。同一台机器上的其他用户可以用相同的虚构地址进入同一个测试账号。不要转发端口，也不要迁移测试账号到正式环境。测试入口仅监听 `127.0.0.1`，与常规 Web 启动及发布包分离。可用 `--port` 换端口，按 Ctrl+C 停止。
+
+- 每个浏览器只保留最新一封模拟邮件。验证码 5 分钟有效，验证成功、连续输错 5 次、更换收件地址或重启服务后失效。同一封邮件需等 60 秒才能重发，本机每 10 分钟最多发 30 次。
+- 登录状态默认使用会话 Cookie，服务端最多保留 12 小时。勾选记住登录后有效期为 30 天，退出会注销当前会话。验证码只在内存中，测试邮箱、昵称、注册时间和会话摘要保存在 `DeepSnookerWeb/runs/private/email-preview/accounts.sqlite3`，可用 `--data-dir` 隔离多次测试。
+- 运行 `python -B DeepSnookerWeb/email_preview/check_accounts.py` 验证账户和边界条件。安装 Chrome、playwright-core 后用 `node DeepSnookerWeb/email_preview/test_login.cjs` 运行浏览器回归。两项测试均使用临时目录。可用 `STUDIO_PYTHON` 和 `PLAYWRIGHT_CORE` 指定解释器和包路径。
+
 ## 好友房间
 
 在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。
