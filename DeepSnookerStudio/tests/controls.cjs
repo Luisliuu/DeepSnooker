@@ -124,6 +124,7 @@ async function run(){
     const url='http://127.0.0.1:'+port;
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     const page=await browser.newPage({viewport:{width:1366,height:768}});
+    require('../../tools/browser-diagnostics.cjs').watch(page);
     const problems=[];
     page.on('pageerror',e=>problems.push(e.message));
     page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Shader'))problems.push(m.text())});

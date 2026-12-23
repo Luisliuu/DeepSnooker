@@ -12,6 +12,7 @@ const origin='https://room.invalid', msg='低杆练习 <img src=x onerror="windo
   for(const [width,height] of [[390,844],[340,720],[1440,900],[844,390]]){
     const mobile=width<1000, act=mobile?'tap':'click';
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+    require('../../../tools/browser-diagnostics.cjs').watch(p);
     p.setDefaultTimeout(5000);
     const errors=[]; p.on('pageerror',e=>errors.push(e.message));
     let posts=0,reads=0;
@@ -42,9 +43,12 @@ const origin='https://room.invalid', msg='低杆练习 <img src=x onerror="windo
     await p.goto(origin);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.match(await p.locator('#updates').innerText(),/4 点[\s\S]*10 分钟/);
-    await click('#leave-comment');await visible('#comment-message');
+    await click('#leave-comment');
+    const message=p.locator('#feedback[open] #comment-message:enabled:not([readonly])');
+    await message.waitFor({state:'visible'});
     assert.equal(Math.round((await p.locator('#feedback [data-dismiss]').first().boundingBox()).width),40);
-    await p.fill('#comment-message',msg);
+    await message.fill(msg);
+    assert.equal(await message.inputValue(),msg);
     await click('#send-comment');await visible('text=未能确认送达');
     assert.equal(await p.inputValue('#comment-message'),msg);
     await click('#send-comment');await visible('text=提交较频繁');

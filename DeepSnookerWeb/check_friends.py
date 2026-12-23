@@ -1,12 +1,52 @@
 """Friend rooms over the real WSGI routes, using an adjustable monotonic clock."""
 import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
+from queue import Queue
 import sys
 import unittest
-from threading import Event, Thread
+from threading import Condition, Event, Thread
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_web
+import friends
+
+
+@contextmanager
+def paused_request(app, command, wait=3):
+    """Pause an actual WSGI dispatch, and observe exactly when a waiter sleeps."""
+    entered, release, waiting = Event(), Event(), Queue()
+    dispatch = app._dispatch
+
+    def pause(match, game, who, cmd, *args):
+        if cmd == command and not entered.is_set():
+            entered.set()
+            if not release.wait(8):
+                raise AssertionError('test dispatch was never released')
+        return dispatch(match, game, who, cmd, *args)
+
+    class Ticket(Condition):
+        def wait(self, timeout=None):
+            waiting.put(True)
+            return super().wait(timeout)
+
+    with patch.object(app, '_dispatch', pause), patch.object(friends, 'Condition', Ticket), \
+            patch.object(friends, 'TURN_WAIT', wait), ThreadPoolExecutor(max_workers=5) as workers:
+        def submit(call, *args):
+            signal = entered if not entered.is_set() else None
+            future = workers.submit(call, *args)
+            if signal:
+                if not signal.wait(3):
+                    raise AssertionError('request did not reach dispatch')
+            else:
+                waiting.get(timeout=3)
+            return future
+        try:
+            yield submit, release
+        finally:
+            release.set()
 
 
 class FriendsTest(unittest.TestCase):
@@ -255,6 +295,80 @@ class FriendsTest(unittest.TestCase):
         self.assertEqual(self.request('state', b)['friend']['remainingMs'], hit['friend']['remainingMs']-3000)
         decision = self.request('decision', b, dict(version=v+1, decision='accept'))
         self.assertEqual(decision['friend']['remainingMs'], 60000)
+
+    def test_snapshot_and_two_identical_writes_commit_once(self):
+        a, b = self.pair()
+        v = self.request('state', a)['state']['version']
+        self.request('decision', a, dict(version=v, decision='place', position=[.709,.58]))
+        shot = dict(version=v+1, action=dict(azimuth_deg=90, drive=.1))
+        with paused_request(self.web.app.friends, 'state') as (submit, release):
+            reading = submit(self.request, 'state', b)
+            first = submit(self.request, 'step', a, shot)
+            duplicate = submit(self.request, 'step', a, shot, 409)
+            status = submit(self.request, 'status', b)
+            self.request('step', a, shot, 503)  # bounded queue
+            self.request('state?since=%d' % v, b, expected=204)
+            self.assertTrue(self.request('aim', a, dict(version=v+1))['busy'])
+            # Waiting must not hold the registry lock or block another table.
+            other, _ = self.enter()
+            self.assertEqual(self.request('status', other)['friend']['phase'], 'waiting')
+            release.set()
+            self.assertEqual(reading.result()['state']['shots'], 0)
+            self.assertEqual(first.result()['state']['shots'], 1)
+            duplicate.result()
+            self.assertEqual(status.result()['friend']['version'], v+2)
+        self.assertEqual(self.request('state', b)['state']['shots'], 1)
+
+    def test_wait_timeout_does_not_submit_a_late_shot(self):
+        a, b = self.pair()
+        v = self.request('state', a)['state']['version']
+        with paused_request(self.web.app.friends, 'state', wait=.03) as (submit, release):
+            reading = submit(self.request, 'state', b)
+            denied = submit(self.request, 'step', a, dict(version=v), 503)
+            self.assertIn('本桌', denied.result()['error'])
+            release.set()
+            reading.result()
+        seat = next(iter(self.rooms.seats.values()))
+        self.assertFalse(seat.friend.waiters)
+        self.assertEqual(seat.users, 0)
+        self.assertEqual(self.request('state', a)['state']['version'], v)
+
+    def test_recheck_membership_after_room_closed(self):
+        host, room = self.enter()
+        with paused_request(self.web.app.friends, 'status') as (submit, release):
+            read = submit(self.request, 'status', host)
+            leave = submit(self.request, 'leave', host, dict(version=room['version']))
+            stale = submit(self.request, 'ready', host, dict(version=room['version']), 410)
+            release.set()
+            read.result()
+            leave.result()
+            stale.result()
+        self.assertFalse(self.rooms.seats)
+
+    def test_join_waits_for_lobby_read(self):
+        host, room = self.enter()
+        with paused_request(self.web.app.friends, 'status') as (submit, release):
+            read = submit(self.request, 'status', host)
+            guest = submit(lambda: self.enter('join', code=room['code']))
+            release.set()
+            self.assertEqual(read.result()['friend']['peer'], 'empty')
+            self.assertFalse(guest.result()[1]['host'])
+        self.assertEqual(self.request('status', host)['friend']['peer'], 'online')
+
+    def test_waiting_action_cannot_beat_the_deadline(self):
+        self.rooms.absent = 120
+        a, b = self.pair(seconds=30)
+        snap = self.request('state', a)
+        v = snap['state']['version']
+        with paused_request(self.web.app.friends, 'state') as (submit, release):
+            read = submit(self.request, 'state', b)
+            late = submit(self.request, 'step', a, dict(version=v), 409)
+            self.web.now = snap['friend']['remainingMs']/1000
+            release.set()
+            read.result()
+            late.result()
+        state = self.request('state', b)['state']
+        self.assertEqual((state['shots'],state['scores']), (0,[0,4]))
 
     def test_busy_shot_locks_one_table(self):
         a, b = self.pair()

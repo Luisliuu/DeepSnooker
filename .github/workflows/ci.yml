@@ -74,14 +74,18 @@ jobs:
           python DeepSnookerWeb/check_rollout.py
       - name: Web controls and replay
         run: node DeepSnookerWeb/test_play.mjs
+      - name: Validate failure-only browser diagnostics
+        run: node tools/check-browser-diagnostics.cjs
 
   chrome:
     runs-on: windows-latest
     timeout-minutes: 25
+    env:
+      DS_BROWSER_LOG: '1'
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio, web, friends]
+        suite: [studio, web, resume, portal, friends, live, clock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,24 +112,40 @@ jobs:
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source
           node DeepSnookerWeb/test_browser.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Chrome restart and session restoration
+        if: matrix.suite == 'resume'
+        shell: pwsh
+        run: |
+          $env:STUDIO_PYTHON=(Get-Command python).Source
           node DeepSnookerWeb/test_resume.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Dashboard and offline noticeboard
+        if: matrix.suite == 'portal'
+        shell: pwsh
+        run: |
           node DeepSnookerWeb/monitor/test_dashboard.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $out = Join-Path $env:RUNNER_TEMP "noticeboard"
           python DeepSnookerWeb/deploy/noticeboard/build.py DeepSnookerWeb/home/index.html DeepSnookerWeb/monitor/index.html $out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node DeepSnookerWeb/deploy/noticeboard/test_board.cjs $out
-      # Keep the three live browsers and the real turn clock off a runner that
-      # has just spent several minutes rendering two other SwiftShader suites.
-      - name: Chrome live opponents, spectator, shot clock and reconnect
-        if: matrix.suite == 'friends'
+      # Keep real turn deadlines independent of WebGL and process restarts.
+      - name: Chrome friend rooms
+        if: matrix.suite == 'friends' || matrix.suite == 'live' || matrix.suite == 'clock'
         shell: pwsh
         run: |
           $env:STUDIO_PYTHON=(Get-Command python).Source
-          node DeepSnookerWeb/test_friends.cjs --live
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node DeepSnookerWeb/test_friends.cjs --clock
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node DeepSnookerWeb/test_friends.cjs
+          switch ('${{ matrix.suite }}') {
+            'live' { node DeepSnookerWeb/test_friends.cjs --live }
+            'clock' { node DeepSnookerWeb/test_friends.cjs --clock }
+            'friends' { node DeepSnookerWeb/test_friends.cjs }
+            default { throw 'Unknown suite' }
+          }
+          exit $LASTEXITCODE
+      - name: Save sanitized browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-${{ matrix.suite }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ds-browser-log/*.json
+          if-no-files-found: ignore
+          retention-days: 7

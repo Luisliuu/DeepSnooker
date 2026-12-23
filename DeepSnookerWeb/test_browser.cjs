@@ -36,6 +36,7 @@ async function run(){
       const ctx=await browser.newContext({hasTouch,viewport:{width:1366,height:768},
         deviceScaleFactor:process.env.CI&&hasTouch ? .625:1});
       const page=await ctx.newPage();
+      require('../tools/browser-diagnostics.cjs').watch(page);
       page.setDefaultTimeout(90000);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,460))});
@@ -425,10 +426,15 @@ async function run(){
     await player.setViewportSize({width:390,height:844});
     // Verify the actual API azimuth, including a change of pivot with side on.
     const afterPose=async edit=>{
-      const reply=player.waitForResponse(r=>r.url().endsWith('/api/clearance'));
-      await edit();
-      const response=await reply;
+      const [response]=await Promise.all([
+        player.waitForResponse(r=>r.url()===url+'/api/clearance'&&r.request().method()==='POST'),edit()
+      ]);
       assert.equal(response.status(),200);
+      // The open pivot editor deliberately locks the power rail. Validate
+      // each server decision here, then wait for arming after pivotDone.
+      assert.equal((await response.json()).allowed,true);
+      assert.ok(await el('pivotPanel').isVisible());
+      assert.ok(await el('power').isDisabled());
       return response.request().postDataJSON().action;
     };
     await el('pivotToggle').tap();

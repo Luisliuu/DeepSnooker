@@ -32,6 +32,7 @@ async function run(){
  for(const width of [1280,390,340]){
    let state='ok';
    const p=await browser.newPage({viewport:{width,height:width>600?850:844},hasTouch:width<600});
+   require('../../tools/browser-diagnostics.cjs').watch(p);
    p.on('pageerror',e=>failures.push(String(e)));
    p.setDefaultTimeout(6000);
    await p.route('**/*',async route=>{

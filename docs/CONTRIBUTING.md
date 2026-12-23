@@ -98,6 +98,10 @@ node DeepSnookerStudio/tests/export.cjs
 
 ## 自动验证
 
+向 `main` 合并请走 PR，禁止强制推送和删除主分支。当前不要求第二人批准。第一项必需检查为 GitHub Actions 的 `public`，包含核心、规则、行为快照与 Web 服务回归。合并前仍应核对最新提交的完整检查结果，区分运行器排队取消与测试失败。
+
+Chrome 矩阵分开运行 Studio、网页、恢复、公告与监控、双人局、观战和计时。每项使用独立运行器。失败时在 Actions 下载 `browser-*` 诊断包，保留 7 天。JSON 只记录合成测试的页面序号、相对时间、已知接口路径、耗时、状态、球局版本和已知繁忙原因等字段。诊断包不保存 URL 参数、请求正文、评论、Cookie、房间号、屏幕截图或原始浏览器跟踪。若进程来不及退出或浏览器尚未启动，请查看任务日志。可运行 `node tools/check-browser-diagnostics.cjs` 检查脱敏与失败采集行为。
+
 - [CI](../.github/workflows/ci.yml) 每次推送和拉取请求都运行公开测试、[36 项跨版本行为检查](ARCHITECTURE.md)、快速配对评测、Studio 接口、落袋和滑道、手架姿态、音轨时序、Web 会话隔离、Chrome 交互、相对链接与首页球例。
 - [配对评测](../.github/workflows/benchmark.yml) 每月 1 日 03:17 UTC 运行完整档 24 个种子。修改核心包、基准配置、正式权重、评测脚本或该工作流时先用 1 个种子试跑。手动支持 1、4 或 24 组。[指标定义](../DeepSnooker/docs/BENCHMARKS.md)说明了样本限制和失败处理。仅上传合成测试的选定文件，保留 14 天。
 - [源码包验收](../.github/workflows/release.yml) 推送时核对版本、单独导出核心源码包并从解压目录运行测试，核对整个仓库 ZIP。手动触发或推送标签时保存源码构建产物 14 天。工作流无发布权限。

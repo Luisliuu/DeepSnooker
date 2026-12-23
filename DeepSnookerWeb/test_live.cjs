@@ -2,7 +2,7 @@
 // view renderer in the browser without adding instrumentation to the game.
 const assert=require('node:assert/strict');
 
-module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape}){
+module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape,strike}){
   const pages=[pc,phone,viewer];
   for(const p of pages){
     await p.route('**/play/views.js',async route=>{
@@ -60,8 +60,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   const actor=role===0?pc:phone,peer=role===0?phone:pc;
   await armed(actor);
   const observers=[peer,viewer];
-  await viewer.waitForTimeout(650);
-  await Promise.all(observers.map(p=>until(p,()=>window.draws.some(d=>d.remote&&d.cue))));
+  await Promise.all(observers.map(p=>until(p,()=>window.draws?.at(-1)?.remote&&window.draws.at(-1).cue)));
   console.log('OK linked 3 seats and read-only spectator lobby');
   const first=await peer.evaluate(()=>window.draws.at(-1));
   const initial=(await call(actor,'state')).state;
@@ -83,7 +82,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   }
   await viewer.locator('#orbit').tap();
   await viewer.waitForSelector('body.walking');
-  await viewer.waitForTimeout(950);
+  await viewer.locator('#returnAim').waitFor();
   const grip=await actor.locator('#grip').boundingBox(),track=await actor.locator('#track').boundingBox();
   const bx=grip.x+grip.width/2,by=grip.y+grip.height/2;
   await actor.mouse.move(bx,by);await actor.mouse.down();
@@ -91,17 +90,17 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   const rendered=async()=>actor.evaluate(()=>window.draws.at(-1).at);
   await pull(.58);
   const back=await rendered();
-  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset>47,null,{timeout:18000})));
+  await Promise.all(observers.map(p=>until(p,t=>window.draws.some(d=>d.remote&&d.at>=t&&d.offset>47),back,{timeout:18000})));
   const elapsed=await Promise.all(observers.map(p=>
     p.evaluate(t=>window.draws.find(d=>d.remote&&d.offset>0&&d.at>=t).at-t,back)));
   console.log('First render input at peer and watcher after local pull (ms)',elapsed);
   await shot(viewer,'watch-orbit');
   await pull(.10);
   const forward=await rendered();
-  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset<14)));
+  await Promise.all(observers.map(p=>until(p,t=>window.draws.some(d=>d.remote&&d.at>=t&&d.offset<14),forward)));
   await pull(.40);
   const again=await rendered();
-  await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset>27)));
+  await Promise.all(observers.map(p=>until(p,t=>window.draws.some(d=>d.remote&&d.at>=t&&d.offset>27),again)));
   console.log('Rehearsal direction changes received (ms)',await Promise.all(observers.map(p=>
     p.evaluate(([f,a])=>[window.draws.find(d=>d.remote&&d.at>=f&&d.offset<58).at-f,
       window.draws.find(d=>d.remote&&d.at>=a&&d.offset>14).at-a],[forward,again]))));
@@ -111,20 +110,21 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   await Promise.all(observers.map(p=>until(p,()=>window.draws.at(-1).offset===0)));
   assert.equal((await call(viewer,'state')).state.version,initial.version);
   await viewer.locator('#returnAim').tap();
-  await viewer.waitForTimeout(1000);
+  await viewer.waitForSelector('body:not(.walking) #orbit:visible');
   await shot(viewer,'watch-mobile');
-  await viewer.setViewportSize({width:1366,height:768});await viewer.waitForTimeout(400);
+  await viewer.setViewportSize({width:1366,height:768});
+  await viewer.locator('#table').waitFor();
   await shot(viewer,'watch-desktop');
   await viewer.setViewportSize(portrait);
-  await viewer.waitForTimeout(400);await shot(viewer,'watch-portrait');
+  await shot(viewer,'watch-portrait');
   await viewer.setViewportSize(landscape);
   console.log('OK actual aim, side, low tip, elevation, two practice strokes and cancellation');
+  await armed(actor);
+  await actor.locator('#table').focus();
   await actor.keyboard.press('ArrowDown');
   await actor.locator('#strike').waitFor({state:'visible'});
   await until(peer,()=>window.draws.at(-1).offset>.4);
-  const response=actor.waitForResponse(r=>r.url().endsWith('/api/friend/step'));
-  await actor.locator('#strike').click();
-  const result=await (await response).json();
+  const result=await strike(actor,()=>actor.locator('#strike:enabled').click());
   for(const p of pages){
     await until(p,()=>document.querySelector('#shots').textContent==='1');
     const snapshot=await call(p,'state');
