@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#091210">
 <link rel="icon" href="/home/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/home/site.css">
+<link rel="stylesheet" href="/play/tutorial.css">
+<script type="module" src="/play/tutorial.js"></script>
 <title>项目文档 · DeepSnooker</title>
 </head>
 <body>
@@ -13,11 +15,13 @@
   <a class="brand" href="/" aria-label="DeepSnooker 首页"><img src="/home/mark.svg" alt="" width="42" height="42"><span>DeepSnooker</span></a>
   <nav aria-label="项目资料">
     <a href="/" class="back">返回首页</a>
+    <a href="#guide" id="openBook">新手教程</a>
+    <a href="/docs" id="backDocs" hidden>项目文档</a>
     <a href="/docs" class="guide">项目文档</a>
     <a href="https://github.com/Luisliuu/DeepSnooker" rel="noopener noreferrer" target="_blank">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
   </nav>
 </header>
-<main><article>
+<main><section id="book" aria-label="操作指南" hidden></section><article>
   <h1>项目文档</h1>
   <p>DeepSnooker 的对战、训练和仿真分析共用一张球桌。回到首页后，可以从对应模式继续本局。开新局或更换练习球形前，请先确认是否保留当前进度。</p>
   <h2>练习球形</h2>

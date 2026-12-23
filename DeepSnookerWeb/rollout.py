@@ -23,7 +23,7 @@ from rollout_worker import Worker
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 HOME = ('index.html','docs.html','site.js','site.css','arena.jpg','arena-1920.webp','mark.svg')
-PUBLIC = ('/', '/match','/practice','/docs','/healthz','/api/versions','/api/layouts')
+PUBLIC = ('/', '/match','/practice','/tutorial','/docs','/healthz','/api/versions','/api/layouts')
 FIELDS = ('REQUEST_METHOD','PATH_INFO','QUERY_STRING','CONTENT_TYPE','CONTENT_LENGTH','REMOTE_ADDR',
           'HTTP_HOST','HTTP_ORIGIN','HTTP_COOKIE','HTTP_X_DEEPSNOOKER_ROOM','HTTP_X_DEEPSNOOKER_SAVE',
           'HTTP_X_REAL_IP','HTTP_SEC_FETCH_SITE','HTTP_ACCEPT_ENCODING','HTTP_IF_NONE_MATCH','wsgi.url_scheme')

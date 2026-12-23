@@ -19,6 +19,7 @@
   <a class="brand" href="/" aria-label="DeepSnooker 首页"><img src="/home/mark.svg" alt="" width="42" height="42"><span>DeepSnooker</span></a>
   <nav aria-label="项目资料">
     <a href="/" class="back">返回首页</a>
+    <a href="/docs#guide" class="learnLink">操作手册</a>
     <a href="/docs" class="guide">项目文档</a>
     <a href="https://github.com/Luisliuu/DeepSnooker" rel="noopener noreferrer" target="_blank">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
   </nav>
@@ -31,12 +32,20 @@
     <nav class="links" aria-label="项目功能">
       <a class="primary" href="/match">对战模式</a>
       <a href="/practice">训练模式</a>
+      <a href="/tutorial" class="firstLesson">新手教程</a>
       <a href="/studio">仿真分析</a>
     </nav>
   </section>
   <section id="setup">
     <h1 id="title"></h1>
     <a id="resume" href="/game" hidden><span></span><strong></strong></a>
+    <fieldset id="lessons" data-mode="tutorial" hidden>
+      <legend>选择一课，在真实球桌上跟着提示操作</legend>
+      <label><input type="radio" name="course" value="stroke" checked><span><b>01</b><strong>第一杆跟练</strong><small>瞄准、点按预览、取消与回拉出杆</small></span></label>
+      <label><input type="radio" name="course" value="map"><span><b>02</b><strong>认识球桌</strong><small>点选画面上的控件，查看用途和操作</small></span></label>
+      <label><input type="radio" name="course" value="tip"><span><b>03</b><strong>打点与抬杆</strong><small>高低杆、左右塞、打点回中和仰角</small></span></label>
+      <label><input type="radio" name="course" value="view"><span><b>04</b><strong>视角与绕台</strong><small>切换俯视、观察袋口、看杆和返回瞄准</small></span></label>
+    </fieldset>
     <section id="match">
       <fieldset>
         <legend>对战方式</legend>
@@ -113,6 +122,7 @@
       <p role="status" id="friendNotice"></p>
     </section>
     <button class="primary" id="start" disabled>开始</button>
+    <p id="courseNote" hidden>跟练使用个人练习桌。想保留当前进度，可先<a href="/docs#guide">查看操作手册</a>。</p>
     <p id="notice" role="status"></p>
     <noscript>请启用 JavaScript 以进入球桌。</noscript>
   </section>
@@ -120,6 +130,7 @@
     <canvas id="diagram" width="1420" height="756" aria-label="练习初始球形俯视图"></canvas>
     <figcaption></figcaption>
   </figure>
+  <div id="sampleLesson" hidden></div>
 </main>
 <dialog id="replace" aria-labelledby="warning" aria-describedby="detail">
   <h2 id="warning">替换当前球局？</h2>

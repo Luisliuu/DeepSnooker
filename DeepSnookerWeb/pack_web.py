@@ -45,6 +45,7 @@ def build(out, wheel):
                      'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
                      'play/live.js','play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
                      'play/review.css','play/review.js',
+                     'play/tutorial.css','play/tutorial.js','play/lesson-data.js','play/coach.js',
                      'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
                      'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
             base.copy(HERE / file, dst / 'app' / file)
