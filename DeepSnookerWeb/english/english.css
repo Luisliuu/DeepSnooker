@@ -1,0 +1,45 @@
+#language {white-space:nowrap;color:#ffda92;font-weight:550;letter-spacing:normal}
+header nav #language {display:inline-flex;align-items:center;min-height:34px}
+@media(max-width:590px){
+  header .brand span{display:none}
+  header nav{gap:12px;font-size:13px}
+  header nav svg{margin-left:3px}
+  [data-page=home] header nav>a[target=_blank] svg{display:none}
+}
+@media(max-width:420px){
+  [data-page=home] header{gap:6px}
+  [data-page=home] header nav{gap:9px;font-size:12px}
+  [data-page=home] .brand img{width:28px;height:28px}
+}
+/* English */
+#home h2,#setup h1,#home p,article h1,.links a,#setup button,dialog button,header nav{letter-spacing:normal}
+#home h2{font-size:clamp(18px,2.2vw,31px);line-height:1.23}
+#home p{line-height:1.5;max-width:53ch}
+#home .links{flex-wrap:wrap}
+#home .links a{padding-inline:clamp(12px,1.6vw,28px)}
+#setup .split span{padding-inline:5px;letter-spacing:normal}
+#setup .setting{gap:8px}
+#friendSettings{flex-wrap:wrap}
+#setup .split,#setup select,#setup fieldset{min-width:0}
+#setup button{padding-inline:12px}
+#setup #description{line-height:1.5}
+#setup #friends button{white-space:normal;line-height:1.2}
+#updates .notice-text{line-height:1.5}
+#panel .row{flex-wrap:wrap}
+#tools .menu{min-width:175px}
+@media(max-width:720px){
+  #home .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #home .links a{margin:0;min-height:43px;padding:0 6px;font-size:14px}
+  #home h2{font-size:20px}
+  #home p{font-size:15px}
+  #setup .split span{font-size:13px}
+  #setup .setting{font-size:14px}
+  #setup select{max-width:62vw}
+  #setup #friends button{font-size:14px}
+}
+@media(max-width:380px){
+  header nav{gap:8px}
+  #setup .split span{font-size:12px;padding-inline:3px}
+  #home .links a{font-size:13px}
+  #home .links svg{width:15px}
+}
