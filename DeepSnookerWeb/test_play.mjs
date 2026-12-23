@@ -9,7 +9,7 @@ import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance
 
 import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPrompt,initialAim} from './play/game.js';
 import {available,fits} from './play/editor.js';
-import {aimingDrag,powerDrag} from './play/input.js';
+import {aimingDrag,isAimTap,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
 import {mixCue,liveCue} from './play/live.js';
 
@@ -94,16 +94,31 @@ assert.equal(cueColour(),cueColour({cueTone:'ivory',cueWear:'new'}));
 assert.equal(cueColour({cueTone:'unknown',cueWear:'unknown'}),cueColour());
 assert.ok(parseInt(finishes[0].slice(-2),16)>parseInt(finishes[4].slice(-2),16));
 
+// A queued pointerup retains its original timestamp even on a slow frame.
+for(const [spatial,limit] of [[true,320],[false,480]]){
+  const tap={kind:'aim',started:1000},up={timeStamp:1030};
+  assert.ok(isAimTap(tap,up,spatial));
+  assert.ok(isAimTap(tap,{timeStamp:1000+limit},spatial));
+  assert.ok(!isAimTap(tap,{timeStamp:1001+limit},spatial));
+  assert.ok(!isAimTap({...tap,moved:true},up,spatial));
+  assert.ok(!isAimTap({...tap,inspecting:true},up,spatial));
+  assert.ok(!isAimTap({...tap,kind:'wheel'},up,spatial));
+}
+
 // A slow nudge, a long sweep, Shift mid-drag and a pitch-only drag.
 for(const spatial of [true,false])for(const touch of [true,false]){
   const start=()=>aimingDrag({spatial,touch,width:touch?390:1440});
   const a=start();
   assert.equal(a(2,1),null);
   const p=a(21,0).degrees;
-  assert.equal(p<0,spatial);
+  assert.ok(p<0,'right drag turns clockwise in either camera');
   assert.ok(Math.abs(p)<Math.abs(a(42,0).degrees));
   assert.ok(Math.abs(a(42,0,true).degrees)<1e-12);
-  assert.ok(Math.abs(a(52,0,true).degrees-(spatial?-.03:.06))<1e-12);
+  assert.ok(Math.abs(a(52,0,true).degrees+(spatial ? .03:.06))<1e-12);
+  for(const sign of [-1,1]){
+    const dial=aimingDrag({spatial,touch,dial:true,width:800});
+    assert.equal(Math.sign(dial(20*sign,0).degrees),-sign);
+  }
   assert.ok(Math.abs(a(52,0,false).degrees)<1e-12);
   const smooth=start();
   let sum=0;

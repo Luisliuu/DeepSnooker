@@ -158,6 +158,48 @@ async function run(){
     assert.ok(!requests.includes('/api/table'));
     assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
     assert.ok(requests.some(p=>p.startsWith('/static/')&&p.endsWith('/play/spatial.js')));
+    // Issue #5: from the baulk end, red1 in free practice is on the right.
+    // Tap its expected screen location, independently of the game's projection,
+    // then check the real angle sent to the engine, including fine adjustment.
+    await player.locator('#mode').click();
+    const overhead=()=>!!document.querySelector('body.webgl:not(.spatial) #power:enabled');
+    await ready(player,overhead);
+    const aimAfter=async change=>{
+      const [reply]=await Promise.all([
+        player.waitForResponse(r=>r.url()===url+'/api/clearance'&&r.request().method()==='POST'),
+        change()
+      ]);
+      assert.equal(reply.status(),200);
+      await reply.finished();
+      // Headers can arrive while the previous camera glide is still running.
+      await ready(player,overhead);
+      return reply.request().postDataJSON().action.azimuth_deg;
+    };
+    const table=player.locator('#table');
+    for(const [width,height] of [[390,844],[1366,768]]){
+      await player.setViewportSize({width,height});
+      // A resize cancels gestures. Wait for a stable, composited frame, then
+      // let Playwright hit-test each tap relative to the live canvas.
+      await table.screenshot();
+      const box=await table.boundingBox(),portrait=box.height>box.width;
+      assert.equal(portrait,height>width);
+      const margin=Math.max(6,.025*Math.min(box.width,box.height));
+      const scale=Math.min((box.width-2*margin)/(portrait?2.038:3.829),(box.height-2*margin)/(portrait?3.829:2.038));
+      for(const [x,y] of [[.889,1.7845],[1.17,1.795]]){ // blue, then restore red1
+        const px=box.width/2+scale*(portrait?x-.889:y-1.7845);
+        const py=box.height/2+scale*(portrait?1.7845-y:x-.889);
+        console.log('Overhead tap',width,height,x,y);
+        const angle=await aimAfter(()=>table.tap({position:{x:px,y:py}}));
+        assert.ok(Math.abs(angle-Math.atan2(y-1.09,x-.615)*180/Math.PI)<1e-6);
+      }
+      const right=await aimAfter(()=>player.keyboard.press('ArrowRight'));
+      const left=await aimAfter(()=>player.locator('#left').tap());
+      assert.ok(Math.abs(left-right-.05)<1e-6);
+    }
+    await player.locator('#mode').click();
+    await ready(player,playable);
+    assert.ok(!requests.includes('/api/step'));
+    console.log('OK overhead handedness, pick and fine aim across landscape and portrait');
     const depth=player.locator('#cueDepth'),adjust=player.locator('#depthEnabled');
     const followCue=player.locator('#followCue'),quickFollow=player.locator('#pivotFollowCue');
     await player.locator('#settings').click();
@@ -286,10 +328,11 @@ async function run(){
     assert.equal(requests.filter(p=>p==='/api/state').length,2);
     assert.equal(await player.locator('#shots').innerText(),'1');
     assert.ok(!requests.some(p=>['/api/step','/api/enter','/api/reset'].includes(p)));
-    assert.ok(!requests.some(p=>p.endsWith('/vendor/three.js')));
+    assert.equal(requests.filter(p=>p.endsWith('/vendor/three.js')).length,1);
+    assert.ok(await player.locator('body.webgl:not(.spatial)').count(),'reload restores the overhead 3D camera');
     assert.deepEqual(await look(),['tournament','cream','used']);
     assert.deepEqual(errors,[]);
-    console.log('OK versioned practice assets, 3D shot, restored state and 2D preference');
+    console.log('OK versioned practice assets, 3D shot, restored state and overhead preference');
 
     const el=id=>player.locator('#'+id);
     const armed=()=>!!document.querySelector('#power:enabled');
@@ -422,10 +465,13 @@ async function run(){
     await el('skip').click();
     await ready(player,()=>document.getElementById('shots').textContent==='2');
     await ready(player,armed);await ready(player,previewed);
-    // Complete each pose check on the new position before changing the next setting.
+    // Full guides queue a preview after clearance. It holds the table lock,
+    // so wait for that preview too before the next independent pose edit.
     await el('pivotToggle').tap();
     await afterPose(()=>el('pivotParallel').tap());
+    await ready(player,previewed);
     await afterPose(()=>el('roundTip').uncheck());
+    await ready(player,previewed);
     await el('pivotDone').tap();
     await ready(player,armed);
     await el('replay').click();await el('leave').click();

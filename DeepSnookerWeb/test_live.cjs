@@ -5,7 +5,6 @@ const assert=require('node:assert/strict');
 module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape}){
   const pages=[pc,phone,viewer];
   for(const p of pages){
-    if(p!==viewer)await p.addInitScript(()=>localStorage.setItem('ds.play.three','0'));
     await p.route('**/play/views.js',async route=>{
       const response=await route.fetch();
       const source=await response.text();
@@ -21,7 +20,9 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   await pc.goto(url+'/match#friends');
   await pc.waitForSelector('#createRoom:visible');
   assert.equal(await pc.locator('#seconds').inputValue(),'60');
-  await pc.selectOption('#seconds','90');
+  // Exercise the entire rehearsal even when software rendering takes over
+  // 90 seconds. The three-seat clock checks run separately in --clock.
+  await pc.selectOption('#seconds','0');
   await shot(pc,'live-setup');
   await pc.locator('#createRoom').click();
   await pc.waitForSelector('#watchNumber:not(:empty)');
@@ -46,23 +47,22 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   await pc.locator('#readyRoom').click();
   await Promise.all(pages.map(async p=>{
     await p.waitForURL(url+'/duel');
-    await p.waitForSelector('#shotClock:visible');
+    await p.waitForSelector('#turnStatus:visible');
+    assert.ok(await p.locator('#shotClock').isHidden());
     // Restore the browser's normal HTTP path before measuring live input.
     await p.unroute('**/play/views.js');
     await until(p,()=>document.querySelector('#audience').textContent==='观战 1');
   }));
   assert.ok(await viewer.locator('body.spatial').count());
+  for(const p of [pc,phone])assert.ok(await p.locator('body:not(.webgl) #mode:disabled').count());
   assert.ok(await viewer.locator('#power').isDisabled());
   const role=(await call(pc,'state')).friend.me;
   const actor=role===0?pc:phone,peer=role===0?phone:pc;
   await armed(actor);
   const observers=[peer,viewer];
   await viewer.waitForTimeout(650);
-  const clocks=await Promise.all(pages.map(p=>p.innerText('#shotClock')));
-  const readClock=t=>t.split(':').reduce((total,s)=>total*60+Number(s),0);
-  assert.ok(Math.max(...clocks.map(readClock))-Math.min(...clocks.map(readClock))<=1,JSON.stringify(clocks));
   await Promise.all(observers.map(p=>until(p,()=>window.draws.some(d=>d.remote&&d.cue))));
-  console.log('OK linked 3 seats, read-only spectator lobby, timers',clocks);
+  console.log('OK linked 3 seats and read-only spectator lobby');
   const first=await peer.evaluate(()=>window.draws.at(-1));
   const initial=(await call(actor,'state')).state;
   const board=await actor.locator('#table').boundingBox();

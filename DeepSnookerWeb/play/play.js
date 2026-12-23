@@ -1,5 +1,5 @@
 import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
-import {aimingDrag,powerDrag,holdToNudge} from './input.js';
+import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
 import {savedAid,aids,computer,playing,matchPrompt,practicePrompt,nameOf,titleOf,initialAim,player,retryRequest,drills} from './game.js';
 import {ballEditor} from './editor.js';
@@ -542,7 +542,7 @@ async function sync(text){
     if(!view){
       const table=document.querySelector('meta[name="table"]');
       geometry=table?JSON.parse(table.content):await api('table');
-      if(prefs.three)say('正在载入 3D 球桌…');
+      say('正在载入 3D 球桌…');
       // Keep the initialized renderer even if the parallel read times out.
       // A fresh state read is safe. The start, reset and shot writes are not.
       const first=api('state').then(data=>({data}),error=>({error}));
@@ -633,7 +633,7 @@ function finish(skip=false){
   music.focusShot(false);
   const {result,replay,frame,initial3D,prepared,latest}=film;
   cancelAnimationFrame(frame);orbit.clear();if(replay||skip)audio.stop();film=null;
-  // If the user inspected a shot in 2D, return to the original address.
+  // If the user changed cameras during replay, restore the original one.
   if(replay&&initial3D!==view.spatial&&!view.failed)view.select(initial3D);
   if(!latest||!view.walking)view.settle(result,replay?angle:address(result.state),skip);
   if(replay){
@@ -761,7 +761,7 @@ function begin(e,kind){
   e.preventDefault();
   const el=e.currentTarget;
   gesture={kind,element:el,id:e.pointerId,x:e.clientX,y:e.clientY,base:angle,height:view.height,version:state.version,
-    touch,moved:false,prepared:amount,meter,started:performance.now(),
+    touch,moved:false,prepared:amount,meter,started:e.timeStamp,
     drag:meter?null:aimingDrag({spatial:view.spatial,touch,dial:kind==='wheel',width:canvas.clientWidth})};
   el.setPointerCapture(e.pointerId);
   if(kind==='aim'&&view.spatial){
@@ -821,7 +821,7 @@ function end(e){
     paint();
   }else if(g.kind==='pull'){
     if(amount)shoot();else say('已收杆，未击球');
-  }else if(!g.moved&&!g.inspecting&&g.kind==='aim'&&performance.now()-g.started<=(view.spatial?320:480)){
+  }else if(isAimTap(g,e,view.spatial)){
     const point=view.point(e,state.balls);
     if(point&&distance(point,state.balls.cue)>.035){
       view.glide(265,0,!view.moving);
@@ -917,7 +917,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 function nudge(dx){
   if(!ready()||!canAim()||gesture||tools.dragging)return;
-  tools.close();turn(angle+dx*(view.spatial?-1:1),true);
+  tools.close();turn(angle-dx,true);
 }
 document.addEventListener('keydown',e=>{
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey)return;
