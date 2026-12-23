@@ -2,13 +2,23 @@
 
 **一款集人机对战、专项训练和逐帧复盘于一体的 3D 斯诺克模拟器。** 六档 AI 球手根据比分选择进攻或防守，部分档位能提前规划三杆走位。实打、AI 试打和球路预测共用一套自研物理引擎，模拟旋转、碰库和多球碰撞。
 
-[**中文官网**](https://direct.deepsnookerstudio.com/)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[**在线对战**](https://direct.deepsnookerstudio.com/match)　·　[**自由练习**](https://direct.deepsnookerstudio.com/practice)　·　[下载离线版](#下载离线版)　·　[66 秒实机宣传片](preview/Studio-0.7.1.mp4?raw=1)　·　[文档](docs/README.md)　·　[English](docs/README_EN.md)
+[**中文官网**](https://direct.deepsnookerstudio.com/)　·　[**新手教程**](https://direct.deepsnookerstudio.com/practice?mode=tutorial)　·　[训练模式](https://direct.deepsnookerstudio.com/practice)　·　[在线对战](https://direct.deepsnookerstudio.com/match)　·　[下载离线版](#下载离线版)　·　[文档](docs/README.md)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[English README](docs/README_EN.md)
 
 [![DeepSnooker Studio 0.7.1 比赛场杆后视角。点击查看 66 秒实机宣传片，含双语字幕和击球声。](preview/studio-banner.jpg)](preview/Studio-0.7.1.mp4?raw=1)
 
-**第一杆**　在手机或电脑上打开球桌，无需登录。首页、对战和练习页可切换中英文，同一浏览器内可继续原有球局。横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人同机轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
+## 在网页上打出第一杆
 
-**0.8.0**　[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
+用手机或电脑打开[新手教程](https://direct.deepsnookerstudio.com/practice?mode=tutorial)，无需注册。可以从「第一杆跟练」开始，也可以直接选「认识球桌」「打点与抬杆」或「视角与绕台」。跟练会使用个人练习桌。想保留当前球局，可以先查阅[操作手册](https://direct.deepsnookerstudio.com/docs#guide)。搜索控件、对比三档力度的模拟球路都不占桌。
+
+1. **瞄准**　左右拖动台面调整方向。点右上角的问号，选择「认识球桌」，再点控件查看用法。
+2. **预览或出杆**　点按力度尺只预设力度。选择完整模拟时，可以先看预测球路，再点「击球」或取消。直接向下回拉金色杆把，松手就会出杆。
+3. **重复练习**　进入[训练模式](https://direct.deepsnookerstudio.com/practice)，选择自由练习或五套经典球形。每套都可从左下角手动摆球，停球后可撤回上一杆或重新开始。只有落袋或飞出台面的彩球才会自动回点。
+
+[仿真分析](https://direct.deepsnookerstudio.com/studio) · [66 秒实机宣传片](preview/Studio-0.7.1.mp4?raw=1) · [中英文切换说明](DeepSnookerWeb/english/README.md)
+
+## 在线对战
+
+[对战模式](https://direct.deepsnookerstudio.com/match)支持挑战 AI、两人同机轮流击球，也可以[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。好友房支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
 
 ## 下载离线版
 

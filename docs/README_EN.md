@@ -2,13 +2,23 @@
 
 **A 3D snooker simulator for matches, practice and frame-by-frame review.** Play against six AI levels that weigh attack against safety as the score changes. Some levels plan three shots ahead. One custom physics engine models spin, cushion rebounds and multi-ball collisions for your shots, AI trials and trajectory previews.
 
-[**English site**](https://direct.deepsnookerstudio.com/en) · [中文官网](https://direct.deepsnookerstudio.com/) · [**Play a match**](https://direct.deepsnookerstudio.com/en/match) · [**Practise**](https://direct.deepsnookerstudio.com/en/practice) · [Offline downloads](#offline-downloads) · [66-second trailer](../preview/Studio-0.7.1.mp4?raw=1) · [Guide](GUIDE_EN.md) · [中文](../README.md)
+[**English site**](https://direct.deepsnookerstudio.com/en) · [**Tutorial**](https://direct.deepsnookerstudio.com/en/tutorial) · [Practise](https://direct.deepsnookerstudio.com/en/practice) · [Play a match](https://direct.deepsnookerstudio.com/en/match) · [Offline downloads](#offline-downloads) · [Guide](GUIDE_EN.md) · [中文官网](https://direct.deepsnookerstudio.com/) · [中文 README](../README.md)
 
 [![Cue view in the Studio 0.7.1 arena. Open the 66-second gameplay trailer with English and Chinese captions and shot sounds.](../preview/studio-banner.jpg)](../preview/Studio-0.7.1.mp4?raw=1)
 
-**Your first shot**　Open a table on your phone or computer. Drag sideways to aim, pull the gold grip down and release to strike. Play the AI or take turns on one device without signing in. Switch between English and Chinese on the home, match or practice page and resume the same frame in your browser. [Web controls](https://direct.deepsnookerstudio.com/en/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/en/studio)
+## Play your first shot online
 
-**0.8.0**　[Invite a friend](https://direct.deepsnookerstudio.com/en/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
+Open the [tutorial](https://direct.deepsnookerstudio.com/en/tutorial) on a phone or computer without signing in. Pick any of four lessons — **Your first shot**, **Table controls**, **Spin and elevation** or **Camera views**. Lessons use your personal practice table. To keep a frame in progress, open the [player guide](https://direct.deepsnookerstudio.com/en/docs#guide) instead. You can look up controls and compare three simulated shots at different powers without taking a table.
+
+1. **Aim.** Drag sideways across the table. To identify a control, tap the question mark at the top right, select **Table controls** and tap the control.
+2. **Preview or shoot.** Tap the power scale to set the power without shooting. With **Full path** selected, check the predicted paths, then tap **Shoot** or cancel. Pulling the gold grip down and releasing it takes the shot immediately.
+3. **Repeat a shot.** Open [practice](https://direct.deepsnookerstudio.com/en/practice) and choose free practice or one of five classic drills. Use **Edit layout** at the bottom left in any drill. Once the balls stop, undo the shot or restart. Only colours that were potted or knocked off the table are re-spotted.
+
+[Analysis studio](https://direct.deepsnookerstudio.com/en/studio) · [66-second trailer](../preview/Studio-0.7.1.mp4?raw=1) · [Switch to Chinese](https://direct.deepsnookerstudio.com/)
+
+## Play a match online
+
+[Play against the AI or take turns on one device](https://direct.deepsnookerstudio.com/en/match). To play remotely, [invite a friend](https://direct.deepsnookerstudio.com/en/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
 
 ## Offline downloads
 
