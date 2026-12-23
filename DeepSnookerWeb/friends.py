@@ -1,9 +1,10 @@
 """Two authenticated players, one table and one authoritative shot."""
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 import math
 import re
 import secrets
+from threading import Condition
 
 from rooms import Bucket, Reject
 from deepsnooker.physics.cue import MAX_ELEVATION, ROOM_TIP_MM
@@ -11,6 +12,8 @@ from deepsnooker.physics.cue import MAX_ELEVATION, ROOM_TIP_MM
 
 MAX_VIEWERS = 8
 VIEWER_TTL = 45
+TURN_WAIT = .20
+MAX_WAITERS = 3
 
 
 def valid_cue(values):
@@ -52,6 +55,7 @@ class Match:
         self.record = record
         self.began = self.ended = None
         self.shot = None
+        self.waiters = deque()  # transient, protected by the registry lock
 
     def occupancy(self, now):
         """Only anonymous counts. Observing a match must never renew a seat."""
@@ -181,6 +185,32 @@ class Friends:
             if seat.friend and not seat.users and seat.friend.viewers:
                 seat.friend.prune(now)
 
+    def _wait_for_turn(self, seat):
+        """Called under rooms.lock. Waiting releases it, never a game lock."""
+        queue = seat.friend.waiters
+        if len(queue) >= MAX_WAITERS:
+            raise Reject(503, '本桌请求队列已满，请稍后重试。')
+        ticket = Condition(self.rooms.lock)
+        queue.append(ticket)
+        try:
+            if not ticket.wait_for(lambda: not seat.users and queue[0] is ticket, TURN_WAIT):
+                raise Reject(503, '本桌正在处理其他请求，请稍后重试。')
+            if self.rooms.seats.get(('friend', seat.friend.code)) is not seat:
+                raise Reject(410, '好友房间已关闭，请返回对战模式。')
+        finally:
+            queue.remove(ticket)
+            # A stale seat or failed validation must not strand the next caller.
+            if queue and not seat.users:
+                queue[0].notify()
+
+    def _join_turn(self, seat, token, now):
+        if seat.users or seat.friend.waiters:
+            self._wait_for_turn(seat)
+            if self._lookup(token)[0]:
+                raise Reject(409, '你已在好友房间内，请先返回原房间。')
+            return self.rooms.clock()
+        return now
+
     def page_access(self, token):
         # Reloading the document during a calculation must not show an API
         # error page. The client will read the authoritative position next.
@@ -232,8 +262,7 @@ class Friends:
                     seat = next((s for s in pool.seats.values() if s.friend and s.friend.watch == code), None)
                     if not seat:
                         raise Reject(404, '观战码无效或房间已关闭。')
-                    if seat.users:
-                        raise Reject(409, '正在更新球局，请稍后加入。')
+                    now = self._join_turn(seat, token, now)
                     m = seat.friend
                     if len(m.viewers) >= MAX_VIEWERS:
                         raise Reject(409, '观战席已满。')
@@ -247,8 +276,7 @@ class Friends:
                 seat = pool.seats.get(('friend', code))
                 if not seat:
                     raise Reject(404, '房间不存在或已经关闭。')
-                if seat.users:
-                    raise Reject(409, '房间状态更新中，请重新加入。')
+                now = self._join_turn(seat, token, now)
                 if seat.friend.phase != 'waiting' or len(seat.friend.players) == 2:
                     raise Reject(409, '该房间已有两位选手。')
                 guest = Player(now)
@@ -279,19 +307,32 @@ class Friends:
                 raise Reject(410, '房间已变化，请重新进入。')
             if viewer and cmd not in ('status', 'state', 'leave'):
                 raise Reject(403, '观战席只能查看比赛。')
+            (p.motion if cmd == 'aim' else p.moves).spend(now)
+            if seat.users or m.waiters:
+                # Do not let replaceable samples queue behind a stroke, or
+                # allow a burst of polling to jump ahead of a pending write.
+                if cmd == 'aim':
+                    return dict(busy=True)
+                if cmd == 'state' and since is not None:
+                    return None
+                self._wait_for_turn(seat)
+                now = pool.clock()
+                current, index = self._lookup(token)
+                if (current is not seat or index != who or p.left or m.member(who) is not p
+                        or cmd != 'status' and p.nonce != nonce):
+                    raise Reject(410, '房间已变化，请重新进入。')
             if viewer and cmd == 'leave':
                 p.left = True
                 if pool.ledger:
                     pool.ledger.unwatch(who)
                 return dict(friend=None)
-            (p.motion if cmd == 'aim' else p.moves).spend(now)
             game = seat.game
             if not game.lock.acquire(blocking=False):
                 if cmd == 'aim':
                     return dict(busy=True)
                 if cmd == 'state' and since is not None:
                     return None
-                raise Reject(503, '上一杆正在计算，请稍后重试。')
+                raise Reject(503, '本桌正在处理其他请求，请稍后重试。')
             seat.users += 1
             before = game.room.version
         # Never hold the global registry lock while a worker is computing.
@@ -302,8 +343,8 @@ class Friends:
             ok = True
             return result
         finally:
-            try:
-                with pool.lock:
+            with pool.lock:
+                try:
                     seat.users -= 1
                     if ok and viewer:
                         p.seen = pool.clock()
@@ -323,8 +364,10 @@ class Friends:
                     elif pool.ledger and (before != game.room.version or
                                           ok and cmd in ('ready','again','leave')):
                         pool.ledger.save(pool,('friend',m.code),seat)
-            finally:
-                game.lock.release()
+                finally:
+                    game.lock.release()
+                    if m.waiters:
+                        m.waiters[0].notify()
 
     def _dispatch(self, m, game, who, cmd, data, now, since, presence, cursor):
         p = m.member(who)
