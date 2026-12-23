@@ -1,0 +1,136 @@
+/* Public handbook and on-table help share the same vocabulary and layout. */
+#book{max-width:1100px;width:100%;margin:auto}
+[data-page=docs] main:has(#book:not([hidden])){padding-top:clamp(22px,4vw,58px)}
+.lessonIntro{display:grid;grid-template-columns:1fr 1.28fr;align-items:center;gap:6%;margin-bottom:40px}
+.lessonIntro small,.readingPage small{color:var(--gold);letter-spacing:.12em;font-size:13px}
+.lessonIntro h1{font-weight:500;letter-spacing:.03em;font-size:clamp(26px,3vw,44px);margin:7px 0 12px}
+.lessonIntro p{font-size:16px;line-height:1.85}
+.lessonIntro a{background:var(--gold);color:#142019;border-radius:5px;margin-top:24px;padding:0 25px;min-height:48px;font-weight:600}
+.lessonIntro a:hover{background:#ffe6ba;color:#142019}
+.example svg{width:100%;display:block;filter:drop-shadow(0 14px 14px #0004)}
+.example p{font-size:13px;line-height:1.5;text-align:center;margin-top:8px;color:#c9d1cb}
+.sampleBar{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:20px}
+.sampleBar button,.bookUI button,.coachMenu button{
+ display:flex;min-height:40px;align-items:center;justify-content:center;border:1px solid transparent;
+ border-radius:5px;padding:4px 12px;background:transparent;color:#cbd6cf;font-size:14px;letter-spacing:0;
+ font-weight:400;line-height:1.5
+}
+.sampleBar button:first-child{margin-right:5%;border-color:var(--line);color:var(--gold)}
+.sampleBar button[aria-pressed=true],.bookUI .bookList button[aria-pressed=true]{color:var(--gold);border-color:#eac49055;background:#eac4900d}
+.bookGrid{display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(30px,6vw,88px);border-top:1px solid var(--line);padding-top:28px;align-items:start}
+.directory{min-width:0}
+.directory input{display:block;background:#06141080;border:1px solid #ffffff30;border-radius:5px;font:inherit;font-size:14px;
+ padding:8px 12px;min-height:40px;width:100%;color:var(--ink);margin-bottom:10px;user-select:text}
+.directory input::placeholder{color:#b0beb5}
+.bookList{display:flex;flex-direction:column;gap:1px;position:relative}
+.bookList button{font-size:14px;justify-content:flex-start;text-align:left}
+.bookList button:hover,.coachMenu button:hover,.sampleBar button:hover{background:#ffffff0c;color:var(--gold)}
+.bookUI{scroll-margin-top:18px}
+.readingPage{min-width:0;max-width:670px}
+.readingPage h3{font-size:clamp(21px,2.2vw,30px);font-weight:500;letter-spacing:.02em;margin:5px 0 20px}
+.readingPage h4{font-size:16px;font-weight:500;margin:0 0 6px;color:#f1deb8}
+.readingPage div{padding:16px 0;border-top:1px solid #ffffff18}
+.readingPage p,#panel .readingPage p{font-size:15px;margin:0;line-height:1.85;color:#d3dcd4;user-select:text}
+.readingPage a,.readingPage button{color:var(--gold);padding:0}
+#panel:has(#how:not([hidden])){width:min(890px,95vw);height:min(760px,92dvh);scrollbar-gutter:stable}
+#panel #lesson{margin:4px 0 15px;font-size:13px}
+#settingsHelp{width:100%;justify-content:flex-start;color:var(--gold);font-size:14px;border-bottom:1px solid var(--line)}
+.coachMenu{display:flex;gap:8px;margin-bottom:16px}
+.coachMenu button{display:flex;flex-direction:column;flex:1;gap:2px;min-height:62px;padding:8px 4px;border-color:#d5b17e55;color:var(--gold);background:#eac4900b}
+.coachMenu button span{color:#c3ccc6;font-size:12px}
+#panel .bookGrid{grid-template-columns:166px minmax(0,1fr);gap:26px;padding-top:16px}
+#panel .bookList button{min-height:34px;font-size:13px}
+#panel .readingPage h3{font-size:20px;margin-bottom:12px}
+#panel .readingPage h4{font-size:14px}
+#panel .readingPage div{padding:10px 0}
+#panel .readingPage p{font-size:13px}
+#topics{scroll-margin-top:45px}
+#panel .directory input{font-size:14px}
+@media(max-width:760px){
+ .lessonIntro{display:block;margin-bottom:24px}
+ .lessonIntro p{font-size:14px}
+ .lessonIntro a{margin:14px 0 24px;font-size:14px;min-height:42px}
+ .example{max-width:440px;margin:auto}
+ .sampleBar{gap:3px;margin-top:14px}
+ .sampleBar button{font-size:13px;padding-inline:7px}
+ .sampleBar button:first-child{margin-right:auto}
+ .example p{font-size:12px}
+ .bookGrid,#panel .bookGrid{display:block;padding-top:16px}
+ .bookList{overflow:auto;flex-direction:row;gap:5px;scrollbar-width:thin;padding-bottom:6px}
+ .bookList button{font-size:13px;flex:none;padding:4px 9px}
+ .readingPage{padding-top:12px}
+ .readingPage h3{font-size:20px;margin-bottom:12px}
+ .readingPage div{padding:12px 0}
+ .readingPage p{font-size:14px}
+ .directory input,#panel .directory input{font-size:16px}
+ .coachMenu{gap:5px}
+ .coachMenu button{font-size:13px;min-height:42px}
+ .coachMenu button span{display:none}
+}
+@media(max-width:374px){.coachMenu button{font-size:12px;letter-spacing:0;padding-inline:1px}}
+/* Real gestures pass through the ring. The inspector instead uses a modal sheet. */
+#coach{pointer-events:none;position:fixed;inset:0;z-index:9}
+#panel.mapping{position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;max-width:none;max-height:none;
+ width:100%;height:100%;overflow:hidden;background:transparent;box-shadow:none}
+#panel.mapping::backdrop{background:#01090742}
+.mapping .panelTitle{display:none}
+.lessonCard{position:fixed;width:min(320px,calc(100vw - 24px));color:var(--ink);border:1px solid #e9ca8c77;
+ padding:9px 15px 7px;background:#0b1917f7;border-radius:10px;box-shadow:0 8px 32px #03090852;
+ font-size:14px;max-height:90dvh;overflow:auto;line-height:1.5;pointer-events:auto}
+.lessonCard>div,.lessonCard footer{display:flex;align-items:center;gap:10px}
+.lessonCard small{color:var(--gold);font:13px Georgia,serif;white-space:nowrap}
+.lessonCard strong,#panel .lessonCard strong{font-weight:500;letter-spacing:.03em;color:var(--ink);font-size:15px}
+.lessonCard button{padding:0 4px;min-height:34px;font-size:13px;color:var(--gold);border:none;background:none}
+.lessonCard button:hover{color:white;background:#ffffff0d}
+.lessonCard [data-end]{margin-left:auto;color:#c2cdc8}
+.lessonCard [data-map]{color:#bccac4}
+.lessonCard [data-next]{margin-left:auto}
+.lessonCard p,#panel .lessonCard p{font-size:13px;line-height:1.7;margin:2px 0 6px;color:#d5e1dc}
+.lessonCard footer{border-top:1px solid #ffffff20;padding-top:3px}
+.spotlight,.regions button{position:fixed;box-sizing:border-box;background:#edc27709;pointer-events:none;
+ border:2px solid #ffe09c;box-shadow:0 0 0 2px #041612aa,0 0 17px #efcc765c;border-radius:8px}
+.spotlight.round{border-radius:50%}
+.regions button{pointer-events:auto;min-height:0;padding:0;box-shadow:0 0 0 1px #061c17b3;
+ border:1px dashed #fbd896b8;border-radius:5px}
+.regions [data-part=table]{font-size:13px;background:#071913c9;text-shadow:0 1px 2px #000}
+.regions button[aria-pressed=true],.regions button:hover,.regions button:focus-visible{
+ background:#ffda7e26;border:2px solid #ffe59e;box-shadow:0 0 0 2px #071f16,0 0 16px #f2cf8799}
+.inspectLabel{display:block;color:#afc2ba;font-size:11px;padding-bottom:3px}
+@media(max-width:550px),(max-height:540px){
+ .lessonCard{width:min(264px,calc(100vw - 24px));padding:5px 10px}
+ .lessonCard strong,#panel .lessonCard strong{font-size:13px}
+ .lessonCard button{font-size:12px;min-height:30px}
+ .lessonCard p,#panel .lessonCard p{font-size:12px;line-height:1.55}
+}
+@media(max-width:360px){body:not(.immersive) #help{display:inline-flex}header nav .brand{margin-right:1px}}
+
+[data-page=tutorial] body:before{background:linear-gradient(105deg,#081210 20%,#091713e8 62%,#050e0dbf)}
+[data-page=tutorial] main{grid-template-columns:minmax(320px,425px) minmax(0,1fr);gap:8vw;padding:30px 0 55px}
+#lessons{display:grid;gap:8px;margin-top:18px}
+#lessons label{position:relative;display:block;cursor:pointer}
+#lessons input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#lessons label span{display:grid;grid-template-columns:46px 1fr;align-items:center;gap:2px 12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#0b1917a6}
+#lessons b{grid-row:1/3;font:normal 22px Georgia,serif;color:#c2ccc4;text-align:center}
+#lessons strong{font-size:16px;font-weight:500}
+#lessons small{font-size:13px;color:#bacac4}
+#lessons :checked+span{border-color:var(--gold);background:#dca85b0e}
+#lessons :checked+span :is(b,strong),#lessons label:hover strong{color:var(--gold)}
+#lessons :focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+[data-page=tutorial] #start{margin-top:14px}
+#setup #courseNote{margin-top:12px;color:#afc2ba;font-size:13px}
+#courseNote a{min-height:0;color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+#sampleLesson .lessonIntro{display:block;margin:0}
+#sampleLesson .lessonIntro>div{display:none}
+#sampleLesson{justify-self:center;width:min(100%,660px)}
+#sampleLesson .example:before{content:"长台直线　/　力度示范";display:block;margin-bottom:18px;color:var(--gold);letter-spacing:.08em;font-size:14px}
+@media(max-width:830px){
+ [data-page=tutorial] main{grid-template-columns:minmax(0,1fr);justify-items:center;padding:22px 0;gap:30px}
+ #lessons{margin-block:12px 0}
+ #lessons label span{grid-template-columns:30px 1fr;padding:8px}
+ #lessons b{font-size:18px}
+ #lessons small{font-size:12px}
+ #lessons strong{font-size:15px}
+ #sampleLesson{max-width:440px}
+ #sampleLesson .example:before{margin-bottom:10px}
+}
+@media(max-width:550px){.coachMenu:has(#teachStroke:not([hidden])){display:grid;grid-template-columns:1fr 1fr}}

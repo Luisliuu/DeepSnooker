@@ -1,5 +1,6 @@
 """Localise shipped browser assets. Game API values and saves remain authoritative."""
 from pathlib import Path
+import hashlib
 import json
 import re
 
@@ -8,12 +9,12 @@ def read(name):
     return (ROOT / name).read_text(encoding='utf-8')
 
 words = {}
-for name in ('home', 'player', 'studio', 'portal', 'live', 'server', 'extra'):
+for name in ('home', 'player', 'studio', 'portal', 'live', 'server', 'extra', 'tutorial'):
     words.update(json.loads(read(name + '.json')))
 TOKEN = re.compile(r'[\u4e00-\u9fff][\u4e00-\u9fff\u3001-\u301f\uff01-\uff5e…“”\w .%·+×/°—:：±−↓↑→←()⁄-]*')
 PAGES = ('/', '/docs', '/practice', '/match', '/game', '/duel', '/studio', '/flat')
 LOBBIES = PAGES[:4]
-NAV = re.compile(r"""(["'])(/(?:game|duel|practice|match|docs|flat|studio))(?=[#?"'])""")
+NAV = re.compile(r"""(["'])(/(?:game|duel|practice|match|docs|flat|studio|tutorial))(?=[#?"'])""")
 ASSET = re.compile(r'(/static/[0-9a-f]{24}/(?:[\w-]+/)*[\w.-]+\.(?:js|css))\b')
 STYLE = read('english.css')
 SWITCH = read('switch.js')
@@ -23,6 +24,10 @@ ZH_ENTRY = FEEDBACK.rstrip() + '\n' + read('entry.js').replace(
 MESSAGES = {**json.loads(read('server.json')), **json.loads(read('extra.json'))}
 SESSION_ASSET = re.compile(r"""(["'])(/(?:[\w-]+|play/(?:music|sound))\.(?:css|js))(?=["'])""")
 CLIENT = read('messages.js').replace('/*CATALOG*/{}', json.dumps(MESSAGES, ensure_ascii=False))
+# A translation-only release must also invalidate relative module imports.
+# Keep the game asset fingerprint and prefix only the translated module tree.
+_catalogue = json.dumps(words, sort_keys=True, ensure_ascii=False) + CLIENT + read('locale_ui.py')
+LOCALE_PATH = '/en/lang-' + hashlib.sha256(_catalogue.encode()).hexdigest()[:12]
 
 
 def literal(m):
@@ -36,7 +41,7 @@ def english(text):
     text = text.replace('zh-CN', 'en-GB').replace('zh-cn', 'en-GB')
     text = SESSION_ASSET.sub(r'\1/en/ui\2', text)
     text = NAV.sub(r'\1/en\2', text)
-    text = ASSET.sub(lambda m: m[0] if '/vendor/' in m[0] else '/en' + m[0], text)
+    text = ASSET.sub(lambda m: m[0] if '/vendor/' in m[0] else LOCALE_PATH + m[0], text)
     for before, after in (
         ('href="/"', 'href="/en"'), ("location.assign('/')", "location.assign('/en')"),
         ('/notices/feedback.js', '/en/feedback.js'), ('B ilibili', 'Bilibili'),

@@ -33,7 +33,7 @@ from deepsnooker.environment.presets import TRAINING, preset
 ALLOWED = frozenset(('restore', 'reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
-PORTAL = ('/', '/match', '/practice', '/docs')
+PORTAL = ('/', '/match', '/practice', '/tutorial', '/docs')
 TABLE_PAGES = ('/studio', '/flat', '/game')
 PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; "
@@ -112,7 +112,8 @@ def read_assets(*, usage=False, portal=None):
         paths['/home/' + name] = ((portal or HERE / 'home') / name, mime)
     paths['/game'] = (HERE / 'play/index.html', 'text/html')
     paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
-    for name in ('review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
+    for name in ('tutorial.css', 'tutorial.js', 'lesson-data.js', 'coach.js',
+                 'review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
                  'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'live.js', 'play.js'):
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
         paths['/play/' + name] = (HERE / 'play' / name, mime)
@@ -138,7 +139,9 @@ def read_assets(*, usage=False, portal=None):
             scripts = b''
             if url == '/practice':
                 scripts += b'<script defer src="/board.js"></script>'
-            if url in ('/practice', '/match'):
+            if url in ('/practice', '/tutorial'):
+                scripts += b'<link rel="stylesheet" href="/play/tutorial.css">'
+            if url in ('/practice', '/match', '/tutorial'):
                 scripts += preload(('game', 'stroke'))
                 scripts += (b'<script defer src="/client.js"></script>'
                             b'<script type="module" src="/home/site.js"></script>')
@@ -276,6 +279,8 @@ class WebApp:
             if method == 'HEAD':
                 return 200, mime, b'', []
             if path in PORTAL:
+                if path == '/practice' and env.get('QUERY_STRING') == 'mode=tutorial':
+                    raw = self.assets['/tutorial'][1]
                 return 200, mime, raw, []
             entry = self.enter(key, source, existing_only=path == '/game')
             if entry is None:

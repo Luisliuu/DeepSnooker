@@ -122,7 +122,7 @@ def exercise(port, ctx, host):
     check(health['ok'] is True, '健康检查失败')
     check(len(call('/vendor/three.js')[0]) > 1000, '3D 资源异常')
     print('2/5  HTTPS 反向代理、客户端地址覆盖、3D 资源正常  Studio', health['studio'])
-    for path in ('/', '/practice', '/match', '/docs'):
+    for path in ('/', '/practice', '/match', '/tutorial', '/docs'):
         body, cookie = call(path)
         check(not cookie and b'DeepSnooker' in body, '首页导航异常')
     check(set(call('/api/layouts')[0]) == {'practice','longpot','lineup','pink_t','around_black','cushions'}, '训练球形异常')

@@ -1,19 +1,26 @@
 const page=document.documentElement.dataset.page;
-if(page==='match'||page==='practice')setup(page==='match');
+// The bilingual lobby can serve the shared practice shell without its query.
+// Select the lesson before setup. No seat is opened until the player confirms.
+const lesson=page==='tutorial'||(page==='practice'&&
+  new URLSearchParams(location.search).get('mode')==='tutorial');
+if(lesson)document.documentElement.dataset.page='tutorial';
+if(page==='match'||page==='practice'||lesson)setup(page==='match');
 
 async function setup(match){
   const $=id=>document.getElementById(id);
   const pick=name=>document.querySelector('input[name="'+name+'"]:checked').value;
-  const title=match?'对战模式':'训练模式';
+  const title=lesson?'新手教程':match?'对战模式':'训练模式';
   document.title=title+' · DeepSnooker';
   $('title').textContent=title;
   const start=$('start'),resume=$('resume'),dialog=$('replace');
-  const label=match?'开始比赛':'开始练习';
+  const label=lesson?'开始跟练':match?'开始比赛':'开始练习';
   start.textContent=label;
   const {practiceRequest,drills,player,savedAid}=await import('../play/game.js');
   document.querySelector('[name=guide][value='+savedAid()+']').checked=true;
-  function gameUrl(){
+  function gameUrl(follow=false){
     const mode=pick('guide');
+    if(!follow&&lesson)return '/game';
+    if(follow&&lesson)return '/game#lesson='+pick('course')+'&guide=full';
     try{localStorage.setItem('ds.play.guide',mode);return '/game'}
     catch{return '/game#guide='+mode}
   }
@@ -33,7 +40,14 @@ async function setup(match){
     }
   };
   let busy=false,revision=0,pending=null,layouts,bed;
-  if(!match){
+  if(lesson){
+    $('lessons').hidden=$('courseNote').hidden=false;
+    $('guidance').hidden=true;
+    document.querySelector('[name=guide][value=full]').checked=true;
+    import('../play/tutorial.js').then(({demo})=>{
+      demo($('sampleLesson'));$('sampleLesson').hidden=false;
+    }).catch(()=>{$('sampleLesson').hidden=true});
+  }else if(!match){
     const compact=matchMedia('(max-width:880px), (orientation:landscape) and (max-height:550px)');
     const locatePreview=()=>{
       const preview=$('preview');
@@ -83,7 +97,7 @@ async function setup(match){
     $('localNote').hidden=!local;
     $('levelBox').hidden=$('openerBox').hidden=local||pick('opponent')==='friend';
     friends?.select();
-    if(!match){
+    if(!match&&!lesson){
       const key=pick('drill');
       $('description').textContent=drills[key].guide;
       preview(key);
@@ -110,7 +124,7 @@ async function setup(match){
     local=!t||t.version===1?SnookerClient.saved():null;
     const expired=new URLSearchParams(location.search).has('expired');
     t=local||t;
-    resume.hidden=!t||t.version<=1||t.done||(!expired && match!==(t.mode==='match'));
+    resume.hidden=!t||t.version<=1||t.done||(!expired&&!lesson&&match!==(t.mode==='match'));
     if(!resume.hidden){
       const label=resume.querySelector('span');
       label.textContent=(local?'恢复':'继续')+(t.mode==='match'?'比赛':'练习');
@@ -157,7 +171,7 @@ async function setup(match){
         localStorage.setItem('ds.play.match',JSON.stringify({local:body.cpu===null,
           level:$('level').value,opener:$('opener').value}));
       }catch{}
-      location.assign(gameUrl());
+      location.assign(gameUrl(true));
     }catch(e){fail(e)}
   }
   start.onclick=async()=>{
@@ -165,7 +179,7 @@ async function setup(match){
     lock(true);revision++;$('notice').textContent='';
     const body=match?{mode:'match',preset:'rack',cloth:'standard',cue_profile:'auto',
       cpu:pick('opponent')==='local'?null:Number($('opener').value),level:$('level').value}:
-      practiceRequest(pick('drill'));
+      practiceRequest(lesson?'longpot':pick('drill'));
     try{
       const {nonce,table}=await SnookerClient.request('enter',{});
       document.documentElement.dataset.web=nonce;
@@ -175,6 +189,7 @@ async function setup(match){
       $('detail').textContent=local?
         describe(local)+'。开始新局将覆盖这份本机存档，是否继续？':
         describe(table)+'。继续将替换球位、比分、待处理判罚和上一杆回放。同一浏览器的其他页面也会同步。';
+      if(lesson)$('detail').textContent+=' 跟练需要新开一张练习桌。';
       dialog.showModal();
     }catch(e){fail(e)}
   };

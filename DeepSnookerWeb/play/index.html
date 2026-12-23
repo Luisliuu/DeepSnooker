@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/play/controls.css">
 <link rel="stylesheet" href="/play/review.css">
 <link rel="stylesheet" href="/play/match.css">
+<link rel="stylesheet" href="/play/tutorial.css">
 <link rel="stylesheet" href="/pivot.css">
 <script defer src="/pivot.js"></script>
 <script defer src="/client.js"></script>
@@ -38,7 +39,7 @@
 </defs></svg>
 <header>
   <nav aria-label="视角">
-    <a class="brand" href="/" title="返回项目首页" aria-label="返回项目首页"><svg><use href="#logo"/></svg></a>
+    <a id="roomHome" class="brand" href="/" title="返回项目首页" aria-label="返回项目首页"><svg><use href="#logo"/></svg></a>
     <button id="mode" disabled>杆后</button>
     <button id="orbit" disabled title="绕台观察 · O">绕台</button>
   </nav>
@@ -193,6 +194,14 @@
   <div id="ruling" hidden></div>
   <div id="how" hidden>
     <p id="lesson"></p>
+    <div class="coachMenu">
+      <button id="mapTable">认识球桌<span>点选控件查看用途</span></button>
+      <button id="teachStroke">出杆跟练<span>预设、取消、回拉</span></button>
+      <button id="teachTip">杆法跟练<span>打点、回中、抬杆</span></button>
+      <button id="teachView">视角跟练<span>观察、袋口与看杆</span></button>
+    </div>
+    <div id="topics"></div>
+    <div id="plainHelp">
     <p><strong>全屏</strong>　按 F 或点右上角全屏图标进入或退出全屏。按住台面可临时隐去两侧操作，松手恢复。</p>
     <p><strong>瞄准</strong>　横拖调方向，短拖更细。竖拖或滚动台面上的滚轮调视线。双指张合或按住 Shift 滚动可前后移动。右上角「球桌设置」可调节、锁定或复位杆后距离。有辅助时点球可对准球心，拖底部刻度或按住两侧箭头微调。点「全台」切换俯视，点「杆后」返回。</p>
     <p><strong>辅助</strong>　简易扩散显示首碰方向。完整模拟使用当前杆法和力度，白线表示母球，金线表示首碰球，浅蓝表示其他球，圆圈标记停点。未选力度时以 20% 试算，点百分比采用试算力度。设置中可开启俯视小图。零辅助关闭球路、球心吸附和放大镜。</p>
@@ -204,7 +213,9 @@
     <p><strong>击点</strong>　红点是杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点并计算速度、侧旋和挤压。</p>
     <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从金色杆把下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
     <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。</p>
+    </div>
   </div>
+  <div id="atlas" hidden></div>
   <div id="options" hidden>
     <section class="appearance" aria-label="球杆与球桌外观">
       <div class="look primaryLook">
@@ -226,6 +237,7 @@
       </div>
     </section>
     <section class="playPreferences" aria-label="操作与声音">
+    <button id="settingsHelp">新手教程与操作说明　→</button>
     <p id="saveStatus" hidden></p>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
     <label>瞄准时视角随杆<input id="followCue" type="checkbox"></label>
