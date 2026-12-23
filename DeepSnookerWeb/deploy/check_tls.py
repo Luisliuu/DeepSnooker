@@ -125,7 +125,7 @@ def exercise(port, ctx, host):
     for path in ('/', '/practice', '/match', '/docs'):
         body, cookie = call(path)
         check(not cookie and b'DeepSnooker' in body, '首页导航异常')
-    check(len(call('/api/layouts')[0]) == 10, '训练球形数量异常')
+    check(set(call('/api/layouts')[0]) == {'practice','longpot','lineup','pink_t','around_black','cushions'}, '训练球形异常')
     entry, cookie = call('/api/enter', data={})
     a = credentials(cookie, entry['nonce'])
     b = join('/studio')

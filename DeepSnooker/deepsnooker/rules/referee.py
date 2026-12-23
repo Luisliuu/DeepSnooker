@@ -178,9 +178,11 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,tim
             gain = 0
         else:
             gain = len(objects) if on=='red' else (value if objects else 0)
-        for k in reversed(COLORS):
-            if k in off_table or (k in pots and (on in ('red','color') or foul or k==free)):
-                place(final,k)
+    # Practice keeps the colours available even after the last red. Reuse
+    # match placement, highest value first, before replacing a scratched cue.
+    for k in reversed(COLORS):
+        if k in off_table or (k in pots and (not match or on in ('red','color') or foul or k==free)):
+            place(final,k)
     if scratch:
         place(final,'cue')
     s['scores'][turn] += gain

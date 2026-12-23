@@ -1,5 +1,6 @@
 """Offline room checks. No browser, OS controls or installed game required."""
 import json
+import math
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +13,58 @@ from sp_lab import launch
 
 
 class RoomTests(unittest.TestCase):
+    def test_classic_training_openings(self):
+        for name, count in [('longpot',1), ('lineup',15), ('pink_t',15),
+                            ('around_black',5), ('cushions',6)]:
+            with self.subTest(preset=name):
+                env = Room(name)
+                balls = env.observe()['balls']
+                self.assertEqual(sum(k.startswith('red') for k in balls), count)
+                if name != 'longpot':
+                    self.assertEqual({k:balls[k] for k in SPOTS}, SPOTS)
+                x,y = np.subtract(balls['red1'],balls['cue'])
+                hit = env.step(dict(azimuth_deg=math.degrees(math.atan2(y,x)),
+                                    elevation_deg=1.5, drive=1.6))
+                self.assertEqual(hit['first'], 'red1')
+                if name == 'longpot':
+                    self.assertEqual(hit['pots'], {'red1':'RT'})
+                    self.assertNotIn('red1', hit['state']['balls'])
+                self.assertEqual(env.undo()['balls'], balls)
+
+    def test_practice_colours_respot_in_value_order_when_blocked(self):
+        env = Room()
+        rest = dict(cue=[.5,1.2],red2=SPOTS['black'],red3=SPOTS['blue'])
+        env.reset(balls=dict(rest,black=[1.3,.8],blue=[1.3,.5],red1=[.4,.8]))
+        state,score = rules(env.observe(),dict(rest),'black',
+                            {'blue':'LM','red1':'RT','black':'RT'})
+        self.assertEqual(score['points'],13)
+        self.assertEqual(state['balls'],dict(rest,black=SPOTS['pink'],blue=SPOTS['brown']))
+
+    def test_only_removed_colours_are_replaced_in_fixed_drills(self):
+        for key in ('lineup','pink_t','around_black','cushions'):
+            with self.subTest(preset=key):
+                original = Room(key).observe()
+                end = dict(original['balls'], brown=[.33,1.2])
+                for k in ('black','blue','red1'):
+                    del end[k]
+                after,_ = rules(original,end,'black',{'black':'LT','red1':'RT'},off_table=('blue',))
+                self.assertEqual(after['balls'],dict(end,black=SPOTS['black'],blue=SPOTS['blue']))
+
+    def test_practice_respots_on_scratch_and_keeps_preview_read_only(self):
+        env = Room()
+        env.reset(balls=dict(cue=[.49,CY],black=[1.22,CY]))
+        before = env.observe()
+        action = dict(azimuth_deg=0,drive=1.5)
+        env.preview(action)
+        self.assertEqual(env.observe(),before)
+        shot = env.step(action)
+        self.assertEqual(set(shot['pots']),{'cue','black'})
+        self.assertEqual(shot['points'],0)
+        self.assertEqual(shot['state']['balls']['black'],SPOTS['black'])
+        self.assertIn('cue',shot['state']['balls'])
+        self.assertEqual(env.undo()['balls'],before['balls'])
+        self.assertEqual(env.undo(redo=True)['balls'],shot['state']['balls'])
+
     def test_presets_and_immutable_observations(self):
         for k in PRESETS:
             env = Room(k)

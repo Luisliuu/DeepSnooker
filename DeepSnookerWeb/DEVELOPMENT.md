@@ -15,6 +15,37 @@ node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
 
+## 邮箱验证码登录本机预览
+
+完成上面的依赖安装后，Windows 可双击 [Start-Email-Preview.cmd](Start-Email-Preview.cmd)，也可以从仓库根目录运行以下命令。
+
+```powershell
+python -B DeepSnookerWeb/email_preview/server.py
+```
+
+打开 [本机测试站](http://127.0.0.1:8797/)，点右上角「邮箱登录」→「使用示例邮箱」→「获取验证码」→「模拟收件箱」→「填入验证码」→「登录」。首次验证会创建本机账号。「个人中心」可以改昵称或退出。无需登录即可直接训练、对战或进入好友大厅。测试昵称只在个人中心使用，账号不接管球局、存档和好友席位。
+
+只使用虚构地址。模拟收件箱不发信，也无法证明真实邮箱归属。同一台机器上的其他用户可以用相同的虚构地址进入同一个测试账号。不要转发端口，也不要迁移测试账号到正式环境。测试入口仅监听 `127.0.0.1`，与常规 Web 启动及发布包分离。可用 `--port` 换端口，按 Ctrl+C 停止。
+
+- 每个浏览器只保留最新一封模拟邮件。验证码 5 分钟有效，验证成功、连续输错 5 次、更换收件地址或重启服务后失效。同一封邮件需等 60 秒才能重发，本机每 10 分钟最多发 30 次。
+- 登录状态默认使用会话 Cookie，服务端最多保留 12 小时。勾选记住登录后有效期为 30 天，退出会注销当前会话。验证码只在内存中，测试邮箱、昵称、注册时间和会话摘要保存在 `DeepSnookerWeb/runs/private/email-preview/accounts.sqlite3`，可用 `--data-dir` 隔离多次测试。
+- 运行 `python -B DeepSnookerWeb/email_preview/check_accounts.py` 验证账户和边界条件。安装 Chrome、playwright-core 后用 `node DeepSnookerWeb/email_preview/test_login.cjs` 运行浏览器回归。两项测试均使用临时目录。可用 `STUDIO_PYTHON` 和 `PLAYWRIGHT_CORE` 指定解释器和包路径。
+
+### Brevo 真实发信测试
+
+真实邮件测试只允许一个收件地址，使用单独的 `verified.sqlite3` 和不同的 Cookie。先在 Brevo 验证发信子域名 `auth.deepsnookerstudio.com`、发件人 `noreply@auth.deepsnookerstudio.com` 以及事务邮件发送权限。只按 Brevo 实际提供的内容设置 DNS，保留游戏站点原有解析。
+
+双击 [Start-Brevo-Local.cmd](Start-Brevo-Local.cmd) 或在源码根目录运行以下命令。按提示输入获准测试的邮箱和 API 密钥，密钥输入时不回显。也支持当前进程环境中的 `DS_BREVO_RECIPIENT` 和 `DS_BREVO_API_KEY`。请勿在命令行参数、前端、仓库或聊天中写入密钥。
+
+```powershell
+python -B DeepSnookerWeb/email_preview/server.py --brevo
+```
+
+1. 打开 [真实邮件本机测试站](http://127.0.0.1:8798/)，点击「邮箱登录」。确认窗口显示「真实邮件」且没有模拟收件箱。启动服务本身不会发信。
+2. 输入指定邮箱并点击「获取验证码」。只有实际提交才会调用 Brevo。接口受理并不代表成功送达，应核对收件时间、发件人、垃圾邮件文件夹和正文，检查是否包含不希望公开的机构资料。验证码 5 分钟内单次有效，输错 5 次失效。应用不记录明文验证码，服务商的邮件预览保留策略需单独核对。
+3. 真实测试模式每 60 秒限 1 次，滚动 24 小时最多 10 次，失败的尝试同样计数。密钥失效或网络超时时不会切换到模拟模式或自动重发。重启服务会使未使用的验证码失效，保留此模式的账号、限额及尚有效的登录凭据。
+4. 上述两组回归测试使用模拟的 Brevo 响应，无需联网或密钥。实际投递和邮箱登录需另外验证。两个预览入口均只监听本机，不能作为公网服务发布。
+
 ## 好友房间
 
 在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。
@@ -76,7 +107,9 @@ Web 首页为 /，项目文档为 /docs。/match 与 /practice 共享轻量的�
 
 宽度不超过 1920 CSS 像素的浏览器优先使用 1920 × 1080 WebP，其他浏览器可以使用原始 4K JPEG。首页不预取球桌。选择页提示浏览器并行下载训练模块。玩家页自带公开的球台尺寸，同时读取当前球局、建立视图。杆后和全台共用一套场景依赖，进入球桌时预载一次。修改场景导入时同步检查 `views.js` 的预载清单。每一杆仍需服务器确认杆姿。
 
-- home/site.js 先读 /api/session，仅显示同浏览器未结束的比赛或练习。/api/layouts 读取环境的十种初始球形，用 /board.js 绘制训练预览。这些请求都不建桌。首页的比赛场图片来自项目本地设计评审样稿。
+- home/site.js 先读 /api/session，仅显示同浏览器未结束的比赛或练习。/api/layouts 只返回环境的 TRAINING 列表，由 /board.js 绘制自由练习和五种经典球形的预览。这些请求都不建桌。Studio 和旧存档仍可使用 PRESETS 中的其他场景。
+- 每种练习桌左下角的「手动摆球」支持拖动和点按。应用后，/api/reset 将自定义初始球形存入 setup。练习中只有进袋或飞出台面的彩球在结算时摆回，/api/undo 同步回退球位、得分和袋中记录。重新开始只使用初始 setup 或预设名称。
+- 滚动发布时，solver_pool.py 在计算子进程接收首个任务前校验实际裁判模块路径。check_rollout.py 在第二份临时发布包的裁判里加入测试标识，核对预演和提交均由该版本计算。check_web.py 和 check_compute.py 覆盖四套含彩球的固定球形，长台直线开局只有一红一白。
 - 点击开始后，/api/enter 建立或复用球桌，返回当前版本和网页凭据。已有进度需用户确认，再通过原有 /api/reset 提交同一版本。收到 409 时重新核对，不自动重试。刷新、后退和继续比赛不会主动 reset。
 - game.js 处理应击球、球员、初始瞄准和训练信息。ruling.js 处理 D 区位置、指定球、罚分与争黑选择。使用原有 decision 与 cpu，回合和比分由服务器返回。隐藏页面不发起 AI 杆。editor.js 独立保存摆球草稿，应用时带原始版本提交，服务器复核球位。
 - play.js 管理姿态、回拉、请求与回放。/client.js 共享通信与插值。沿用 state、clearance、step、reset 和 undo。姿态查询合并后按序号校验，只有当前结果可以解锁回拉，step 始终提交用户设定角度。超时时先同步，避免重复出杆。

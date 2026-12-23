@@ -319,6 +319,9 @@ export function build(scene,spec){
   const club=new T.Group(),furniture=new Set(root.children.slice(tableCount));
   root.add(club);
   // Batch the fixed architecture by material to keep camera moves smooth.
+  // The equipment close-up shares only the finished table buffers. It has
+  // its own camera, lights and balls and never touches the active frame.
+  receivers.sample=[];
   const parts=new Map();
   for(const o of [...root.children]){
     if(!o.isMesh)continue;
@@ -359,7 +362,8 @@ export function build(scene,spec){
     if(m.userData.timber)finishShader(m);
     for(const [i,gs] of batches.entries()){
       if(!gs.length)continue;
-      mesh(mergeGeometries(gs),m,0,0,0,i?club:root);
+      const merged=mesh(mergeGeometries(gs),m,0,0,0,i?club:root);
+      if(!i&&[felt,green,wood,rubber].includes(m))receivers.sample.push(merged);
       for(const p of gs)p.dispose()
     }
   }

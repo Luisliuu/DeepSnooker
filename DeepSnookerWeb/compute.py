@@ -6,8 +6,9 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from copy import copy
-from multiprocessing import get_context
+from multiprocessing import get_context, parent_process
 import os
+from pathlib import Path
 from threading import Condition, Lock
 from time import monotonic
 
@@ -49,9 +50,14 @@ class Scheduler:
         self.waiting = deque()
         self.running = self.previews = 0
         self.stats = Counter()
-        self.pool = self._new_pool()
+        self.pool = self._start_pool()
 
-    def _new_pool(self):
+    def _start_pool(self):
+        # Older live gateways override _new_pool with a parent watcher only.
+        # The release itself must pin the path, including after pool recovery.
+        if parent_process() is not None:
+            from solver_pool import pinned_pool
+            return pinned_pool(self.workers, Path(__file__).parent)
         return ProcessPoolExecutor(max_workers=self.workers, mp_context=get_context('spawn'))
 
     def __enter__(self):
@@ -162,7 +168,7 @@ class Scheduler:
             except BrokenProcessPool:
                 with self.guard:
                     if self.pool is pool:
-                        self.pool = self._new_pool()
+                        self.pool = self._start_pool()
                         pool.shutdown(wait=False, cancel_futures=True)
                 # The parent never received a complete proposal. No automatic replay.
                 raise Reject(503, '计算进程已重置，请同步后重试。') from None

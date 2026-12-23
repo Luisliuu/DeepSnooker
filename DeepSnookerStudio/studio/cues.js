@@ -3,6 +3,7 @@
 import * as T from './vendor/three.js';
 import {shaftRadius as radius,tipRadius} from './rig.js';
 import {texture} from './interior.js';
+import {equipmentPreview} from './equipment.js';
 import {polishedBrass} from './materials.js';
 import {designs,matchingCue,shafts,cueParts,configureCue,cueControls,saveCue,restoreCue} from './catalogue.js';
 
@@ -368,7 +369,7 @@ function makeModel(id,joint,wood,kit){
   return model
 }
 
-export function cueRack(renderer,field){
+export function cueRack(renderer,field,tableSample){
   const cue=new T.Group(),models=new Map(),woods=new Map(),partsKit=hardware(field);
   // Fine longitudinal burnishing. Keep the pore relief separate from
   // the dark growth rings so the wood never reads as carved grooves.
@@ -449,34 +450,117 @@ export function cueRack(renderer,field){
   // Render a second view of the same meshes. Offscreen only, so this never
   // changes a recording, the playing camera, or the position of the live cue.
   const gallery=new T.Scene(),swivel=new T.Group(),lens=new T.OrthographicCamera();
-  gallery.background=new T.Color(0x282b2b);
   gallery.add(swivel,new T.HemisphereLight(0xfff7ea,0xc6d6de,1.04));
   for(const [x,y,z,power,color] of [[-1,4,2,2.7,0xffefdc],[1,-3,-1,.85,0xffdaac],[2,1,-3,2.6,0xfff6ed]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);gallery.add(light)
   }
   lens.position.z=2;
-  const parts={whole:[725,1560],tip:[13,44],face:[4,35],grain:[405,224],joint:[1040.55,116],splice:[1090,463],butt:[1395,165]};
-  let target=null;
-  function inspect(canvas,input,part,roll){
-    const {width:w,height:h}=canvas;
-    if(!target)target=new T.WebGLRenderTarget(w,h,{samples:4,colorSpace:T.SRGBColorSpace});
-    target.setSize(w,h);
-    fit(swivel,input);
-    const [centre,span]=parts[part],width=span*.001,height=width*h/w;
+  // Stations measured from the tip. Frame the entire decorated handle on
+  // selection, keeping the small maker's plate as its own, closer view.
+  const parts={whole:[725,1540],tip:[13,44],face:[4,35],grain:[405,224],
+    joint:[1040.55,100],splice:[1155,272],butt:[1209,541],end:[1395,146]};
+  const tilt={tip:-.43,face:-1.22,butt:.12,end:.31,grain:-.67};
+  let target,buffer,image,layer,backdrop,backKey,profileKey,sample;
+  // One small render target on the playing renderer. Transfer only the
+  // requested rectangle and reuse the buffers through a drag.
+  function capture(w,h,render){
+    const previous=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+    const clear=renderer.getClearColor(new T.Color());
+    if(!target){
+      target=new T.WebGLRenderTarget(w,h,{samples:Math.min(4,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace});
+      layer=document.createElement('canvas');
+    }
+    if(w>target.width||h>target.height)target.setSize(Math.max(w,target.width),Math.max(h,target.height));
+    if(!image||image.width!==w||image.height!==h){
+      layer.width=w;layer.height=h;
+      image=layer.getContext('2d').createImageData(w,h);
+      buffer=new Uint8Array(w*h*4)
+    }
+    try{
+      target.viewport.set(0,0,w,h);
+      renderer.setRenderTarget(target);renderer.setClearColor(0,0);render();
+      renderer.readRenderTargetPixels(target,0,0,w,h,buffer)
+    }finally{
+      renderer.setRenderTarget(previous);renderer.setClearColor(clear,alpha)
+    }
+    for(let y=0;y<h;y++)image.data.set(buffer.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
+    layer.getContext('2d').putImageData(image,0,0);
+    return layer
+  }
+  function portrait(w,h,part,roll,strip=false,range=parts[part]){
+    const [centre,span]=range,width=span*.001,height=width*h/w;
     const obj=swivel.children[0];obj.position.y=centre*.001;obj.rotation.y=roll;
-    const tilt={tip:-.43,face:-1.22,butt:.24,grain:-.67};
-    swivel.rotation.set(0,tilt[part]??0,-pi/2+(part==='face'?.043:.129),'YZX');
+    const angle=strip?0:part==='face'?.043:part==='whole'?.22:part==='butt'?.20:.129;
+    swivel.rotation.set(0,tilt[part]??0,-pi/2+angle,'YZX');
     Object.assign(lens,{left:-width/2,right:width/2,bottom:-height/2,top:height/2,near:.1,far:4});
     lens.updateProjectionMatrix();
-    const prev=renderer.getRenderTarget(),pixels=new Uint8Array(w*h*4);
-    try{
-      renderer.setRenderTarget(target);renderer.render(gallery,lens);
-      renderer.readRenderTargetPixels(target,0,0,w,h,pixels)
-    }finally{renderer.setRenderTarget(prev)}
-    const c=canvas.getContext('2d'),image=c.createImageData(w,h);
-    for(let y=0;y<h;y++)image.data.set(pixels.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
-    c.putImageData(image,0,0)
+    return capture(w,h,()=>renderer.render(gallery,lens))
   }
-  return {cue,select,designs,matchingCue,configureCue,cueControls,saveCue,restoreCue,inspect,
-    release(){target?.dispose();target=null}}
+  function inspect(canvas,input,part,roll,profile,range){
+    const ctx=canvas.getContext('2d'),survey=part==='survey';
+    // The full-length viewer needs high resolution only on the shaft.
+    const w=survey?1080:canvas.width,h=survey?440:canvas.height;
+    fit(swivel,input);
+    const cloth=part==='cloth';
+    const key=[input.baize,input.venue,input.finish,cloth,cloth&&input.cueTone,
+      cloth&&input.cueWear,cloth&&input.dots,cloth&&input.dotSize,w,h].join('/');
+    if(key!==backKey){
+      sample??=tableSample();
+      backdrop??=document.createElement('canvas');
+      backdrop.width=w;backdrop.height=h;
+      const bed=backdrop.getContext('2d');
+      bed.drawImage(capture(w,h,()=>sample(w/h,cloth,input)),0,0);
+      if(!cloth){
+        const soft=bed.createRadialGradient(w*.52,h*.44,h*.1,w*.5,h*.5,w*.63);
+        soft.addColorStop(0,'#020a0717');soft.addColorStop(1,'#010907b3');
+        bed.fillStyle=soft;bed.fillRect(0,0,w,h)
+      }
+      backKey=key
+    }
+    ctx.drawImage(backdrop,0,0,canvas.width,canvas.height);
+    if(survey){
+      const {width,height}=canvas;
+      const slice=height/2;
+      ctx.save();
+      ctx.shadowColor='#000c';ctx.shadowBlur=10;ctx.shadowOffsetY=9;
+      ctx.drawImage(portrait(width,slice,'whole',roll,true),0,0);
+      ctx.shadowBlur=19;ctx.shadowOffsetY=20;
+      ctx.drawImage(portrait(width,slice,'survey',roll,true,range),0,slice);
+      ctx.restore();
+      return
+    }
+    if(!cloth){
+      ctx.save();
+      ctx.shadowColor='#000c';ctx.shadowBlur=part==='whole'?7:15;ctx.shadowOffsetY=part==='whole'?6:15;
+      ctx.drawImage(portrait(w,h,part,roll),0,0);
+      ctx.restore()
+    }
+    if(profile&&profileKey!==swivel.name){
+      const g=profile.getContext('2d');
+      g.clearRect(0,0,profile.width,profile.height);
+      g.drawImage(portrait(profile.width,profile.height,'whole',0,true),0,0);
+      profileKey=swivel.name
+    }
+  }
+  // Aim a real room camera at the fitted, elevated shaft. Project its two
+  // endpoints onto the horizontal and vertical camera axes so the crop stays
+  // on the timber even at steep elevations and on small portrait screens.
+  function sideView(aspect,whole){
+    const axis=new T.Vector3(0,-1,0).applyQuaternion(cue.quaternion);
+    const yaw=Math.atan2(axis.x,axis.z)+1.22,pitch=.64;
+    const up=new T.Vector3(-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch));
+    const right=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const normal=new T.Vector3().crossVectors(right,up);
+    const half=whole?.775:.28;
+    const h=Math.abs(axis.dot(up))*half+.05,w=Math.abs(axis.dot(right))*half+.043;
+    const depth=Math.abs(axis.dot(normal))*half;
+    return {centre:cue.position.clone().addScaledVector(axis,whole?.71:1.21),
+      azimuth:yaw*180/pi,pitch:pitch*180/pi,
+      distance:depth+Math.max(h,w/Math.max(.25,aspect))/Math.tan(18.5*pi/180)}
+  }
+  return {cue,select,designs,matchingCue,configureCue,cueControls,saveCue,restoreCue,inspect,equipmentPreview,sideView,
+    release(){
+      target?.dispose();
+      target=layer=image=buffer=backdrop=backKey=profileKey=null
+    }}
 }

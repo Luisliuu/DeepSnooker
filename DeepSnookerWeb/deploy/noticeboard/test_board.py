@@ -41,6 +41,12 @@ class NoticeTest(unittest.TestCase):
         home = add_notice(original, '<sample>', '2027-01-01T04:00:00+08:00')
         self.assertIn('&lt;sample&gt;', home)
         self.assertIn('10 分钟', home)
+        self.assertLess(home.index('id="ds-maint"'), home.index('<details'))
+        self.assertIn('<b>重要公告</b>', home)
+        normal = add_notice(original, 'Test item', '2027-01-01T04:00:00+08:00', important=False)
+        self.assertLess(normal.index('<details'), normal.index('id="ds-maint"'))
+        self.assertLess(normal.index('id="ds-maint"'), normal.index('</details>'))
+        self.assertNotIn('<b>重要公告</b>', normal)
         with self.assertRaises(ValueError):
             add_notice(home)
         with self.assertRaises(ValueError):

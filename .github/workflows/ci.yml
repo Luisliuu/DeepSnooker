@@ -57,6 +57,10 @@ jobs:
         run: 'python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt'
       - name: Web API and isolated sessions
         run: python DeepSnookerWeb/check_web.py
+      - name: English pages, controls and shared sessions
+        run: python DeepSnookerWeb/english/test_english.py
+      - name: Loopback email preview with mock delivery
+        run: python DeepSnookerWeb/email_preview/check_accounts.py
       - name: Friend rooms, turn ownership and reconnection
         run: python DeepSnookerWeb/check_friends.py
       - name: Process pool, shot priority and replay equivalence

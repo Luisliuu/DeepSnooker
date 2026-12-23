@@ -99,10 +99,24 @@ export function drawDistance(result){
 
 export function feedback(result){
   const {pots,state,start,first,points,foul}=result;
-  if(foul)return foul+' · 可撤销重打';
+  const returned=[...new Set([...Object.keys(pots||{}),...(result.off_table||[])])]
+    .filter(id=>id!=='cue'&&!id.startsWith('red')&&state.balls?.[id]);
+  if(returned.length){
+    const label=returned.map(id=>names[id]).join('、')+'已回点';
+    return foul?foul+' · '+label:label+' · +'+points+' 分';
+  }
+  if(foul)return foul+' · 可撤回重打';
   if(!nextTarget(start)){
     const count=result.events.filter(e=>e.kind==='rail'&&e.ball==='cue').length;
     return '母球初速 '+result.initial_speed_m_s.toFixed(2)+' m/s · 触库 '+count+' 次';
+  }
+  if(state.preset==='longpot'&&points){
+    const offset=distance(state.balls.cue,start.red1)*100;
+    return '长台进球 · 母球距红球原位 '+offset.toFixed(1)+' 厘米';
+  }
+  if(['lineup','pink_t','around_black','cushions'].includes(state.preset)&&points){
+    const remaining=Object.keys(state.balls).filter(id=>id.startsWith('red')).length;
+    return '红球入袋 · '+(remaining?'剩余 '+remaining+' 颗红球':'红球已清完');
   }
   if(state.preset==='jump')return '母球腾空高度 '+Math.max(...result.paths.cue.map(p=>(p[2]||0)*1000)).toFixed(1)+' mm';
   if(state.preset==='rail'||state.preset==='bridge'){
@@ -124,5 +138,5 @@ export function feedback(result){
     return label+'入袋  +'+points+(nextTarget(state.balls)?'':'　清台');
   }
   if(!first)return '未碰到目标球';
-  return '未进球 · 可继续或重试';
+  return '未进球 · 可继续或撤回';
 }

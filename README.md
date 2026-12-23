@@ -2,11 +2,11 @@
 
 **一款集人机对战、专项训练和逐帧复盘于一体的 3D 斯诺克模拟器。** 六档 AI 球手根据比分选择进攻或防守，部分档位能提前规划三杆走位。实打、AI 试打和球路预测共用一套自研物理引擎，模拟旋转、碰库和多球碰撞。
 
-[**在线对战**](https://direct.deepsnookerstudio.com/match)　·　[**自由练习**](https://direct.deepsnookerstudio.com/practice)　·　[下载离线版](#下载离线版)　·　[66 秒实机宣传片](preview/Studio-0.7.1.mp4?raw=1)　·　[文档](docs/README.md)　·　[English](docs/README_EN.md)
+[**中文官网**](https://direct.deepsnookerstudio.com/)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[**在线对战**](https://direct.deepsnookerstudio.com/match)　·　[**自由练习**](https://direct.deepsnookerstudio.com/practice)　·　[下载离线版](#下载离线版)　·　[66 秒实机宣传片](preview/Studio-0.7.1.mp4?raw=1)　·　[文档](docs/README.md)　·　[English](docs/README_EN.md)
 
 [![DeepSnooker Studio 0.7.1 比赛场杆后视角。点击查看 66 秒实机宣传片，含双语字幕和击球声。](preview/studio-banner.jpg)](preview/Studio-0.7.1.mp4?raw=1)
 
-**第一杆**　在手机或电脑上打开球桌，无需登录。横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人同机轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
+**第一杆**　在手机或电脑上打开球桌，无需登录。首页、对战和练习页可切换中英文，同一浏览器内可继续原有球局。横拖台面瞄准，向下回拉金色杆把，松手出杆。可与 AI 对战，也可两人同机轮流击球。[网页版操作指南](https://direct.deepsnookerstudio.com/docs) · [仿真分析](https://direct.deepsnookerstudio.com/studio)
 
 **0.8.0**　[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
 

@@ -12,7 +12,7 @@ def insert(page, needle, value):
     return page.replace(needle, value, 1)
 
 
-def add_notice(page, message='', until=None):
+def add_notice(page, message='', until=None, *, important=True):
     if 'id="updates"' in page:
         raise ValueError('Notice already present')
     css = (HERE / 'notice.css').read_text('utf-8')
@@ -22,7 +22,8 @@ def add_notice(page, message='', until=None):
         if expires.utcoffset() is None:
             raise ValueError('Specify the time zone')
         cutoff = round(expires.timestamp() * 1000)
-        block = f'<div class="maintenance" id="ds-maint" hidden>{escape(message)}</div>'
+        badge = '<b>重要公告</b>' if important else ''
+        block = f'<div class="maintenance" role="status" id="ds-maint" hidden>{badge}{escape(message)}</div>'
         block += f"""<script>
 (() => {{
   const item = document.getElementById('ds-maint');
@@ -32,7 +33,8 @@ def add_notice(page, message='', until=None):
   window.addEventListener('pageshow', check);
 }})();
 </script>"""
-        html = insert(html, '<!-- current notice -->', block)
+        position = '<!-- current notice -->' if important else '<!-- regular notice -->'
+        html = insert(html, position, block)
     page = insert(page, '</head>', '<style>\n' + css + '</style>\n</head>')
     at = '<nav class="creator"'
     if at not in page:

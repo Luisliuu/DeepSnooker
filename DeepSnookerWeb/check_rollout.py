@@ -25,6 +25,15 @@ def verify(source, root, load=False):
                key=str(root/'private'/'resume.key'), stats=True, grace=0)
     blue = r.stage(root,'blue',source)
     green = r.stage(root,'green',source)
+    # Change only the staged referee in the disposable second release. A
+    # launcher-bound CPU pool would return the right headers but the wrong rule.
+    referee = next(green.rglob('deepsnooker/rules/referee.py'))
+    with referee.open('a',encoding='utf8') as f:
+        f.write("\n_original_rules = rules\n"
+                "def rules(*args, **kwargs):\n"
+                "    s, score = _original_rules(*args, **kwargs)\n"
+                "    if s['mode']=='practice': score['solver_build']='green'\n"
+                "    return s, score\n")
     portal = root/'home'
     shutil.copytree(blue/'app/home',portal)
     for dest, tag in [(green/'app/home','GREEN'),(portal,'HOT')]:
@@ -186,6 +195,15 @@ def verify(source, root, load=False):
             g.maintain()
         assert 'Worker failed: blue' in captured.output[0] and not g.sweep()['degraded']
         assert g.active=='green' and call('/api/state',a)['state']['shots']==0
+        opening = call('/api/reset',a,dict(version=4,preset='lineup',mode='practice'),build='green')
+        action = dict(azimuth_deg=135.8404,drive=1.6,elevation_deg=1.5)
+        probe = dict(version=opening['state']['version'],action=action)
+        for cmd in ('preview','step'):
+            result = call('/api/'+cmd,a,probe,build='green')
+            assert result['solver_build']=='green' and 'black' in result['pots']
+            assert result['state']['balls']['black']==[.889,3.245]
+        assert call('/api/state',a)['state']['caught']==[]
+        print('PASS staged referee in CPU pool during preview and step')
         if with_friends:
             assert friend('state',leader)['state']['version']==4
         assert a[0].split('=',1)[1].encode() not in Path(cfg['db']).read_bytes()

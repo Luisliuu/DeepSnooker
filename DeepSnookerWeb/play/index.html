@@ -15,6 +15,7 @@
 <script defer src="/client.js"></script>
 <script defer src="/board.js"></script>
 <script type="module" src="/play/play.js"></script>
+<link rel="stylesheet" href="/equipment.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="icons"><defs>
@@ -125,6 +126,7 @@
       <button id="homeView">全景</button>
       <button id="cornerView" title="再次点按切换角袋">角袋</button>
       <button id="middleView" title="再次点按切换中袋">中袋</button>
+      <button id="stickView" title="依次查看本杆的后把和整杆">看杆</button>
       <button id="returnAim" class="primary">返回杆后</button>
     </div>
     <div id="transport" hidden>
@@ -152,11 +154,11 @@
     </div>
     <div id="controls" hidden>
       <div class="actions">
-        <button id="arrange" aria-label="摆球" title="自由摆球" hidden><svg><use href="#i-rack"/></svg><span>摆球</span></button>
+        <button id="arrange" aria-haspopup="dialog" aria-controls="arranger" title="打开俯视球桌，自由移动、添加或移除球" hidden><svg aria-hidden="true"><use href="#i-rack"/></svg><span>手动摆球</span></button>
         <button id="manage" title="球局与选位" hidden><i id="target"></i><span>球局</span><small id="onBall"></small></button>
         <button id="pauseGame" aria-label="暂停" title="暂停比赛" hidden><svg><use href="#i-pause"/></svg></button>
-        <button id="undo" aria-label="撤销" title="撤销上一杆" disabled><svg><use href="#i-undo"/></svg><span>撤销</span></button>
-        <button id="reset" aria-label="重试" title="恢复初始球形"><svg><use href="#i-retry"/></svg><span>重试</span></button>
+        <button id="undo" aria-label="撤回上一杆" title="撤回上一杆，恢复出杆前的球位和分数" hidden disabled><svg><use href="#i-undo"/></svg><span>撤回上一杆</span><span class="short">撤回</span></button>
+        <button id="reset" aria-label="重新开始" title="重新开始，恢复初始球形并清零"><svg><use href="#i-retry"/></svg><span>重新开始</span><span class="short">重开</span></button>
       </div>
       <div id="fine">
         <button id="left" title="向左微调，按住连续调整" aria-label="向左微调"><svg><use href="#i-left"/></svg></button>
@@ -201,9 +203,29 @@
     <p><strong>视角随杆</strong>　在杆后视角打开加塞面板，勾选「视角随杆」让镜头随杆轴移动和转向。关闭后沿原瞄准线观察。球桌设置中也能切换，击球后的跟随球路可单独设置。</p>
     <p><strong>击点</strong>　红点是杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点并计算速度、侧旋和挤压。</p>
     <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从金色杆把下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
-    <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。重试保留首杆设置，接续击球默认回中。</p>
+    <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。</p>
   </div>
   <div id="options" hidden>
+    <section class="appearance" aria-label="球杆与球桌外观">
+      <div class="look primaryLook">
+        <label>球杆预设<select id="cueModel"></select></label>
+        <label>台呢<select id="baize"></select></label>
+      </div>
+      <div class="cueTools">
+        <button id="matchCue"></button>
+        <button id="inspectCue" aria-controls="cueBuilder" aria-expanded="false">自由搭配</button>
+      </div>
+      <div id="cuePreview"></div>
+      <div class="look" id="cueBuilder" hidden></div>
+      <p id="cueNote" hidden></p>
+      <div class="look otherLook">
+        <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
+        <label>台框<select id="finish"><option value="walnut">胡桃木</option><option value="mahogany">红木</option><option value="graphite">石墨灰</option></select></label>
+        <label>母球颜色<select id="cueTone"><option value="white">亮白</option><option value="ivory" selected>象牙白</option><option value="cream">奶油黄</option></select></label>
+        <label>母球成色<select id="cueWear"><option value="new">新球</option><option value="used">旧球</option></select></label>
+      </div>
+    </section>
+    <section class="playPreferences" aria-label="操作与声音">
     <p id="saveStatus" hidden></p>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
     <label>瞄准时视角随杆<input id="followCue" type="checkbox"></label>
@@ -217,28 +239,6 @@
         <input type="range" step="0.5" value="0" id="cueDepth" aria-label="杆后距离">
         <span>近</span><button id="depthReset">复位</button>
       </div>
-    </div>
-    <div class="look">
-      <label>场景<select id="venue"><option value="club">英式会所</option><option value="theatre">克鲁斯堡风格</option><option value="hall">公共球房</option></select></label>
-      <label>球杆预设<select id="cueModel"></select></label>
-      <label>台呢<select id="baize"></select></label>
-      <label>台框<select id="finish"><option value="walnut">胡桃木</option><option value="mahogany">红木</option><option value="graphite">石墨灰</option></select></label>
-      <label>母球颜色<select id="cueTone"><option value="white">亮白</option><option value="ivory" selected>象牙白</option><option value="cream">奶油黄</option></select></label>
-      <label>母球成色<select id="cueWear"><option value="new">新球</option><option value="used">旧球</option></select></label>
-    </div>
-    <div class="cueTools">
-      <button id="matchCue"></button>
-      <button id="inspectCue" aria-controls="cuePreview" aria-expanded="false">自选球杆</button>
-    </div>
-    <div id="cuePreview" hidden>
-      <div class="look" id="cueBuilder"></div>
-      <canvas width="1024" height="260" aria-label="拖动旋转球杆，双击复位" id="cueDetail"></canvas>
-      <div class="cueParts">
-        <button data-part="grain">前节</button><button data-part="tip">杆头</button>
-        <button data-part="face">击球面</button><button data-part="joint">接牙</button>
-        <button data-part="splice" aria-pressed="true">插花</button><button data-part="butt">后把</button>
-      </div>
-      <p id="cueNote"></p>
     </div>
     <label>完整模拟时显示俯视小图<input type="checkbox" id="overview"></label>
     <label>绕台时显示球杆<input type="checkbox" id="showStick"></label>
@@ -260,6 +260,7 @@
     <p>以下视图与当前页面共用球局。</p>
     <div class="row"><a href="/">项目首页</a><a href="/studio">3D Studio</a><a href="/flat">2D 球房</a></div>
     <div class="row"><a href="/match">对战模式</a><a href="/practice">训练模式</a></div>
+    </section>
   </div>
 </dialog>
 <dialog id="arranger" aria-labelledby="arrangeTitle">

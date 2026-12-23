@@ -1,0 +1,44 @@
+    # Independent UI assets. The original home, tables and write routes stay in place.
+    @languageHome {
+        method GET HEAD
+        path /notices/feedback.js
+    }
+    handle @languageHome {
+        root * /opt/deepsnooker-english/public
+        header X-Content-Type-Options "nosniff"
+        header Cache-Control "no-cache"
+        file_server
+    }
+    @english {
+        method GET HEAD
+        path /en /en/*
+    }
+    handle @english {
+        reverse_proxy 127.0.0.1:8816 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    @languagePractice {
+        method GET HEAD
+        path /practice
+    }
+    handle @languagePractice {
+        reverse_proxy 127.0.0.1:8816 127.0.0.1:8801 {
+            lb_policy first
+            fail_duration 5s
+            lb_try_duration 1s
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    @languageLobby {
+        method GET HEAD
+        path /match /docs
+    }
+    handle @languageLobby {
+        reverse_proxy 127.0.0.1:8816 127.0.0.1:8802 {
+            lb_policy first
+            fail_duration 5s
+            lb_try_duration 1s
+            header_up X-Real-IP {remote_host}
+        }
+    }

@@ -2,13 +2,13 @@
 
 **A 3D snooker simulator for matches, practice and frame-by-frame review.** Play against six AI levels that weigh attack against safety as the score changes. Some levels plan three shots ahead. One custom physics engine models spin, cushion rebounds and multi-ball collisions for your shots, AI trials and trajectory previews.
 
-[**Play a match**](https://direct.deepsnookerstudio.com/match) · [**Practise**](https://direct.deepsnookerstudio.com/practice) · [Offline downloads](#offline-downloads) · [66-second trailer](../preview/Studio-0.7.1.mp4?raw=1) · [Guide](GUIDE_EN.md) · [中文](../README.md)
+[**English site**](https://direct.deepsnookerstudio.com/en) · [中文官网](https://direct.deepsnookerstudio.com/) · [**Play a match**](https://direct.deepsnookerstudio.com/en/match) · [**Practise**](https://direct.deepsnookerstudio.com/en/practice) · [Offline downloads](#offline-downloads) · [66-second trailer](../preview/Studio-0.7.1.mp4?raw=1) · [Guide](GUIDE_EN.md) · [中文](../README.md)
 
 [![Cue view in the Studio 0.7.1 arena. Open the 66-second gameplay trailer with English and Chinese captions and shot sounds.](../preview/studio-banner.jpg)](../preview/Studio-0.7.1.mp4?raw=1)
 
-**Your first shot**　Open a table on your phone or computer. Drag sideways to aim, pull the gold grip down and release to strike. Play the AI or take turns on one device without signing in. The game interface is in Chinese. [Web controls](https://direct.deepsnookerstudio.com/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/studio)
+**Your first shot**　Open a table on your phone or computer. Drag sideways to aim, pull the gold grip down and release to strike. Play the AI or take turns on one device without signing in. Switch between English and Chinese on the home, match or practice page and resume the same frame in your browser. [Web controls](https://direct.deepsnookerstudio.com/en/docs) · [Analysis studio](https://direct.deepsnookerstudio.com/en/studio)
 
-**0.8.0**　[Invite a friend](https://direct.deepsnookerstudio.com/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
+**0.8.0**　[Invite a friend](https://direct.deepsnookerstudio.com/en/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
 
 ## Offline downloads
 

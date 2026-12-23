@@ -1,0 +1,22 @@
+{
+  "请输入评论内容。": "Enter your feedback.",
+  "正在提交…": "Sending…",
+  "提交较频繁，请稍后再试。": "Too many attempts. Please wait and try again.",
+  "请检查评论内容，最多 500 字。": "Check your message. Maximum 500 characters.",
+  "未能确认送达，内容已保留，请稍后重试。": "Delivery unconfirmed. Your message is still here. Please retry.",
+  "意见反馈": "Feedback",
+  "评论类型": "Category",
+  "问题反馈": "Report an issue",
+  "其他评论": "Other feedback",
+  "评论内容": "Message",
+  "描述你的体验、建议或遇到的问题…": "Share a suggestion or describe a problem…",
+  "匿名提交，仅管理员可见，保留 90 天。请勿填写联系方式、口令或房间号。": "Anonymous. Only admins can read your feedback. Retained for 90 days. Avoid contact details, passwords and room codes.",
+  "提交评论": "Send feedback",
+  "评论已收到，谢谢你的反馈。": "Thank you. Your feedback has been received.",
+  "更新公告": "Updates",
+  "常规热更新固定在北京时间凌晨": "Routine updates run at ",
+  "点": " am Beijing time",
+  "临时更新会提前": "Other updates appear here ",
+  "分钟": " minutes",
+  "在这里公告。": " in advance."
+}

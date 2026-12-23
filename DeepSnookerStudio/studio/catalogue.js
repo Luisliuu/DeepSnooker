@@ -82,7 +82,7 @@ export function cueControls(container,onChange){
     return el
   }
   const front=field('前节','cueShaft',shafts,'grain');
-  const back=field('后把','cueButt',butts,'splice');
+  const back=field('后把','cueButt',butts,'butt');
   const coupling=field('接牙','cueJoint',{false:'无 · 通杆',true:'有 · 分体'},'joint');
   return opt=>{
     const {shaft,butt,joint,preset}=cueParts(opt);
