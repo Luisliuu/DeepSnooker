@@ -1,5 +1,9 @@
 const page=document.documentElement.dataset.page;
-const lesson=page==='tutorial';
+// The bilingual lobby can serve the shared practice shell without its query.
+// Select the lesson before setup. No seat is opened until the player confirms.
+const lesson=page==='tutorial'||(page==='practice'&&
+  new URLSearchParams(location.search).get('mode')==='tutorial');
+if(lesson)document.documentElement.dataset.page='tutorial';
 if(page==='match'||page==='practice'||lesson)setup(page==='match');
 
 async function setup(match){

@@ -17,6 +17,8 @@ python -B DeepSnookerWeb/web_server.py
 
 ## 新手教程
 
+标准入口是 `/tutorial`。香港站的旧网关把 `/practice` 指向最新大厅，旧球局也能从 `/practice?mode=tutorial` 进入新版教程。双语代理可能只转发路径，浏览器会在初始化前读取地址栏中的 `mode` 参数。普通训练页也要提供课程选择器及教程样式。发布检查需要同时核对源站教程页面、双语代理返回的课程结构和浏览器实际打开的模式。仅看 HTTP 返回码无法判断教程是否正常。
+
 运行 `node DeepSnookerWeb/test_tutorial.cjs`，在独立的临时端口和两个无头 Chrome 上下文中检查首页、目录、实际操作、提交次数、回放、点读和旧局保护。支持与浏览器回归相同的 `PLAYWRIGHT_CORE`、`STUDIO_PYTHON` 和 `STUDIO_BROWSER`。设置 `FLAT=1` 可单测 WebGL 不可用时的 2D 回退，`SHOTS` 可指定已有截图目录。
 
 页面上的三杆力度示范来自固定长台直线球形的本地仿真。运行 `python DeepSnookerWeb/make_lesson.py --check` 核对轨迹。更新模型后须先核对三杆结果，再用不带参数的命令重新生成 `play/lesson-data.js`。演示不请求正式击球接口。实际跟练仍由玩家控制出杆，教学层只观察当前操作和服务器确认的球局。

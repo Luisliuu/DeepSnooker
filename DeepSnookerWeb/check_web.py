@@ -154,6 +154,11 @@ class WebTest(unittest.TestCase):
         self.assertNotIn(b'<script', home)
         self.assertIn(b'/home/site.js', self.call('/match')[0])
         self.assertIn(b'/board.js', self.call('/practice')[0])
+        practice = self.call('/practice')[0]
+        self.assertIn(b'data-mode="tutorial"', practice)
+        self.assertIn(b'/play/tutorial.css', practice)
+        self.assertEqual(self.call('/practice', QUERY_STRING='mode=tutorial')[0], self.call('/tutorial')[0])
+        self.assertEqual(self.call('/practice', QUERY_STRING='expired')[0], practice)
         for url in ('/docs', '/match', '/practice', '/studio', '/tutorial'):
             self.assertIn(('href="' + url + '"').encode(), home)
         for url in ('/home/site.js', '/home/site.css', '/home/arena.jpg', '/home/mark.svg',

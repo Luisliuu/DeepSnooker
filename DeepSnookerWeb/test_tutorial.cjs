@@ -39,7 +39,23 @@ async function run(){
      const b=await el('#coach .spotlight').boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
      if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
    };
-   const snap=async()=>page.evaluate(async()=>(await SnookerClient.request('state')).state);
+   const snap=async()=>page.evaluate(async()=>{
+     for(let i=0;;i++){
+       try{return (await SnookerClient.request('state')).state}
+       catch(e){if(e.status!==503||i>=8||!e.message.includes('正在计算'))throw e;await new Promise(r=>setTimeout(r,180))}
+     }
+   });
+   // A read-only language proxy forwards /practice without the query string.
+   // Keep the actual address bar unchanged to reproduce Hong Kong routing.
+   const alias=base+'/practice?mode=tutorial';
+   await page.route(alias,r=>r.continue({url:base+'/practice'}));
+   await page.goto(alias);await el('#start:enabled').waitFor();
+   assert.equal(await el('html').getAttribute('data-page'),'tutorial');
+   assert.equal(await el('#lessons input').count(),4);
+   assert(await el('#lessons').isVisible()&&await el('#practice').isHidden());
+   await page.goto(base+'/practice');await el('#start:enabled').waitFor();
+   assert(await el('#practice').isVisible()&&await el('#lessons').isHidden());
+   assert.equal(actions.length,0);
    await page.goto(base);await shot(tag+'-home');await press('.learnLink');
    await el('#book [data-power="12"]').waitFor();
    await shot(tag+'-manual');

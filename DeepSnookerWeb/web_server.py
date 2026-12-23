@@ -139,7 +139,7 @@ def read_assets(*, usage=False, portal=None):
             scripts = b''
             if url == '/practice':
                 scripts += b'<script defer src="/board.js"></script>'
-            if url == '/tutorial':
+            if url in ('/practice', '/tutorial'):
                 scripts += b'<link rel="stylesheet" href="/play/tutorial.css">'
             if url in ('/practice', '/match', '/tutorial'):
                 scripts += preload(('game', 'stroke'))
@@ -279,6 +279,8 @@ class WebApp:
             if method == 'HEAD':
                 return 200, mime, b'', []
             if path in PORTAL:
+                if path == '/practice' and env.get('QUERY_STRING') == 'mode=tutorial':
+                    raw = self.assets['/tutorial'][1]
                 return 200, mime, raw, []
             entry = self.enter(key, source, existing_only=path == '/game')
             if entry is None:
