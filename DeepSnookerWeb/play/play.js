@@ -1,5 +1,5 @@
 import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
-import {aimingDrag,powerDrag,holdToNudge} from './input.js';
+import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
 import {savedAid,aids,computer,playing,matchPrompt,practicePrompt,nameOf,titleOf,initialAim,player,retryRequest,drills} from './game.js';
 import {ballEditor} from './editor.js';
@@ -761,7 +761,7 @@ function begin(e,kind){
   e.preventDefault();
   const el=e.currentTarget;
   gesture={kind,element:el,id:e.pointerId,x:e.clientX,y:e.clientY,base:angle,height:view.height,version:state.version,
-    touch,moved:false,prepared:amount,meter,started:performance.now(),
+    touch,moved:false,prepared:amount,meter,started:e.timeStamp,
     drag:meter?null:aimingDrag({spatial:view.spatial,touch,dial:kind==='wheel',width:canvas.clientWidth})};
   el.setPointerCapture(e.pointerId);
   if(kind==='aim'&&view.spatial){
@@ -821,7 +821,7 @@ function end(e){
     paint();
   }else if(g.kind==='pull'){
     if(amount)shoot();else say('已收杆，未击球');
-  }else if(!g.moved&&!g.inspecting&&g.kind==='aim'&&performance.now()-g.started<=(view.spatial?320:480)){
+  }else if(isAimTap(g,e,view.spatial)){
     const point=view.point(e,state.balls);
     if(point&&distance(point,state.balls.cue)>.035){
       view.glide(265,0,!view.moving);

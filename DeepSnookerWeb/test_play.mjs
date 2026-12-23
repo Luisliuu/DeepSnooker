@@ -9,7 +9,7 @@ import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance
 
 import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPrompt,initialAim} from './play/game.js';
 import {available,fits} from './play/editor.js';
-import {aimingDrag,powerDrag} from './play/input.js';
+import {aimingDrag,isAimTap,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
 import {mixCue,liveCue} from './play/live.js';
 
@@ -93,6 +93,17 @@ assert.equal(new Set(finishes).size,6);
 assert.equal(cueColour(),cueColour({cueTone:'ivory',cueWear:'new'}));
 assert.equal(cueColour({cueTone:'unknown',cueWear:'unknown'}),cueColour());
 assert.ok(parseInt(finishes[0].slice(-2),16)>parseInt(finishes[4].slice(-2),16));
+
+// A queued pointerup retains its original timestamp even on a slow frame.
+for(const [spatial,limit] of [[true,320],[false,480]]){
+  const tap={kind:'aim',started:1000},up={timeStamp:1030};
+  assert.ok(isAimTap(tap,up,spatial));
+  assert.ok(isAimTap(tap,{timeStamp:1000+limit},spatial));
+  assert.ok(!isAimTap(tap,{timeStamp:1001+limit},spatial));
+  assert.ok(!isAimTap({...tap,moved:true},up,spatial));
+  assert.ok(!isAimTap({...tap,inspecting:true},up,spatial));
+  assert.ok(!isAimTap({...tap,kind:'wheel'},up,spatial));
+}
 
 // A slow nudge, a long sweep, Shift mid-drag and a pitch-only drag.
 for(const spatial of [true,false])for(const touch of [true,false]){

@@ -1,5 +1,13 @@
 import {clamp,pullDistance} from './stroke.js';
 
+// Use the two pointer timestamps. A slow WebGL frame between handlers must
+// not turn a quick tap into a long press.
+export function isAimTap(gesture,up,spatial){
+  if(gesture.kind!=='aim'||gesture.moved||gesture.inspecting)return false;
+  const duration=up.timeStamp-gesture.started;
+  return duration>=0&&duration<=(spatial?320:480);
+}
+
 // A gesture has one job. After the drag threshold, commit to a single
 // axis. Subtract the threshold so the first visible movement is small.
 export function aimingDrag({spatial,touch,dial=false,width}){
