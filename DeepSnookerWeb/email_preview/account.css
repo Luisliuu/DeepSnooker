@@ -49,6 +49,7 @@
 #accountPanel .secondary { min-height: 42px; margin-top: 8px; background: none; border: 0; font-size: 14px }
 #accountPanel #recipient { overflow-wrap: anywhere; font-weight: 400 }
 #accountPanel .mock-mail { background: #27453675; border: 1px solid #b2c98d4f; border-radius: 8px }
+#accountPanel .mail-delivery { color: var(--gold); border-left: 2px solid; padding: 3px 12px; margin-block: 10px }
 #accountPanel #showMail {
   display: flex; width: 100%; align-items: center; gap: 9px; padding: 0 14px; color: var(--ink);
   font-size: 14px; border: none; min-height: 49px; background: transparent;

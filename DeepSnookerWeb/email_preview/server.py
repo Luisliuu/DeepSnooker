@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,10 +16,11 @@ DATA = HERE.parent / 'runs' / 'private' / 'email-preview'
 
 
 class Preview(WebApp):
-    def __init__(self, port, data=DATA):
+    def __init__(self, port, data=DATA, *, delivery=None):
         super().__init__(site_for(port), save_key=data / 'resume.key')
-        self.accounts = LocalAccounts(data / 'accounts.sqlite3')
-        self.cookie = f'DeepSnookerPreview{port}'
+        db = 'verified.sqlite3' if delivery else 'accounts.sqlite3'
+        self.accounts = LocalAccounts(data / db, delivery=delivery)
+        self.cookie = f'DeepSnookerVerified{port}' if delivery else f'DeepSnookerPreview{port}'
         self.files = {
             BASE + 'account.css': ('text/css', (HERE / 'account.css').read_bytes()),
             BASE + 'account.js': ('text/javascript', (HERE / 'account.js').read_bytes()),
@@ -26,6 +28,12 @@ class Preview(WebApp):
         head = (b'<link rel="stylesheet" href="/local-account/account.css">'
                 b'<script defer src="/local-account/account.js"></script>')
         button, panel = (HERE / 'account.html').read_bytes().split(b'<!--panel-->')
+        mode = b'mock' if delivery else b'real'
+        panel = re.sub(b'<!--' + mode + b'-->.*?<!--/' + mode + b'-->', b'', panel, flags=re.S)
+        if delivery:
+            panel = panel.replace(b'player@example.com', '请输入获准测试的邮箱'.encode())
+            panel = panel.replace(b'id="accountPanel"', b'id="accountPanel" data-real="true"')
+            panel = panel.replace('本机测试'.encode(), '真实邮件'.encode(), 1)
         for page in ('/', '/practice', '/match'):
             mime, html, _, _ = self.assets[page]
             html = html.replace(b'</head>', head + b'</head>', 1)
@@ -48,7 +56,7 @@ class Preview(WebApp):
             mime, raw = self.files[path]
             return 200, mime, raw, []
         action = path[len(BASE):]
-        if action not in ACTIONS:
+        if action not in ACTIONS or (self.accounts.delivery and action == 'inbox'):
             raise Reject(404, '没有这个资源。')
         if env['REQUEST_METHOD'] != 'POST':
             raise Reject(405, '请使用 POST。')
@@ -82,16 +90,26 @@ class Preview(WebApp):
 def main():
     from waitress import create_server
 
-    parser = argparse.ArgumentParser(description='DeepSnooker 本机模拟邮箱登录')
-    parser.add_argument('--port', type=int, default=8797)
+    parser = argparse.ArgumentParser(description='DeepSnooker 本机邮箱登录')
+    parser.add_argument('--port', type=int)
+    parser.add_argument('--brevo', action='store_true', help='仅向指定邮箱发送真实验证码')
     parser.add_argument('--data-dir', type=Path, default=DATA, help='本机测试数据目录')
     parser.add_argument('--open-site', action='store_true', help='启动后打开本机测试首页')
     args = parser.parse_args()
-    app = Preview(args.port, args.data_dir)
+    delivery = None
+    if args.brevo:
+        from brevo_mail import Brevo
+        try:
+            delivery = Brevo.configured()
+        except (ValueError, AccountError, EOFError) as error:
+            parser.error(str(error) or '请提供 Brevo 密钥和指定邮箱。')
+    port = args.port if args.port is not None else (8798 if delivery else 8797)
+    app = Preview(port, args.data_dir, delivery=delivery)
     server = create_server(app, host=app.site.bind, port=app.site.port, threads=8,
                            max_request_header_size=16384, max_request_body_size=16385,
                            expose_tracebacks=False, ident='DeepSnooker-Local')
-    print(f'本机测试站 {app.site.origin}/\n仅使用模拟收件箱，不会发送邮件。请勿对外转发端口。'
+    notice = '使用 Brevo，仅向指定测试邮箱发信。' if delivery else '仅使用模拟收件箱，不会发送邮件。'
+    print(f'本机测试站 {app.site.origin}/\n{notice}请勿对外转发端口。'
           '\n保留窗口以继续运行，按 Ctrl+C 停止。', flush=True)
     try:
         if args.open_site:

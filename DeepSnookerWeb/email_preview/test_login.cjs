@@ -19,11 +19,23 @@ async function run() {
     server.kill();
     await closed;
   }
-  async function start() {
+  async function start(testDelivery = false) {
     await stop();
+    // Exercise the real-mail UI without sending anything or reading real credentials.
+    const fixture = [
+      "from unittest.mock import patch",
+      "import server",
+      "with patch('brevo_mail.HTTPSConnection') as http, patch('accounts.secrets.randbelow', return_value=517):",
+      "    response = http.return_value.getresponse.return_value",
+      "    response.status = 201",
+      "    response.read.return_value = b'{\"messageId\":\"test\"}'",
+      "    server.main()",
+    ].join('\n');
+    const command = testDelivery ? ['-c', fixture, '--brevo'] : ['server.py'];
     server = spawn(process.env.STUDIO_PYTHON || 'python', [
-      '-B', '-X', 'utf8', 'server.py', '--port', String(port), '--data-dir', tmp
-    ], {cwd: __dirname, windowsHide: true, stdio: ['ignore', 'ignore', 'inherit']});
+      '-B', '-X', 'utf8', ...command, '--port', String(port), '--data-dir', tmp
+    ], {cwd: __dirname, windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'],
+      env: {...process.env, DS_BREVO_API_KEY: 'test-key', DS_BREVO_RECIPIENT: 'test@studio.invalid'}});
     for (let i = 0; i < 100; i++) {
       if (server.exitCode !== null) throw Error('Preview stopped');
       if ((await fetch(url + '/healthz', {headers: {Connection: 'close'}}).catch(() => null))?.ok) return;
@@ -176,6 +188,31 @@ async function run() {
     await after.click('#signOut');
     assert.deepEqual(errors, []);
     console.log('PASS mobile, process restart, guest friend lobby, email change and session-only cookie');
+    await restored.close();
+    await start(true);
+    const delivery = await context({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+    const mailPage = await delivery.newPage();
+    await mailPage.goto(url);
+    await mailPage.click('#accountEntry');
+    assert.equal(await mailPage.locator('#sampleEmail, #showMail, #digits, #fillCode').count(), 0);
+    await capture(mailPage, 'brevo-login');
+    await mailPage.fill('#accountEmail', 'another@studio.invalid');
+    await mailPage.click('#emailForm .primary');
+    await mailPage.getByText('本机测试仅向指定的测试邮箱发信。').waitFor();
+    await mailPage.fill('#accountEmail', 'test@studio.invalid');
+    await mailPage.click('#emailForm .primary');
+    await mailPage.waitForSelector('.mail-delivery');
+    await capture(mailPage, 'brevo-code');
+    await mailPage.reload();
+    await mailPage.click('#accountEntry');
+    await mailPage.fill('#accountCode', '000517');
+    await mailPage.click('#codeForm .primary');
+    await mailPage.waitForSelector('#playerForm:visible');
+    assert.equal(await mailPage.textContent('#playerEmail'), 'test@studio.invalid');
+    await mailPage.click('#signOut');
+    await mailPage.waitForSelector('#accountPanel', {state: 'hidden'});
+    assert.deepEqual(errors, []);
+    console.log('PASS Brevo UI with fake HTTP response, recipient restriction, no mock inbox, verify and logout');
   } finally {
     if (browser) await browser.close();
     await stop();

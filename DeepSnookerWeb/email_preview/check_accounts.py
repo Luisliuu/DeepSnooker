@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from server import BASE, Preview, WebApp, site_for
 from accounts import CODE_TTL, REMEMBER_TTL, SESSION_TTL
+from brevo_mail import Brevo, SENDER
 
 
 class AccountTest(unittest.TestCase):
@@ -142,6 +143,84 @@ class AccountTest(unittest.TestCase):
         self.call('send', expected=429, data={'email': 'p@example.org'})
         self.now += 600
         self.send()
+
+    def use_brevo(self):
+        self.recipient = 'player@studio.invalid'
+        mailer = Brevo('offline-test-key', self.recipient)
+        self.app = Preview(8797, self.data, delivery=mailer)
+        self.app.accounts.clock = lambda: self.now
+
+    @patch('brevo_mail.HTTPSConnection')
+    def test_real_mode_isolation_and_verify(self, https):
+        mock, _ = self.login(True)
+        self.use_brevo()
+        self.assertIsNone(self.call('state', mock)[0]['player'])
+        for path in ['/', '/match', '/practice']:
+            page = self.app.assets[path][1].decode()
+            self.assertIn('真实邮件', page)
+            self.assertNotIn('模拟收件箱', page)
+            self.assertNotIn('sampleEmail', page)
+            self.assertNotIn(self.recipient, page)
+        self.call('send', expected=403, data={'email': 'other@studio.invalid'})
+        https.assert_not_called()
+        connection = https.return_value
+        response = connection.getresponse.return_value
+        response.status = 201
+        response.read.return_value = b'{"messageId":"test-id"}'
+        data = {'email': self.recipient}
+        with patch('accounts.secrets.randbelow', return_value=375):
+            result, headers, _ = self.call('send', data=data)
+        ticket = headers['Set-Cookie'].split(';')[0]
+        https.assert_called_once_with('api.brevo.com', timeout=8)
+        method, path, payload, fields = connection.request.call_args.args
+        self.assertEqual((method, path), ('POST', '/v3/smtp/email'))
+        self.assertEqual(fields['api-key'], 'offline-test-key')
+        content = json.loads(payload)
+        self.assertEqual(content['sender']['email'], SENDER)
+        self.assertEqual(content['to'], [data])
+        self.assertIn('000375', content['textContent'])
+        self.assertNotIn('000375', content['subject'])
+        self.assertNotIn('000375', json.dumps(result))
+        self.assertNotIn('000375', str(self.app.accounts.mail))
+        self.assertNotIn('000375', str(self.call('state', ticket)[0]))
+        self.call('inbox', ticket, 404, data)
+        proof = dict(data, code='000375')
+        self.call('verify', '', 410, proof)
+        self.call('verify', ticket, 400, dict(data, code='123456'))
+        login, _, _ = self.call('verify', ticket, data=proof)
+        self.assertEqual(login['player']['email'], self.recipient)
+        self.call('verify', ticket, 410, proof)
+        self.assertNotIn(b'000375', self.app.accounts.path.read_bytes())
+
+    @patch('brevo_mail.HTTPSConnection')
+    def test_failure_and_persistent_limits(self, https):
+        self.use_brevo()
+        data = {'email': self.recipient}
+        connection = https.return_value
+        response = connection.getresponse.return_value
+        response.read.return_value = b'{}'
+        for status, expected in [(401, 503), (403, 503), (429, 429), (500, 502), (201, 502)]:
+            response.status = status
+            _, headers, _ = self.call('send', expected=expected, data=data)
+            self.assertNotIn('Set-Cookie', headers)
+            self.assertFalse(self.app.accounts.mail)
+            self.now += 60
+        connection.request.side_effect = TimeoutError('do not expose this')
+        failure = self.call('send', expected=502, data=data)[0]
+        self.assertNotIn('do not expose this', str(failure))
+        self.use_brevo()
+        self.call('send', expected=429, data=data)
+        connection.request.side_effect = None
+        response.read.return_value = b'{"messageId":"test-id"}'
+        for _ in range(4):
+            self.now += 60
+            self.call('send', data=data)
+        self.now += 61
+        self.call('send', expected=429, data=data)
+        self.assertEqual(connection.request.call_count, 10)
+        self.assertEqual(connection.close.call_count, 10)
+        self.now += 86400
+        self.call('send', data=data)
 
     def test_normal_site_unchanged(self):
         default = WebApp(site_for(8797), save_key=self.data / 'default.key')

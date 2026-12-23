@@ -31,6 +31,21 @@ python -B DeepSnookerWeb/email_preview/server.py
 - 登录状态默认使用会话 Cookie，服务端最多保留 12 小时。勾选记住登录后有效期为 30 天，退出会注销当前会话。验证码只在内存中，测试邮箱、昵称、注册时间和会话摘要保存在 `DeepSnookerWeb/runs/private/email-preview/accounts.sqlite3`，可用 `--data-dir` 隔离多次测试。
 - 运行 `python -B DeepSnookerWeb/email_preview/check_accounts.py` 验证账户和边界条件。安装 Chrome、playwright-core 后用 `node DeepSnookerWeb/email_preview/test_login.cjs` 运行浏览器回归。两项测试均使用临时目录。可用 `STUDIO_PYTHON` 和 `PLAYWRIGHT_CORE` 指定解释器和包路径。
 
+### Brevo 真实发信测试
+
+真实邮件测试只允许一个收件地址，使用单独的 `verified.sqlite3` 和不同的 Cookie。先在 Brevo 验证发信子域名 `auth.deepsnookerstudio.com`、发件人 `noreply@auth.deepsnookerstudio.com` 以及事务邮件发送权限。只按 Brevo 实际提供的内容设置 DNS，保留游戏站点原有解析。
+
+双击 [Start-Brevo-Local.cmd](Start-Brevo-Local.cmd) 或在源码根目录运行以下命令。按提示输入获准测试的邮箱和 API 密钥，密钥输入时不回显。也支持当前进程环境中的 `DS_BREVO_RECIPIENT` 和 `DS_BREVO_API_KEY`。请勿在命令行参数、前端、仓库或聊天中写入密钥。
+
+```powershell
+python -B DeepSnookerWeb/email_preview/server.py --brevo
+```
+
+1. 打开 [真实邮件本机测试站](http://127.0.0.1:8798/)，点击「邮箱登录」。确认窗口显示「真实邮件」且没有模拟收件箱。启动服务本身不会发信。
+2. 输入指定邮箱并点击「获取验证码」。只有实际提交才会调用 Brevo。接口受理并不代表成功送达，应核对收件时间、发件人、垃圾邮件文件夹和正文，检查是否包含不希望公开的机构资料。验证码 5 分钟内单次有效，输错 5 次失效。应用不记录明文验证码，服务商的邮件预览保留策略需单独核对。
+3. 真实测试模式每 60 秒限 1 次，滚动 24 小时最多 10 次，失败的尝试同样计数。密钥失效或网络超时时不会切换到模拟模式或自动重发。重启服务会使未使用的验证码失效，保留此模式的账号、限额及尚有效的登录凭据。
+4. 上述两组回归测试使用模拟的 Brevo 响应，无需联网或密钥。实际投递和邮箱登录需另外验证。两个预览入口均只监听本机，不能作为公网服务发布。
+
 ## 好友房间
 
 在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。

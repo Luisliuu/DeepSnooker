@@ -2,6 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const entry = $('accountEntry'), panel = $('accountPanel');
+  const realMail = panel.dataset.real === 'true';
   const email = $('accountEmail'), code = $('accountCode'), nickname = $('playerName');
   const forms = [$('emailForm'), $('codeForm'), $('playerForm')];
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel('ds-local-account') : null;
@@ -15,7 +16,7 @@
   async function request(action, data = {}) {
     const response = await fetch('/local-account/' + action, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      cache: 'no-store', body: JSON.stringify(data), signal: AbortSignal.timeout(8000)
+      cache: 'no-store', body: JSON.stringify(data), signal: AbortSignal.timeout(20000)
     });
     const body = await response.json();
     if (!response.ok) {
@@ -25,6 +26,7 @@
   }
 
   function hideMail() {
+    if (realMail) return;
     $('digits').textContent = '';
     $('letter').hidden = true;
     $('showMail').setAttribute('aria-expanded', 'false');
@@ -37,7 +39,7 @@
     const wait = seconds(pending.resend), ttl = seconds(pending.expiry);
     $('resendCode').textContent = wait ? wait + ' 秒后重发' : '重新获取';
     $('resendCode').disabled = busy || wait > 0;
-    $('showMail').disabled = busy || !ttl;
+    if (!realMail) $('showMail').disabled = busy || !ttl;
     $('codeForm').querySelector('[type=submit]').disabled = busy || !ttl;
     $('codeExpiry').textContent = ttl
       ? '验证码将在 ' + Math.floor(ttl / 60) + ' 分 ' + ttl % 60 + ' 秒后失效'
@@ -110,12 +112,13 @@
     ++revision;
     busy = true;
     message();
+    if (realMail && action === 'send') message('正在请求发送验证码…');
     const buttons = panel.querySelectorAll('button:not(#accountClose):not(#stayGuest)');
     for (const button of buttons) button.disabled = true;
     let sync = false;
     try {
       const result = await request(action, data);
-      if (action === 'inbox') {
+      if (!realMail && action === 'inbox') {
         if (!panel.open) return;
         $('digits').textContent = result.code;
         $('letter').hidden = false;
@@ -158,7 +161,7 @@
     code.value = '';
     $('rememberLogin').checked = false;
   });
-  $('sampleEmail').onclick = () => { email.value = 'player@example.com'; email.focus(); };
+  if (!realMail) $('sampleEmail').onclick = () => { email.value = 'player@example.com'; email.focus(); };
   $('emailForm').onsubmit = event => {
     event.preventDefault();
     act('send', {email: email.value});
@@ -168,11 +171,11 @@
     email.select();
   };
   $('resendCode').onclick = () => act('send', {email: pending.email});
-  $('showMail').onclick = () => {
+  if (!realMail) $('showMail').onclick = () => {
     if ($('letter').hidden) act('inbox', {email: pending.email});
     else hideMail();
   };
-  $('fillCode').onclick = () => {
+  if (!realMail) $('fillCode').onclick = () => {
     code.value = $('digits').textContent;
     hideMail();
     code.focus();
