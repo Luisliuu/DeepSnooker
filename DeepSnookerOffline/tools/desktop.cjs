@@ -15,19 +15,24 @@ async function check(){
       host.once('error',reject);host.once('exit',()=>reject(Error('Host stopped')));
       readline.createInterface({input:host.stdout}).once('line',s=>resolve(s.trim().split(' ')));
     });
+    // Let Chromium handle local module preloads and caching normally. Intercepting
+    // every request in Playwright pauses each of the parallel scene imports.
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
+      proxy:{server:'http://127.0.0.1:1',bypass:'127.0.0.1'},
       args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking']});
-    const p=await browser.newPage({viewport:{width:1060,height:670},deviceScaleFactor:process.env.CI ? .625 : 1});
+    const p=await browser.newPage({viewport:{width:1060,height:670},reducedMotion:'reduce',deviceScaleFactor:process.env.CI ? .625 : 1});
     require('../../tools/browser-diagnostics.cjs').watch(p);
     p.setDefaultTimeout(90000);
-    const errors=[];
-    p.on('pageerror',e=>errors.push(e.message));
-    p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),new URL(r.url()).pathname])});
-    await p.route('**/*',route=>{
-      const u=new URL(route.request().url());
-      if(u.hostname==='127.0.0.1')return route.continue();
-      errors.push(u.hostname);return route.abort();
+    const errors=[],pending=new Set(),failed=[];
+    const type=r=>new URL(r.url()).pathname.match(/[\w-]+\.(?:js|css|glb)$/)?.[0]||r.resourceType();
+    p.on('pageerror',e=>errors.push(e.name));
+    p.on('request',r=>{
+      if(new URL(r.url()).hostname!=='127.0.0.1')errors.push('external');
+      pending.add(r);
     });
+    p.on('requestfinished',r=>pending.delete(r));
+    p.on('requestfailed',r=>{pending.delete(r);failed.push(type(r))});
+    p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),type(r.request())])});
     const launcher='http://127.0.0.1:'+addr;
     if(!app)await p.context().addCookies([{name:'DSOffline',value:token,url:addr+'/',httpOnly:true,sameSite:'Strict'}]);
     const anon=await request.newContext();
@@ -52,7 +57,16 @@ async function check(){
     await el('#start').click();
     // The game consumes #lesson=... after the table loads. Both URL states are valid.
     await p.waitForURL(u=>u.origin===url&&u.pathname==='/en/game');
-    await el('body.webgl #coach:visible').waitFor();
+    try {
+      await el('body.webgl #coach:visible, #recover:visible, #glError:visible').first().waitFor({timeout:180000});
+      assert.ok(await el('body.webgl #coach').isVisible(),'The 3D lesson did not start');
+    } catch(e) {
+      console.error({errors,failed,pending:[...pending].map(type),stage:await p.evaluate(()=>({
+        webgl:document.body.classList.contains('webgl'),lesson:!!location.hash,
+        retry:!document.querySelector('#recover')?.hidden,fallback:!document.querySelector('#glError')?.hidden
+      })).catch(()=>null)});
+      throw e;
+    }
     assert.doesNotMatch(await el('#coach').innerText(),/[一-鿿]/);
     await el('#coach [data-end]').first().click();
     await el('#arrange:enabled').click();await el('#arranger').waitFor();
