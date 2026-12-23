@@ -17,9 +17,11 @@ async function check(){
     });
     // Let Chromium handle local module preloads and caching normally. Intercepting
     // every request in Playwright pauses each of the parallel scene imports.
+    // Use Chrome's implicit loopback exception. Playwright 1.54's proxy option
+    // forces even localhost through the proxy, breaking the private handoff.
     browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true,
-      proxy:{server:'http://127.0.0.1:1',bypass:'127.0.0.1'},
-      args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking']});
+      args:['--proxy-server=http://127.0.0.1:1','--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader','--disable-background-networking']});
     const p=await browser.newPage({viewport:{width:1060,height:670},reducedMotion:'reduce',deviceScaleFactor:process.env.CI ? .625 : 1});
     require('../../tools/browser-diagnostics.cjs').watch(p);
     p.setDefaultTimeout(90000);
