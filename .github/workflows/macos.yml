@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '24'
       - name: Fetch the pinned local game server dependency
-        run: python -m pip download --require-hashes --only-binary=:all: --no-deps -r DeepSnookerWeb/requirements.txt -d .cache/web-deps
+        run: 'python -m pip download --require-hashes --only-binary=:all: --no-deps -r DeepSnookerWeb/requirements.txt -d .cache/web-deps'
       - name: Build, relocate and check the native app, window and bundled service
         run: |
           python DeepSnookerStudio/macos/build.py --arch "${{ matrix.arch }}" --out builds
