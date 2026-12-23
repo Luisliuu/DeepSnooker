@@ -1,4 +1,5 @@
 import copy, io, json, tempfile, time, unittest, sys
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import monitor as m
@@ -86,6 +87,21 @@ class Monitor(unittest.TestCase):
         self.feed.write_text('console.log(0);')
         self.call(code=503,sid=a)
         self.feed.unlink();self.call(code=503,sid=a)
+    def test_cached_games_during_rollout(self):
+        sid=self.login()
+        self.d.update(used=20,free=12,cached=13,active='new',workers={'old':{},'new':{}})
+        self.d['tables']=[dict(self.d['tables'][0],slot=i+1) for i in range(20)]
+        self.publish()
+        data=json.loads(self.call(sid=sid)[1])
+        self.assertEqual([data[k] for k in ('capacity','used','free','cached')],[32,20,12,13])
+        self.assertNotIn('workers',data)
+        for k,v in [('workers',{'new':{}}),('active','other'),('cached',45),
+                    ('free',13),('workers',{'a':{},'b':{},'new':{}})]:
+            with self.subTest(field=k,value=v):
+                with patch.dict(self.d,{k:v}):
+                    self.publish()
+                    self.call(code=503,sid=sid)
+
     def test_limiter(self):
         for i in range(6):
             self.call('login',401,{'code':'bad'})
