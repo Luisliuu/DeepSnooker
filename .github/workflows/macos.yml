@@ -36,6 +36,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+      - name: Fetch the pinned local game server dependency
+        run: 'python -m pip download --require-hashes --only-binary=:all: --no-deps -r DeepSnookerWeb/requirements.txt -d .cache/web-deps'
       - name: Build, relocate and check the native app, window and bundled service
         run: |
           python DeepSnookerStudio/macos/build.py --arch "${{ matrix.arch }}" --out builds
@@ -58,6 +60,7 @@ jobs:
           DS_BROWSER_LOG: '1'
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.54.2
+          node DeepSnookerOffline/tools/desktop.cjs
           node DeepSnookerStudio/tests/controls.cjs
       - name: Save sanitized browser diagnostics on failure
         if: failure()

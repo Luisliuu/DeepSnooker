@@ -26,7 +26,7 @@ def read(z,src):
         if '.so' in name:
             content=z.read(name)
             if content.startswith(b'\x7fELF'):results[src+name]=elf(content)
-with ZipFile(out/'DeepSnooker-0.8.0-offline.2-arm64.apk' if phone else next(Path('dist').glob('*.apk'))) as z:
+with ZipFile(out/'DeepSnooker-0.8.1-offline.2-arm64.apk' if phone else next(Path('dist').glob('*.apk'))) as z:
     read(z,'')
 assert results
 (out/'elf.json').write_text(json.dumps(results,indent=2),'utf8')

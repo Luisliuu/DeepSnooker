@@ -65,13 +65,13 @@ export function simulated(result,table){
 // One trailing preview per settled input. Never apply an old angle, power
 // or table version, and never replay a failed request as a real stroke.
 export function previewQueue(request,changed,delay=230){
-  let next=null,running=false,timer;
+  let next=null,running=null,timer;
   async function run(){
     if(!next||running||next.status!=='loading')return;
     const job=next;
-    running=true;
     try{
-      const data=await request(job.body);
+      running=Promise.resolve(request(job.body));
+      const data=await running;
       if(next===job){
         job.marks=simulated(data,job.table);
         job.status='ready';
@@ -79,12 +79,13 @@ export function previewQueue(request,changed,delay=230){
     }catch{
       if(next===job)job.status='failed';
     }finally{
-      running=false;
+      running=null;
       if(next===job)changed();
       else if(next)schedule();
     }
   }
   function schedule(){clearTimeout(timer);timer=setTimeout(run,delay)}
+  function clear(){clearTimeout(timer);next=null}
   return {
     update(body,table){
       const key=JSON.stringify(body);
@@ -94,6 +95,12 @@ export function previewQueue(request,changed,delay=230){
       }
       return next;
     },
-    clear(){clearTimeout(timer);next=null}
+    clear,
+    // A preview can still hold the table lock after its marks are hidden.
+    // Discard pending work and wait only for the read already on the wire.
+    async beforeShot(){
+      clear();
+      if(running)await running.catch(()=>{});
+    }
   };
 }

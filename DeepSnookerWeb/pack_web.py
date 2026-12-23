@@ -16,6 +16,21 @@ NAME = 'DeepSnookerWeb'
 WHEEL = 'waitress-3.0.2-py3-none-any.whl'
 
 
+def stage_web(dst, *, private=False):
+    for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','solver_pool.py','usage.py',
+                 'round_store.py','rollout.py','rollout_worker.py','check_rollout.py','check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
+                 'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
+                 'play/live.js','play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
+                 'play/review.css','play/review.js',
+                 'play/tutorial.css','play/tutorial.js','play/lesson-data.js','play/coach.js',
+                 'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
+                 'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
+        if private and file.endswith('.py') and file not in {
+                'web_server.py','rooms.py','friends.py','saves.py','solver_pool.py'}:
+            continue
+        base.copy(HERE / file, dst / 'app' / file)
+
+
 def build(out, wheel):
     base.ds_versions.sync()
     expected = (HERE / 'requirements.txt').read_text(encoding='ascii').partition('--hash=sha256:')[2].strip()
@@ -40,15 +55,7 @@ def build(out, wheel):
             notice.write(f'Studio {pack.VERSION} Web. Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n'
                          'Three.js 0.166.1 and helpers (MIT), mp4-muxer 5.2.2 (MIT), Open Palm Hand by Mint (CC0).\n'
                          'Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
-        for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','solver_pool.py','usage.py',
-                     'round_store.py','rollout.py','rollout_worker.py','check_rollout.py','check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
-                     'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
-                     'play/live.js','play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
-                     'play/review.css','play/review.js',
-                     'play/tutorial.css','play/tutorial.js','play/lesson-data.js','play/coach.js',
-                     'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
-                     'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
-            base.copy(HERE / file, dst / 'app' / file)
+        stage_web(dst)
         for name in ('combined.py','monitor.py','ui.css','ui.js','index.html'):
             base.copy(HERE/'monitor'/name,dst/'monitor'/name)
         for file in ('Start-Local.cmd','Start-LAN.cmd','Start-Play.cmd','Start-Site.cmd','Check.cmd','Monitor.html'):

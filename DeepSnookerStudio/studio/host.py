@@ -1,6 +1,7 @@
 """Private stdin is held by DeepSnookerStudio.exe for the lifetime of the local table."""
 import sys
 import threading
+from pathlib import Path
 
 from studio.serve import server
 
@@ -14,6 +15,9 @@ def serve():
         except OSError:
             if not requested:
                 raise
+    if Path(__file__).with_name('offline.py').is_file():
+        from offline import start
+        app.practice = lambda: start(desktop=True).split()
     with app:
         worker = threading.Thread(target=app.serve_forever, args=(.1,), daemon=True)
         worker.start()

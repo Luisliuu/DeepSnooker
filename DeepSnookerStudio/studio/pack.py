@@ -41,11 +41,36 @@ def stage_application(dst):
     base.copy(HERE/'LESSONS.md',dst/'LESSONS.md')
 
 
+def stage_practice(dst):
+    """Add the private Web room without replacing the Studio API or its session."""
+    from zipfile import ZipFile
+    repo = ROOT.parent
+    sys.path.insert(0, str(repo/'DeepSnookerWeb'))
+    sys.path.insert(0, str(repo/'DeepSnookerOffline/tools'))
+    from pack_web import stage_web, WHEEL
+    from payload import tune
+    wheel = repo/'.cache/web-deps'/WHEEL
+    expected = (repo/'DeepSnookerWeb/requirements.txt').read_text('ascii').split('sha256:')[1].strip()
+    if not wheel.is_file() or base.sha(wheel) != expected:
+        raise RuntimeError('Download the pinned Waitress wheel to .cache/web-deps first')
+    stage_web(dst, private=True)
+    tune(dst/'app', desktop=True)
+    with ZipFile(wheel) as source:
+        for member in source.infolist():
+            path = Path(member.filename)
+            if path.parts[0] == 'waitress' and path.suffix == '.py' and '..' not in path.parts:
+                source.extract(member, dst/'app')
+        (dst/'licenses/Waitress.txt').write_bytes(source.read('waitress-3.0.2.dist-info/LICENSE.txt'))
+    with (dst/'licenses/NOTICE.txt').open('a', encoding='utf8') as f:
+        f.write('Offline play uses Waitress 3.0.2 (ZPL 2.1). See Waitress.txt.\n')
+
+
 def assemble(dst,work):
     stage_application(dst)
     (dst/'README.txt').write_text((HERE/'README.md').read_text(encoding='utf8'),encoding='utf-8-sig')
     (dst/'demo.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\nruntime\\python.exe -I -B -X utf8 app\\studio\\demo.py %*\r\nif errorlevel 1 pause\r\n')
     base.build_runtime(ROOT/'.runtime',dst/'runtime',ROOT/'.wheels'/base.WHEEL)
+    stage_practice(dst)
     with (dst/'licenses/NOTICE.txt').open('a',encoding='utf8') as file:
         file.write('Edited billiards recordings (CC0 1.0). See Billiards-Audio.md.\n')
         file.write('Studio '+VERSION+' includes Three.js 0.166.1 with two helpers and mp4-muxer 5.2.2 (MIT). Open Palm Hand by Mint (CC0), see open-palm.txt.\n')

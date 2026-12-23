@@ -96,6 +96,7 @@ def assemble(bundle, arch, cache):
     exe.parent.mkdir(parents=True)
     pack.stage_application(resources)
     runtime(resources, arch, cache)
+    pack.stage_practice(resources)
     info = dict(CFBundleIdentifier='io.github.luisliuu.deepsnooker.studio',
                 CFBundleDisplayName=APP, CFBundleName=APP, CFBundleExecutable=exe.name,
                 CFBundleIconFile='Studio.icns', CFBundlePackageType='APPL',

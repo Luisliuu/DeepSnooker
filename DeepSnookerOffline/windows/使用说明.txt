@@ -1,4 +1,4 @@
-DeepSnooker 0.8.0  |  Windows x64 离线版 1
+DeepSnooker 0.8.1  |  Windows x64 离线版 1
 
 请完整解压 ZIP，再双击 DeepSnooker.exe。请保留同目录下的 resources 文件夹。
 如果下载的是单文件 EXE，直接双击即可。首次运行会将游戏解包到本机。

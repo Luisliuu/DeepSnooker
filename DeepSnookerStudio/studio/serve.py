@@ -139,6 +139,18 @@ class StudioHandler(Handler):
         if not self.allowed():
             return self.reply(403)
         url=urlsplit(self.path)
+        if url.path == '/offline' and hasattr(self.server, 'practice'):
+            # Only the packaged host supplies this callback. The independent
+            # practice service never receives the Studio table or its controls.
+            origin, token = self.server.practice()
+            port = urlsplit(origin).port
+            self.send_response(303)
+            self.send_header('Location', origin+'/')
+            self.send_header('Set-Cookie', f'DSPractice{port}={token}; HttpOnly; Path=/; SameSite=Strict')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if url.path in STATIC:
             path,mime=STATIC[url.path]
             return self.reply(200,path.read_bytes(),mime)

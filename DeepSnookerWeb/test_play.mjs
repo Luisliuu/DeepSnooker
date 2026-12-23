@@ -290,6 +290,20 @@ calls[1].resolve(trial);await tick();
 assert.equal(draws,1);assert.equal(fresh.status,'ready');
 queue.update({version:4},table);await tick();queue.clear();
 calls[2].resolve(trial);await tick();assert.equal(draws,1);
+// Release the cue during a slow preview. No stale repaint or queued preview
+// should race the single write, even when the last preview rejects.
+for(const fail of [false,true]){
+  let finish,requests=0,writes=0;
+  const q=previewQueue(()=>new Promise((resolve,reject)=>{
+    requests++;finish=()=>fail?reject(Error('preview unavailable')):resolve(trial);
+  }),()=>assert.fail('stale preview painted during shot'),0);
+  q.update({version:5},table);await tick();
+  q.update({version:5,drive:2},table);
+  const shot=q.beforeShot().then(()=>writes++);
+  await tick();assert.equal(writes,0);
+  finish();await shot;await tick();
+  assert.equal(requests,1);assert.equal(writes,1);
+}
 assert.equal(delta(359,1),2);
 assert.equal(delta(1,359),-2);
 const action=pose(aim(layout)),from=rear(layout.cue,action,12,1.9);

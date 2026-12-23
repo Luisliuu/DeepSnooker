@@ -22,17 +22,19 @@ Open the [tutorial](https://direct.deepsnookerstudio.com/en/tutorial) on a phone
 
 ## Offline downloads
 
-Choose Studio to switch between 3D and 2D in the same frame. Studio 0.8.0 and the standalone 2D room 0.15.0 share the same physics engine and AI. Extract the entire ZIP before launching.
+**Offline play** includes four guided lessons, a searchable player guide and six practice layouts in English and Chinese. No sign-in is required. Friend matches and spectating use the website.
 
-| System | Official ZIP | Open |
+**Studio 0.8.1** adds an **离线游戏** (Offline play) button to the launcher. It opens a separate table and leaves the analysis frame intact. Select **English** on the game home page. Studio and the 2D room 0.15.0 share the same physics and AI. Extract the entire ZIP before launching.
+
+| System | Official download | Open |
 | --- | --- | --- |
-| Android 8+ | [ARM64 phones](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | Use landscape. Prefer ARM64 on phones. |
-| Windows x64 | [Offline EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | Open the executable |
-| Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | `DeepSnookerStudio.exe` |
+| Android 8+ | [ARM64 phones](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-android.apk) | Use landscape. Prefer ARM64 on phones. |
+| Windows x64 | [Offline EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.exe) · [Portable ZIP](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.zip) | Requires WebView2. Run the EXE directly. |
+| Windows 10 / 11 x64 | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-win-x64.zip) | `DeepSnookerStudio.exe` |
 | Windows x64 · 2D only | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | `DeepSnooker.exe` |
-| macOS 14+ · Studio 0.8.0 Beta 1 | [Apple silicon](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-x86_64.zip) | `DeepSnooker Studio.app` · [Mac setup](MACOS.md) |
+| macOS 14+ · Intel | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-macOS-x86_64.zip) | `DeepSnooker Studio.app` · [Mac setup](MACOS.md) |
 
-The Windows launchers are unsigned. Apple has not notarized the Mac beta. [Verify the SHA-256 checksum](GUIDE_EN.md#downloads-and-source) · [All releases and source](https://github.com/Luisliuu/DeepSnooker/releases)
+The Windows launchers are unsigned. Apple has not notarized the Intel Mac app. [0.8.1 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/SHA256SUMS.txt) · [Previous Apple silicon build (0.8.0 Beta 1)](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [All releases and source](https://github.com/Luisliuu/DeepSnooker/releases)
 
 **In Studio**　Press **3** for cue view, hold **Shift** while dragging to fine-tune your aim and press **Space** to shoot. Press **2** to compare the cue ball’s final position with the predicted circle from above. [Keyboard controls](GUIDE_EN.md#desktop-quick-start) · [Filming and export](../DeepSnookerStudio/studio/README.md)
 

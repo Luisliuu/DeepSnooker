@@ -22,17 +22,19 @@
 
 ## 下载离线版
 
-想在同一局里切换 3D 和 2D，选 Studio。Studio 0.8.0 和 2D 球房 0.15.0 共用物理引擎和 AI。下载后请完整解压，保留程序旁的文件夹。
+**离线游戏**内置中英文新手教程、操作手册和六种练习球形，无需登录。好友约战与观战请使用在线版。
 
-| 系统 | 官方 ZIP | 启动方式 |
+**Studio** 启动窗口新增「离线游戏」，使用独立练习桌，保留原有分析球局。Studio 0.8.1 和 2D 球房 0.15.0 共用物理引擎和 AI。请完整解压 ZIP 后再启动。
+
+| 系统 | 官方下载 | 启动方式 |
 | --- | --- | --- |
-| Android 8+ | [ARM64 手机](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-android.apk) | 手机优先选 ARM64，安装后横屏使用。 |
-| Windows x64 | [离线游戏 EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnooker-0.8.0-offline.1-win-x64.exe) | 双击启动 |
-| Windows 10 / 11 x64 | [**Studio 0.8.0**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0/DeepSnookerStudio-0.8.0-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
+| Android 8+ | [ARM64 手机](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-android.apk) | 手机优先选 ARM64，安装后横屏使用。 |
+| Windows x64 | [离线游戏 EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.exe) · [便携 ZIP](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.zip) | 需 WebView2，EXE 可直接启动 |
+| Windows 10 / 11 x64 | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
 | Windows x64 · 仅 2D | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | 双击 `DeepSnooker.exe` |
-| macOS 14+ · Studio 0.8.0 Beta 1 | [Apple 芯片](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [Intel](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-x86_64.zip) | 打开 `DeepSnooker Studio.app`，参阅 [Mac 安装说明](docs/MACOS.md) |
+| macOS 14+ · Intel | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-macOS-x86_64.zip) | 打开 `DeepSnooker Studio.app` · [Mac 安装说明](docs/MACOS.md) |
 
-Windows 启动器未签名，Mac 测试版未经 Apple 公证。请按[校验指南](docs/GUIDE.md#安装和开发)比对下载文件的 SHA-256。[所有版本与源码](https://github.com/Luisliuu/DeepSnooker/releases)
+Windows 程序未签名，Intel Mac 版未经 Apple 公证。[0.8.1 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/SHA256SUMS.txt) · [Apple 芯片旧版 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/DeepSnookerStudio-0.8.0-macOS-arm64.zip) · [所有版本与源码](https://github.com/Luisliuu/DeepSnooker/releases)
 
 **用 Studio 练球**　按 **3** 到杆后瞄准，按住 **Shift** 拖动微调，按 **空格** 击球。按 **2** 看俯视回放，对照预测白圈和母球实际停点。[完整快捷键](docs/GUIDE.md#桌面版快速开始) · [拍摄与导出](DeepSnookerStudio/studio/README.md)
 

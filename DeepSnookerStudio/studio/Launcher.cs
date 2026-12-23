@@ -19,11 +19,11 @@ internal static class Launcher
     private static readonly Color Accent = Color.FromArgb(136,46,41);
     private static readonly Color Paper = Color.FromArgb(247,246,242);
 
-    private static void OpenRoom()
+    private static void OpenRoom(string path = "")
     {
-        try { Process.Start(new ProcessStartInfo(url){ UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(url + path){ UseShellExecute = true }); }
         catch (Exception) {
-            MessageBox.Show("请在浏览器中打开 " + url, "DeepSnooker Studio");
+            MessageBox.Show("请在浏览器中打开 " + url + path, "DeepSnooker Studio");
         }
     }
 
@@ -74,11 +74,15 @@ internal static class Launcher
                 Font=new Font("Consolas",12), TabStop=false});
             form.Controls.Add(new Label {Text="关闭此窗口会结束球局。退出前可在「工具」中保存球形。",
                 Location=new Point(25,109), Size=new Size(375,42), Font=new Font(form.Font.FontFamily,9)});
-            var enter = new Button {Text="打开球房", Location=new Point(27,157), Size=new Size(220,40),
+            var enter = new Button {Text="打开球房", Location=new Point(27,157), Size=new Size(136,40),
                 FlatStyle=FlatStyle.Flat, BackColor=Accent, ForeColor=Color.White};
             enter.FlatAppearance.BorderSize=0;
             enter.Click += delegate { OpenRoom(); };
-            var quit = new Button {Text="退出", Location=new Point(263,157), Size=new Size(125,40),
+            var practice = new Button {Text="离线游戏", Location=new Point(173,157), Size=new Size(126,40),
+                FlatStyle=FlatStyle.Flat, BackColor=Paper};
+            practice.Click += delegate { OpenRoom("offline"); };
+            form.Controls.Add(practice);
+            var quit = new Button {Text="退出", Location=new Point(309,157), Size=new Size(80,40),
                 FlatStyle=FlatStyle.Flat, BackColor=Paper};
             quit.FlatAppearance.BorderColor = Color.FromArgb(194,190,178);
             quit.Click += delegate { form.Close(); };
