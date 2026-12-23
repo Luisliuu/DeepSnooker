@@ -1,13 +1,15 @@
 """Run from the repository root with python DeepSnookerWeb/english/test_english.py."""
 from pathlib import Path
+import os
 import sys
+import json
 import unittest
 from unittest.mock import patch
 
 import gateway
 import locale_ui as ui
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, os.environ.get('DS_TEST_WEB_APP') or str(Path(__file__).resolve().parents[1]))
 import web_server
 
 
@@ -39,6 +41,52 @@ class EnglishTests(unittest.TestCase):
                 self.assertEqual(source.count('ROOM_NONCE'), translated.count('ROOM_NONCE'))
                 self.assertNotRegex(translated.replace('中文', ''), r'[\u4e00-\u9fff]')
                 self.assertNotIn('/en/api/', translated)
+
+    def test_tutorial_and_read_only_alias(self):
+        env = dict(PATH_INFO='/en/tutorial', REQUEST_METHOD='GET')
+        with patch.object(gateway, 'fetch') as fetch:
+            status, headers, _ = gateway.route(env)
+            self.assertEqual(status, 307)
+            self.assertEqual(dict(headers)['Location'], '/en/practice?mode=tutorial')
+            self.assertEqual(gateway.route(dict(env, REQUEST_METHOD='POST'))[0], 405)
+            self.assertEqual(gateway.route(dict(env, PATH_INFO=ui.LOCALE_PATH+'/api/state'))[0], 404)
+            fetch.assert_not_called()
+        src = '<a href="/tutorial">新手教程</a><a href="/practice?mode=tutorial">开始跟练</a>'
+        self.assertEqual(ui.english(src), '<a href="/en/tutorial">Tutorial</a><a href="/en/practice?mode=tutorial">Start lesson</a>')
+        words = json.loads(ui.read('tutorial.json'))
+        for key, value in words.items():
+            with self.subTest(key=key):
+                self.assertEqual(ui.english(key), value)
+                self.assertNotRegex(value, r"""[一-鿿<>`"'\\]""")
+        if '/tutorial' in self.assets:
+            html = ui.document('/practice', self.assets['/practice'][1].decode(), True)
+            self.assertEqual(html.count('name="course"'), 4)
+            for path in ['/play/coach.js', '/play/tutorial.js', '/play/game.js', '/play/editor.js']:
+                self.assertIn(path, self.assets)
+            self.assertIn(ui.LOCALE_PATH+'/static/', html)
+            self.assertIn('Table controls', html)
+
+    def test_static_translation_version(self):
+        path = '/static/' + 'a'*24 + '/play/coach.js'
+        self.assertIn(ui.LOCALE_PATH+path, ui.english('src="'+path+'"'))
+        env = dict(PATH_INFO=ui.LOCALE_PATH+path, REQUEST_METHOD='GET')
+        with patch.object(gateway, 'fetch', return_value=(200, [('Content-Type','text/javascript')], '新手教程'.encode())) as fetch:
+            gateway.asset.cache_clear()
+            self.addCleanup(gateway.asset.cache_clear)
+            self.assertEqual(gateway.route(env)[2], b'Tutorial')
+            self.assertEqual(fetch.call_args.args[:2], (8801, path))
+            self.assertEqual(gateway.route(dict(env, PATH_INFO='/en'+path))[2], b'Tutorial')
+
+    def test_release_home(self):
+        home = os.environ.get('DS_TEST_WEB_HOME')
+        if not home:
+            self.assertEqual(ui.english('新手教程已上线'), 'New guided lessons')
+            return
+        text = ui.document('/', Path(home).read_text('utf8'), True)
+        self.assertNotRegex(text.replace('中文', ''), r'[一-鿿]')
+        self.assertIn('/en/practice?mode=tutorial', text)
+        self.assertIn('/en/docs#guide', text)
+        self.assertEqual(text.count('id="language"'), 1)
 
     def test_catalogue_coverage_and_protocol(self):
         for url, (mime, raw, _, _) in self.assets.items():

@@ -75,11 +75,19 @@ def route(env):
     if method not in ('GET', 'HEAD'):
         return 405, [('Allow', 'GET, HEAD')], b''
     url = env['PATH_INFO']
+    # The version router always serves the current lobby at /practice,
+    # even for a browser that still owns a table on a previous release.
+    if url == '/en/tutorial':
+        return 307, [('Location', '/en/practice?mode=tutorial')], b''
     if url in ('/en/feedback.js', '/en/switch.js'):
         data = SWITCH if url.endswith('switch.js') else script(url, FEEDBACK)
         return 200, [('Content-Type', JS)], data.encode()
     en = url == '/en' or url.startswith('/en/')
     path = (url[3:] or '/') if en else url
+    # Older tabs can still import modules after a catalogue change. Normalise
+    # only the read-only static tree, never a page, session or API route.
+    if en and path.startswith('/lang-'):
+        path = re.sub(r'^/lang-[0-9a-f]{12}(?=/static/)', '', path)
     if en and STATIC.fullmatch(path):
         return asset(path)
     # Older rooms use unversioned modules. They must follow the same room

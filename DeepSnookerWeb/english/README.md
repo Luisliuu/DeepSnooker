@@ -2,6 +2,8 @@
 
 [中文首页](https://direct.deepsnookerstudio.com/)和[英文首页](https://direct.deepsnookerstudio.com/en)共用域名。首页、比赛、练习和使用说明提供双向语言切换。邀请链接和观战链接的片段保留在浏览器内。英文球桌可以从设置或工具菜单回到同一张中文球桌。中文球桌保持原样，从大厅或首页打开英文版即可继续。
 
+从 [Tutorial](https://direct.deepsnookerstudio.com/en/tutorial) 选择第一杆、控件讲解、杆法或视角课程。[Player guide](https://direct.deepsnookerstudio.com/en/docs#guide) 提供可搜索的操作手册和力度示范，无需占桌。[Practice](https://direct.deepsnookerstudio.com/en/practice) 提供六种球形，进入练习后点左下角的 Edit layout 可以手动摆球。
+
 ## 服务边界
 
 - 这是香港官网独立部署的界面层。它依赖官网的自定义首页、公告服务、双版本路由和已有 Waitress 环境。仓库的本机启动器及离线安装包继续使用原界面。
@@ -22,6 +24,10 @@ node DeepSnookerWeb/test_play.mjs
 ```
 
 新增页面文案后，在相应 JSON 词表添加翻译，再检查网页中的英文语序、引号与拼接空格。词条会进入 HTML 及 JavaScript 源码，请使用排印引号。测试会检查页面和脚本的中文残留、资源路径、旧局选择、会话头、跳转和只读边界。独立部署的首页需要另测。
+
+官网的球桌和语言服务独立发布。每次变更球桌界面或公告时，使用实际候选应用和将要发布的独立首页再运行一遍测试。将 `DS_TEST_WEB_APP` 设为包含 `web_server.py` 的应用目录，将 `DS_TEST_WEB_HOME` 设为独立的首页 HTML 文件路径，然后运行 `python DeepSnookerWeb/english/test_english.py`。不设置变量时检查当前工作树。语言包的新增词条必须与游戏更新一起验证，尤其是新引入的脚本和动态拼接的提示。
+
+`tutorial.json` 包含课程、操作手册、提示和公告。已发布的游戏脚本使用游戏版本号，英文脚本额外使用翻译内容摘要，确保只改词表时浏览器也会加载新模块。旧的 `/en/static/` 路径仍可访问。`/en/tutorial` 跳转至 `/en/practice?mode=tutorial`，旧局仍可按原版本继续。
 
 2026-12-23 使用官网当前版本及预定器材更新版本进行了 Chrome 交互测试。覆盖邀请、观战、出杆、回放、跨语言续局及两种球房。正式站验收使用独立会话查看球桌，没有执行正式站击球或提交反馈。
 
