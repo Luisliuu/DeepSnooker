@@ -517,13 +517,29 @@ async function run(){
     assert.equal(await el('shots').textContent(),'2');
     console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
 
+    // The editor must also be reachable on an untouched fixed layout.
+    await player.goto(url+'/practice');
+    await player.locator('[name=drill][value=lineup]').check();
+    await player.locator('[name=guide][value=simple]').check();
+    await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');
+    await ready(player,armed);
+    await arrange.tap();await el('arranger').waitFor();
+    await el('empty').tap();await el('discard').tap();await ready(player,armed);
+    assert.equal(await el('tableTitle').innerText(),'十五红蛇彩');
+    await player.setViewportSize({width:1366,height:768});await layoutCheck();
+    await arrange.click();await el('empty').click();await el('apply').click();
+    await ready(player,()=>document.querySelector('#tableTitle').textContent==='自由练习');
+    await ready(player,armed);
+    assert.equal(await el('shots').textContent(),'0');
+    console.log('OK fixed drill editing, cancel on mobile and apply on desktop');
+
     await player.evaluate(()=>localStorage.setItem('ds.play.outside','1'));
     const [summary]=await Promise.all([
       player.waitForResponse(r=>r.url()===url+'/api/session'),
       player.goto(url+'/match')
     ]);
     assert.equal(summary.status(),200);
-    assert.equal((await summary.json()).shots,2);
+    assert.equal((await summary.json()).shots,0);
     await player.locator('[value=local]').check();
     await player.locator('[name=guide][value=off]').check();
     await el('start').click();await el('confirm').click();await player.waitForURL(url+'/game');await ready(player,armed);

@@ -23,7 +23,7 @@ const watching=document.documentElement.dataset.friend==='watch';
 let friend=null,retryTimer;
 const owns=()=>!online||!watching&&!!state&&state.me===state.turn;
 const canAim=()=>playing(state)&&owns();
-const editable=()=>!match&&!!state&&['practice','custom','solo'].includes(state.preset);
+const editable=()=>!online&&state?.mode==='practice';
 const hasChoice=()=>match&&!watching&&!computer(state)&&(state.done||owns()&&(state.pending||state.tie_choice));
 const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,followCue:false,linear:true,dots:false,showStick:false,depthEnabled:true};
 for(const key of Object.keys(prefs)){
@@ -371,7 +371,7 @@ function setScoreboard(){
   $('drillScore').hidden=match;
   $('matchScore').hidden=!match;
   $('lesson').textContent=match?'在左下角的球局菜单中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
-    (drills[state.preset]||drills.practice).guide+' 彩球进袋后自动回点。球停稳后，点「撤回」重打上一杆，点「重开」恢复初始球形并清零。';
+    (drills[state.preset]||drills.practice).guide+' 彩球进袋或飞出台面后自动回点。球停稳后，左下角可手动摆球、撤回或重开。';
   if(!match)return;
   for(const i of [0,1]){
     $('p'+i).textContent=player(state,i);

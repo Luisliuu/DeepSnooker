@@ -214,6 +214,9 @@ assert.match(feedback({...shot,pots:{black:'RT'},points:7,state:{balls:{black:[.
 assert.match(feedback({...shot,state:{preset:'longpot',balls:{cue:layout.red1}}}),/0.0 厘米/);
 assert.match(feedback({...shot,state:{preset:'around_black',balls:{cue:zone.center}}}),/红球已清完/);
 assert.match(feedback({...shot,foul:'母球落袋'}),/母球落袋/);
+assert.match(feedback({...shot,pots:{cue:'LT'},off_table:['blue'],state:{balls:{blue:[.889,1.7845]}},
+  foul:'母球落袋'}),/母球落袋.*蓝球已回点/);
+assert.doesNotMatch(feedback({...shot,state:{balls:{blue:[.48,1.17]}}}),/已回点/);
 const soloShot={start:{cue:[.5,1]},state:{preset:'custom'},events:[{kind:'rail',ball:'cue'}],initial_speed_m_s:1.25};
 assert.match(feedback(soloShot),/1.25 m.s · 触库 1 次/);
 assert.match(feedback({...soloShot,events:[]}),/触库 0 次/);

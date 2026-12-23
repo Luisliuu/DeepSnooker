@@ -99,13 +99,17 @@ export function drawDistance(result){
 
 export function feedback(result){
   const {pots,state,start,first,points,foul}=result;
+  const returned=[...new Set([...Object.keys(pots||{}),...(result.off_table||[])])]
+    .filter(id=>id!=='cue'&&!id.startsWith('red')&&state.balls?.[id]);
+  if(returned.length){
+    const label=returned.map(id=>names[id]).join('、')+'已回点';
+    return foul?foul+' · '+label:label+' · +'+points+' 分';
+  }
   if(foul)return foul+' · 可撤回重打';
   if(!nextTarget(start)){
     const count=result.events.filter(e=>e.kind==='rail'&&e.ball==='cue').length;
     return '母球初速 '+result.initial_speed_m_s.toFixed(2)+' m/s · 触库 '+count+' 次';
   }
-  const coloured=Object.keys(pots).filter(id=>id!=='cue'&&!id.startsWith('red')&&state.balls?.[id]);
-  if(coloured.length)return coloured.map(id=>names[id]).join('、')+'已回点 · +'+points+' 分';
   if(state.preset==='longpot'&&points){
     const offset=distance(state.balls.cue,start.red1)*100;
     return '长台进球 · 母球距红球原位 '+offset.toFixed(1)+' 厘米';
