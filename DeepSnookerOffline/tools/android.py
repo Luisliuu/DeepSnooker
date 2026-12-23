@@ -13,7 +13,7 @@ env.update(JAVA_HOME=str(tools/'jdk'),ANDROID_HOME=str(tools/'sdk'),ANDROID_SDK_
            DS_PYTHON=str(tools/'py313/tools/python.exe'),PYTHONUTF8='1',PYTHONNOUSERSITE='1')
 for v in ['PYTHONHOME','PYTHONPATH','CLASSPATH']:env.pop(v,None)
 arm_phone='-PdsArmPhone=true' in sys.argv[1:]
-work=stage/('game080-phone' if arm_phone else 'game080')
+work=stage/('game081-phone' if arm_phone else 'game081')
 shutil.copytree(root/'android',work,dirs_exist_ok=True,ignore=shutil.ignore_patterns('build','.gradle','local.properties'))
 for f in (work/'app/src').rglob('*'):
     if f.is_file() and not (root/'android'/f.relative_to(work)).is_file():

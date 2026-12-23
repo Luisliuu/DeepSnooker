@@ -11,8 +11,8 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 [assembly:AssemblyTitle("DeepSnooker")]
 [assembly:AssemblyProduct("DeepSnooker 离线版")]
-[assembly:AssemblyVersion("0.8.0.1")]
-[assembly:AssemblyFileVersion("0.8.0.1")]
+[assembly:AssemblyVersion("0.8.1.1")]
+[assembly:AssemblyFileVersion("0.8.1.1")]
 
 static class Program {
     internal static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;

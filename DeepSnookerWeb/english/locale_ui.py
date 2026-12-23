@@ -18,9 +18,9 @@ NAV = re.compile(r"""(["'])(/(?:game|duel|practice|match|docs|flat|studio|tutori
 ASSET = re.compile(r'(/static/[0-9a-f]{24}/(?:[\w-]+/)*[\w.-]+\.(?:js|css))\b')
 STYLE = read('english.css')
 SWITCH = read('switch.js')
-FEEDBACK = read('feedback.js')
+FEEDBACK = read('feedback.js') if (ROOT / 'feedback.js').is_file() else ''
 ZH_ENTRY = FEEDBACK.rstrip() + '\n' + read('entry.js').replace(
-    "'/* shared */'", json.dumps(STYLE.split('/* English */')[0]))
+    "'/* shared */'", json.dumps(STYLE.split('/* English */')[0])) if FEEDBACK else ''
 MESSAGES = {**json.loads(read('server.json')), **json.loads(read('extra.json'))}
 SESSION_ASSET = re.compile(r"""(["'])(/(?:[\w-]+|play/(?:music|sound))\.(?:css|js))(?=["'])""")
 CLIENT = read('messages.js').replace('/*CATALOG*/{}', json.dumps(MESSAGES, ensure_ascii=False))
@@ -84,15 +84,17 @@ def script(path, text):
     return result
 
 
-def document(path, text, en):
+def document(path, text, en, *, offline=False):
     dest = path if en else '/en' + path.rstrip('/')
     lang, label = ('zh-CN', '中文') if en else ('en', 'English')
-    if path == "/" and not en:
+    if path == "/" and not en and not offline:
         return text
     if en:
         text = english(text)
     link = f'<a id="language" lang="{lang}" hreflang="{lang}" href="{dest}">{label}</a>'
-    if path in LOBBIES:
+    if offline and path in (*LOBBIES, '/tutorial'):
+        text = text.replace('<span class="offline">', link + '<span class="offline">', 1)
+    elif path in LOBBIES:
         text = text.replace('<a href="https://github.com/', link + '\n    <a href="https://github.com/', 1)
     elif path in ('/duel', '/game'):
         text = text.replace('<div class="row"><a href=', '<div class="row">' + link + '<a href=', 1)

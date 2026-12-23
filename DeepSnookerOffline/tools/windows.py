@@ -36,12 +36,12 @@ def verify(dest):
 main=out/'DeepSnooker.exe'
 compile_cs('Game',main,['/r:'+str(p) for p in data.glob('Microsoft.*.dll')])
 verify(main)
-portable=dist/'DeepSnooker-0.8.0-offline.1-win-x64.zip'
+portable=dist/'DeepSnooker-0.8.1-offline.1-win-x64.zip'
 with zipfile.ZipFile(portable,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for path in sorted(out.rglob('*')):
         if path.is_file():z.write(path,path.relative_to('out').as_posix())
 digest=hashlib.sha256(portable.read_bytes()).hexdigest()
-Path('out/BuildId.cs').write_text('static class BuildId {public const string Hash="v080-'+digest[:20]+'";}','ascii')
+Path('out/BuildId.cs').write_text('static class BuildId {public const string Hash="v081-'+digest[:20]+'";}','ascii')
 single=portable.with_suffix('.exe')
 compile_cs('Portable',single,['/resource:'+str(portable)+',game.zip','/r:System.IO.Compression.dll',
                               '/r:System.IO.Compression.FileSystem.dll',r'out\BuildId.cs'])

@@ -32,7 +32,7 @@ final class Studio: NSObject, NSApplicationDelegate {
     let output = Pipe()
     var address: URL?
     var closing = false
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 448, height: 216),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 516, height: 216),
                           styleMask: [.titled, .closable, .miniaturizable],
                           backing: .buffered, defer: false)
     let status = NSTextField(labelWithString: "正在启动本机球房…")
@@ -53,12 +53,12 @@ final class Studio: NSObject, NSApplicationDelegate {
         heading.font = .systemFont(ofSize: 21, weight: .semibold)
         status.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         status.isSelectable = true
-        let footer = NSTextField(labelWithString: "两个视图共享同一局。退出应用会结束球局。")
+        let footer = NSTextField(labelWithString: "3D 与 2D 共用球局。离线游戏使用独立球桌，含双语新手教程。")
         footer.textColor = .secondaryLabelColor
         footer.font = .systemFont(ofSize: 12)
         buttons.spacing = 10
         for (label, action) in [("打开 3D 球房", #selector(openStudio)),
-                                ("同局 2D", #selector(openFlat)), ("复制地址", #selector(copyURL))] {
+                                ("同局 2D", #selector(openFlat)), ("离线游戏", #selector(openPractice)), ("复制地址", #selector(copyURL))] {
             let button = NSButton(title: label, target: self, action: action)
             button.isEnabled = false
             button.controlSize = .large
@@ -134,6 +134,9 @@ final class Studio: NSObject, NSApplicationDelegate {
     }
     @objc func openFlat() {
         if let url = address { NSWorkspace.shared.open(url.appendingPathComponent("flat")) }
+    }
+    @objc func openPractice() {
+        if let url = address { NSWorkspace.shared.open(url.appendingPathComponent("offline")) }
     }
     @objc func copyURL() {
         guard let url = address else { return }

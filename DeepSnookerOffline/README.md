@@ -1,11 +1,13 @@
-# DeepSnooker 0.8.0 离线游戏
+# DeepSnooker 0.8.1 离线游戏
 
 Windows x64 和 Android 共用 [Web 游戏](../DeepSnookerWeb/README.md) 的物理、球桌、练习、单机比赛、音乐和回放。原生外壳只连接应用自身启动的本地服务。好友房间、旁观和远程统计只在[在线版](https://direct.deepsnookerstudio.com/match)提供。
+
+首页提供四节跟练、操作手册和中英文切换。自由练习和五套固定球形都能手动摆球。只有进袋或飞出台面的彩球自动回点。Windows 和 Intel Mac 的 Studio 启动器也能进入独立的离线游戏桌。
 
 ## 安装
 
 - Windows 可直接启动 EXE，或解压 ZIP 后运行 DeepSnooker.exe。需要 WebView2 Runtime。
-- Android 8 及以上的 64 位手机优先使用 ARM64（版本代码 4），x86_64 模拟器使用双架构版（版本代码 3）。后者的两项 x86_64 数值库要求 4 KB 页环境。不要用版本代码 3 覆盖版本代码 4。
+- Android 8 及以上的 64 位手机优先使用 ARM64（版本代码 6），x86_64 模拟器使用双架构版（版本代码 5）。后者的两项 x86_64 数值库要求 4 KB 页环境。不要用版本代码 5 覆盖版本代码 6。
 - 恢复进度需要原来的应用数据和签名环境。切换设备、清空存储或更换物理核心后可能无法读取旧局。离线版不会同步到在线球桌。
 
 ## 从源码构建
@@ -19,6 +21,7 @@ python -IB -X utf8 tools/prepare.py
 .\.tools\jdk\bin\java.exe -Djava.awt.headless=true tools/Logo.java
 python -IB -X utf8 tools/windows.py
 node tools/mobile.cjs
+node tools/desktop.cjs
 python -IB -X utf8 tools/android.py :app:assembleRelease
 python -IB -X utf8 tools/sign.py
 python -IB -X utf8 tools/alignment.py

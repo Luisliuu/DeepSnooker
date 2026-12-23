@@ -23,7 +23,7 @@ if not store.exists():
             '-validity','10000','-dname','CN=DeepSnooker Offline'],check=True)
 tools=deps/'sdk/build-tools/35.0.0'
 signer=[str(deps/'jdk/bin/java.exe'),'-jar',str(tools/'lib/apksigner.jar')]
-dest=out/'DeepSnooker-0.8.0-offline.2-arm64.apk' if arm_phone else Path('dist/DeepSnooker-0.8.0-offline.1-android.apk')
+dest=out/'DeepSnooker-0.8.1-offline.2-arm64.apk' if arm_phone else Path('dist/DeepSnooker-0.8.1-offline.1-android.apk')
 dest.parent.mkdir(exist_ok=True)
 subprocess.run(signer+['sign','--ks',str(store),'--ks-pass','file:'+str(password),'--ks-key-alias','offline',
             '--v4-signing-enabled','false','--out',str(dest),str(out/'unsigned.apk')],check=True)
@@ -38,8 +38,10 @@ subprocess.run([str(tools/'zipalign.exe'),'-c','-P','16','4',str(dest)],check=Tr
 badging=subprocess.check_output([str(tools/'aapt2.exe'),'dump','badging',str(dest)],encoding='utf8')
 (out/'apk-manifest.txt').write_text(badging,encoding='utf8')
 assert 'com.deepsnookerstudio.offline.GameActivity' in badging
+if not arm_phone:
+    assert "versionCode='5'" in badging and "versionName='0.8.1-offline.1'" in badging
 if arm_phone:
-    assert "versionCode='4'" in badging and "versionName='0.8.0-offline.2'" in badging
+    assert "versionCode='6'" in badging and "versionName='0.8.1-offline.2'" in badging
     assert "native-code: 'arm64-v8a'" in badging and 'x86_64' not in badging
     assert all(f'Verified using v{v} scheme (APK Signature Scheme v{v}): true' in info for v in [2,3])
     legacy=subprocess.check_output(signer+['verify','--verbose','--min-sdk-version','23',
@@ -53,7 +55,7 @@ with zipfile.ZipFile(dest) as apk:
     assert game==Path('android/app/src/main/assets/game.zip').read_bytes()
     if arm_phone:
         assert not any('x86_64' in n for n in apk.namelist())
-        with zipfile.ZipFile('dist/DeepSnooker-0.8.0-offline.1-android.apk') as original:
+        with zipfile.ZipFile('dist/DeepSnooker-0.8.1-offline.1-android.apk') as original:
             assert game==original.read('assets/game.zip')
     for abi in (['arm64-v8a'] if arm_phone else ['arm64-v8a','x86_64']):
         assert 'lib/'+abi+'/libpython3.13.so' in apk.namelist()
