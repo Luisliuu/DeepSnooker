@@ -2,7 +2,7 @@
 
 **一款集人机对战、专项训练和逐帧复盘于一体的 3D 斯诺克模拟器。** 六档 AI 球手根据比分选择进攻或防守，部分档位能提前规划三杆走位。实打、AI 试打和球路预测共用一套自研物理引擎，模拟旋转、碰库和多球碰撞。
 
-[**中文官网**](https://direct.deepsnookerstudio.com/)　·　[**新手教程**](https://direct.deepsnookerstudio.com/practice?mode=tutorial)　·　[训练模式](https://direct.deepsnookerstudio.com/practice)　·　[在线对战](https://direct.deepsnookerstudio.com/match)　·　[下载离线版](#下载离线版)　·　[文档](docs/README.md)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[English README](docs/README_EN.md)
+[**中文官网**](https://direct.deepsnookerstudio.com/)　·　[**新手教程**](https://direct.deepsnookerstudio.com/practice?mode=tutorial)　·　[训练模式](https://direct.deepsnookerstudio.com/practice)　·　[在线对战](https://direct.deepsnookerstudio.com/match)　·　[下载与申请](#下载与申请)　·　[文档](docs/README.md)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[English README](docs/README_EN.md)
 
 [![DeepSnooker Studio 0.7.1 比赛场杆后视角。点击查看 66 秒实机宣传片，含双语字幕和击球声。](preview/studio-banner.jpg)](preview/Studio-0.7.1.mp4?raw=1)
 
@@ -20,7 +20,11 @@
 
 [对战模式](https://direct.deepsnookerstudio.com/match)支持挑战 AI、两人同机轮流击球，也可以[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。好友房支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
 
-## 下载离线版
+<a id="下载离线版"></a>
+
+## 下载与申请
+
+**独立离线游戏 0.8.1**　Windows 和 Android 安装包已关闭公开下载。请发邮件至 [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) 申请，并注明平台和系统版本。Studio 与 2D 球房仍可直接下载。
 
 **离线游戏**内置中英文新手教程、操作手册和六种练习球形，无需登录。好友约战与观战请使用在线版。
 
@@ -28,8 +32,6 @@
 
 | 系统 | 官方下载 | 启动方式 |
 | --- | --- | --- |
-| Android 8+ | [ARM64 手机](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-android.apk) | 手机优先选 ARM64，安装后横屏使用。 |
-| Windows x64 | [离线游戏 EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.exe) · [便携 ZIP](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.zip) | 需 WebView2，EXE 可直接启动 |
 | Windows 10 / 11 x64 | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-win-x64.zip) | 双击 `DeepSnookerStudio.exe` |
 | Windows x64 · 仅 2D | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | 双击 `DeepSnooker.exe` |
 | macOS 14+ · Intel | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-macOS-x86_64.zip) | 打开 `DeepSnooker Studio.app` · [Mac 安装说明](docs/MACOS.md) |

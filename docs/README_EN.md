@@ -2,7 +2,7 @@
 
 **A 3D snooker simulator for matches, practice and frame-by-frame review.** Play against six AI levels that weigh attack against safety as the score changes. Some levels plan three shots ahead. One custom physics engine models spin, cushion rebounds and multi-ball collisions for your shots, AI trials and trajectory previews.
 
-[**English site**](https://direct.deepsnookerstudio.com/en) · [**Tutorial**](https://direct.deepsnookerstudio.com/en/tutorial) · [Practise](https://direct.deepsnookerstudio.com/en/practice) · [Play a match](https://direct.deepsnookerstudio.com/en/match) · [Offline downloads](#offline-downloads) · [Guide](GUIDE_EN.md) · [中文官网](https://direct.deepsnookerstudio.com/) · [中文 README](../README.md)
+[**English site**](https://direct.deepsnookerstudio.com/en) · [**Tutorial**](https://direct.deepsnookerstudio.com/en/tutorial) · [Practise](https://direct.deepsnookerstudio.com/en/practice) · [Play a match](https://direct.deepsnookerstudio.com/en/match) · [Downloads](#downloads) · [Guide](GUIDE_EN.md) · [中文官网](https://direct.deepsnookerstudio.com/) · [中文 README](../README.md)
 
 [![Cue view in the Studio 0.7.1 arena. Open the 66-second gameplay trailer with English and Chinese captions and shot sounds.](../preview/studio-banner.jpg)](../preview/Studio-0.7.1.mp4?raw=1)
 
@@ -20,7 +20,11 @@ Open the [tutorial](https://direct.deepsnookerstudio.com/en/tutorial) on a phone
 
 [Play against the AI or take turns on one device](https://direct.deepsnookerstudio.com/en/match). To play remotely, [invite a friend](https://direct.deepsnookerstudio.com/en/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
 
-## Offline downloads
+<a id="offline-downloads"></a>
+
+## Downloads
+
+**Standalone game for Windows and Android** · Direct downloads are closed. To request a copy of 0.8.1, email [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) with your platform and OS version. Studio and the 2D room remain available below.
 
 **Offline play** includes four guided lessons, a searchable player guide and six practice layouts in English and Chinese. No sign-in is required. Friend matches and spectating use the website.
 
@@ -28,8 +32,6 @@ Open the [tutorial](https://direct.deepsnookerstudio.com/en/tutorial) on a phone
 
 | System | Official download | Open |
 | --- | --- | --- |
-| Android 8+ | [ARM64 phones](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.2-arm64.apk) · [ARM64 / x86_64](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-android.apk) | Use landscape. Prefer ARM64 on phones. |
-| Windows x64 | [Offline EXE](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.exe) · [Portable ZIP](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnooker-0.8.1-offline.1-win-x64.zip) | Requires WebView2. Run the EXE directly. |
 | Windows 10 / 11 x64 | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-win-x64.zip) | `DeepSnookerStudio.exe` |
 | Windows x64 · 2D only | [DeepSnooker 0.15.0](https://github.com/Luisliuu/DeepSnooker/releases/download/core-v0.15.0/DeepSnooker-0.15.0-win-x64.zip) | `DeepSnooker.exe` |
 | macOS 14+ · Intel | [**Studio 0.8.1**](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-macOS-x86_64.zip) | `DeepSnooker Studio.app` · [Mac setup](MACOS.md) |
