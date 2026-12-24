@@ -6,6 +6,8 @@ Windows x64 和 Android 共用 [Web 游戏](../DeepSnookerWeb/README.md) 的物�
 
 ## 安装
 
+Windows 和 Android 的独立游戏安装包现通过邮件申请。请发信至 [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) 并注明平台和系统版本。[Studio](../README.md#下载与申请) 仍可公开下载。
+
 - Windows 可直接启动 EXE，或解压 ZIP 后运行 DeepSnooker.exe。需要 WebView2 Runtime。
 - Android 8 及以上的 64 位手机优先使用 ARM64（版本代码 6），x86_64 模拟器使用双架构版（版本代码 5）。后者的两项 x86_64 数值库要求 4 KB 页环境。不要用版本代码 5 覆盖版本代码 6。
 - 恢复进度需要原来的应用数据和签名环境。切换设备、清空存储或更换物理核心后可能无法读取旧局。离线版不会同步到在线球桌。
