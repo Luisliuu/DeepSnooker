@@ -16,7 +16,7 @@ $('lang').href = '/account?' + args.toString() + location.hash;
 if (en) {
   for (const [id, word] of Object.entries({
     title:'Sign in',intro:'Used a code to sign in before? Choose “Register or set a password” once. Future sign-ins use your password.',lang:'中文',
-    guestPractice:'Guest practice',guestLesson:'Guided lessons',guestFriends:'Play a friend',
+    guestPractice:'Guest practice',guestLesson:'Guided lessons',
     address:'Email address',get:'Sign in',codeLabel:'6-digit code',go:'Verify email',
     register:'Register or set a password',forgot:'Forgot password?',setupExisting:'Set your first password',
     pwLabel:'Password',newLabel:'New password',confirmLabel:'Confirm new password',
@@ -32,7 +32,12 @@ if (en) {
   document.title = 'Sign in · DeepSnooker';
   $('guestPractice').href='/en/practice';
   $('guestLesson').href='/en/practice?mode=tutorial';
-  $('guestFriends').href='/en/match#friends';
+}
+if (target && /^\/(?:en\/)?match\/?(?:\?|$)/.test(requested)) {
+  const invite = /^#room=[1-9]\d{5}$/.test(location.hash);
+  $('intro').textContent = invite
+    ? text('好友约战需要登录。登录后会自动返回邀请页面。','Sign in to play a friend. You’ll return to your invitation after signing in.')
+    : text('请先登录，再参加好友约战、人机对战、同屏双人或观战。','Sign in to play a friend, play the AI, share a screen or spectate.');
 }
 const welcome = $('intro').textContent, title = $('title').textContent;
 $('earlyRules').textContent=$('rules').textContent;

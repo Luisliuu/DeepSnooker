@@ -7,16 +7,20 @@ async function exercise(browser,en,width){
   p.setDefaultTimeout(5000);
   const calls=[],errors=[];
   const email='practice-session@example.test';
-  let approved=false;
+  let approved=false,acceptLogin=true;
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',async r=>{
     const url=new URL(r.request().url());
     if(url.origin!=='https://account.test')return r.abort();
+    if(url.pathname===lobby)return r.fulfill({contentType:'text/html',body:'<p>Lobby</p>'});
     const name=url.pathname.replace(/^\/account\/?/,'');
     const files={'':'login.html','ui.css':'login.css','ui.js':'login.js','balls.css':'balls.css'};
     if(files[name])return r.fulfill({path:path.join(__dirname,files[name])});
     if(r.request().method()!=='POST')return r.fulfill({status:204});
     calls.push(name);
+    if(name==='login'&&acceptLogin)return r.fulfill({json:{hasPassword:true,player:{
+      id:1,email,avatar:1,bio:'',nickname:'Guest test',scope:'isolated'
+    }}});
     if(name==='login')return r.fulfill({status:401,json:{error:'邮箱或密码不正确。'}});
     if(name==='send')return r.fulfill({json:{pending:{email,remaining:300,resend:120}}});
     if(name==='verify'){
@@ -27,6 +31,21 @@ async function exercise(browser,en,width){
       return r.fulfill({status:400,json:{passwordIssue:'distinct',error:'至少用 4 个不同字符，大小写算同一个。'}});
     return r.fulfill({json:{}});
   });
+  const lobby=(en?'/en':'')+'/match';
+  const invite=lobby+'#room=123456';
+  await p.goto('https://account.test/account?next='+encodeURIComponent(lobby)+'#room=123456');
+  await p.waitForSelector('#register');
+  assert.match(await p.innerText('#intro'),en?/return to your invitation/:/返回邀请页面/);
+  assert.equal(await p.getAttribute('#resume','href'),invite);
+  assert.equal(await p.locator('#guestLinks a').count(),2);
+  assert.equal(await p.getAttribute('#guestPractice','href'),(en?'/en':'')+'/practice');
+  assert.ok((await p.getAttribute('#lang','href')).endsWith('#room=123456'));
+  await p.fill('#email',email);
+  await p.fill('#password','example password');
+  await p.click('#get');
+  await p.waitForURL('https://account.test'+invite);
+  acceptLogin=false;
+  calls.length=0;
   await p.goto('https://account.test/account'+(en?'?lang=en':''));
   await p.waitForSelector('#register');
   await p.click('#ruleTitle');

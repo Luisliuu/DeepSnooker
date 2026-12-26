@@ -33,7 +33,12 @@ def flow():
     for url in ('/practice','/practice?mode=tutorial','/en/practice','/en/practice?mode=tutorial'):
         req(url,status=202)
     for url in ('/match','/en/match'):
-        req(url,status=202)
+        _,_,loc=req(url,status=302)
+        assert loc=='/account?next='+url.replace('/','%2F'),loc
+    for cmd in ('create','join','ready','again','watch'):
+        raw,cookie,_=req('/account/friends/api/friend/'+cmd,{},status=403)
+        assert not cookie and '登录' in json.loads(raw)['error']
+    assert b'guestFriends' not in req('/account')[0]
     for url in ('/game','/duel','/studio','/play','/en/duel','/en/game','/flat'):
         _,_,loc=req(url,status=302)
         assert loc.startswith('/account?next=%2F'),loc
@@ -69,12 +74,16 @@ def flow():
     assert auth!=ticket and 'Max-Age=2592000' in second
     for path in ('/api/state','/en/match','/api/friend/state','/game'):
         req(path,cookie=auth,status=202)
+    for cmd in ('create','join','ready','again','watch'):
+        req('/api/friend/'+cmd,{},auth,202)
     req('/api/enter',{},auth,202)
     req('/account/verify',proof,ticket,410)
     req('/account/logout',{},auth)
     invalid,_,_=req('/account/login',dict(payload,password='short'),status=401)
     assert 'passwordIssue' not in json.loads(invalid)
     req('/api/enter',{},auth,401)
+    req('/match',cookie=auth,status=302)
+    req('/api/friend/create',{},auth,401)
     req('/account/send',payload,status=429)
     print('PASS mail, cookie, session, logout, en/zh and unauthorized APIs',flush=True)
 

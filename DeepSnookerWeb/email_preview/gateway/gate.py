@@ -21,7 +21,7 @@ from brevo_mail import Brevo
 from cloud import Cloud, PERSONAL, FRIEND, cookie
 from bridge import Bridge, GAME, JS
 from guest import Practice, PREFIX as GUEST_PREFIX
-from guest_duel import GuestDuel, PREFIX as DUEL_PREFIX
+from guest_duel import GuestDuel, PREFIX as DUEL_PREFIX, check_request as check_duel_request
 from password_auth import PasswordAuth, PROOF_COOKIE
 
 HOST = 'direct.deepsnookerstudio.com'
@@ -139,6 +139,8 @@ class Gateway:
             raise AccountError('Forbidden', 403)
         raw = env.get('HTTP_COOKIE', '')
         token = get_cookie(raw)
+        if path.startswith(DUEL_PREFIX+'/'):
+            check_duel_request(path[len(DUEL_PREFIX):],method)
         if getattr(self,'previous_guests',False):
             from previous_guests import forward
             previous=forward(self,env,headers,token)

@@ -123,7 +123,7 @@ if(document.documentElement.dataset.guest==='1'){
             raise AccountError('Invalid request')
         if cmd=='reset':
             if (data.get('mode')!='practice' or set(data)-{'version','mode','balls','cloth','cue_profile','preset','newFrame'}):
-                raise AccountError('练习桌不支持对战，请从好友约战入口进入。',403)
+                raise AccountError('练习桌不支持对战。请先登录，再进入对战大厅。',403)
         if cmd=='restore':
             wrapped = data.get('token')
             if not isinstance(wrapped,str) or not re.fullmatch(r'[a-f0-9]{24}\.[A-Za-z0-9_=-]{45,15800}',wrapped):
