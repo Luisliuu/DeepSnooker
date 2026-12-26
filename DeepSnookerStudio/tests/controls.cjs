@@ -50,6 +50,41 @@ async function checkBridgeMesh(){
   return {worst,cases,parts:solids.length}
 }
 
+// Measure the rendered PCM, including the actual bank, filters and room.
+// Both ratios are independent of gain. A volume-only change must fail.
+async function tableAudioCheck(){
+  const {playImpact,voice,rollSampler,loopVoice,moveLoop}=await import('/play/sound.js');
+  const hz=48000,ctx=new OfflineAudioContext(2,hz*6,hz);
+  const bank=await ctx.decodeAudioData(await (await fetch('/play/table.wav')).arrayBuffer());
+  const master=ctx.createGain(),project=()=>({attenuation:1,pan:0});
+  master.gain.value=.8;master.connect(ctx.destination);
+  const speeds=[.31,1.55,3.85];
+  speeds.forEach((speed,i)=>playImpact(ctx,master,voice(ctx,bank,master),'club',
+    {kind:'rail',speed},i*.5,3,project()));
+  const clip={duration:2400,ticks:[0,2400],paths:{cue:[[0,0,0],[5.76,0,0]]},events:[]};
+  rollSampler(clip)(0,project).forEach((info,k)=>{
+    if(!info.gain)return;
+    const node=voice(ctx,bank,master);
+    node.gain.gain.value=0;
+    loopVoice(node,k,1.5);moveLoop(node,info,1.5,.018);
+  });
+  const examples=[{kind:'pot',pocket:'RM',speed:.60},{kind:'pot',pocket:'RM',speed:3.34,jaw:true},
+    {kind:'pot',pocket:'RM',speed:3.34},{kind:'contact',speed:1.55}];
+  examples.forEach((hit,i)=>playImpact(ctx,master,voice(ctx,bank,master),'club',hit,4+i*.5,3,project()));
+  const pcm=(await ctx.startRendering()).getChannelData(0);
+  function analyse(start,length){
+    let energy=0,edge=0,tail=0;
+    const a=pcm.subarray(start*hz,(start+length)*hz);
+    for(const [i,x] of a.entries()){
+      energy+=x*x;
+      if(i)edge+=(x-a[i-1])**2;
+      if(i>=.05*hz)tail+=x*x;
+    }
+    return {rms:Math.sqrt(energy/a.length),edge:edge/energy,tail:tail/energy};
+  }
+  return [...speeds.map((_,i)=>analyse(.5*i,.2)),analyse(1.8,2),...examples.map((_,i)=>analyse(4+.5*i,.2))];
+}
+
 // Run on the installed build as well. Decode the real browser's output so
 // silence, codec delay or a reset at the eight-second block boundary fails CI.
 async function exportAudioCheck(){
@@ -57,7 +92,7 @@ async function exportAudioCheck(){
   const format=await audioFormat();
   if(!format)throw Error('No supported audio encoder');
   const hit=last.events.find(e=>e.kind==='contact'&&!e.support).ms;
-  const pot=last.events.find(e=>e.kind==='pot').ms;
+  const pocket=last.events.find(e=>e.kind==='pot'),pot=pocket.ms;
   const clock=filmClock({start:0,stop:pot+200,hit,fps:30,speed:.25,lead:620,hold:true});
   const track=await soundtrack(last,clock,RoomArt.options.venue,format);
   for(let i=0;i<clock.count;i++)track.capture(i,()=>({pan:clock.frame(i).afterHit ? .65 : -.65,attenuation:1}));
@@ -89,7 +124,9 @@ async function exportAudioCheck(){
     if(max<.01||Math.abs(t-from)>48*30)throw Error('Missing or late sound at '+ms+' ms, peak '+max+' at '+t/48);
     return max;
   }
-  const cue=clock.when(0),contact=clock.when(hit),drop=clock.when(pot);
+  const jaw=last.events.some(e=>e.kind==='rail'&&e.ball===pocket.ball&&e.surface!=='straight'&&
+    e.ms<=pot&&pot-e.ms<=225);
+  const cue=clock.when(0),contact=clock.when(hit),drop=clock.when(jaw?pot:(pocket.back_ms??pot));
   if(!(peak(cue,left)>peak(cue,right)&&peak(contact,left)<peak(contact,right)))
     throw Error('Camera pan did not follow the cut');
   peak(drop,right);
@@ -144,6 +181,14 @@ async function run(){
     await page.goto(url);
     await ready(()=>!!(window.RoomArt&&document.querySelector('#export').onclick&&RoomArt.current.preview));
     await ready(()=>typeof recorded!=='undefined'&&!!recorded);
+    const [soft,medium,firm,nap,catchPot,jaw,power,contact]=await query(tableAudioCheck);
+    assert.ok(soft.rms<medium.rms&&medium.rms<firm.rms);
+    assert.ok(soft.edge*1.5<medium.edge&&medium.edge*1.5<firm.edge);
+    assert.ok(firm.tail>soft.tail*2&&firm.edge<.009);
+    assert.ok(medium.rms<contact.rms*.22);
+    assert.ok(nap.rms>.00003&&nap.rms<.00025&&nap.rms<soft.rms&&nap.edge>.004);
+    assert.ok(power.rms>5*Math.max(catchPot.rms,jaw.rms)&&power.edge>catchPot.edge);
+    console.log('PASS: cushion dynamics, quiet cloth, gentle pots, rattles and clean power pots');
     assert.ok(await query(()=>{
       const {pan,attenuation}=RoomArt.soundPosition(state.balls.cue);
       return Number.isFinite(pan)&&Math.abs(pan)<=.85&&attenuation>=.62&&attenuation<=1

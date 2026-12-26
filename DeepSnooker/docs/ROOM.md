@@ -266,6 +266,7 @@ for r in reports:
 - strike.vertical_transfer 是高仰角下的竖直传递系数。strike 给出出杆瞬间的 mode、有效质量比 endmass_fraction、偏角 deflection_deg、等效侧向力臂 effective_left_mm、初始水平方位 heading_deg 和绕竖轴角速度 side_rad_s。frames=True 时，left_at_550_mm 为沿实打杆向前进 550 mm 后相对实打杆向的横移，左正右负，未到达或先触库、触球返回 null。
 - noise 为 0 至 5 的波动倍数。0 表示精确出杆。1 倍按瞄准 0.10°、相对力度 3%、两个打点方向各 0.5 mm、仰角 0.25° 的标准差独立采样。它们是演示假设。每杆先抽样再计算，停点由物理模拟给出。
 - 结果中 first_contacts 列出母球首次直接碰到的全部目标球，不包括之后受力的相邻球。first 兼容旧接口，取列表首项，无首碰时为 null。计分模式允许同时首碰多颗红球或指定自由球与原应击球，其他混碰会按涉及的最高分值计算罚分。pots 为球号到袋号的映射。events 的 ms 对应整毫秒回放帧，time_ms 为帧内事件时刻，wave 表示同一时刻的传力顺序。持续挤压的相邻记录已合并，support 为 true 时不播放撞球音效。points 是本杆得分，penalty 是对手所得罚分，reward 等于两者之差。player 和 state.turn 分别为出杆方和下一杆一方，A 与 B 用 0 和 1 表示。
+- 浏览器的碰球、碰库事件另带接触前沿法向和切向的平面速度分量大小 normal_m_s、tangent_m_s，碰球用两球相对速度。库边记录 surface，多球解算可另给单位质量法向冲量 normal_impulse_m_s。混音器用这些量区分薄碰、正碰和擦库。旧回放缺少它们时用轨迹估算。
 - frames=True 时返回 start、duration、ticks 和 paths。用 ticks[i] 查找第 i 帧的毫秒时刻，用 paths[球号][i] 读取 [x, y, z]，z 为相对台面静止高度的偏移。没有移动的目标球沿用 start。回放通常每 16 毫秒采样一次，首段飞行高度达到 1 mm 时每 4 毫秒采样，另保留所有事件时刻。复位后的最终球位以 state.balls 为准。
 
 ## 适用范围

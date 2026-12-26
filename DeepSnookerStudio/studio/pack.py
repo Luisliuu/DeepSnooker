@@ -30,13 +30,12 @@ def stage_application(dst):
     base.copy_portable_models_and_notices(dst)
     for name in ['__init__.py','core_path.py','serve.py','index.html','studio.css','main.js','director.js','interior.js','finishes.js','cloth.js','pockets.js','returns.js','cues.js','venues.js','theatre.js','hall.js','hand.js','rig.js','vendor/open-palm.glb','vendor/open-palm.LICENSE.txt',
                  'play/music.js','play/afterhours.mp3','play/rainlight.mp3','play/frame-three.mp3',
-                 'play/sound.js','play/table.wav','scene.js','materials.js','resin.js','catalogue.js','equipment.js','equipment.css','capture.js','soundtrack.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
+                 'scene.js','materials.js','resin.js','catalogue.js','equipment.js','equipment.css','capture.js','soundtrack.js','demo.py','check.py','vendor/three.js','vendor/rounded.js',
                  'vendor/merge.js','vendor/mp4.js','vendor/three.LICENSE.txt','vendor/mp4.LICENSE.txt']:
         base.copy(HERE/name,app/'studio'/name)
     for vendor in ('three','mp4','open-palm'):
         base.copy(HERE/'vendor'/(vendor+'.LICENSE.txt'),dst/'licenses'/(vendor+'.txt'))
     base.copy(HERE/'host.py',app/'host.py')
-    base.copy(HERE.parent/'SOUND.md',dst/'licenses/Billiards-Audio.md')
     base.copy(HERE.parent/'CHANGELOG.md',dst/'CHANGELOG.md')
     base.copy(HERE/'LESSONS.md',dst/'LESSONS.md')
 

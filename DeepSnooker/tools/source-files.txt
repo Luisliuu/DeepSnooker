@@ -83,6 +83,8 @@ room/desk.js
 room/desk.css
 room/pivot.css
 room/pivot.js
+room/play/sound.js
+room/play/table.wav
 room/index.html
 room/room.css
 room/room.js
