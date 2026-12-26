@@ -20,9 +20,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from round_store import connect, identity, initialise
 from rollout_worker import Worker
+from web_assets import public_files
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
-HOME = ('index.html','docs.html','site.js','site.css','arena.jpg','arena-1920.webp','mark.svg')
+HOME = tuple(path.removeprefix('home/') for path in public_files() if path.startswith('home/'))
 PUBLIC = ('/', '/match','/practice','/tutorial','/docs','/healthz','/api/versions','/api/layouts')
 FIELDS = ('REQUEST_METHOD','PATH_INFO','QUERY_STRING','CONTENT_TYPE','CONTENT_LENGTH','REMOTE_ADDR',
           'HTTP_HOST','HTTP_ORIGIN','HTTP_COOKIE','HTTP_X_DEEPSNOOKER_ROOM','HTTP_X_DEEPSNOOKER_SAVE',

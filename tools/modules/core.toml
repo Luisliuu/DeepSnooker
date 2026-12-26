@@ -1,0 +1,101 @@
+[room]
+title = "球局 Room 状态提交与预览"
+base = "DeepSnooker/deepsnooker/environment"
+entry = ["room.py", "presets.py"]
+test = ["DeepSnooker/tests/test_room.py", "DeepSnooker/tests/test_revision.py"]
+doc = "DeepSnooker/docs/ROOM.md"
+note = "先查 Room 的状态版本。预览无提交，正式出杆才改变球局。"
+
+[physics]
+title = "物理引擎 · 调度与运动"
+base = "DeepSnooker/deepsnooker/physics"
+entry = ["engine.py", "schedule.py", "flight.py", "friction.py"]
+scope = ["*.py"]
+test = ["DeepSnooker/tests/test_physics.py", "DeepSnooker/tests/test_hybrid.py", "DeepSnooker/tests/test_sp_motion.py"]
+doc = "DeepSnooker/docs/ENGINE.md"
+note = "从 engine 追到接触与边界。更改行为须按 docs/ARCHITECTURE.md 对照快照。"
+
+[cue]
+title = "击球 · 杆姿、加塞与避障"
+base = "DeepSnooker/deepsnooker/physics"
+entry = ["cue.py", "clearance.py"]
+scope = ["motion.py"]
+test = ["DeepSnooker/tests/test_sp_clearance.py", "DeepSnooker/tests/test_squirt.py", "DeepSnooker/tests/test_elevated.py"]
+doc = "DeepSnooker/docs/SQUIRT.md"
+note = "球杆约束以实际杆姿为准。三维手架在 studio 手架模块。"
+
+[contacts]
+title = "碰撞 · 接触岛、多球与库边"
+base = "DeepSnooker/deepsnooker/physics"
+entry = ["contacts.py", "impact.py", "multiball.py", "rails.py"]
+test = ["DeepSnooker/tests/test_sp_multiball.py", "DeepSnooker/tests/test_physics.py"]
+doc = "DeepSnooker/docs/MULTIBALL.md"
+note = "sp_collision.py 用于离线观测。运行时在这里。"
+
+[pocket]
+title = "物理袋口 · 袋角和台面支撑"
+base = "DeepSnooker/deepsnooker/physics"
+entry = ["boundary.py", "pocket.py", "middle.py"]
+test = ["DeepSnooker/tests/test_sp_pocket.py", "DeepSnooker/tests/test_sp_middle.py"]
+doc = "DeepSnooker/docs/POCKETS.md"
+note = "落袋后的网兜与滑道看 returns。私有观测缺失时保留允许跳过的测试。"
+
+[geometry]
+title = "几何、出杆参数与执行误差"
+base = "DeepSnooker/deepsnooker/common"
+entry = ["geometry.py", "stroke.py"]
+test = ["DeepSnooker/tests/test_geometry.py", "DeepSnooker/tests/test_sp_inputs.py"]
+doc = "DeepSnooker/docs/INPUTS.md"
+note = "基础层不能反向导入物理、规则或 AI。"
+
+[rules]
+title = "规则 · 裁判、犯规、自由球与复位"
+base = "DeepSnooker/deepsnooker/rules"
+entry = ["referee.py", "state.py", "placement.py", "visibility.py"]
+test = ["DeepSnooker/tests/test_rules.py", "DeepSnooker/tests/test_room.py"]
+doc = "DeepSnooker/docs/ROOM.md"
+note = "判罚与合法目标归裁判，规则层不能依赖 AI 或 Room。"
+
+[ai]
+title = "AI 选杆 · 走位搜索、进攻与防守"
+base = "DeepSnooker/deepsnooker/ai"
+entry = ["planning/player.py", "planning/breaks.py", "planning/policy.py"]
+scope = ["planning/*.py", "*.py", "evaluation/*.py"]
+test = ["DeepSnooker/tests/test_player.py", "DeepSnooker/tests/test_position.py", "DeepSnooker/tests/test_benchmark.py"]
+doc = "DeepSnooker/docs/PLAYER.md"
+note = "六档 AI 的推理入口。改策略要固定球形、种子、误差和预算，区分失败与截断。"
+
+[models]
+title = "神经网络 · 进球与走位推理"
+base = "DeepSnooker/deepsnooker/ai/models"
+entry = ["pot_net.py", "position_net.py"]
+test = ["DeepSnooker/tests/test_position.py", "DeepSnooker/tests/test_cue_net.py", "DeepSnooker/tests/test_architecture.py"]
+doc = "DeepSnooker/weights/MODEL_LICENSE.md"
+note = "只读固定权重，训练看 train，独立 Zero 研究不在正式推理路径。"
+
+[train]
+title = "训练、评测、实验记录与消融"
+base = "DeepSnooker"
+entry = ["tools/train_player.py", "tools/train_position.py", "tools/benchmark.py"]
+scope = ["tools/*benchmark.py", "tools/arena.py", "experiment.py", "ds_runs.py", "sp_training.py"]
+test = ["DeepSnooker/tests/test_sp_training.py", "DeepSnooker/tests/test_benchmark.py", "DeepSnooker/tests/test_runs.py"]
+doc = "DeepSnooker/docs/BENCHMARKS.md"
+note = "模型实验单独建运行目录。显式授权后才训练，保留失败和中断样本。"
+
+[lab]
+title = "物理标定与实测分析"
+base = "DeepSnooker"
+entry = ["sp_lab.py", "sp_collision.py", "sp_evidence.py"]
+scope = ["sp_*.py", "tools/cue_calibration.py"]
+test = ["DeepSnooker/tests/test_sp_lab.py", "DeepSnooker/tests/test_sp_collision.py", "DeepSnooker/tests/test_cue_calibration.py"]
+doc = "DeepSnooker/docs/LAB.md"
+note = "校准数据与合成样本分开。先核对兼容入口，运行时逻辑按 physics 定位。"
+
+[flat]
+title = "2D 球房与客户端存档"
+base = "DeepSnooker"
+entry = ["room_server.py", "room/room.js", "room/client.js"]
+scope = ["room/*.js", "room/*.css", "room/*.html"]
+test = ["DeepSnooker/tests/check_room_ui.cjs", "DeepSnooker/tests/test_room.py"]
+doc = "DeepSnooker/docs/ROOM.md"
+note = "Studio 的 /flat 和 /play 共用会话。改浏览器存档同时查 saves。"

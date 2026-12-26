@@ -1,0 +1,50 @@
+[experiments]
+title = "实验菜单、运行历史和回放分析"
+base = "DeepSnooker"
+entry = ["menu.py", "manage.py", "experiment.py", "replay.py"]
+scope = ["ds_defaults.py", "ds_revision.py", "ds_runs.py", "history_view.py", "graph_benchmark.py", "course_check.py", "pool_probe.py", "preflight.py", "search_check.py", "room_train.py", "templates/*.html", "calibrate.html", "examples/*.json", "tools/break_test.py", "benchmarks/suite.json"]
+test = ["DeepSnooker/tests/test_management.py", "DeepSnooker/tests/test_runs.py"]
+doc = "DeepSnooker/docs/EXPERIMENTS.md"
+note = "实验输出留在独立运行目录，历史结果只读。"
+
+[compat]
+title = "兼容导入与旧入口"
+base = "DeepSnooker"
+entry = ["snooker_room.py", "physics.py", "geometry.py", "planner.py"]
+scope = ["studio/serve.py", "*.cmd", "tools/Start_DeepSnooker.cmd", "requirements*.txt"]
+test = ["DeepSnooker/tests/test_architecture.py"]
+doc = "DeepSnooker/README.md"
+note = "旧顶层模块保留类身份。新逻辑写入 deepsnooker 包。"
+
+[evidence]
+title = "物理与 AI 资料、观测来源及历史评审"
+base = "DeepSnooker"
+entry = ["docs/README.md", "docs/review/README.md", "data/README.md"]
+scope = ["docs/*.md", "Guide.html", "DeepSnooker_Phase0.html", "docs/review/Review.html"]
+test = ["DeepSnooker/tests/test_sp_engine.py", "DeepSnooker/tests/test_sp_spin.py", "DeepSnooker/tests/test_sp_spread.py", "DeepSnooker/tests/test_sp_controls.py", "DeepSnooker/tests/test_sp_curve.py", "DeepSnooker/tests/test_sp_drill_review.py"]
+doc = "DeepSnooker/docs/BENCHMARKS.md"
+note = "历史评测与实测条件单独核查，观测输入、历史跑分和实验输出不自动载入。"
+
+[launch]
+title = "各平台入口、启动脚本与环境"
+entry = ["Start_DeepSnooker.cmd", "DeepSnookerWeb/README.md", "DeepSnookerStudio/studio.cmd"]
+scope = ["DeepSnooker/tools/portable/*.*", "DeepSnookerOffline/tools/Logo.java", "DeepSnookerStudio/*.cmd", "DeepSnookerStudio/macos/Readme.txt", "DeepSnookerWeb/*.cmd", "DeepSnookerWeb/requirements.txt", "DeepSnookerOffline/windows/*.txt"]
+test = ["DeepSnooker/tests/test_versions.py"]
+doc = "docs/CONTRIBUTING.md"
+note = "命令文件包含本机、局域网、打包与真实发信等入口。按任务使用，勿批量运行。"
+
+[license]
+title = "许可、贡献与第三方素材"
+entry = ["LICENSE", "COMMERCIAL.md", "THIRD_PARTY_LICENSES.md"]
+scope = [".github/ISSUE_TEMPLATE/*.md", ".github/pull_request_template.md", "DeepSnookerStudio/SOUND.md", "DeepSnooker/weights/*.md"]
+test = ["docs/check_links.py"]
+doc = "docs/CONTRIBUTING.md"
+note = "非商业源码公开许可，商业用途单独授权，分发前检查模型和第三方素材条款。"
+
+[media-tools]
+title = "展示、音效与教程素材生成"
+entry = ["preview/README.md", "DeepSnookerWeb/make_lesson.py", "DeepSnookerStudio/SOUND.md"]
+scope = ["DeepSnookerStudio/make_*.py", "DeepSnookerWeb/play/lesson-data.js", "DeepSnookerStudio/studio/LESSONS.md", "DeepSnookerStudio/CHANGELOG.md"]
+test = ["preview/check.py"]
+doc = "docs/README.md"
+note = "工具与已生成素材分开。优先 --check，勿用测试覆盖正式资产。"

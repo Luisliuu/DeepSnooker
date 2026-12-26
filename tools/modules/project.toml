@@ -1,0 +1,31 @@
+[release]
+title = "核心打包、版本清单与发布"
+entry = ["versions.toml", "DeepSnooker/ds_versions.py", "DeepSnooker/tools/release.py", "DeepSnooker/tools/source-files.txt"]
+scope = ["DeepSnooker/tools/verify_release.py", ".github/workflows/release.yml"]
+test = ["DeepSnooker/tests/test_versions.py", "DeepSnooker/tests/test_architecture.py"]
+doc = "DeepSnooker/docs/RELEASE.md"
+note = "版本只改 versions.toml 后同步。区分桌面、独立 2D 与 Web。保留历史标签和校验文件。"
+
+[ci]
+title = "持续集成、测试与架构边界"
+entry = [".github/workflows/ci.yml", "DeepSnooker/tests/test_architecture.py", "DeepSnooker/tools/compare_behavior.py"]
+scope = [".github/workflows/*.yml", "tools/*.cjs"]
+test = ["docs/check_links.py", "tools/check-browser-diagnostics.cjs"]
+doc = "docs/CONTRIBUTING.md"
+note = "核心改动对照固定参考提交。不要为通过测试而替换基线。"
+
+[docs]
+title = "项目文档、展示与双语 README"
+entry = ["README.md", "docs/README.md", "docs/README_EN.md"]
+scope = ["docs/*.md", "preview/*.py"]
+test = ["docs/check_links.py", "preview/check.py"]
+doc = "docs/ARCHITECTURE.md"
+note = "链接检查读取 Git 索引。预览演示用 preview，正式站首页看 home。"
+
+[guide]
+title = "开发索引与模块导航"
+entry = ["AGENTS.md", "tools/guide.py"]
+scope = ["tools/modules/*.toml"]
+test = ["tools/check_guide.py"]
+doc = "docs/CONTRIBUTING.md"
+note = "添加或移动入口后执行 python tools/guide.py check。"

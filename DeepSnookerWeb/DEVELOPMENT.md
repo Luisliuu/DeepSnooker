@@ -2,6 +2,17 @@
 
 部署 Windows 成品包请看 [README](README.md)。以下命令从仓库根目录运行，默认使用 Python 3.12。后端依赖与桌面版分开管理。
 
+## 改动入口
+
+| 任务 | 先看 | 快速验证 |
+| --- | --- | --- |
+| 球桌装配、击球与轮询 | [play.js](play/play.js) | `node DeepSnookerWeb/test_play.mjs` |
+| 球杆、台呢与设备偏好 | [options.js](play/options.js) | [浏览器测试](test_browser.cjs)与[教程测试](test_tutorial.cjs) |
+| 比分、回合与观战时钟 | [scoreboard.js](play/scoreboard.js) 调用 [live.js](play/live.js) | `node DeepSnookerWeb/test_friends.cjs`，再分别加 `--live` 与 `--clock` |
+| 页面、脚本与离线包 | [web_assets.py](web_assets.py) | `python DeepSnookerWeb/check_assets.py` 和 `python DeepSnookerWeb/english/test_english.py` |
+
+Web 自有文件通过 `routes()` 显式公开。增加对战脚本或样式时更新 `PLAY`，首页资源更新 `HOME`。服务、[打包器](pack_web.py) 和[滚动发布器](rollout.py)共享清单。升级独立发布器时带上同版 `web_assets.py`，工作进程仍读取自己的版本。私有 Python 模块只登记在打包器。Studio 与 2D 各自管理资源，离线裁剪在 [payload.py](../DeepSnookerOffline/tools/payload.py)。新增中文界面文案还要更新 [英文词典](english/README.md)。
+
 ## 源码试运行
 
 涉及版本切换、持久化或排队的变更，还要运行[滚动发布验收](ROLLOUT.md)。它会模拟故障并检查切换前后的球局和计算名额。

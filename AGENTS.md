@@ -1,25 +1,10 @@
-# DeepSnooker 开发指南
+# DeepSnooker 开发
 
-目标是可验证的斯诺克模拟、教学和决策研究。优先保持现有球局、回放和外部接口兼容。
+在仓库根用 `python tools/guide.py <模块或关键词>` 定位。用 `list` 选模块，`play find adopt` 找行，`play show play.js 360` 读片段。核对 `git status -sb`，保留他人改动。按任务读[架构](docs/ARCHITECTURE.md)、[已知问题](docs/KNOWN_ISSUES.md)和相关测试。
 
-## 开始任务
-
-1. 从仓库根目录读 [架构](docs/ARCHITECTURE.md)、[已知问题](docs/KNOWN_ISSUES.md) 和相关模块的测试。查看 git status 与当前分支，保留其他人的修改。
-2. 选择一个可独立验证的问题。使用 feature/、fix/ 或 experiment/ 短期分支，按功能拆分提交。合并前核实目标 SHA 的 CI 结果。
-3. 版本以 versions.toml 为准。修改后运行 python DeepSnooker/ds_versions.py --write，历史报告、历史得分和既有标签保持不变。
-
-## 边界
-
-- 物理计算保持与界面无关，规则裁判不依赖 AI。2D 与 Studio 共用 Room 和受约束的实际杆姿。
-- 推理不能隐式启动训练、下载模型或覆盖正式权重。只提交经过评测的固定权重，保留来源与 SHA-256。
-- 修改物理要补回归，保留精度阈值。修改 AI 要用相同球形、种子、波动和预算做配对对照。分开报告截断、异常与正常完局。
-- 合成数据明确标注。不得把模拟、第三方游戏观测或离线试验当作真实比赛测量。录像、私人回放、凭据和未筛选的实验文件只留在授权存储。
-- 保留失败与中断记录。勿用成功样本覆盖原运行目录。公共测试仅可按事先声明的数据依赖跳过。
-
-## 核心包
-
-新代码从 DeepSnooker/deepsnooker 导入。包内禁止回引顶层兼容入口。保持 common、physics、rules、ai、environment 的单向依赖。新增运行时文件要更新 DeepSnooker/tools/source-files.txt。检查 tests/test_architecture.py 和 tools/compare_behavior.py，详见[架构](docs/ARCHITECTURE.md)。不要为通过比较而重置参考提交。
-
-## 完成任务
-
-按 [贡献流程](docs/CONTRIBUTING.md) 运行受影响测试，更新对应文档。变更打包入口时复查源码清单和两个便携程序。说明行为变化、验证结果、未验证部分及风险。发布新的公开版本前确认发布范围与授权。
+- 保持球局、回放和接口兼容。物理独立于 UI，裁判独立于 AI，2D 和 Studio 共用 Room 与实际杆姿。
+- 从 DeepSnooker/deepsnooker 导入。保持 common、physics、rules、ai、environment 单向依赖，包内禁回引顶层入口。新增核心运行文件同步 DeepSnooker/tools/source-files.txt，检查架构测试与 tools/compare_behavior.py，不重置参考提交。
+- 物理改动补回归并保留精度。AI 对照固定球形、种子、波动与预算，区分完局、截断和异常。推理不隐式训练、下载或覆盖权重。只提交已评测的固定权重及来源、SHA-256。
+- 标注合成数据。模拟、第三方观测和离线试验不得冒充真实测量。凭据、录像、私人回放和未筛选实验只留授权存储。保留原运行、失败和中断记录。公共测试仅按预先声明的数据依赖跳过。
+- 使用 feature/、fix/ 或 experiment/ 短分支，拆分提交。改版本只改 versions.toml 后运行 `python DeepSnooker/ds_versions.py --write`，保留历史报告、成绩和标签。
+- 按[贡献流程](docs/CONTRIBUTING.md)验证和更新文档。变更打包入口时复查源码清单和两个便携程序。说明行为变化、验证、未测项和风险。合并前查目标 SHA 的 CI。公开发布前确认范围和授权。
