@@ -226,6 +226,7 @@ deepsnooker/environment/__init__.py
 deepsnooker/environment/presets.py
 deepsnooker/environment/room.py
 deepsnooker/physics/__init__.py
+deepsnooker/physics/_fastpairs.c
 deepsnooker/physics/boundary.py
 deepsnooker/physics/clearance.py
 deepsnooker/physics/contacts.py

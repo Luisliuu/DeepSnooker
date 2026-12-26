@@ -3,6 +3,8 @@ __pycache__/
 .venv*/
 .cache/
 *.py[cod]
+DeepSnooker/deepsnooker/physics/_fastpairs*.so
+DeepSnooker/deepsnooker/physics/_fastpairs*.pyd
 *.log
 .env*
 releases/

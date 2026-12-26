@@ -136,6 +136,9 @@ async function run(){
     console.log('OK expired session requires a reload and creates a fresh room');
     await a.context().close();await b.context().close();
     const player=await open(true),requests=[];
+    // Exercise the compatibility route (including the exact server preview
+    // and its table lock) on a browser that cannot load WebAssembly.
+    await player.route('**/play/lite.wasm',route=>route.abort('failed'));
     player.on('request',req=>{
       // Preserve the distinction between the initial GET and an ordinary
       // state?since= poll, which may already have run on slower GPUs.
@@ -516,6 +519,9 @@ async function run(){
     assert.equal(requests.filter(p=>p==='/api/step').length,practiceSteps+1);
     assert.equal(await el('shots').textContent(),'2');
     console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
+    await player.unroute('**/play/lite.wasm');
+    const predictionReads=()=>requests.filter(p=>p==='/api/preview'||p==='/api/clearance').length;
+    const priorReads=predictionReads();
 
     // The editor must also be reachable on an untouched fixed layout.
     await player.goto(url+'/practice');
@@ -552,6 +558,7 @@ async function run(){
     await player.setViewportSize({width:844,height:390});await layoutCheck();
     await el('mode').click();await ready(player,playable);await layoutCheck();
     await el('aid').selectOption('full');await ready(player,previewed);
+    assert.equal(predictionReads(),priorReads,'the game should now use the local predictor');
     await player.setViewportSize({width:1366,height:768});await layoutCheck();
     assert.ok(await el('routeMap').isHidden());
     await el('settings').click();await el('overview').check();await el('close').click();

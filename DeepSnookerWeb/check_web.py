@@ -737,6 +737,20 @@ class WebTest(unittest.TestCase):
                 if parent == '/main.js':
                     self.assertIn(b"fetch('/api/table')", raw)
 
+    def test_local_prediction_assets(self):
+        prefix = next(url.split('/play/')[0] for url in self.app.assets
+                      if url.startswith('/static/') and url.endswith('/play/lite.wasm'))
+        binary, fields = self.call(prefix+'/play/lite.wasm', HTTP_ACCEPT_ENCODING='gzip')
+        self.assertEqual(binary[:4], b'\x00asm')
+        self.assertEqual(fields['Content-Type'], 'application/wasm')
+        _, fields = self.call(prefix+'/play/predict-worker.js')
+        self.assertIn("'wasm-unsafe-eval'", fields['Content-Security-Policy'])
+        self.assertNotIn("'unsafe-eval'", fields['Content-Security-Policy'])
+        seat = self.join()
+        for path in ('/game', prefix+'/play/play.js'):
+            self.assertNotIn('unsafe-eval', self.call(path, seat=seat)[1]['Content-Security-Policy'])
+        self.call('/lite/lite.c', 404)
+
     def test_assets(self):
         for resource in ('/vendor/three.js','/client.js','/board.js','/room.js','/desk.js','/api/table',
                          '/play/review.css','/play/review.js','/play/sound.js',

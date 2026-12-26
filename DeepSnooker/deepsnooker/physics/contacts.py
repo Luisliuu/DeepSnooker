@@ -12,6 +12,11 @@ from deepsnooker.physics.rails import LIMITS
 from deepsnooker.physics.flight import _advance
 from deepsnooker.physics.boundary import _edge, _crosses_edge, _boundary
 
+try:
+    from deepsnooker.physics import _fastpairs
+except ImportError:
+    _fastpairs = None
+
 
 def _ball(s):
     return Ball(np.array(s[:2]),np.array(s[3:5]),np.array(s[6:]),s[2],s[5])
@@ -31,6 +36,10 @@ def _candidates(balls,moving,dt):
     """Reject distant pairs before doing per-pair motion lookups."""
     pairs = []
     bounds = {i:dt*(math.hypot(*balls[i][3:5])+SLIDE*dt) for i in moving}
+    if _fastpairs is not None and type(balls) is list:
+        result = _fastpairs.pairs(balls,bounds,multi.D,multi.SKIN,RADIUS)
+        if result is not NotImplemented:
+            return result
     widest = max(bounds.values(), default=0.) if len(moving)>1 else 0.
     for i in sorted(moving):
         a = balls[i]
@@ -109,7 +118,8 @@ def _separate(balls,pairs):
     if not any(math.dist(balls[i][:3],balls[j][:3])<multi.D-tol for i,j in pairs):
         return True
     neighbours = [(i,j) for i,a in enumerate(balls) if not pocket.through(a)
-                  for j,b in enumerate(balls[:i]) if not pocket.through(b)
+                  for j,b in enumerate(balls[:i]) if abs(a[0]-b[0])<multi.D+.0001
+                  and abs(a[1]-b[1])<multi.D+.0001 and not pocket.through(b)
                   and math.dist(a[:3],b[:3])<multi.D+.0001]
     neighbours.sort(key=lambda ij: sorted(balls[k][:3] for k in ij))
     for _ in range(128):

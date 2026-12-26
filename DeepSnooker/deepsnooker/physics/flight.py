@@ -7,6 +7,11 @@ from deepsnooker.physics.impact import ADVANCE, DT, JUMP, SLIDE, SPIN_DECAY
 from deepsnooker.physics.motion import G, SETTLE
 from deepsnooker.physics.rails import LIMITS
 
+try:
+    from deepsnooker.physics import _fastpairs
+except ImportError:
+    _fastpairs = None
+
 
 def _wave(p,speed):
     return .031*math.sin(250*p)+min(.01772,.084*speed)*math.sin(50*p)
@@ -52,6 +57,10 @@ def _free(state, weave=False, cloth=None, dt=DT):
     x,y,z,vx,vy,vz,bx,by,spin = state
     if cloth is not None and (vz or z>0):
         return multi.flight(state,dt,cloth)
+    if _fastpairs is not None and type(cloth) is Cloth and type(state) is tuple:
+        result = _fastpairs.ground(state,dt,cloth.roll_m_s2,RADIUS*cloth.spin_rad_s2,SLIDE,math.hypot)
+        if result is not NotImplemented:
+            return result
     if vz < 0 and z+vz*dt <= 0:
         fly = ADVANCE*z/-vz
         x, y, z = x+vx*fly, y+vy*fly, z+vz*fly

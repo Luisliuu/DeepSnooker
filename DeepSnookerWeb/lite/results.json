@@ -1,0 +1,613 @@
+{
+  "environment": {
+    "os": "Windows",
+    "node": "24.24.0",
+    "python": "3.12.14",
+    "compiler": "Zig 0.13.0",
+    "base": "eaf241d",
+    "wasm_sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+    "samples": "synthetic",
+    "percentiles": [
+      "p50",
+      "p95"
+    ]
+  },
+  "browser": {
+    "name": "Chrome",
+    "viewport": [
+      390,
+      844
+    ],
+    "webgl": false,
+    "samples_per_path": 24,
+    "transport": "loopback",
+    "parallel_workers": 2,
+    "timing_ms": {
+      "clearance_local": [
+        0.1,
+        0.3
+      ],
+      "clearance_http": [
+        3,
+        3.5
+      ],
+      "preview_local": [
+        0.4,
+        0.6
+      ],
+      "preview_http": [
+        44.7,
+        70.2
+      ],
+      "step_matching_server_preview": [
+        4.5,
+        5.6
+      ],
+      "step_without_server_preview": [
+        60.2,
+        81.6
+      ]
+    },
+    "identical_final_paths": 24
+  },
+  "comparison": {
+    "seeds": [
+      4081,
+      73519,
+      1234567,
+      617420
+    ],
+    "bytes": 12202,
+    "init_ms": 2.211,
+    "reference_errors": [],
+    "poses": 4000,
+    "mismatches": {},
+    "timing_ms": {
+      "server_preview": [
+        32.2369,
+        94.3091
+      ],
+      "wasm_preview": [
+        0.0732,
+        0.4287
+      ],
+      "server_pose": [
+        0.1757,
+        0.3345
+      ],
+      "wasm_pose": [
+        0.01,
+        0.0173
+      ]
+    },
+    "groups": {
+      "all": {
+        "n": 580,
+        "stops": 555,
+        "targets": 298,
+        "first": 580,
+        "hit": 420,
+        "pots": 566,
+        "potted": 127,
+        "truncated": 0,
+        "first_ms": [
+          1.2496,
+          2.8102
+        ],
+        "at250_mm": [
+          0.1569,
+          2.3305
+        ],
+        "end_mm": [
+          2.6528,
+          186.2189
+        ],
+        "target_mm": [
+          12.422,
+          936.8726
+        ]
+      },
+      "free": {
+        "n": 80,
+        "stops": 80,
+        "targets": 0,
+        "first": 80,
+        "hit": 0,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [
+          0.0105,
+          0.0121
+        ],
+        "end_mm": [
+          0.0082,
+          0.2695
+        ],
+        "target_mm": null
+      },
+      "cut": {
+        "n": 80,
+        "stops": 80,
+        "targets": 80,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.4456,
+          2.8607
+        ],
+        "at250_mm": [
+          0.0134,
+          1.1087
+        ],
+        "end_mm": [
+          1.8699,
+          20.5793
+        ],
+        "target_mm": [
+          3.1569,
+          15.1764
+        ]
+      },
+      "spin": {
+        "n": 80,
+        "stops": 80,
+        "targets": 80,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.3874,
+          2.8361
+        ],
+        "at250_mm": [
+          0.1369,
+          2.1348
+        ],
+        "end_mm": [
+          3.4061,
+          22.926
+        ],
+        "target_mm": [
+          4.0637,
+          40.9099
+        ]
+      },
+      "banks": {
+        "n": 80,
+        "stops": 72,
+        "targets": 0,
+        "first": 80,
+        "hit": 0,
+        "pots": 78,
+        "potted": 7,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [
+          0.1573,
+          0.1577
+        ],
+        "end_mm": [
+          8.3723,
+          192.8627
+        ],
+        "target_mm": null
+      },
+      "pocket": {
+        "n": 80,
+        "stops": 78,
+        "targets": 3,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 77,
+        "truncated": 0,
+        "first_ms": [
+          1.5877,
+          2.7213
+        ],
+        "at250_mm": [
+          0.1412,
+          1.7771
+        ],
+        "end_mm": [
+          1.2791,
+          9.2199
+        ],
+        "target_mm": [
+          2.8238,
+          2.9399
+        ]
+      },
+      "layout": {
+        "n": 80,
+        "stops": 77,
+        "targets": 76,
+        "first": 80,
+        "hit": 80,
+        "pots": 79,
+        "potted": 7,
+        "truncated": 0,
+        "first_ms": [
+          1.2326,
+          2.7974
+        ],
+        "at250_mm": [
+          0.3896,
+          2.9493
+        ],
+        "end_mm": [
+          6.0266,
+          339.9049
+        ],
+        "target_mm": [
+          112.1288,
+          1169.9658
+        ]
+      },
+      "special": {
+        "n": 4,
+        "stops": 4,
+        "targets": 4,
+        "first": 4,
+        "hit": 4,
+        "pots": 4,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.2198,
+          4.3899
+        ],
+        "at250_mm": [
+          0.146,
+          0.8859
+        ],
+        "end_mm": [
+          1.2644,
+          18.6656
+        ],
+        "target_mm": [
+          1.6188,
+          25.8598
+        ]
+      },
+      "corner": {
+        "n": 48,
+        "stops": 44,
+        "targets": 15,
+        "first": 48,
+        "hit": 48,
+        "pots": 44,
+        "potted": 30,
+        "truncated": 0,
+        "first_ms": [
+          1.3173,
+          2.7286
+        ],
+        "at250_mm": [
+          0.1573,
+          0.1577
+        ],
+        "end_mm": [
+          3.4568,
+          11.4594
+        ],
+        "target_mm": [
+          55.7147,
+          407.4224
+        ]
+      },
+      "power": {
+        "n": 48,
+        "stops": 40,
+        "targets": 40,
+        "first": 48,
+        "hit": 48,
+        "pots": 41,
+        "potted": 6,
+        "truncated": 0,
+        "first_ms": [
+          0.4288,
+          1.5218
+        ],
+        "at250_mm": [
+          1.8394,
+          4.6305
+        ],
+        "end_mm": [
+          76.7223,
+          1444.5215
+        ],
+        "target_mm": [
+          144.0537,
+          2175.1015
+        ]
+      }
+    }
+  },
+  "additional": {
+    "seeds": [
+      81709,
+      590033
+    ],
+    "bytes": 12202,
+    "init_ms": 3.679,
+    "reference_errors": [],
+    "poses": 2000,
+    "mismatches": {},
+    "timing_ms": {
+      "server_preview": [
+        31.5313,
+        90.3892
+      ],
+      "wasm_preview": [
+        0.0586,
+        0.3928
+      ],
+      "server_pose": [
+        0.1741,
+        0.3336
+      ],
+      "wasm_pose": [
+        0.0124,
+        0.0309
+      ]
+    },
+    "groups": {
+      "all": {
+        "n": 292,
+        "stops": 285,
+        "targets": 147,
+        "first": 292,
+        "hit": 212,
+        "pots": 283,
+        "potted": 64,
+        "truncated": 0,
+        "first_ms": [
+          1.2197,
+          2.8123
+        ],
+        "at250_mm": [
+          0.1454,
+          2.8351
+        ],
+        "end_mm": [
+          2.465,
+          194.3766
+        ],
+        "target_mm": [
+          5.0137,
+          559.268
+        ]
+      },
+      "free": {
+        "n": 40,
+        "stops": 40,
+        "targets": 0,
+        "first": 40,
+        "hit": 0,
+        "pots": 40,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [
+          0.0105,
+          0.0117
+        ],
+        "end_mm": [
+          0.008,
+          0.0162
+        ],
+        "target_mm": null
+      },
+      "cut": {
+        "n": 40,
+        "stops": 40,
+        "targets": 40,
+        "first": 40,
+        "hit": 40,
+        "pots": 40,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.2799,
+          2.7598
+        ],
+        "at250_mm": [
+          0.0124,
+          0.7793
+        ],
+        "end_mm": [
+          1.5079,
+          6.0887
+        ],
+        "target_mm": [
+          2.9312,
+          4.2506
+        ]
+      },
+      "spin": {
+        "n": 40,
+        "stops": 40,
+        "targets": 40,
+        "first": 40,
+        "hit": 40,
+        "pots": 40,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.5122,
+          2.6995
+        ],
+        "at250_mm": [
+          0.3159,
+          2.1785
+        ],
+        "end_mm": [
+          3.529,
+          45.1262
+        ],
+        "target_mm": [
+          3.8701,
+          39.0795
+        ]
+      },
+      "banks": {
+        "n": 40,
+        "stops": 37,
+        "targets": 0,
+        "first": 40,
+        "hit": 0,
+        "pots": 38,
+        "potted": 1,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [
+          0.1571,
+          0.1576
+        ],
+        "end_mm": [
+          10.6361,
+          206.6781
+        ],
+        "target_mm": null
+      },
+      "pocket": {
+        "n": 40,
+        "stops": 39,
+        "targets": 1,
+        "first": 40,
+        "hit": 40,
+        "pots": 40,
+        "potted": 39,
+        "truncated": 0,
+        "first_ms": [
+          1.5131,
+          2.8493
+        ],
+        "at250_mm": [
+          0.1454,
+          1.903
+        ],
+        "end_mm": [
+          1.2079,
+          11.0916
+        ],
+        "target_mm": [
+          2.7754,
+          2.7754
+        ]
+      },
+      "layout": {
+        "n": 40,
+        "stops": 39,
+        "targets": 36,
+        "first": 40,
+        "hit": 40,
+        "pots": 36,
+        "potted": 2,
+        "truncated": 0,
+        "first_ms": [
+          1.1119,
+          2.704
+        ],
+        "at250_mm": [
+          0.2124,
+          2.5906
+        ],
+        "end_mm": [
+          6.5917,
+          194.3766
+        ],
+        "target_mm": [
+          45.203,
+          998.4275
+        ]
+      },
+      "special": {
+        "n": 4,
+        "stops": 4,
+        "targets": 4,
+        "first": 4,
+        "hit": 4,
+        "pots": 4,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [
+          1.2198,
+          4.3899
+        ],
+        "at250_mm": [
+          0.146,
+          0.8859
+        ],
+        "end_mm": [
+          1.2644,
+          18.6656
+        ],
+        "target_mm": [
+          1.6188,
+          25.8598
+        ]
+      },
+      "corner": {
+        "n": 24,
+        "stops": 22,
+        "targets": 5,
+        "first": 24,
+        "hit": 24,
+        "pots": 24,
+        "potted": 19,
+        "truncated": 0,
+        "first_ms": [
+          1.0646,
+          2.9487
+        ],
+        "at250_mm": [
+          0.157,
+          0.1576
+        ],
+        "end_mm": [
+          2.2377,
+          11.6298
+        ],
+        "target_mm": [
+          26.9714,
+          172.7665
+        ]
+      },
+      "power": {
+        "n": 24,
+        "stops": 24,
+        "targets": 21,
+        "first": 24,
+        "hit": 24,
+        "pots": 21,
+        "potted": 3,
+        "truncated": 0,
+        "first_ms": [
+          0.4474,
+          1.0449
+        ],
+        "at250_mm": [
+          2.0083,
+          5.026
+        ],
+        "end_mm": [
+          142.8329,
+          1812.1512
+        ],
+        "target_mm": [
+          242.5731,
+          1455.2377
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
 import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
+import {aimingEngine} from './prediction.js';
 import {computer,playing,matchPrompt,practicePrompt,initialAim,retryRequest} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
@@ -42,7 +43,10 @@ let previous=0,previousDrive=0,lensTimer,readyToRetry=false,recoverySave=null;
 const live=online?liveCue(packet=>api('aim',packet),()=>{if(phase==='ready')paint()}):null;
 const board=scoreboard({$,online,watching,owns,canAim});
 const forecast=$('forecast'),map=$('routeMap');
-const trials=previewQueue(body=>api('preview',body),paint);
+const engine=aimingEngine(api);
+const localAim=()=>engine.local&&state?.cloth!=='replay';
+const predict=(kind,body,signal)=>engine.request(kind,body,state,geometry,signal);
+const trials=previewQueue((body,signal)=>predict('preview',body,signal),paint,()=>localAim()?32:230);
 function hideForecast(){
   trials.clear();map.hidden=forecast.hidden=true;forecast.removeAttribute('data-state');
 }
@@ -271,14 +275,14 @@ function checkPose(immediate=false){
   poseSerial++;clearance=null;clearTimeout(poseTimer);buttons();
   if(phase!=='ready'||!canAim())return;
   if(immediate)resolvePose();
-  else poseTimer=setTimeout(resolvePose,45);
+  else poseTimer=setTimeout(resolvePose,localAim()?8:45);
 }
 async function resolvePose(){
   if(checking||phase!=='ready'||!canAim())return;
   const serial=poseSerial;
   checking=true;
   try{
-    const answer=await api('clearance',{version:state.version,action:pose(angle,tip)});
+    const answer=await predict('clearance',{version:state.version,action:pose(angle,tip)});
     if(serial!==poseSerial||phase!=='ready')return;
     if(displayPose?.allowed&&answer.allowed&&!view.moving&&
        Math.abs(displayPose.effective_deg-answer.effective_deg)>3&&
@@ -291,7 +295,7 @@ async function resolvePose(){
   }finally{
     checking=false;
     if(serial!==poseSerial&&phase==='ready'&&canAim()&&!clearance){
-      clearTimeout(poseTimer);poseTimer=setTimeout(resolvePose,50);
+      clearTimeout(poseTimer);poseTimer=setTimeout(resolvePose,localAim()?8:50);
     }
   }
 }
@@ -432,6 +436,7 @@ async function sync(text){
     if(!view){
       const table=document.querySelector('meta[name="table"]');
       geometry=table?JSON.parse(table.content):await api('table');
+      if(!watching)engine.prepare(geometry);
       say('正在载入 3D 球桌…');
       // Keep the initialized renderer even if the parallel read times out.
       // A fresh state read is safe. The start, reset and shot writes are not.

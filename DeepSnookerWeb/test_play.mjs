@@ -11,6 +11,7 @@ import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPr
 import {available,fits} from './play/editor.js';
 import {aimingDrag,isAimTap,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
+import {aimingEngine} from './play/prediction.js';
 import {mixCue,liveCue} from './play/live.js';
 
 // Crossing north must take the 2° arc with continuous elevation, spin and pull.
@@ -274,6 +275,62 @@ assert.equal(marks.lines[0].points[1][2],.04);
 assert.deepEqual(marks.lines[1].points.at(-1),trial.paths.red1[2]);
 assert.equal(marks.rings.length,1);
 assert.deepEqual(marks.rings[0].p,trial.paths.cue.at(-1));
+assert.equal(simulated({...trial,truncated:true},table).rings.length,0);
+// Worker cancellation must never trigger a late HTTP preview or a second
+// stroke. Only preview and clearance can use the fallback channel.
+{
+  const NativeWorker=globalThis.Worker;
+  let worker,reads=0;
+  globalThis.Worker=class {
+    constructor(){worker=this}
+    postMessage(packet){this.packet=packet}
+    terminate(){}
+  };
+  try{
+    const engine=aimingEngine(()=>++reads);
+    const state={version:2,balls:{cue:[.5,.5]},cloth:'standard',extra:'not forwarded'};
+    const body={version:2,action:{azimuth_deg:90,drive:1}};
+    // The renderer can still be loading when the first pose is queued.
+    // Only send the public geometry once and never warm up via HTTP.
+    const warmEngine=aimingEngine(()=>++reads);
+    warmEngine.prepare(table);
+    const early=worker;
+    assert.deepEqual(early.packet,{kind:'prepare',table});
+    warmEngine.prepare(table);
+    assert.equal(worker,early);
+    const firstPose=warmEngine.request('clearance',body,state,table);
+    assert.equal(worker,early);
+    assert.equal(early.packet.table,null);
+    early.onmessage({data:{id:early.packet.id,result:{allowed:true}}});
+    assert.deepEqual(await firstPose,{allowed:true});
+    assert.equal(reads,0);
+    const failed=aimingEngine(()=>++reads);
+    failed.prepare(table);
+    worker.onmessage({data:{failed:true}});
+    assert.equal(failed.local,false);
+    assert.equal(reads,0);
+    assert.equal(await failed.request('clearance',body,state,table),1);
+    reads=0;
+    const abort=new AbortController();
+    const query=engine.request('preview',body,state,table,abort.signal);
+    assert.ok(!('extra' in worker.packet.state));
+    abort.abort();
+    await assert.rejects(query,/Cancelled/);
+    worker.onmessage({data:{id:worker.packet.id,result:trial}});
+    await assert.rejects(engine.request('step',body,state,table),/Invalid/);
+    await assert.rejects(engine.request('cpu',body,state,table),/Invalid/);
+    await assert.rejects(engine.request('preview',{...body,version:1},state,table),/Stale/);
+    assert.equal(reads,0);
+    const pending=engine.request('clearance',body,state,table);
+    worker.onmessageerror();
+    assert.equal(await pending,1);
+    assert.equal(engine.local,false);
+    assert.equal(await engine.request('preview',body,state,table),2);
+  }finally{
+    if(NativeWorker)globalThis.Worker=NativeWorker;
+    else delete globalThis.Worker;
+  }
+}
 // Delay the first response while angle and version change. Only the
 // newest pose may draw, and switching off invalidates an in-flight job.
 const calls=[];

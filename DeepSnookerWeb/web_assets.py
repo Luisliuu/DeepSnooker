@@ -17,6 +17,7 @@ PLAY = (
     'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js', 'spatial.js', 'views.js',
     'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css',
     'live.js', 'options.js', 'scoreboard.js', 'play.js',
+    'prediction.js', 'predict-worker.js', 'predictor.js',
 )
 
 
@@ -27,6 +28,7 @@ def routes():
     for name, mime in HOME.items():
         yield '/home/' + name, 'home/' + name, mime
     yield '/game', 'play/index.html', 'text/html'
+    yield '/play/lite.wasm', 'play/lite.wasm', 'application/wasm'
     yield '/table-use.js', 'table-use.js', 'text/javascript'
     for name in PLAY:
         mime = 'text/css' if name.endswith('.css') else 'text/javascript'
@@ -96,7 +98,7 @@ def build_assets(paths, root, table_json, *, usage=False, portal=None):
                 raise RuntimeError('Missing HTML root element')
             raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
             if url == '/game':
-                # Public geometry only. State and cue clearance still come from the live session.
+                # Public geometry for the renderer and local aiming worker.
                 table = escape(table_json.decode()).encode()
                 hints = preload(('stroke', 'game', 'input', 'guides', 'editor', 'ruling', 'sound', 'review',
                                  'views', 'camera', 'tools', 'view', 'options', 'scoreboard'))

@@ -1,0 +1,721 @@
+{
+  "environment": {
+    "os": "Windows",
+    "node": "24.24.0",
+    "python": "3.12.14",
+    "compiler": "Zig 0.13.0",
+    "base": "eaf241d",
+    "wasm_sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+    "samples": "synthetic",
+    "percentiles": [
+      "p50",
+      "p95"
+    ],
+    "baseline": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5"
+  },
+  "browser": {
+    "name": "Chrome",
+    "viewport": [390, 844],
+    "webgl": false,
+    "samples_per_path": 24,
+    "transport": "loopback",
+    "parallel_workers": 2,
+    "timing_ms": {
+      "clearance_local": [0.2, 0.2],
+      "clearance_http": [3.6, 4.6],
+      "preview_local": [0.7, 1.3],
+      "preview_http": [73.6, 84.2],
+      "step_matching_server_preview": [5.2, 5.9],
+      "step_without_server_preview": [66.2, 80.8]
+    },
+    "identical_final_paths": 24
+  },
+  "browser_after_preload": {
+    "same_setup_as": "browser",
+    "identical_final_paths": 24,
+    "timing_ms": {
+      "clearance_local": [0.1, 0.3],
+      "clearance_http": [3, 4],
+      "preview_local": [0.6, 0.7],
+      "preview_http": [56.2, 71.5],
+      "step_matching_server_preview": [4.7, 5.4],
+      "step_without_server_preview": [60.7, 70.4]
+    }
+  },
+  "comparison": {
+    "seeds": [4081, 73519, 1234567, 617420],
+    "bytes": 23351,
+    "init_ms": 5.702,
+    "reference_errors": [],
+    "poses": 4000,
+    "mismatches": {},
+    "timing_ms": {
+      "server_preview": [39.8273, 110.7986],
+      "wasm_preview": [0.1445, 0.7096],
+      "server_pose": [0.2103, 0.4318],
+      "wasm_pose": [0.0111, 0.0177]
+    },
+    "groups": {
+      "all": {
+        "n": 580,
+        "stops": 557,
+        "targets": 305,
+        "first": 580,
+        "hit": 420,
+        "pots": 580,
+        "potted": 127,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.0191, 0.1501],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0004, 0.0006]
+      },
+      "free": {
+        "n": 80,
+        "stops": 80,
+        "targets": 0,
+        "first": 80,
+        "hit": 0,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [0.0088, 0.0092],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": null
+      },
+      "cut": {
+        "n": 80,
+        "stops": 80,
+        "targets": 80,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.0088, 0.1499],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0003, 0.0006]
+      },
+      "spin": {
+        "n": 80,
+        "stops": 80,
+        "targets": 80,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.0092, 0.15],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0004, 0.0006]
+      },
+      "banks": {
+        "n": 80,
+        "stops": 73,
+        "targets": 0,
+        "first": 80,
+        "hit": 0,
+        "pots": 80,
+        "potted": 7,
+        "truncated": 0,
+        "first_ms": null,
+        "at250_mm": [0.1495, 0.15],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": null
+      },
+      "pocket": {
+        "n": 80,
+        "stops": 78,
+        "targets": 3,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 77,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.0163, 0.2891],
+        "end_mm": [0.0003, 0.0006],
+        "target_mm": [0.0004, 0.0004]
+      },
+      "layout": {
+        "n": 80,
+        "stops": 77,
+        "targets": 76,
+        "first": 80,
+        "hit": 80,
+        "pots": 80,
+        "potted": 7,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.0721, 0.15],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0004, 0.0007]
+      },
+      "special": {
+        "n": 4,
+        "stops": 4,
+        "targets": 4,
+        "first": 4,
+        "hit": 4,
+        "pots": 4,
+        "potted": 0,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.1495, 0.4903],
+        "end_mm": [0.0003, 0.0004],
+        "target_mm": [0.0002, 0.0006]
+      },
+      "corner": {
+        "n": 48,
+        "stops": 44,
+        "targets": 18,
+        "first": 48,
+        "hit": 48,
+        "pots": 48,
+        "potted": 30,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.1495, 0.1499],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0004, 0.0006]
+      },
+      "power": {
+        "n": 48,
+        "stops": 41,
+        "targets": 44,
+        "first": 48,
+        "hit": 48,
+        "pots": 48,
+        "potted": 6,
+        "truncated": 0,
+        "first_ms": [0, 0],
+        "at250_mm": [0.1496, 0.6861],
+        "end_mm": [0.0004, 0.0006],
+        "target_mm": [0.0004, 0.0006]
+      }
+    }
+  },
+  "stress": {
+    "tuning": {
+      "seeds": [9631],
+      "columns": [
+        "n",
+        "p50",
+        "p95",
+        "mean",
+        "max"
+      ],
+      "units": {
+        "time": "ms",
+        "distance": "mm"
+      },
+      "rejected": [],
+      "builds": [
+        {
+          "sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+          "size": 12202,
+          "time": [120, 0.256, 1.286, 0.42, 1.759],
+          "groups": {
+            "power": {
+              "total": 40,
+              "first": 40,
+              "pots": 31,
+              "offTable": 40,
+              "potted": 7,
+              "truncated": 0,
+              "cue": [29, 110.521, 1951.676, 346.004, 2140.638],
+              "object": [34, 176.332, 2237.118, 577.186, 2993.358],
+              "all": [34, 176.332, 2237.118, 577.186, 2993.358],
+              "multi": [20, 291.698, 1951.676, 486.7, 2140.638]
+            },
+            "rails": {
+              "total": 40,
+              "first": 40,
+              "pots": 40,
+              "offTable": 40,
+              "potted": 0,
+              "truncated": 0,
+              "cue": [40, 143.514, 1518.505, 420.823, 1647.267],
+              "object": null,
+              "all": null,
+              "multi": [40, 143.514, 1518.505, 420.823, 1647.267]
+            },
+            "pack": {
+              "total": 40,
+              "first": 40,
+              "pots": 2,
+              "offTable": 40,
+              "potted": 1,
+              "truncated": 0,
+              "cue": [40, 173.511, 633.886, 243.287, 952.072],
+              "object": [40, 321.913, 900.346, 385.365, 1532.975],
+              "all": [561, 108.706, 948.208, 251.085, 2665.641],
+              "multi": null
+            }
+          }
+        },
+        {
+          "sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+          "size": 23351,
+          "time": [120, 0.161, 1.578, 0.47, 2.422],
+          "groups": {
+            "power": {
+              "total": 40,
+              "first": 40,
+              "pots": 40,
+              "offTable": 40,
+              "potted": 7,
+              "truncated": 0,
+              "cue": [32, 0, 0.001, 0, 0.001],
+              "object": [37, 0, 0.001, 0, 0.001],
+              "all": [37, 0, 0.001, 0, 0.001],
+              "multi": [23, 0, 0.001, 0, 0.001]
+            },
+            "rails": {
+              "total": 40,
+              "first": 40,
+              "pots": 40,
+              "offTable": 40,
+              "potted": 0,
+              "truncated": 0,
+              "cue": [40, 0, 0.001, 0, 0.001],
+              "object": null,
+              "all": null,
+              "multi": [40, 0, 0.001, 0, 0.001]
+            },
+            "pack": {
+              "total": 40,
+              "first": 40,
+              "pots": 40,
+              "offTable": 40,
+              "potted": 1,
+              "truncated": 0,
+              "cue": [40, 0, 0.001, 0.001, 0.026],
+              "object": [40, 0, 0.01, 0.002, 0.045],
+              "all": [598, 0, 0.007, 0.002, 0.063],
+              "multi": null
+            }
+          }
+        }
+      ]
+    },
+    "validation": {
+      "seeds": [204145, 861950],
+      "columns": [
+        "n",
+        "p50",
+        "p95",
+        "mean",
+        "max"
+      ],
+      "units": {
+        "time": "ms",
+        "distance": "mm"
+      },
+      "rejected": [],
+      "builds": [
+        {
+          "sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+          "size": 12202,
+          "time": [240, 0.366, 2.229, 0.589, 3.138],
+          "groups": {
+            "power": {
+              "total": 80,
+              "first": 80,
+              "pots": 61,
+              "offTable": 78,
+              "potted": 15,
+              "truncated": 0,
+              "cue": [60, 95.913, 1303.003, 294.744, 2260.666],
+              "object": [64, 102.486, 2367.336, 541.611, 2693.094],
+              "all": [64, 102.486, 2367.336, 541.611, 2693.094],
+              "multi": [39, 234.914, 1852.051, 420.759, 2260.666]
+            },
+            "rails": {
+              "total": 80,
+              "first": 80,
+              "pots": 75,
+              "offTable": 80,
+              "potted": 4,
+              "truncated": 0,
+              "cue": [72, 115.744, 1032.975, 233.961, 2353.385],
+              "object": null,
+              "all": null,
+              "multi": [72, 115.744, 1032.975, 233.961, 2353.385]
+            },
+            "pack": {
+              "total": 80,
+              "first": 80,
+              "pots": 1,
+              "offTable": 80,
+              "potted": 4,
+              "truncated": 0,
+              "cue": [73, 168.517, 799.601, 259.592, 1220.75],
+              "object": [80, 361.616, 1080.988, 479.317, 1209.959],
+              "all": [1114, 131.331, 1083.638, 306.416, 3360.099],
+              "multi": null
+            }
+          }
+        },
+        {
+          "sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+          "size": 23351,
+          "time": [240, 0.159, 1.648, 0.524, 8.416],
+          "groups": {
+            "power": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 15,
+              "truncated": 0,
+              "cue": [67, 0, 0.001, 0, 0.003],
+              "object": [69, 0, 0.001, 0, 0.001],
+              "all": [69, 0, 0.001, 0, 0.001],
+              "multi": [46, 0, 0.001, 0, 0.003]
+            },
+            "rails": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 4,
+              "truncated": 0,
+              "cue": [76, 0, 0.001, 0, 0.001],
+              "object": null,
+              "all": null,
+              "multi": [76, 0, 0.001, 0, 0.001]
+            },
+            "pack": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 4,
+              "truncated": 0,
+              "cue": [76, 0, 0.001, 0.001, 0.013],
+              "object": [80, 0, 0.001, 0.001, 0.023],
+              "all": [1198, 0, 0.007, 0.002, 0.435],
+              "multi": [1, 0, 0, 0, 0]
+            }
+          }
+        }
+      ]
+    },
+    "irregular": {
+      "seeds": [334210, 971301],
+      "columns": [
+        "n",
+        "p50",
+        "p95",
+        "mean",
+        "max"
+      ],
+      "units": {
+        "time": "ms",
+        "distance": "mm"
+      },
+      "rejected": [],
+      "builds": [
+        {
+          "sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+          "size": 12202,
+          "time": [80, 2.527, 3.966, 2.573, 8.586],
+          "groups": {
+            "scatter": {
+              "total": 80,
+              "first": 80,
+              "pots": 57,
+              "offTable": 79,
+              "potted": 30,
+              "truncated": 0,
+              "cue": [68, 107.055, 1429.334, 391.035, 3102.087],
+              "object": [74, 41.112, 2042.146, 392.113, 2998.694],
+              "all": [851, 43.557, 1393.016, 275.565, 2998.694],
+              "multi": [28, 181.804, 1990.917, 482.398, 2708.677]
+            }
+          }
+        },
+        {
+          "sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+          "size": 23351,
+          "time": [80, 1.192, 2.027, 1.219, 2.677],
+          "groups": {
+            "scatter": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 30,
+              "truncated": 0,
+              "cue": [70, 0, 0.001, 0.019, 0.927],
+              "object": [79, 0, 0.028, 0.003, 0.053],
+              "all": [831, 0, 0.014, 0.022, 6.526],
+              "multi": [30, 0, 0.029, 0.012, 0.331]
+            }
+          }
+        }
+      ]
+    },
+    "final": {
+      "seeds": [513821, 990747],
+      "columns": [
+        "n",
+        "p50",
+        "p95",
+        "mean",
+        "max"
+      ],
+      "units": {
+        "time": "ms",
+        "distance": "mm"
+      },
+      "rejected": [],
+      "builds": [
+        {
+          "sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+          "size": 12202,
+          "time": [240, 0.199, 1.286, 0.343, 2.118],
+          "groups": {
+            "power": {
+              "total": 80,
+              "first": 80,
+              "pots": 69,
+              "offTable": 79,
+              "potted": 13,
+              "truncated": 0,
+              "cue": [68, 75.282, 1514.191, 305.037, 2191.451],
+              "object": [66, 200.588, 1712.53, 532.281, 2398.819],
+              "all": [66, 200.588, 1712.53, 532.281, 2398.819],
+              "multi": [39, 195.077, 1771.34, 494.283, 2191.451]
+            },
+            "rails": {
+              "total": 80,
+              "first": 80,
+              "pots": 73,
+              "offTable": 80,
+              "potted": 12,
+              "truncated": 0,
+              "cue": [63, 93.195, 1001.198, 219.105, 2700.372],
+              "object": null,
+              "all": null,
+              "multi": [63, 93.195, 1001.198, 219.105, 2700.372]
+            },
+            "pack": {
+              "total": 80,
+              "first": 80,
+              "pots": 4,
+              "offTable": 80,
+              "potted": 5,
+              "truncated": 0,
+              "cue": [75, 110.025, 651.243, 194.178, 824.752],
+              "object": [80, 369.76, 1002.952, 424.57, 1133.631],
+              "all": [1119, 134.888, 993.281, 267.79, 2777.537],
+              "multi": null
+            }
+          }
+        },
+        {
+          "sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+          "size": 23351,
+          "time": [240, 0.212, 1.943, 0.628, 7.164],
+          "groups": {
+            "power": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 13,
+              "truncated": 0,
+              "cue": [71, 0, 0.001, 0, 0.002],
+              "object": [72, 0, 0.001, 0, 0.001],
+              "all": [72, 0, 0.001, 0, 0.001],
+              "multi": [42, 0, 0.001, 0, 0.002]
+            },
+            "rails": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 12,
+              "truncated": 0,
+              "cue": [68, 0, 0.001, 0, 0.001],
+              "object": null,
+              "all": null,
+              "multi": [68, 0, 0.001, 0, 0.001]
+            },
+            "pack": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 5,
+              "truncated": 0,
+              "cue": [78, 0, 0.001, 0.001, 0.016],
+              "object": [80, 0, 0.001, 0.001, 0.033],
+              "all": [1195, 0, 0.009, 0.002, 0.046],
+              "multi": null
+            }
+          }
+        }
+      ]
+    },
+    "final_irregular": {
+      "seeds": [130217, 917441],
+      "columns": [
+        "n",
+        "p50",
+        "p95",
+        "mean",
+        "max"
+      ],
+      "units": {
+        "time": "ms",
+        "distance": "mm"
+      },
+      "rejected": [],
+      "builds": [
+        {
+          "sha256": "257ae8f9141fcef1ebab46c2db46f2ed93358f600e3bc53ebc54ebcc414421c5",
+          "size": 12202,
+          "time": [80, 1.302, 2.451, 1.403, 3.356],
+          "groups": {
+            "scatter": {
+              "total": 80,
+              "first": 80,
+              "pots": 63,
+              "offTable": 79,
+              "potted": 22,
+              "truncated": 0,
+              "cue": [68, 49.883, 1315.28, 295.191, 1783.662],
+              "object": [75, 34.446, 1258.961, 232.385, 2573.288],
+              "all": [855, 35.278, 1354.034, 264.121, 3488.99],
+              "multi": [26, 164.469, 1315.28, 498.641, 1763.815]
+            }
+          }
+        },
+        {
+          "sha256": "ee283060087f498fd7f9f13a36c590265021d7e55b6333d5a716b56296181ab5",
+          "size": 23351,
+          "time": [80, 0.96, 1.773, 1.042, 3.109],
+          "groups": {
+            "scatter": {
+              "total": 80,
+              "first": 80,
+              "pots": 80,
+              "offTable": 80,
+              "potted": 22,
+              "truncated": 0,
+              "cue": [71, 0, 0.003, 0.003, 0.129],
+              "object": [76, 0, 0.007, 0.014, 0.724],
+              "all": [837, 0, 0.004, 0.017, 3.357],
+              "multi": [29, 0, 0.001, 0, 0.001]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "hong_kong": {
+    "date_local": "2026-12-26",
+    "release": "v080audio1",
+    "method": "Private WSGI, synthetic personal tables. wasm means no server aiming requests. No browsers or public traffic in this trial.",
+    "vcpus": 2,
+    "workers": 2,
+    "cpu_quota_pct": 160,
+    "memory_limit_mib": 670,
+    "system_memory_mib": 3623,
+    "priority": 16,
+    "cycles": 2,
+    "turn_spacing_s": 11,
+    "request_columns": [
+      "count",
+      "p50_ms",
+      "p95_ms",
+      "max_ms"
+    ],
+    "levels": [
+      {
+        "tables": 24,
+        "mode": "wasm",
+        "seconds": 45,
+        "peak_waiting": 4,
+        "errors": {},
+        "requests": {
+          "step": [66, 579, 962, 1194],
+          "cpu": [30, 1748, 2770, 3731],
+          "preview": [0],
+          "clearance": [0],
+          "poll": [281, 4, 47, 80]
+        }
+      },
+      {
+        "tables": 32,
+        "mode": "wasm",
+        "seconds": 53.97,
+        "peak_waiting": 14,
+        "errors": {},
+        "requests": {
+          "step": [88, 843, 1533, 1739],
+          "cpu": [40, 8044, 13888, 15385],
+          "preview": [0],
+          "clearance": [0],
+          "poll": [318, 4, 137, 240]
+        }
+      },
+      {
+        "tables": 40,
+        "mode": "server",
+        "seconds": 63.06,
+        "peak_waiting": 26,
+        "errors": {
+          "preview503": 50
+        },
+        "requests": {
+          "step": [112, 1032, 1667, 2345],
+          "cpu": [48, 15392, 21577, 23194],
+          "preview": [6, 726, 1457, 1457],
+          "clearance": [448, 4, 39, 194],
+          "poll": [344, 4, 77, 119]
+        }
+      },
+      {
+        "tables": 40,
+        "mode": "wasm",
+        "seconds": 59.57,
+        "peak_waiting": 23,
+        "errors": {},
+        "requests": {
+          "step": [112, 803, 1364, 1637],
+          "cpu": [48, 12971, 18457, 20131],
+          "preview": [0],
+          "clearance": [0],
+          "poll": [395, 4, 74, 138]
+        }
+      },
+      {
+        "tables": 48,
+        "mode": "wasm",
+        "seconds": 75.42,
+        "peak_waiting": 31,
+        "errors": {},
+        "requests": {
+          "step": [132, 918, 1739, 2317],
+          "cpu": [60, 22982, 28773, 31457],
+          "preview": [0],
+          "clearance": [0],
+          "poll": [409, 4, 40, 224]
+        }
+      }
+    ],
+    "exit": 0,
+    "elapsed_s": 317.906,
+    "cpu_s": 406.014,
+    "min_free_mib": 1046,
+    "peak_production_waiting_sampled": 0,
+    "cleaned": true
+  }
+}

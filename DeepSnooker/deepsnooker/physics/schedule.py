@@ -12,6 +12,11 @@ from deepsnooker.physics.motion import G
 from deepsnooker.physics.multiball import D, SKIN, bed_time
 from deepsnooker.physics.rails import LIMITS
 
+try:
+    from deepsnooker.physics import _fastpairs
+except ImportError:
+    _fastpairs = None
+
 SOLVERS = ('hybrid','legacy')
 ZERO = (0.,0.,0.)
 
@@ -83,6 +88,11 @@ def hybrid(balls,moving,remaining,cloth):
             acc[i] = (vx*k,vy*k,0.)
         if limit<=2*DT:
             return 0
+
+    if _fastpairs is not None and type(balls) is list:
+        bound = _fastpairs.horizon(balls,acc,tuple(moving),limit,D,SKIN,RADIUS,DT,*LIMITS)
+        if bound is not NotImplemented:
+            return min(remaining,int(bound/DT-1.e-8)) if bound>2*DT else 0
 
     for i in moving:
         s = balls[i]

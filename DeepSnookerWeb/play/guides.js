@@ -55,7 +55,7 @@ export function simulated(result,table){
     if(points.length<2)continue;
     if(!cue&&!first&&points.every(p=>distance(p,points[0])<.008))continue;
     lines.push({points,ink,alpha,width:cue ? .0045:.0036});
-    if(!exit&&!Object.hasOwn(result.pots,id)&&!result.off_table?.includes(id)){
+    if(!exit&&!result.truncated&&!Object.hasOwn(result.pots,id)&&!result.off_table?.includes(id)){
       rings.push({p:points.at(-1),r:table.radius,ink,alpha});
     }
   }
@@ -70,7 +70,8 @@ export function previewQueue(request,changed,delay=230){
     if(!next||running||next.status!=='loading')return;
     const job=next;
     try{
-      running=Promise.resolve(request(job.body));
+      job.cancel=new AbortController();
+      running=Promise.resolve(request(job.body,job.cancel.signal));
       const data=await running;
       if(next===job){
         job.marks=simulated(data,job.table);
@@ -84,20 +85,21 @@ export function previewQueue(request,changed,delay=230){
       else if(next)schedule();
     }
   }
-  function schedule(){clearTimeout(timer);timer=setTimeout(run,delay)}
-  function clear(){clearTimeout(timer);next=null}
+  function schedule(){clearTimeout(timer);timer=setTimeout(run,typeof delay==='function'?delay():delay)}
+  function clear(){clearTimeout(timer);next?.cancel?.abort();next=null}
   return {
     update(body,table){
       const key=JSON.stringify(body);
       if(next?.key!==key){
+        clear();
         next={key,body,table,status:'loading',marks:null};
         schedule();
       }
       return next;
     },
     clear,
-    // A preview can still hold the table lock after its marks are hidden.
-    // Discard pending work and wait only for the read already on the wire.
+    // Cancel disposable local work. Only the compatibility request can
+    // hold a table lock, so let an HTTP read already in flight finish.
     async beforeShot(){
       clear();
       if(running)await running.catch(()=>{});

@@ -297,7 +297,10 @@ class WebApp:
                 headers += [('Content-Encoding', 'gzip'), ('Vary', 'Accept-Encoding')]
             headers.append(('Content-Length', str(len(raw))))
             headers.append(('Content-Type', mime + ('; charset=utf-8' if mime.startswith('text/') or mime == JSON else '')))
-        headers += [('Content-Security-Policy', CSP), ('X-Content-Type-Options', 'nosniff'),
+        policy = CSP
+        if env['PATH_INFO'].endswith('/play/predict-worker.js'):
+            policy += "; script-src 'self' 'wasm-unsafe-eval'"
+        headers += [('Content-Security-Policy', policy), ('X-Content-Type-Options', 'nosniff'),
                     ('Referrer-Policy', 'same-origin'), ('Cross-Origin-Resource-Policy', 'same-origin')]
         start_response(f'{int(code)} {HTTPStatus(code).phrase}', headers)
         return [] if code in (204, 304) or env['REQUEST_METHOD'] == 'HEAD' else [raw]

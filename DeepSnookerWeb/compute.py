@@ -1,7 +1,7 @@
 """Bounded CPU scheduling for independent game tables.
 Only the parent owns sessions, locks, histories, monitoring and HTTP.
 """
-from collections import deque, Counter
+from collections import deque, Counter, OrderedDict
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
@@ -18,6 +18,7 @@ from rooms import Reject
 
 HEAVY = frozenset(('preview','step','cpu','ai','suggest','tactics'))
 WRITES = frozenset(('step','cpu','ai'))
+_plans = OrderedDict()  # local to this release's single-threaded solver process
 
 
 def _ready():
@@ -29,6 +30,8 @@ def _solve(room, caught, cmd, data):
     # undo stack, previous trajectory, client address or database connection.
     game = StudioSession()
     game.room, game.caught = room, caught
+    if cmd in ('cpu','tactics'):
+        room._plan_cache = _plans
     try:
         result = game.command(cmd, data)
     except Conflict:
@@ -37,6 +40,9 @@ def _solve(room, caught, cmd, data):
         # Some domain exceptions require extra constructor arguments. They
         # cannot safely be unpickled as exceptions by ProcessPoolExecutor.
         return ('invalid', str(exc) if type(exc) is ValueError else '请求参数无效。', room._rng)
+    finally:
+        if cmd in ('cpu','tactics'):
+            del room._plan_cache
     if cmd not in WRITES:
         return ('ok', result, None)
     room._past.clear()
@@ -46,7 +52,8 @@ def _solve(room, caught, cmd, data):
 class Scheduler:
     def __init__(self, workers=2, backlog=30):
         self.workers, self.backlog = workers, backlog
-        self.cv, self.guard = Condition(), Lock()
+        self._mutex = Lock()
+        self.cv, self.guard = Condition(self._mutex), Lock()
         self.waiting = deque()
         self.running = self.previews = 0
         self.stats = Counter()
@@ -76,6 +83,12 @@ class Scheduler:
     def close(self):
         self.pool.shutdown(wait=True, cancel_futures=True)
 
+    def _wake(self):
+        # All tickets share the queue lock. Only wake the next eligible
+        # waiter, chaining when more than one worker is idle.
+        if self.waiting and self.running < self.workers:
+            self.waiting[0][2].notify()
+
     @contextmanager
     def slot(self, cmd, budget=None):
         preview = cmd == 'preview'
@@ -84,7 +97,7 @@ class Scheduler:
         until = monotonic() + budget
         # Each table holds its own write lock while queued. At 32 tables,
         # two jobs can run and at most thirty others can be waiting.
-        ticket = (cmd == 'step', object())
+        ticket = (cmd, monotonic(), Condition(self._mutex))
         with self.cv:
             # Predictions are disposable. Cap them separately so an aiming
             # burst cannot fill the waiting room for actual shots.
@@ -92,37 +105,41 @@ class Scheduler:
                     or preview and self.previews >= self.workers + 1):
                 self.stats['refused'] += 1
                 raise Reject(503, '计算队列已满，请稍后重试。')
-            if ticket[0]:
-                # Stable FIFO within each class. Never interrupt a running job.
-                pos = next((j for j,t in enumerate(self.waiting) if not t[0]), len(self.waiting))
-                self.waiting.insert(pos, ticket)
-            else:
-                self.waiting.append(ticket)
+            # Prioritise real strokes, then committed AI turns, then reads.
+            # Stop overtaking an AI turn once it has already waited 2 s.
+            ahead = 0
+            for other, queued, _ in self.waiting:
+                if cmd=='step' and other!='step' and not (other=='cpu' and ticket[1]-queued>=2):
+                    break
+                if cmd=='cpu' and other not in ('step','cpu'):
+                    break
+                ahead += 1
+            self.waiting.insert(ahead, ticket)
             self.stats['peak_waiting'] = max(self.stats['peak_waiting'], len(self.waiting))
             self.previews += preview
             try:
                 while self.running >= self.workers or self.waiting[0] is not ticket:
                     left = until - monotonic()
-                    if left <= 0 or not self.cv.wait(left):
+                    if left <= 0 or not ticket[2].wait(left):
                         self.stats['expired'] += 1
                         raise Reject(503, '服务器正在计算其他球桌，请稍后重试。')
             except BaseException:
                 self.waiting.remove(ticket)
                 self.previews -= preview
-                self.cv.notify_all()
+                self._wake()
                 raise
             self.waiting.popleft()
             self.running += 1
             self.stats['started'] += 1
             self.stats['peak'] = max(self.running, self.stats['peak'])
-            self.cv.notify_all()
+            self._wake()
         try:
             yield
         finally:
             with self.cv:
                 self.running -= 1
                 self.previews -= preview
-                self.cv.notify_all()
+                self._wake()
 
     @staticmethod
     def preview_key(cmd, data):
