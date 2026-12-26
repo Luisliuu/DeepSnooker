@@ -2,7 +2,7 @@ import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedbac
 import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
 import {aimingEngine} from './prediction.js';
-import {computer,playing,matchPrompt,practicePrompt,initialAim,retryRequest} from './game.js';
+import {computer,playing,nameOf,matchPrompt,practicePrompt,initialAim,retryRequest} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
 import {musicPlayer} from './music.js';
@@ -546,6 +546,10 @@ function finish(skip=false){
     if(!clearance)checkPose();
   }else{
     adopt(latest||{state:result.state,last:result,friend:result.friend});
+    if(result.free_ball_used&&!result.foul&&!state.pending&&!state.done){
+      say((location.pathname.startsWith('/en/')?'Free ball · ':'自由球 · ')+
+          nameOf(result.free_ball_used)+' → '+nameOf(result.free_ball_on)+' · +'+result.points);
+    }
   }
   poll();
 }

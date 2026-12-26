@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>用户管理 · DeepSnooker</title>
+<link rel="stylesheet" href="/account/players.css">
+<script defer src="/account/players.js"></script>
+</head>
+<body>
+<header><div><a href="/monitor">← 球桌监控</a><strong>DeepSnooker</strong></div></header>
+<main>
+<div class="bar"><h1>用户管理</h1><small id="status" role="status">正在验证管理权限…</small></div>
+<section id="metrics" aria-label="账号概况"></section>
+<div class="filters">
+<label>统计日期 <input type="date" id="day"></label>
+<input type="search" id="find" aria-label="搜索球友" placeholder="账号、昵称、脱敏邮箱或球桌">
+<label><input type="checkbox" id="online"> 仅活跃</label>
+<button id="retry">刷新</button>
+</div>
+<div class="sheet">
+<table><thead><tr><th>球友 / 账号</th><th>当前球桌</th><th>当日打球</th><th>累计打球</th><th>当日观战</th><th>累计观战</th><th>云档</th><th>最近活跃</th></tr></thead>
+<tbody id="players"></tbody></table>
+<p id="empty" hidden>暂无匹配账号</p>
+</div>
+<div class="bar"><small id="range"></small><div><button id="prev">上一页</button> <button id="next">下一页</button></div></div>
+<p>日期按北京时间划分。时长从功能启用后开始估算，按前台活动间隔累计，空闲、后台和长时间断线不持续计时。同一账号同时打球时不重复计时。P 代表个人桌，L 代表好友房。这里显示稳定的球桌标识，和监控中的动态排序编号分开。</p>
+</main></body></html>

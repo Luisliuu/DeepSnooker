@@ -2,7 +2,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,6 +12,35 @@ from unittest.mock import patch
 from server import BASE, Preview, WebApp, site_for
 from accounts import CODE_TTL, REMEMBER_TTL, SESSION_TTL
 from brevo_mail import Brevo, SENDER
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'Windows DPAPI')
+class LocalConfigTest(unittest.TestCase):
+    @patch.dict(os.environ, {'DS_BREVO_RECIPIENT': 'player@studio.invalid',
+                             'DS_BREVO_API_KEY': 'offline-test-key'})
+    def test_user_scoped_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / 'private' / 'brevo.dpapi'
+            mail = Brevo.configured(config, save=True)
+            self.assertNotIn('DS_BREVO_API_KEY', os.environ)
+            del os.environ['DS_BREVO_RECIPIENT']
+            encrypted = config.read_bytes()
+            self.assertNotIn(mail._key.encode(), encrypted)
+            self.assertNotIn(mail.recipient.encode(), encrypted)
+            with patch('builtins.input', side_effect=AssertionError):
+                loaded = Brevo.configured(config)
+                self.assertEqual((loaded._key, loaded.recipient), (mail._key, mail.recipient))
+                with self.assertRaises(ValueError):
+                    Brevo.configured(config, save=True)
+            self.assertEqual(config.read_bytes(), encrypted)
+
+    @patch.dict(os.environ, {'DS_BREVO_RECIPIENT': '', 'DS_BREVO_API_KEY': ''})
+    def test_invalid_config_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / 'brevo.dpapi'
+            config.write_bytes(b'invalid')
+            with self.assertRaises(ValueError):
+                Brevo.configured(config)
 
 
 class AccountTest(unittest.TestCase):

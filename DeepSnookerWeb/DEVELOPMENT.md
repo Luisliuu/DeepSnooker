@@ -26,6 +26,10 @@ node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
 
+## 香港直连站邮箱登录
+
+香港正式站的账号服务独立运行。入口为 [邮箱登录](https://direct.deepsnookerstudio.com/account)，配置和回归测试见 [gateway](email_preview/gateway/README.md)。正式网关在请求分配球桌之前检查会话，以下两种本机预览保留原来的游客开发流程。
+
 ## 邮箱验证码登录本机预览
 
 完成上面的依赖安装后，Windows 可双击 [Start-Email-Preview.cmd](Start-Email-Preview.cmd)，也可以从仓库根目录运行以下命令。
@@ -51,6 +55,10 @@ python -B DeepSnookerWeb/email_preview/server.py
 ```powershell
 python -B DeepSnookerWeb/email_preview/server.py --brevo
 ```
+
+Windows 下如需再次启动时免输入，可先运行 `python -B DeepSnookerWeb/email_preview/server.py --save-brevo`。该命令仅用当前 Windows 用户的 DPAPI 加密保存密钥和唯一收件地址，校验后退出，不发邮件。默认文件为 `DeepSnookerWeb/runs/private/email-preview/brevo.dpapi`，不应提交或随安装包分发。在同一 Windows 账户下运行的程序也可解密此文件。
+
+未设置上述两个环境变量时，`--brevo` 启动和双击脚本会自动读取现有配置。密钥过期后，先停止本机服务，将原文件移到仓库外的安全位置，然后用新密钥重新执行 `--save-brevo` 并启动。保存命令不会覆盖已有文件，配置损坏时服务会停止启动。
 
 1. 打开 [真实邮件本机测试站](http://127.0.0.1:8798/)，点击「邮箱登录」。确认窗口显示「真实邮件」且没有模拟收件箱。启动服务本身不会发信。
 2. 输入指定邮箱并点击「获取验证码」。只有实际提交才会调用 Brevo。接口受理并不代表成功送达，应核对收件时间、发件人、垃圾邮件文件夹和正文，检查是否包含不希望公开的机构资料。验证码 5 分钟内单次有效，输错 5 次失效。应用不记录明文验证码，服务商的邮件预览保留策略需单独核对。

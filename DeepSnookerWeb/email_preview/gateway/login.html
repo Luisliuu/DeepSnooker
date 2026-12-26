@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>邮箱登录 · DeepSnooker</title>
+<link rel="icon" href="/portal15/mark.svg">
+<link rel="stylesheet" href="/account/ui.css">
+<link rel="stylesheet" href="/account/balls.css">
+<script src="/account/ui.js" defer></script>
+</head>
+<body>
+<main>
+<header><a id="home" href="/"><img src="/portal15/mark.svg" alt="" width="33" height="33">DeepSnooker</a>
+<a id="lang" href="/account?lang=en">English</a></header>
+<section>
+<div class="balls" aria-hidden="true"><i></i><i></i><i></i></div>
+<h1 id="title">邮箱登录</h1>
+<p id="intro">老玩家第一次使用密码，请先选择「注册或首次设密」。已设密码的账号无需验证码即可登录。</p>
+<p id="guestLinks"><a id="guestPractice" href="/practice">游客练习</a><a id="guestLesson" href="/practice?mode=tutorial">新手跟练</a><a id="guestFriends" href="/match#friends">好友约战</a></p>
+<form id="send" hidden method="post">
+<label for="email" id="address">邮箱地址</label>
+<input id="email" type="email" name="email" required maxlength="254" autocomplete="username" autocapitalize="none" placeholder="name@example.com">
+<div id="loginFields">
+<label for="password" id="pwLabel">密码</label><input id="password" type="password" required autocomplete="current-password">
+<label class="remember"><input id="remember" type="checkbox"><span id="rememberLabel">在这台设备上保持登录 30 天</span></label>
+</div>
+<button id="get">登录</button>
+<div class="row" id="choices"><button type="button" id="register">注册或首次设密</button><button type="button" id="forgot">忘记密码</button></div>
+<p class="small" id="privacy" hidden>验证码由 Brevo 发送。个人球局自动保存到账号，并在浏览器保留备份。管理员可查看账号编号、昵称、脱敏邮箱、在用球桌及打球和观战时长。</p>
+</form>
+<form id="verify" hidden method="post">
+<label for="code" id="codeLabel">6 位验证码</label>
+<input id="code" required pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+<button id="go">验证邮箱</button>
+<div class="row"><button id="again" type="button">重新发送</button></div>
+</form>
+<form id="setup" hidden method="post">
+<input id="identity" type="email" hidden readonly autocomplete="username">
+<label id="newLabel" for="newPassword">新密码</label>
+<input id="newPassword" type="password" required autocomplete="new-password" aria-describedby="rules">
+<p id="rules" class="small">15–128 个字符，可以用一句容易记住的话。请避免常见密码。</p>
+<label id="confirmLabel" for="confirm">再次输入新密码</label><input id="confirm" type="password" required autocomplete="new-password">
+<button id="savePassword">设置密码并登录</button>
+</form>
+<button id="edit" class="secondary" hidden type="button">取消并返回</button>
+<p id="done" role="status" hidden></p>
+<div id="player" hidden>
+<div class="row"><a class="cta" id="resume" href="/">返回首页</a><button type="button" id="logout">退出登录</button></div>
+<button type="button" id="setupExisting" hidden>首次设置密码</button>
+<section class="shelf">
+<h2 id="savesTitle">云存档</h2>
+<p id="policy" class="small">保留最近 12 个进度。换设备恢复会另存为新进度。好友约战需回原房间继续。</p>
+<p id="live" hidden></p>
+<div id="list" aria-live="polite"></div>
+<div id="local"></div>
+<p id="message" role="status"></p>
+</section>
+<details id="details">
+<summary id="settings">个人资料</summary>
+<form id="profile">
+<fieldset><legend id="avatarLabel">选择头像</legend><div id="avatars"></div></fieldset>
+<label for="nickname" id="nickLabel">昵称</label><input id="nickname" maxlength="16" required autocomplete="nickname">
+<label for="bio" id="bioLabel">简介 · 选填，最多 100 字</label><input id="bio" maxlength="100">
+<button id="update">保存资料</button><p class="small" id="updated" role="status"></p>
+</form>
+</details>
+<p id="usage" class="small">登录邮箱仅用于账号验证。管理员可在监控中查看昵称、编号、脱敏邮箱和球桌。按前台活动估算打球时间，观战单独统计。公用设备用完请退出登录。</p>
+</div>
+<p id="error" role="alert"></p><noscript>请开启 JavaScript 后登录。 Enable JavaScript to sign in.</noscript>
+</section>
+<footer><a id="back" href="/">返回首页</a><a id="guide" href="/docs#guide">操作手册</a></footer>
+</main>
+</body>
+</html>

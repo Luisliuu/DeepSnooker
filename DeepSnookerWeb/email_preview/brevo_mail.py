@@ -20,7 +20,13 @@ class Brevo:
             raise ValueError('请设置已授权的真实测试邮箱。')
 
     @classmethod
-    def configured(cls):
+    def configured(cls, config=None, *, save=False):
+        if config is not None and config.is_file():
+            if save:
+                raise ValueError('已有配置，请先将原文件移至安全位置再更换密钥。')
+            if not any(os.environ.get(name) for name in ('DS_BREVO_API_KEY', 'DS_BREVO_RECIPIENT')):
+                from windows_config import load
+                return cls(*load(config))
         recipient = os.environ.get('DS_BREVO_RECIPIENT') or input('允许接收验证码的测试邮箱：')
         address(recipient)
         key = os.environ.pop('DS_BREVO_API_KEY', '')
@@ -31,19 +37,24 @@ class Brevo:
                     key = getpass('Brevo API 密钥（输入不显示）：')
                 except GetPassWarning:
                     raise ValueError('当前环境无法隐藏输入，请在本机交互窗口启动。') from None
-        return cls(key.strip(), recipient)
+        mail = cls(key.strip(), recipient)
+        if save:
+            from windows_config import save as save_config
+            save_config(config, mail._key, mail.recipient)
+        return mail
 
-    def send(self, recipient, code):
+    def send(self, recipient, code, *, password=False):
         if recipient != self.recipient:
             raise AccountError('本机测试仅向指定的测试邮箱发信。', 403)
+        purpose = '设置或重置密码' if password else '登录'
         payload = {
             'sender': {'name': 'DeepSnooker', 'email': SENDER},
             'to': [{'email': recipient}],
-            'subject': 'DeepSnooker 登录验证码',
+            'subject': f'DeepSnooker {purpose}验证码',
             'textContent': (
-                f'你好，\n\n你的 DeepSnooker 登录验证码是 {code}。\n\n'
+                f'你好，\n\n你的 DeepSnooker {purpose}验证码是 {code}。\n\n'
                 '验证码 5 分钟内有效，仅可使用一次。请勿将验证码告诉他人。'
-                '如果你没有申请登录，请忽略本邮件。\n\nDeepSnooker Studio'
+                f'如果你没有申请{purpose}，请忽略本邮件。\n\nDeepSnooker Studio'
             ),
         }
         # A fixed HTTPS endpoint, no redirects, no automatic retries, no response bodies in logs.

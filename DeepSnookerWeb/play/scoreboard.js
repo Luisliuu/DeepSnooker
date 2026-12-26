@@ -22,7 +22,9 @@ export function scoreboard({$,online,watching,owns,canAim}){
     }
     $('run').textContent=state.break_score;
     const ball=state.nomination||state.on;
-    const note=state.in_hand?'D 区':state.free_ball?'自由球':state.touching?.length?'贴球':state.can_claim?'可认胜':'';
+    const en=location.pathname.startsWith('/en/');
+    const free=state.nomination?(en?'Free ball':'自由球'):(en?'Free · auto':'自由球自动');
+    const note=state.free_ball?free:state.in_hand?'D 区':state.touching?.length?'贴球':state.can_claim?'可认胜':'';
     $('target').dataset.ball=ball?.startsWith('red')?'red':ball;
     $('onBall').textContent=canAim()?[nameOf(ball),note].filter(Boolean).join(' · '):'';
     $('manage').title=matchPrompt(state)+'，点按管理球局';

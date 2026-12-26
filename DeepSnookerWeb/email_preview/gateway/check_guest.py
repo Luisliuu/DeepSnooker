@@ -1,0 +1,191 @@
+"""Verify guest practice against an isolated real table. No emails or public requests."""
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import threading
+from wsgiref.util import setup_testing_defaults
+
+from waitress import create_server
+from gate import Accounts, Gateway, HOST, COOKIE
+from guest import GUEST, PREFIX, PERSONAL
+from bridge import Bridge
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0,os.environ.get('DS_APP',str(HERE.parents[1])))
+from web_server import WebApp, Rooms, site_for
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        mail = {}
+        store = Accounts(root/'accounts.db',lambda e,c:mail.update({e:c}))
+        gateway = Gateway(store)
+        app = WebApp(site_for(8801,origin='https://'+HOST),Rooms(10,600,1),save_key=root/'private'/'save')
+        server = create_server(app,host='127.0.0.1',port=0,threads=4)
+        threading.Thread(target=server.run,daemon=True).start()
+        gateway.practice.port = server.effective_port
+        gateway.duel.port = server.effective_port
+        def fetch(env,port,path,*args):
+            if port==8803:return 204,{},b''
+            return Bridge.fetch(gateway.bridge,env,server.effective_port,path[3:] if path.startswith('/en/') else path,*args)
+        gateway.bridge.fetch = fetch
+
+        def call(path, data=None, *, jar=None, nonce='', status=200, **extra):
+            jar = jar if jar is not None else {}
+            env={}
+            setup_testing_defaults(env)
+            env.update(PATH_INFO=path.split('?')[0],QUERY_STRING=path.partition('?')[2],HTTP_HOST=HOST,
+                       REMOTE_ADDR='127.0.0.1',HTTP_X_DS_SOURCE='192.0.2.8',HTTP_X_DEEPSNOOKER_ROOM=nonce,
+                       HTTP_COOKIE='; '.join(k+'='+v for k,v in jar.items()),HTTP_ORIGIN='https://'+HOST)
+            if data is not None:
+                raw=json.dumps(data).encode()
+                env.update(REQUEST_METHOD='POST',CONTENT_LENGTH=str(len(raw)),CONTENT_TYPE='application/json')
+                env['wsgi.input']=BytesIO(raw)
+            env.update(extra)
+            headers=[]
+            raw=b''.join(gateway(env,lambda s,h:headers.extend([s,h])))
+            assert int(headers[0][:3])==status,(path,headers[0],status,raw[:96])
+            for k,v in headers[1]:
+                if k.lower()=='set-cookie':
+                    name,value=v.split(';')[0].split('=',1)
+                    jar[name]=value
+            return json.loads(raw) if raw and 'json' in dict(headers[1]).get('Content-Type','') else raw
+
+        try:
+            for path in ('/practice','/practice?mode=tutorial','/en/practice','/en/practice?mode=tutorial'):
+                call('/allow',status=204,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET')
+                page=call(path).decode()
+                assert 'data-guest="1"' in page and 'data-owner' not in page
+                src=re.search(r'src="(/account/guest/client/[^"]+)"',page)[1]
+                assert b'ds.web.save.guest.v1' in call(src)
+            assert not app.rooms.seats and not mail
+            api = PREFIX+'/api/'
+            a,b={},{}
+            assert call(api+'session',jar=a) is None
+            assert call(api+'layouts',jar=a)
+            opened=call(api+'enter',{},jar=a)
+            assert set(a)=={GUEST}
+            n=opened['nonce']
+            assert call(api+'enter',{},jar=a)['nonce']==n
+            game=call('/game',jar=a)
+            assert n.encode() in game and b'data-guest' in game
+            reset=call(api+'reset',dict(mode='practice',version=1,newFrame=True,preset='practice'),jar=a,nonce=n)
+            assert reset['state']['mode']=='practice'
+            q=call(api+'step',dict(version=2,action=dict(azimuth_deg=90,drive=.5),noise=1.),jar=a,nonce=n)
+            assert q['state']['shots']==1
+            save=q['checkpoint']['token']
+            assert call(api+'session',jar=a)['version']==3
+            call(api+'state?since=3',jar=a,nonce=n,status=204)
+            call(api+'state',jar=b,nonce=n,status=410)
+            call(api+'state',jar={PERSONAL:a[GUEST]},nonce=n,status=410)
+            call(api+'state',jar=a,nonce='A'*24,status=410)
+            for bad in ({'mode':'match'},{'mode':'practice','cpu':0},{'preset':'rack'}):
+                call(api+'reset',dict(version=3,**bad),jar=a,nonce=n,status=403)
+            for cmd in ('cpu','ai','decision','friend/create','friend/watch','friend/join','friend/state'):
+                call(api+cmd,{},jar=a,nonce=n,status=403)
+            for path in ('/duel','/studio','/en/duel','/flat'):
+                call('/allow',jar=a,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET',status=302)
+            for path in ('/api/reset','/api/friend/join','/api/state'):
+                call('/allow',jar=a,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='POST',status=401)
+            for path in ('saves','load','sync','chat'):
+                call('/account/'+path,{},jar=a,status=401)
+            assert not mail and call(api+'session',jar=a)['mode']=='practice'
+            gateway.practice.seats.clear()
+            assert call(api+'session',jar=a) is None
+            fresh=call(api+'enter',{},jar=a)['nonce']
+            for invalid in (save[25:],save[:-3]+'xyz'):
+                call(api+'restore',dict(version=1,token=invalid),jar=a,nonce=fresh,status=403)
+            restored=call(api+'restore',dict(version=1,token=save),jar=a,nonce=fresh)
+            assert restored['state']['balls']==q['state']['balls']
+            assert restored['state']['mode']=='practice'
+            for path in ('/match','/en/match'):
+                call('/allow',status=204,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET')
+                page=call(path).decode()
+                assert 'data-guest-duel' in page
+                src=re.search(r'src="(/account/friends/client/[^"]+)"',page)[1]
+                assert b'/account/friends' in call(src)
+            base='/account/friends/'
+            f=base+'api/friend/'
+            call(f+'watch',{},jar=a,status=403)
+            call(f+'create',{},jar=a,HTTP_ORIGIN='https://invalid.example',status=403)
+            call(base+'api/enter',{},jar=a,status=403)
+            first=call(f+'create',dict(guide='simple',seconds=0,watch=True),jar=a)
+            other=call(f+'join',dict(code=first['friend']['code']),jar=b)
+            one,two=first['nonce'],other['nonce']
+            assert call(f+'status',jar=a)['nonce']==one!=two
+            opts=dict(version=first['friend']['version'])
+            call(f+'ready',opts,jar=b,nonce=two)
+            assert call(f+'ready',opts,jar=a,nonce=one)['friend']['phase']=='playing'
+            assert one.encode() in call('/duel',jar=a) and two.encode() in call('/en/duel',jar=b)
+            call(f+'state',jar={},nonce=one,status=410)
+            start=call(f+'state',jar=a,nonce=one)
+            assert start['friend']['phase']=='playing'
+            shooter,sid,peer,pid=(a,one,b,two) if start['friend']['me']==start['state']['turn'] else (b,two,a,one)
+            v=start['state']['version']
+            place=dict(version=v,decision='place',position=[.709,.58])
+            call(f+'decision',place,jar=peer,nonce=pid,status=403)
+            call(f+'decision',place,jar=shooter,nonce=sid)
+            hit=call(f+'step',dict(version=v+1,action=dict(azimuth_deg=90,drive=.1)),jar=shooter,nonce=sid)
+            assert 'checkpoint' not in hit
+            sync=call(f+'state?since='+str(v)+'&peer=sync&cue=0',jar=peer,nonce=pid)
+            assert sync['state']['version']==v+2 and sync['state']['scores']==hit['state']['scores']
+            assert sync['last']['paths']==hit['paths']
+            print('PASS guest shot, turn enforcement, opponent animation and score sync')
+            call(base+'chat',dict(nonce=one),jar=a)
+            call(base+'chat',dict(nonce=two),jar=b)
+            call(base+'chat',dict(nonce=one,text='好球',id='a'*24),jar=a)
+            assert '好球' in str(call(base+'chat',dict(nonce=two),jar=b))
+            call(base+'chat',dict(nonce=two),jar=a,status=410)
+            assert not mail and call(api+'session',jar=a)['mode']=='practice'
+            assert not any(k.endswith('SnookerFriend') for k in a)
+            email='test@example.test'
+            call('/account/send',dict(email=email),jar=a)
+            call('/account/verify',dict(email=email,code=mail[email]),jar=a)
+            pw='the table in the morning'
+            p=call('/account/set-password',dict(email=email,password=pw,confirm=pw),jar=a)['player']
+            assert COOKIE in a and PERSONAL not in a
+            assert not call('/account/saves',dict(scope=p['scope']),jar=a)['saves']
+            html=call('/practice',jar=a)
+            assert b'data-owner' in html and b'data-guest' not in html
+            call('/allow',jar=a,status=204,HTTP_X_DS_URI='/match',HTTP_X_DS_METHOD='GET')
+            # A signed-in player uses the normal game endpoint. Their guest
+            # opponent is routed to that same room without any account cookie.
+            from cloud import FRIEND
+            mixed={}
+            host=call(f+'create',dict(guide='simple',seconds=0,watch=False),jar=mixed)
+            def registered(cmd,data,nonce=''):
+                import http.client
+                client=http.client.HTTPConnection('127.0.0.1',server.effective_port,timeout=6)
+                try:
+                    client.request('POST','/api/friend/'+cmd,json.dumps(data),{
+                        'Host':HOST,'Origin':'https://'+HOST,'X-Real-IP':'192.0.2.17','Content-Type':'application/json',
+                        'X-DeepSnooker-Room':nonce,'Cookie':FRIEND+'='+a.get(FRIEND,'')})
+                    res=client.getresponse()
+                    assert res.status==200,res.status
+                    if cmd=='join':
+                        a[FRIEND]=res.getheader('Set-Cookie').split(';')[0].split('=')[1]
+                    return json.loads(res.read())
+                finally:
+                    client.close()
+            signed=registered('join',dict(code=host['friend']['code']))
+            ready=dict(version=host['friend']['version'])
+            registered('ready',ready,signed['nonce'])
+            call(f+'ready',ready,jar=mixed,nonce=host['nonce'])
+            call(base+'chat',dict(nonce=host['nonce']),jar=mixed)
+            signed_chat=dict(scope=p['scope'],nonce=signed['nonce'])
+            assert call('/account/chat',signed_chat,jar=a)['ready']
+            call(base+'chat',dict(nonce=host['nonce'],text='欢迎',id='x'*24),jar=mixed)
+            assert '欢迎' in str(call('/account/chat',signed_chat,jar=a))
+            print('PASS signed-in player and guest can share a room and exchange messages')
+            print('PASS practice, tutorial, restore, guest friends, seat isolation, chat, cloud blocked')
+        finally:
+            server.close()
+
+
+if __name__=='__main__':
+    main()

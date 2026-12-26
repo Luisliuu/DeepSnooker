@@ -246,6 +246,60 @@ class MatchOptions(unittest.TestCase):
 
 
 class Scoring(unittest.TestCase):
+    def test_free_ball_auto_first_contact_real_shot(self):
+        for nomination in (None,'blue','black'):
+            room = Room('freeball',mode='match')
+            room.step(dict(drive=.1,azimuth_deg=0))
+            room.decide('accept')
+            if nomination:
+                room.decide('nominate',ball=nomination)
+            shot = room.step(dict(drive=.956,azimuth_deg=0),frames=True)
+            self.assertEqual(shot['first'],'blue')
+            self.assertEqual(shot['pots'],{'blue':'RM'})
+            self.assertEqual(shot['free_ball_used'],nomination or 'blue')
+            if nomination=='black':
+                self.assertEqual(shot['foul'],'首碰错误')
+                self.assertEqual(shot['points'],0)
+            else:
+                self.assertEqual((shot['points'],shot['penalty']),(1,0))
+                self.assertEqual(shot['state']['scores'],[0,5])
+                self.assertEqual(shot['state']['on'],'color')
+                self.assertEqual(shot['state']['balls']['blue'],SPOTS['blue'])
+
+    def test_auto_free_ball_all_six_colours_and_cleared_nomination(self):
+        for colour in ('yellow','green','brown','blue','pink','black'):
+            with self.subTest(colour=colour):
+                s = free_position(cue=[.48,CY],red1=[1.2,CY],**{colour:[.87,CY]})
+                self.assertIsNone(s['nomination'])
+                manual = decide(s,'nominate',ball=colour)
+                cleared = decide(manual,'nominate',ball=None)
+                for start in (s,manual,cleared):
+                    after,shot = play(start,colour,[colour])
+                    self.assertEqual((shot['free_ball_used'],shot['free_ball_on']),(colour,'red'))
+                    self.assertEqual((shot['points'],shot['penalty']),(1,0))
+                    self.assertEqual(after['balls'][colour],SPOTS[colour])
+                    self.assertEqual(after['on'],'color')
+                    self.assertIsNone(after['nomination'])
+                    self.assertFalse(after['free_ball'])
+
+    def test_auto_free_ball_is_one_stroke_only(self):
+        s = free_position()
+        self.assertEqual(play(s,'blue',['blue','red1'],hits=['blue','red1'])[1]['points'],2)
+        self.assertTrue(play(s,'blue',hits=['blue','black'])[1]['foul'])
+        self.assertTrue(play(s,'red1',['blue'])[1]['foul'])
+        self.assertTrue(play(s,None,['blue'])[1]['foul'])
+        self.assertTrue(play(s,'blue')[1]['foul'])  # snooker with the nominated ball
+        self.assertFalse(play(s,'red1',['red1'])[1]['foul'])
+        self.assertTrue(play(dict(s,free_ball=False),'blue',['blue'])[1]['foul'])
+        s = free_position(cue=[.45,CY],yellow=[1.25,CY],black=[.85,CY],blue=[.8,1.])
+        for pots in (['black'],['yellow'],['black','yellow']):
+            after,result = play(s,'black',pots)
+            self.assertEqual((result['points'],result['penalty']),(2,0))
+            self.assertIn('black',after['balls'])
+            self.assertFalse(after['free_ball'])
+        self.assertEqual(play(s,'black',['cue'])[1]['penalty'],4)
+        self.assertEqual(play(s,'yellow',['yellow'])[1]['points'],2)
+
     def test_tutorial_foul_nomination_and_real_pot(self):
         room = Room('freeball',mode='match')
         result = room.step(dict(drive=.1,azimuth_deg=0),frames=True)
