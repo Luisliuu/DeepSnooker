@@ -14,7 +14,7 @@
 <header><div class="wrap bar"><a class="brand" href="/"><img width="33" height="33" alt="" src="/home/mark.svg">DeepSnooker</a>
 <div class="right"><span>只读</span><button id="out" hidden>退出登录</button></div></div></header>
 <main class="wrap">
-<div class="intro"><div><h1>球桌监控</h1><p class="sub">每 5 秒更新</p></div>
+<div class="intro"><div><h1>球桌监控</h1><p class="sub">实时桌况每 5 秒更新</p></div>
 <div class="right"><span id="status" role="status">正在连接</span><button id="retry" hidden>刷新</button></div></div>
 <div id="notice" hidden role="alert"></div>
 <section id="entry" hidden>
@@ -27,13 +27,64 @@
 <button id="submit">进入监控</button><p id="error" role="alert"></p></form>
 <small>只读访问，查看监控不会占用球桌。</small>
 </section>
-<nav id="views" aria-label="监控内容" hidden><button id="liveBtn" aria-pressed="true">实时桌况</button><button id="histBtn" aria-pressed="false">历史统计</button></nav>
+<nav id="monitorTabs" aria-label="监控内容" hidden>
+<button id="liveBtn" aria-pressed="true">实时桌况</button><button id="histBtn" aria-pressed="false">历史统计</button>
+<button id="playerBtn" aria-pressed="false" hidden>玩家分析</button><a id="managePlayers" href="/monitor/players" hidden>用户管理</a>
+</nav>
+<section id="livePlayers" hidden></section>
+<div id="playerView" hidden>
+<div class="row"><h2>注册球友</h2><small id="playerStatus" role="status"></small></div>
+<div id="playerContent" hidden>
+<div class="stats detailStats">
+<div><span>注册账号</span><strong id="memberCount"></strong><small id="newToday"></small></div>
+<div><span>今日打球</span><strong id="memberActive"></strong><small>有效打球时长大于零</small></div>
+<div><span>有打球记录</span><strong id="memberPlayed"></strong><small id="noPlay"></small></div>
+<div><span>累计时长中位数</span><strong id="memberMedian"></strong><small>仅计有打球记录的账号</small></div>
+</div>
+<div class="charts">
+<div class="chart">
+<div class="row"><h3>注册增长</h3><div class="range">
+<select id="growthType" aria-label="注册增长指标"><option value="delta">每日新增</option><option value="sum">累计注册</option></select>
+<select id="growthDays" aria-label="注册统计天数"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option></select></div></div>
+<p id="growthTotal" class="sub"></p>
+<div tabindex="0" role="group" aria-label="注册增长，点击或用方向键选择日期" class="plot" id="growthPlot"></div>
+<div class="readout"><button id="growthPrev" aria-label="上一个注册日">‹</button><span id="growthPoint"></span><button id="growthNext" aria-label="下一个注册日">›</button></div>
+</div>
+<div class="chart">
+<div class="row"><h3>邮箱后缀分布</h3><small>按注册账号数</small></div>
+<div id="domains"></div>
+<div class="row domainFoot">
+<small>概览显示至少 5 人的前 6 个后缀，其余归入“其他”。</small>
+<button type="button" id="domainToggle" aria-expanded="false" aria-controls="domainDetail" hidden>展开全部</button>
+</div>
+</div>
+<div id="domainDetail" class="chart" role="region" aria-labelledby="domainHeading" hidden>
+<div class="row"><h3 id="domainHeading">全部邮箱后缀</h3>
+<select id="domainSort" aria-label="邮箱后缀排序"><option value="asc">人数从少到多</option><option value="desc">人数从多到少</option></select></div>
+<p id="domainSummary" class="sub"></p>
+<div class="domainGrid"><span>邮箱后缀</span><span>账号数</span><span>占比</span></div>
+<div id="domainRows" tabindex="0" aria-label="邮箱后缀明细"></div>
+</div>
+<div class="chart">
+<div class="row"><h3>玩家忠诚度分级</h3><small>按累计有效打球时长</small></div>
+<div id="tiers"></div>
+<p class="sub">达到分界时长即进入下一级。没有打球时长的账号单独列出。</p>
+</div>
+<div class="chart">
+<div class="row"><h3>游玩时长排行</h3><select id="rankPeriod" aria-label="游玩时长排行范围"><option value="play">累计前 10</option><option value="today">今日前 10</option></select></div>
+<div id="leaders"></div>
+</div></div>
+<p class="sub">按北京时间统计现有注册账号，游客和观战时长不参与分级、排名。时长自记录功能启用起累计。</p>
+</div></div>
 <section id="archive" hidden aria-labelledby="titleHistory">
 <div class="row historyTop"><div class="tabs" id="pools" role="group" aria-label="统计范围" hidden>
 <button id="primaryBtn" aria-pressed="true">个人球桌</button><button id="friendBtn" aria-pressed="false">联机球桌</button></div>
 <h2 id="titleHistory">游玩统计</h2><div class="range"><select id="dayPick" aria-label="选择统计日期"></select><button id="today">今天</button></div></div>
 <div id="historyState" role="status">正在读取统计…</div>
 <div id="analysis" hidden>
+<details id="health"><summary id="healthSummary"></summary><div id="healthBody"></div>
+<p>检查原始数据。在线按 90 秒内活跃的浏览器统计，超过当前座位数时提示核对，不等于实际超座。人数达到 20 时，检查人均低于 10 秒、低于近期正常日中位数的 20% 或人均不足 1.25 杆。空缺时段按 15 分钟检查，不把未采集算成零在线。</p>
+</details>
 <div class="stats detailStats">
 <div><span>当日玩家</span><strong id="people"></strong><small id="hits"></small></div>
 <div><span>人均游玩</span><strong id="average"></strong><small id="hours"></small></div>
@@ -59,6 +110,13 @@
 <div tabindex="0" role="group" aria-label="每日趋势，点击或左右键查看日期" class="plot" id="byDay"></div>
 <div class="readout"><button id="prevD" aria-label="前一天">‹</button><span id="dayInfo"></span><button id="nextD" aria-label="后一天">›</button></div>
 </div>
+</div>
+<div class="chart" id="heatPanel">
+<div class="row"><h3>每周活跃热力图</h3><div class="range"><span class="sub">与每日趋势同步</span><select id="heatDays" aria-label="热力图统计天数"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></div></div>
+<p id="heatTop"></p>
+<div class="heatScroll"><div id="heat" role="group" aria-label="按星期和小时查看平均在线人数，可用方向键选择"></div></div>
+<div class="row heatInfo"><span id="heatPoint"></span><div class="scale">低<i></i><i></i><i></i><i></i><i></i>高 <i></i>无采样 <i></i>含估算</div></div>
+<p class="sub">北京时间，按同一星期、同一小时的在线采样数加权。颜色按当前范围的最高均值分档。</p>
 </div>
 <div class="row detailTitle"><h3>每日明细</h3><small id="coverage"></small></div>
 <div class="records"><table id="records"><thead><tr><th>日期</th><th>玩家数</th><th>人均游玩</th><th>平均在线</th><th>峰值</th><th>峰值时刻</th><th>击球数</th><th>计算繁忙</th></tr></thead><tbody id="daily"></tbody></table></div>

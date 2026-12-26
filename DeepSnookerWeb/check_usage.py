@@ -85,4 +85,42 @@ def run(folder):
     assert observer.route(env)[0]==503
     print('OK separate sessions, time, shots, samples, persistence, midnight, cleanup, protected feed')
 
-with tempfile.TemporaryDirectory() as path:run(Path(path))
+def rollover(folder):
+    # Two collectors share a ledger. One reaches midnight while the other
+    # still has a batch of successful shots from the preceding five seconds.
+    path=folder/'rollover.db'
+    one,two=u.Ledger(path),u.Ledger(path)
+    midnight=20804*u.DAY-u.OFFSET
+    try:
+        one.update(midnight-5,[(midnight-35,b'a',False),(midnight-15,b'a',True),
+                               (midnight-25,b'b',False),(midnight-5,b'b',True)])
+        assert one.snapshot(midnight)['days'][0][1:4]==(2,40,2)
+        two.update(midnight,[(midnight,b'new-day',True)])
+        one.update(midnight+2,[(midnight-3,b'a',True),(midnight-2,b'c',True),(midnight-1,b'd',True)])
+        old,new=two.snapshot(midnight+2)['days']
+        print('Midnight (players, seconds, shots):',old[1:4],new[1:4])
+        assert old[1:4]==(4,52,5)
+        assert new[1:4]==(1,0,1) and one.online==1
+        # A process delayed on the writer lock must not purge the new day.
+        one.update(midnight-1,[(midnight-1,b'a',True)])
+        assert two.snapshot(midnight+2)['days'][0][1:4]==(4,54,6)
+        assert two.sql.execute('SELECT shots FROM today WHERE k=?',(b'new-day',)).fetchone()==(1,)
+        two.update(midnight+120,[])
+        assert two.sql.execute('SELECT count(*) FROM today').fetchone()==(1,)
+        one.update(midnight+121,[(midnight-1,b'a',True)])
+        assert one.snapshot(midnight+121)['days'][0][1:4]==(4,54,7)
+        # A rolling deployment may leave a previous collector that cleans up
+        # immediately. Its missing keys must not inflate yesterday's count.
+        other_midnight=midnight+u.DAY
+        two.update(other_midnight,[])
+        with two.sql:
+            two.sql.execute('DELETE FROM today')
+        one.update(other_midnight+4,[(other_midnight-1,b'new-day',True)])
+        assert two.snapshot(other_midnight+4)['days'][1][1:4]==(1,0,2)
+    finally:
+        one.sql.close()
+        two.sql.close()
+
+with tempfile.TemporaryDirectory() as path:
+    rollover(Path(path))
+    run(Path(path))

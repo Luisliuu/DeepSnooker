@@ -25,6 +25,10 @@
 <label for="password" id="pwLabel">密码</label><input id="password" type="password" required autocomplete="current-password">
 <label class="remember"><input id="remember" type="checkbox"><span id="rememberLabel">在这台设备上保持登录 30 天</span></label>
 </div>
+<details id="passwordHelp">
+<summary id="ruleTitle">设置新密码有什么要求？</summary>
+<p class="small" id="earlyRules"></p>
+</details>
 <button id="get">登录</button>
 <div class="row" id="choices"><button type="button" id="register">注册或首次设密</button><button type="button" id="forgot">忘记密码</button></div>
 <p class="small" id="privacy" hidden>验证码由 Brevo 发送。个人球局自动保存到账号，并在浏览器保留备份。管理员可查看账号编号、昵称、脱敏邮箱、在用球桌及打球和观战时长。</p>
@@ -37,9 +41,10 @@
 </form>
 <form id="setup" hidden method="post">
 <input id="identity" type="email" hidden readonly autocomplete="username">
-<label id="newLabel" for="newPassword">新密码</label>
-<input id="newPassword" type="password" required autocomplete="new-password" aria-describedby="rules">
-<p id="rules" class="small">15–128 个字符，可以用一句容易记住的话。请避免常见密码。</p>
+<div class="password-heading"><label id="newLabel" for="newPassword">新密码</label><span id="pwCount" class="small"></span></div>
+<input id="newPassword" type="password" required autocomplete="new-password" aria-describedby="rules pwCount pwHint">
+<p id="rules" class="small">8–128 个字符，至少 4 个不同字符（大小写算同一个）。可以用中文和空格，无需混搭字母、数字和符号。不能用邮箱地址、@ 前的部分、常见密码或重复的短串。</p>
+<p id="pwHint" role="status"></p>
 <label id="confirmLabel" for="confirm">再次输入新密码</label><input id="confirm" type="password" required autocomplete="new-password">
 <button id="savePassword">设置密码并登录</button>
 </form>

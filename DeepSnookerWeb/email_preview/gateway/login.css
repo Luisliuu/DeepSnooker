@@ -15,7 +15,14 @@ button:hover,.cta:hover{filter:brightness(1.09)}button:disabled{opacity:.56;curs
 #code{font-size:22px;letter-spacing:.33em;font-variant-numeric:tabular-nums;text-align:center}
 #guestLinks{display:flex;gap:6px 14px;flex-wrap:wrap;color:#f0d5a5;font-size:14px}
 #pwLabel,#confirmLabel{margin-top:13px}
-#rules{margin-top:6px}
+#passwordHelp{padding-top:10px;font-size:13px}
+#passwordHelp summary{font-weight:500}
+#earlyRules,#rules{margin:6px 0 0}
+.password-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#pwCount{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#pwHint{margin:6px 0 0;font-size:13px;color:#ffbfae}
+#pwHint:empty{display:none}
+#newPassword[aria-invalid=true]{border-color:#eea08b}
 #done{margin:14px 0 0;color:#96eac0}
 .secondary{background:transparent;color:#ead2a7;padding:5px;margin-top:10px;font-size:14px}
 #setupExisting{color:#eee2c5;background:#19382e;border:1px solid #987d50}

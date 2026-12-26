@@ -22,19 +22,28 @@ def password(value, email=None):
     if not isinstance(value,str):
         raise AccountError('请输入密码。')
     value = unicodedata.normalize('NFC',value)
+    if email is not None and not 8 <= len(value) <= 128:
+        raise AccountError('新密码需要 8–128 个字符。',passwordIssue='length')
     if not 1 <= len(value) <= 128 or any(unicodedata.category(c) in ('Cc','Cs') for c in value):
+        if email is not None:
+            raise AccountError('请移除密码中的控制字符。',passwordIssue='control')
         raise AccountError('请输入有效密码，最多 128 个字符。')
     if email is not None:
-        if len(value) < 15:
-            raise AccountError('密码至少需要 15 个字符，可以用一句容易记住的话。')
         folded = value.casefold()
         simple = re.sub(r'[\W_0-9]+','',folded)
-        if (not value.strip() or len(set(folded))<4 or folded in (email,email.partition('@')[0])
-                or simple in ('password','passwordpassword','qwerty','qwertyuiop','deepsnooker','deepsnookerstudio',
+        if not value.strip():
+            raise AccountError('密码不能全是空白字符。',passwordIssue='blank')
+        if len(set(folded))<4:
+            raise AccountError('至少用 4 个不同字符，大小写算同一个。',passwordIssue='distinct')
+        if folded in (email,email.partition('@')[0]):
+            raise AccountError('密码不能与邮箱地址或 @ 前的部分相同。',passwordIssue='email')
+        if re.fullmatch(r'(.{1,8})\1+',folded):
+            raise AccountError('请勿将同一段短串反复拼成密码。',passwordIssue='repeat')
+        if (simple in ('password','passwordpassword','qwerty','qwertyuiop','deepsnooker','deepsnookerstudio',
                               'iloveyou','letmein','admin','abcdefghijklmno','abcdefghijklmnopqrstuvwxyz')
-                or folded in ('123456789012345','1234567890123456','123456789012345678','12345678901234567890')
-                or re.fullmatch(r'(.{1,8})\1+',folded)):
-            raise AccountError('这个密码太容易猜到，请换一个更独特的密码。')
+                or folded in ('abcdefgh','87654321','987654321','1q2w3e4r')
+                or (len(folded) >= 8 and '12345678901234567890'.startswith(folded))):
+            raise AccountError('这是常见或容易猜到的密码，请换一句独特的短语。',passwordIssue='common')
     return value.encode('utf8')
 
 
@@ -173,7 +182,7 @@ class PasswordAuth:
                 raise AccountError(EXPIRED,410)
         value=password(data.get('password'),grant.email)
         if value!=password(data.get('confirm')):
-            raise AccountError('两次输入的密码不一致。')
+            raise AccountError('两次输入的密码不一致。',passwordIssue='mismatch')
         salt=secrets.token_bytes(16)
         derived=derive(value,salt)
         with self.store.lock,self.db() as db,db:
@@ -248,6 +257,12 @@ class PasswordAuth:
             email=address(data.get('email'))
             if owner and (owner[1]!=email or owner[2]):
                 raise AccountError('请在个人中心为当前账号设置密码。',409)
+            if type(data.get('resend',False)) is not bool:
+                raise AccountError('无效的重发请求。')
+            letter=self.store.mail.get(key)
+            if letter and letter.email==email and not data.get('resend'):
+                # Retain the original expiry, ticket and failed-attempt budget.
+                return {'pending':self.store._pending(letter,now),'reused':True},None,None
         result,(fresh,_)=self.store.request('send',data,ticket)
         with self.store.lock:
             for k,item in list(self.grants.items()):

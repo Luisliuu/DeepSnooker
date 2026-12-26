@@ -5,8 +5,8 @@ import json
 import re
 
 from accounts import AccountError
-from bridge import SCRIPT
-from cloud import FRIEND, cookie
+from bridge import SCRIPT, table_cookies, table_response
+from cloud import FRIEND
 from guest import Practice, JSON
 
 PREFIX = '/account/friends'
@@ -32,7 +32,7 @@ class GuestDuel(Practice):
         lobby = path in LOBBIES
         en = path.startswith('/en/')
         seat = self.seat(env)
-        safe = dict(env,HTTP_COOKIE=FRIEND+'='+seat if seat and not lobby else '')
+        safe = dict(env,HTTP_COOKIE=table_cookies(env.get('HTTP_COOKIE',''),FRIEND,seat if not lobby else None))
         code,meta,raw = self.bridge.fetch(safe,8816 if lobby or en else self.port,path,FRIEND)
         if code in (302,303,307):
             headers.append(('Location',('/en' if en else '')+'/match#friends'))
@@ -42,6 +42,8 @@ class GuestDuel(Practice):
                 headers[:] = [(a,b) for a,b in headers if a.lower()!=k]
                 headers.append((k,meta[k]))
         if code==200:
+            if meta.get('_day'):
+                headers.append(('Set-Cookie',meta['_day']))
             html,n = SCRIPT.subn(r'\1/account/friends/client\2\3',raw.decode())
             if n!=1 or not lobby and 'data-friend="1"' not in html:
                 raise AccountError('球房暂不可用。',503)
@@ -53,7 +55,7 @@ class GuestDuel(Practice):
                 html=html.replace('<section id="match">','<section id="match" hidden>',1)
                 html=html.replace('id="watchRoom"','id="watchRoom" disabled hidden',1)
                 html=html.replace('</head>','<link rel="stylesheet" href="/account/friends/lobby.css"></head>',1)
-                html,n=re.subn(r'(<section id="setup"[^>]*>\s*<h1>.*?</h1>)',
+                html,n=re.subn(r'(<section id="setup"[^>]*>\s*<h1(?: id="title")?>.*?</h1>)',
                     lambda m:m[1]+'<p class="guest-note">'+note+'<br><a href="'+login+'">'+link+'</a></p>',html,count=1,flags=re.S)
                 if n!=1:
                     raise AccountError('球房暂不可用。',503)
@@ -115,8 +117,9 @@ if(document.documentElement.dataset.guestDuel && location.pathname.endsWith('/ma
             return 200,JSON,json.dumps(result).encode()
         upstream={'Host':self.bridge.host,'X-Real-IP':str(ipaddress.ip_address(env['HTTP_X_DS_SOURCE'])),
                   'Sec-Fetch-Site':'same-origin','Origin':'https://'+self.bridge.host,'Content-Type':'application/json'}
-        if seat:
-            upstream['Cookie']=FRIEND+'='+seat
+        cookies=table_cookies(env.get('HTTP_COOKIE',''),FRIEND,seat)
+        if cookies:
+            upstream['Cookie']=cookies
         if cmd not in ENTER and cmd!='status':
             nonce=env.get('HTTP_X_DEEPSNOOKER_ROOM','')
             if not seat or not re.fullmatch('[a-zA-Z0-9_-]{24}',nonce):
@@ -131,8 +134,11 @@ if(document.documentElement.dataset.guestDuel && location.pathname.endsWith('/ma
             raw=res.read(4194305)
             if len(raw)>4194304 or res.getheader('Content-Encoding'):
                 raise AccountError('Invalid response',502)
+            if 200<=res.status<300:
+                assigned,day=table_response(res.getheaders(),FRIEND)
+                if day:
+                    headers.append(('Set-Cookie',day))
             if res.status==200 and cmd in ENTER:
-                assigned=cookie(res.getheader('Set-Cookie',''),FRIEND)
                 if not assigned or json.loads(raw)['friend']['viewer'] is not False:
                     raise AccountError('No seat',502)
                 ticket=self.seat(env,assigned)

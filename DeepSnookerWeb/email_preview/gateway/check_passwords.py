@@ -4,9 +4,42 @@ from tempfile import TemporaryDirectory
 import secrets
 
 from gate import Accounts, Gateway, AccountError, digest
+from password_auth import password
+
+
+def check_rules():
+    email='practice-session@example.test'
+    for sample,reason in [
+        ('wind123', 'length'), ('甲乙丙丁' * 32 + '戊', 'length'),
+        (' ' * 15, 'blank'), ('abCaBcABcaBCabc', 'distinct'),
+        (email.upper(), 'email'), (email.split('@')[0], 'email'),
+        ('abcd' * 4, 'repeat'), ('123456789012345', 'common'),
+        ('12345678', 'common'), ('password', 'common'), ('aBcaBCab','distinct'),
+        ('control\tcharacter', 'control')
+    ]:
+        if reason!='control' and len(sample)<=128:
+            assert password(sample)==sample.encode()
+        else:
+            try:
+                password(sample)
+            except AccountError as err:
+                assert not err.details
+            else:
+                raise AssertionError('Invalid sign-in input accepted')
+        try:
+            password(sample,email)
+        except AccountError as err:
+            assert err.status==400 and err.details==dict(passwordIssue=reason),reason
+        else:
+            raise AssertionError(reason)
+    for sample in ['松间明月照我窗前','west oak','fresh wind moon','一杆过后再去看看窗外的蓝色天空','🌕' * 124+'风雨霜雪']:
+        assert password(sample,email)==sample.encode()
+    assert password('e\u0301clair at sunrise',email)==password('éclair at sunrise')
+    print('PASS creation rules, code-point boundaries, normalization, sign-in compatibility')
 
 
 def run():
+    check_rules()
     with TemporaryDirectory() as d:
         now=[100000]
         sent=[]
@@ -20,7 +53,7 @@ def run():
             db.execute('INSERT INTO profiles VALUES(27,6,?)',('老玩家',))
             db.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(old),27,now[0]+70000,1))
             db.execute("INSERT INTO saves VALUES(27,'ref','game',1,1,'{}','snapshot')")
-        first=secrets.token_urlsafe(24)
+        first='west oak'
         new=secrets.token_urlsafe(24)
         def req(op,session='',ticket='',expected=200,**kw):
             data=dict(email=email,_ip='192.0.2.40')
@@ -35,6 +68,14 @@ def run():
         assert not req('state',old)[0]['hasPassword']
         req('send',old,email='other@example.test',expected=409)
         _,_,t=req('send',old)
+        now[0]+=70
+        restored=req('send',old,t)
+        assert restored[1:]==(None,None) and restored[0]['reused']
+        assert restored[0]['pending']==dict(email=email,remaining=230,resend=50)
+        assert req('state',old,t)[0]['pending']==restored[0]['pending']
+        req('send',old,t,resend=True,expected=429)
+        req('send',old,t,resend='true',expected=400)
+        assert len(sent)==1
         req('verify',old,t,code=sent[-1][1],email='other@example.test',expected=410)
         _,change,g=req('verify',old,t,code=sent[-1][1])
         assert not change
@@ -48,13 +89,14 @@ def run():
         gw=start()
         _,(other,ttl),_=req('login',password=first,remember=True)
         assert ttl==2592000 and len(sent)==1 and gw.cloud.who(other)==27
-        now[0]+=61
+        now[0]+=121
         _,_,t=req('send')
         wrong='000001' if sent[-1][1]=='000000' else '000000'
         for i in range(5):
+            assert req('send','',t)[0]['reused']
             req('verify','',t,code=wrong,expected=400 if i<4 else 410)
         req('verify','',t,code=sent[-1][1],expected=410)
-        now[0]+=61
+        now[0]+=121
         _,_,t=req('send')
         _,_,g=req('verify','',t,code=sent[-1][1])
         now[0]+=301
@@ -78,6 +120,18 @@ def run():
         now[0]+=901
         req('login',password=new)
         assert len(sent)==4
+        now[0]+=121
+        _,_,previous=req('send')
+        now[0]+=119
+        req('send','',previous,resend=True,expected=429)
+        req('send',expected=429)
+        now[0]+=1
+        assert req('send','',previous)[0]['pending']['remaining']==180
+        _,_,fresh=req('send','',previous,resend=True)
+        req('verify','',previous,code=sent[-2][1],expected=410)
+        assert req('state','',fresh)[0]['pending']['resend']==120
+        assert len(sent)==6
+        print('PASS same proof, expiry, attempt budget, explicit resend and replacement at 120 seconds')
         print('PASS old identity/profile/session/saves, code and proof expiry, reset, throttle across restart, no mail on login')
 
 

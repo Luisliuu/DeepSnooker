@@ -13,7 +13,7 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent/'app' if (HERE.parent/'app').is_dir() else HERE.parent)]
 import monitor
-from combined import Combined
+from combined import Combined, estimates
 from web_server import WebApp, site_for
 from rooms import Rooms
 from table_watch import TableWatch
@@ -25,6 +25,47 @@ HOST='test.example.org'
 
 class Quiet(WSGIRequestHandler):
     def log_message(self,*args): pass
+
+
+class AdjustmentTest(unittest.TestCase):
+    def test_online_baseline_and_new_samples(self):
+        day=20813
+        t=day*86400-28800
+        cut=t+1805
+        fix=[[0,180,1800,25,920,9],[1,180,900,11,451,6]]
+        rules={str(day):dict(base=[100,1,105],estimate=[30,2000,105],until=cut,online=fix)}
+        data={'days':[[day,115,300,127,0,t,cut+400]],
+              'slots':[[day,0,180,1800,25,t+3],[day,1,180,900,11,t+950],[day,2,81,662,15,t+1910]]}
+        original=json.loads(json.dumps(data))
+        for _ in range(2):
+            estimates(data,rules)
+            self.assertEqual(data['slots'],original['slots'])
+            item=data['estimates'][str(day)]
+            self.assertEqual(item['online'],{0:[920,9],1:[451,6]})
+            self.assertEqual(item['values'],[45,2299,127])
+        for row in ([1,180,900,11,451,1],[0,180,1800,25,900,7],[1,179,900,11,451,6],
+                    [1,180,900,11,-1,0],[1,180,900,11,300],None):
+            rules[str(day)]['online']=[fix[0],row]
+            estimates(data,rules)
+            self.assertNotIn('online',data['estimates'][str(day)])
+        self.assertEqual(data['slots'],original['slots'])
+
+    def test_original_and_increment(self):
+        day=20813
+        cut=day*86400-28800+600
+        rule={str(day):dict(base=[500,120,550],estimate=[25,22000,550],until=cut)}
+        data={'days':[[day,505,500,570,0,cut-600,cut+120],[day+1,2,15,4,1,cut+86400,cut+86500]]}
+        before=json.loads(json.dumps(data))
+        for _ in range(2):
+            estimates(data,rule)
+            self.assertEqual(data['days'],before['days'])
+            self.assertEqual(data['estimates'],{str(day):dict(values=[30,22380,570],until=cut,hits=False)})
+        for bad in (dict(until=cut+300),dict(base=[501,501,551]),dict(estimate=[1,-1,20]),dict(until=0)):
+            estimates(before,{str(day):dict(rule[str(day)],**bad)})
+            self.assertNotIn('estimates',before)
+        estimates(before,{str(day):dict(rule[str(day)],estimate=[25,22000,600])})
+        self.assertTrue(before['estimates'][str(day)]['hits'])
+        self.assertEqual(before['estimates'][str(day)]['values'][2],620)
 
 
 class DualTest(unittest.TestCase):

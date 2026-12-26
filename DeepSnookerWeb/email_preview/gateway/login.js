@@ -20,7 +20,8 @@ if (en) {
     address:'Email address',get:'Sign in',codeLabel:'6-digit code',go:'Verify email',
     register:'Register or set a password',forgot:'Forgot password?',setupExisting:'Set your first password',
     pwLabel:'Password',newLabel:'New password',confirmLabel:'Confirm new password',
-    rules:'Use 15–128 characters. Try a memorable phrase and avoid common passwords.',
+    ruleTitle:'What are the requirements for a new password?',
+    rules:'Use 8–128 characters with at least 4 distinct characters. Uppercase and lowercase count as one. Spaces and Chinese characters are allowed. No mix of letters, numbers or symbols is required. Avoid common passwords, repeated patterns, your email address and the part before @.',
     rememberLabel:'Stay signed in for 30 days on this device',edit:'Cancel and go back',again:'Resend code',
     resume:'Return home',logout:'Sign out',back:'Back to home',guide:'Player guide',
     privacy:'Brevo sends your code. Personal games sync to your account with a browser backup. Admins see your ID, name, masked email, tables, and play and viewing time.',
@@ -34,8 +35,45 @@ if (en) {
   $('guestFriends').href='/en/match#friends';
 }
 const welcome = $('intro').textContent, title = $('title').textContent;
-let busy = false, until = 0, recipient = '';
+$('earlyRules').textContent=$('rules').textContent;
+const passwordMessages={
+  length:'Use 8–128 characters.',
+  control:'Remove control characters from the password.',
+  blank:'Use more than just whitespace.',
+  distinct:'Use at least 4 distinct characters. Uppercase and lowercase count as one.',
+  email:'Your password cannot match your email address or the part before @.',
+  repeat:'Avoid repeating the same short sequence throughout your password.',
+  common:'This password is too common or predictable. Try a unique phrase.',
+  mismatch:'Passwords do not match.'
+};
+function passwordHint(hint){
+  $('pwHint').textContent=hint;
+  $('newPassword').setAttribute('aria-invalid',hint?'true':'false');
+}
+// Count normalized Unicode code points just like the gateway. Nothing is sent while typing.
+function measurePassword(){
+  const value=$('newPassword').value.normalize('NFC');
+  const count=Array.from(value).length;
+  $('pwCount').textContent=count+' / 128';
+  let hint='';
+  if(count && count<8)hint=text('还差 '+(8-count)+' 个字符。','Add '+(8-count)+' more '+(count===7?'character.':'characters.'));
+  else if(count>128)hint=text('超出 '+(count-128)+' 个字符。','Remove '+(count-128)+' '+(count===129?'character.':'characters.'));
+  passwordHint(hint);
+  return !hint;
+}
+$('newPassword').addEventListener('input',()=>{measurePassword();$('error').textContent='';});
+$('confirm').addEventListener('input',()=>{$('error').textContent='';});
+let busy = false, until = 0, recipient = '', expires = 0;
+const lifetime=document.createElement('p');
+lifetime.className='small';
+$('verify').insertBefore(lifetime,$('codeLabel'));
 function countdown() {
+  if(!$('verify').hidden){
+    const left=Math.max(0,Math.ceil((expires-Date.now())/1000));
+    lifetime.textContent=left?text('验证码剩余有效时间 ','Code expires in ')+Math.floor(left/60)+'∶'+String(left%60).padStart(2,'0'):
+      text('验证码已过期，请重新发送。','Code expired. Request a new one.');
+    $('go').disabled=busy||!left;
+  }
   const wait = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   $('again').disabled = busy || wait > 0;
   $('again').textContent = wait ? text(wait+' 秒后重发','Resend in '+wait+'s') : text('重新发送','Resend code');
@@ -47,6 +85,7 @@ function render(res, auto) {
   $('loginFields').hidden=$('choices').hidden=!normal;
   $('password').disabled=!normal;
   $('privacy').hidden=!mode;
+  $('passwordHelp').open=!!mode;
   $('email').readOnly=mode==='existing';
   $('get').textContent=normal?text('登录','Sign in'):text('获取验证码','Send code');
   $('edit').hidden=!!player||normal;
@@ -57,6 +96,7 @@ function render(res, auto) {
   $('done').hidden=!resetComplete;
   $('error').textContent='';
   $('password').value=$('code').value=$('confirm').value=$('newPassword').value='';
+  measurePassword();
   document.body.classList.toggle('signed',!!player);
   current=player;
   document.title=text('邮箱登录','Sign in')+' · DeepSnooker';
@@ -86,7 +126,9 @@ function render(res, auto) {
   if (pending) {
     recipient=pending.email;
     $('title').textContent=text('查收验证码','Check your inbox');
-    $('intro').textContent=text('已发送至 '+recipient+'。请在 5 分钟内输入。','Sent to '+recipient+'. Enter the code within 5 minutes.');
+    $('intro').textContent=text('请查收 '+recipient+' 的邮件，也请检查垃圾箱。重发后仅最新验证码有效。',
+      'Check '+recipient+' and your spam folder. After resending, only the latest code works.');
+    expires=Date.now()+pending.remaining*1000;
     until=Date.now()+pending.resend*1000;
     countdown(); $('code').focus();
     return;
@@ -119,6 +161,17 @@ async function call(action,data={}) {
       headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     const res=await r.json();
     if (!r.ok) {
+      if(action==='set-password'&&r.status===400&&Object.hasOwn(passwordMessages,res.passwordIssue)){
+        const reason=text(res.error,passwordMessages[res.passwordIssue]);
+        if(res.passwordIssue==='mismatch'){
+          $('error').textContent=reason;
+          $('confirm').focus();
+        }else{
+          passwordHint(reason);
+          $('newPassword').focus();
+        }
+        return;
+      }
       if (r.status===410 || r.status===409) render({},false);
       const message=r.status===429?'Too many requests or mail quota reached. Try later.':
         r.status===410?'Code expired. Request another.':r.status===401?'Check your credentials or set your first password.':
@@ -153,12 +206,16 @@ $('send').onsubmit=e=>{
 $('verify').onsubmit=e=>{e.preventDefault();call('verify',{email:recipient,code:$('code').value});};
 $('setup').onsubmit=e=>{
   e.preventDefault();
+  if(!measurePassword()){$('newPassword').focus();return;}
   const password=$('newPassword').value,confirm=$('confirm').value;
-  if(password!==confirm){$('error').textContent=text('两次输入的密码不一致。','Passwords do not match.');return;}
+  if(password.normalize('NFC')!==confirm.normalize('NFC')){
+    $('error').textContent=text('两次输入的密码不一致。',passwordMessages.mismatch);
+    $('confirm').focus();return;
+  }
   call('set-password',{email:recipient,password,confirm});
 };
 $('edit').onclick=()=>call('cancel');
-$('again').onclick=()=>call('send',{email:recipient});
+$('again').onclick=()=>call('send',{email:recipient,resend:true});
 $('logout').onclick=()=>{ $('email').value=''; $('remember').checked=false;call('logout'); };
 setInterval(countdown,1000);
 window.addEventListener('pageshow',e=>{if(e.persisted)call('state');});

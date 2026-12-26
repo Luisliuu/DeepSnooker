@@ -23,6 +23,8 @@ function stats(f){
    }
    if(f)s.frames.push([d,15,10,3291,1]);
  }
+ const online=Object.fromEntries(Array.from({length:96},(_,q)=>[q,[f?27:50,q===88?(f?8:16):6]]));
+ s.estimates={[day-1]:{values:[f?151:938,1008000,f?62:33650],hits:!f,until:day*86400-28801,online}};
  return s;
 }
 async function run(){
@@ -59,6 +61,41 @@ async function run(){
    await shot('live');
    await p.click('#histBtn');await p.waitForSelector('#primaryBtn');
    assert.equal(await p.innerText('#people'),'58');
+   await p.selectOption('#dayPick',String(day-1));
+   assert.equal(await p.innerText('#people'),'约 938');
+   assert.match(await p.innerText('#hours'),/约 280 时/);
+   assert.match(await p.innerText('#hits'),/约 33650/);
+   assert.match(await p.innerText('#dayInfo'),/估算/);
+   assert.match(await p.innerText('#daily'),/约 938/);
+   assert.equal(await p.innerText('#mean'),'约 5');
+   assert.equal(await p.innerText('#peak'),'约 16');
+   assert.match(await p.innerText('#when'),/22:00–22:15/);
+   assert.match(await p.innerText('#point'),/均值 约 5 · 峰值 约 16/);
+   await p.selectOption('#resolution','1');
+   assert.match(await p.innerText('#point'),/22:00–22:15/);
+   await p.selectOption('#trend','meanOnline');
+   assert.match(await p.innerText('#dayInfo'),/平均在线（估算）5 人/);
+   await p.selectOption('#trend','high');
+   assert.match(await p.innerText('#dayInfo'),/在线峰值（估算）16 人/);
+   assert.match(await p.innerText('#daily'),/22:00–22:15/);
+   await shot('estimate');
+   await p.click('#switchEstimates');
+   assert.equal(await p.innerText('#people'),'57');
+   assert.equal(await p.innerText('#mean'),'7.5');
+   assert.equal(await p.innerText('#peak'),'18');
+   assert.doesNotMatch(await p.innerText('#dayInfo'),/估算/);
+   assert.doesNotMatch(await p.innerText('#hits'),/约/);
+   await p.click('#switchEstimates');
+   await p.click('#friendBtn');
+   assert.equal(await p.innerText('#people'),'约 151');
+   assert.equal(await p.innerText('#mean'),'约 2.7');
+   assert.equal(await p.innerText('#peak'),'约 8');
+   await p.selectOption('#hourKind','players');
+   assert.doesNotMatch(await p.innerText('#point'),/约/);
+   await p.selectOption('#hourKind','active');
+   assert.doesNotMatch(await p.innerText('#hits'),/约/);
+   await p.click('#today');
+   assert.doesNotMatch(await p.innerText('#mean'),/约/);
    await p.click('#friendBtn');
    assert.equal(await p.innerText('#people'),'13');
    assert.equal(await p.innerText('#topWatch'),'5 人');

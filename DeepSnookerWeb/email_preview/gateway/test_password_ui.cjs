@@ -1,0 +1,80 @@
+// Test the account page without live credentials, mail or network traffic.
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+async function exercise(browser,en,width){
+  const p=await browser.newPage({viewport:{width,height:820}});
+  p.setDefaultTimeout(5000);
+  const calls=[],errors=[];
+  const email='practice-session@example.test';
+  let approved=false;
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',async r=>{
+    const url=new URL(r.request().url());
+    if(url.origin!=='https://account.test')return r.abort();
+    const name=url.pathname.replace(/^\/account\/?/,'');
+    const files={'':'login.html','ui.css':'login.css','ui.js':'login.js','balls.css':'balls.css'};
+    if(files[name])return r.fulfill({path:path.join(__dirname,files[name])});
+    if(r.request().method()!=='POST')return r.fulfill({status:204});
+    calls.push(name);
+    if(name==='login')return r.fulfill({status:401,json:{error:'邮箱或密码不正确。'}});
+    if(name==='send')return r.fulfill({json:{pending:{email,remaining:300,resend:120}}});
+    if(name==='verify'){
+      approved=true;
+      return r.fulfill({json:{approved:{email,reset:en}}});
+    }
+    if(name==='set-password'&&approved)
+      return r.fulfill({status:400,json:{passwordIssue:'distinct',error:'至少用 4 个不同字符，大小写算同一个。'}});
+    return r.fulfill({json:{}});
+  });
+  await p.goto('https://account.test/account'+(en?'?lang=en':''));
+  await p.waitForSelector('#register');
+  await p.click('#ruleTitle');
+  assert.match(await p.innerText('#earlyRules'),/8–128/);
+  await p.fill('#email',email);
+  await p.fill('#password','short');
+  await p.click('#get');
+  await p.waitForSelector('#error:visible');
+  assert.ok(calls.includes('login'));
+  await p.click(en?'#forgot':'#register');
+  assert.ok(await p.isVisible('#earlyRules'));
+  assert.match(await p.innerText('#earlyRules'),en?/4 distinct/:/4 个不同/);
+  await p.click('#get');
+  await p.fill('#code','123456');
+  await p.click('#go');
+  await p.waitForSelector('#newPassword');
+  assert.equal(await p.textContent('#earlyRules'),await p.textContent('#rules'));
+  const before=calls.length;
+  await p.fill('#newPassword','🌕'.repeat(6)+'e\u0301');
+  assert.match(await p.innerText('#pwCount'),/^7 /);
+  assert.match(await p.innerText('#pwHint'),en?/1 more character/:/1 个字符/);
+  await p.fill('#confirm','different');
+  await p.click('#savePassword');
+  await p.fill('#newPassword','松间明月照我窗前');
+  assert.match(await p.innerText('#pwCount'),/^8 /);
+  assert.equal(await p.textContent('#pwHint'),'');
+  assert.equal(await p.getAttribute('#newPassword','aria-invalid'),'false');
+  await p.fill('#newPassword','🌕'.repeat(129));
+  assert.match(await p.innerText('#pwHint'),en?/Remove 1/:/超出 1/);
+  await p.fill('#newPassword','abc'.repeat(5));
+  await p.click('#savePassword');
+  assert.match(await p.innerText('#error'),en?/do not match/:/不一致/);
+  await p.fill('#confirm','abc'.repeat(5));
+  assert.equal(calls.length,before);
+  await p.click('#savePassword');
+  await p.waitForSelector('#pwHint:visible');
+  assert.match(await p.innerText('#pwHint'),en?/4 distinct/:/4 个不同/);
+  assert.equal(await p.getAttribute('#newPassword','aria-invalid'),'true');
+  await p.fill('#newPassword','');
+  assert.ok(!await p.isVisible('#pwHint'));
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);
+  await p.close();
+  console.log('PASS',en?'English reset':'Chinese setup',width);
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true});
+  try{
+    for(const width of [320,390,1280])for(const en of [false,true])await exercise(browser,en,width);
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

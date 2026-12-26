@@ -1,4 +1,6 @@
 (() => {
+  // New monitor bundles share one poll between live presence and analytics.
+  if(typeof playerAnalytics!=='undefined'){playerAnalytics.enable();return}
   const nav=document.getElementById('views');
   if (!nav) return;
   const button=document.createElement('button');

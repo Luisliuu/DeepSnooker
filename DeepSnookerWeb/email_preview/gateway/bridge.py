@@ -15,6 +15,37 @@ GAME = re.compile(r'/(?:en/)?(?:practice|match|game|flat|studio|duel)')
 CLIENT = r'/(?:en/(?:lang-[0-9a-f]{12}/|ui/)?)?(?:static/[0-9a-f]{24}/)?client\.js'
 SCRIPT = re.compile(r'(<script\b[^>]*?\bsrc=")('+CLIENT+')(")')
 JS = 'text/javascript; charset=utf-8'
+DAY_COOKIE = '__Host-DSDay'
+DAY_VALUE = re.compile(r'[0-9]{1,8}\.[a-f0-9]{32}')
+
+
+def table_cookies(raw, name, seat):
+    """Only the selected seat and a daily marker may reach game servers."""
+    assert name in (PERSONAL,FRIEND)
+    parts = [name+'='+seat] if seat else []
+    markers = [p.strip().partition('=')[2] for p in raw.split(';')
+               if p.strip().startswith(DAY_COOKIE+'=')]
+    if len(markers)==1 and DAY_VALUE.fullmatch(markers[0]):
+        # The upstream collector checks the day and rotates expired markers.
+        parts.append(DAY_COOKIE+'='+markers[0])
+    return '; '.join(parts)
+
+
+def table_response(fields, name):
+    """Parse Set-Cookie separately. A response can issue both a seat and a marker."""
+    seat = day = ''
+    for key,value in fields:
+        if key.lower()!='set-cookie':
+            continue
+        field,_,attrs=value.partition(';')
+        k,_,v=field.partition('=')
+        if k==name and re.fullmatch('[A-Za-z0-9_-]{43}',v):
+            seat=v
+        if k==DAY_COOKIE and DAY_VALUE.fullmatch(v):
+            ttl=re.search(r'(?:^|;)\s*Max-Age=([0-9]{1,5})\s*(?:;|$)',attrs,re.I)
+            if ttl and 0<int(ttl[1])<=86400:
+                day=field+'; Path=/; Max-Age='+ttl[1]+'; Secure; HttpOnly; SameSite=Lax'
+    return seat,day
 
 
 class Bridge:
@@ -53,8 +84,13 @@ class Bridge:
         headers = {'Host': self.host, 'X-Real-IP': str(ipaddress.ip_address(env['HTTP_X_DS_SOURCE'])),
                    'Sec-Fetch-Site': env.get('HTTP_SEC_FETCH_SITE', 'none')}
         if name:
-            seat = cookie(env.get('HTTP_COOKIE',''), name)
-            if seat:
+            raw = env.get('HTTP_COOKIE','')
+            seat = cookie(raw, name)
+            if name in (PERSONAL,FRIEND) and GAME.fullmatch(path):
+                allowed = table_cookies(raw,name,seat)
+                if allowed:
+                    headers['Cookie'] = allowed
+            elif seat:
                 headers['Cookie'] = name+'='+seat
         if nonce:
             headers.update({'X-DeepSnooker-Room':nonce, 'X-DeepSnooker-Save':'1'})
@@ -65,7 +101,15 @@ class Bridge:
             data = res.read(3*1024*1024+1)
             if len(data) > 3*1024*1024 or res.getheader('Content-Encoding'):
                 raise AccountError('Unexpected response', 502)
-            return res.status, dict((k.lower(),v) for k,v in res.getheaders()), data
+            fields=res.getheaders()
+            meta={k.lower():v for k,v in fields if k.lower() not in ('set-cookie','_day')}
+            if name in (PERSONAL,FRIEND) and GAME.fullmatch(path) and res.status==200:
+                assigned,day=table_response(fields,name)
+                if assigned:
+                    meta['set-cookie']=name+'='+assigned+'; Path=/; Secure; HttpOnly; SameSite=Lax'
+                if day:
+                    meta['_day']=day
+            return res.status,meta,data
         finally:
             conn.close()
 
@@ -94,6 +138,8 @@ class Bridge:
             if key in meta:
                 headers[:] = [(k,v) for k,v in headers if k.lower()!=key]
                 headers.append((key,meta[key]))
+        if meta.get('_day'):
+            headers.append(('Set-Cookie',meta['_day']))
         if code == 200 and meta.get('content-type','').startswith('text/html'):
             html = data.decode()
             scope = self.cloud.scope(uid)

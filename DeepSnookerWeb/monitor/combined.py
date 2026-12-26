@@ -12,6 +12,51 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from monitor import App, assets, history, read_feed
 
 
+def online_projection(data, day, rows, cutoff):
+    """Match the saved sample counts and raw totals before applying any slot."""
+    if not isinstance(rows,list) or not 0<len(rows)<=96:
+        return {}
+    raw={q:(n,s,p) for d,q,n,s,p,_ in data.get('slots',()) if d==day}
+    adjusted={}
+    for row in rows:
+        if not isinstance(row,list) or len(row)!=6 or not all(type(x) is int and 0<=x<2**53 for x in row):
+            return {}
+        q,n,total,peak,new_total,new_peak=row
+        if q in adjusted or q>=96 or day*86400-28800+900*q>cutoff:
+            return {}
+        if raw.get(q)!=(n,total,peak) or n==0 or not new_peak<=new_total<=new_peak*n:
+            return {}
+        adjusted[q]=[new_total,new_peak]
+    return adjusted
+
+
+def estimates(data, rules):
+    """Project only the damaged prefix of a date. Keep the raw feed intact."""
+    if not data or not rules:
+        return
+    projected={}
+    for day,players,seconds,shots,_,_,end in data['days']:
+        rule=rules.get(str(day))
+        if not isinstance(rule,dict):
+            continue
+        base,adjusted,cut=rule.get('base'),rule.get('estimate'),rule.get('until')
+        if not all(isinstance(v,list) and len(v)==3 and
+                   all(type(i) is int and 0<=i<2**53 for i in v) for v in (base,adjusted)):
+            continue
+        if type(cut) is not int or (cut+28800)//86400!=day or cut>end:
+            continue
+        delta=[a-b for a,b in zip((players,seconds,shots),base)]
+        if min(delta)<0 or not 0<adjusted[0]<=adjusted[2]:
+            continue
+        projected[str(day)]={'values':[x+y for x,y in zip(adjusted,delta)],
+                             'until':cut,'hits':base[2]!=adjusted[2]}
+        online=online_projection(data,day,rule.get('online'),cut)
+        if online:
+            projected[str(day)]['online']=online
+    if projected:
+        data['estimates']=projected
+
+
 class Combined:
     # Reuse response headers, content encoding and error handling. The primary
     # owns all sessions. No verifier, login form submissions or game requests here.
@@ -24,6 +69,13 @@ class Combined:
         self.feed = feed
         self.port = int(re.fullmatch(r'tables-([0-9]{4,5})\.js', feed.name)[1])
         self.assets = assets()
+        self.rules={}
+        try:
+            rules=json.loads(Path(__file__).with_name('history-estimates.json').read_text('utf8'))
+            if isinstance(rules,dict):
+                self.rules={k:v for k,v in rules.items() if k in ('primary','friend') and isinstance(v,dict)}
+        except (OSError,ValueError,RecursionError):
+            pass
 
     def primary(self, path, ip, value):
         con = http.client.HTTPConnection('127.0.0.1', self.upstream, timeout=3)
@@ -78,6 +130,9 @@ class Combined:
         except (OSError,KeyError,TypeError,ValueError,RecursionError,OverflowError):
             # A lost friend heartbeat must not look like eight empty tables.
             result['friend'] = None
+        if path.endswith('/history'):
+            estimates(result,self.rules.get('primary'))
+            estimates(result['friend'],self.rules.get('friend'))
         return 200, result
 
 

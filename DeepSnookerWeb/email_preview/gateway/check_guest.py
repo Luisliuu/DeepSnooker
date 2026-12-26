@@ -12,11 +12,13 @@ from wsgiref.util import setup_testing_defaults
 from waitress import create_server
 from gate import Accounts, Gateway, HOST, COOKIE
 from guest import GUEST, PREFIX, PERSONAL
-from bridge import Bridge
+from bridge import Bridge, table_cookies, table_response
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,os.environ.get('DS_APP',str(HERE.parents[1])))
 from web_server import WebApp, Rooms, site_for
+from usage import Usage, Ledger, TAG, DAY, OFFSET, dayof
+import time
 
 
 def main():
@@ -26,7 +28,14 @@ def main():
         store = Accounts(root/'accounts.db',lambda e,c:mail.update({e:c}))
         gateway = Gateway(store)
         app = WebApp(site_for(8801,origin='https://'+HOST),Rooms(10,600,1),save_key=root/'private'/'save')
-        server = create_server(app,host='127.0.0.1',port=0,threads=4)
+        clock=[dayof(time.time())*DAY-OFFSET+600]
+        usage=Usage(app,root,root/'report.json',clock=lambda:clock[0])
+        ledger=Ledger(root/'history.sqlite3')
+        def stats():
+            batch=[usage.events.get_nowait() for _ in range(usage.events.qsize())]
+            ledger.update(clock[0],batch)
+            return ledger.snapshot(clock[0])['days'][-1][1:4]
+        server = create_server(usage,host='127.0.0.1',port=0,threads=4)
         threading.Thread(target=server.run,daemon=True).start()
         gateway.practice.port = server.effective_port
         gateway.duel.port = server.effective_port
@@ -65,14 +74,69 @@ def main():
                 assert b'ds.web.save.guest.v1' in call(src)
             assert not app.rooms.seats and not mail
             api = PREFIX+'/api/'
+            visitor={}
+            visit=call(api+'enter',{},jar=visitor)['nonce']
+            clock[0]+=5
+            call('/game',jar=visitor)
+            for v in (1,2,3):
+                clock[0]+=10
+                call(api+'step',dict(version=v,action=dict(azimuth_deg=90,drive=.2)),jar=visitor,nonce=visit)
+            observed=stats()
+            print('Three guest shots (players, seconds, shots):',observed)
+            assert observed==(1,35,3)
+            assert set(visitor)=={GUEST,TAG}
+            import previous_guests
+            old=gateway
+            prior=create_server(old,host='127.0.0.1',port=0,threads=3)
+            threading.Thread(target=prior.run,daemon=True).start()
+            ports=previous_guests.PREVIOUS
+            try:
+                previous_guests.PREVIOUS=(prior.effective_port,prior.effective_port)
+                gateway=Gateway(store)
+                gateway.previous_guests=True
+                gateway.practice.port=server.effective_port
+                gateway.bridge.fetch=fetch
+                call('/allow',jar=visitor,status=204,HTTP_X_DS_URI='/game',HTTP_X_DS_METHOD='GET')
+                assert visit.encode() in call('/game',jar=visitor)
+                assert call(api+'enter',{},jar=visitor)['nonce']==visit
+                assert call(api+'session',jar=visitor)['version']==4
+                call(api+'step',dict(version=4,action=dict(azimuth_deg=90,drive=.2)),jar=visitor,nonce=visit)
+                assert call(api+'session',jar=visitor)['version']==5
+                other={GUEST:'z'*43}
+                assert call(api+'enter',{},jar=other,HTTP_X_DS_SOURCE='192.0.2.9')['nonce']!=visit
+                assert len(gateway.practice.seats)==1 and len(old.practice.seats)==1
+                call(api+'state',jar=other,nonce=visit,status=410)
+                print('PASS live guest retained, stale ticket assigned to new service, no seat crossover')
+                stats()
+            finally:
+                previous_guests.PREVIOUS=ports
+                gateway=old
+                prior.close()
+            marker=TAG+'='+visitor[TAG]
+            private=COOKIE+'='+'a'*43+'; '+PERSONAL+'='+'b'*43+'; '+marker
+            assert table_cookies(private,PERSONAL,None)==marker
+            assert not table_cookies(private+'; '+marker,PERSONAL,None)
+            assert not table_cookies(TAG+'=invalid',PERSONAL,None)
+            # Multiple Set-Cookie fields have independent semantics, in either order.
+            fields=[('Set-Cookie',marker+'; Path=/; Max-Age=300; Secure; HttpOnly; SameSite=Lax'),
+                    ('Set-Cookie',PERSONAL+'='+'s'*43+'; Secure; HttpOnly'),
+                    ('Set-Cookie',COOKIE+'='+'t'*43)]
+            assert table_response(fields,PERSONAL)==table_response(reversed(fields),PERSONAL)==('s'*43,fields[0][1])
+            clock[0]+=DAY
+            old_day=visitor[TAG]
+            call(api+'activity',{},jar=visitor,nonce=visit,status=204)
+            assert visitor[TAG]!=old_day
+            assert stats()==(0,0,0)
             a,b={},{}
             assert call(api+'session',jar=a) is None
             assert call(api+'layouts',jar=a)
             opened=call(api+'enter',{},jar=a)
-            assert set(a)=={GUEST}
+            assert set(a)=={GUEST,TAG}
+            before=a[TAG]
             n=opened['nonce']
             assert call(api+'enter',{},jar=a)['nonce']==n
             game=call('/game',jar=a)
+            assert a[TAG]==before
             assert n.encode() in game and b'data-guest' in game
             reset=call(api+'reset',dict(mode='practice',version=1,newFrame=True,preset='practice'),jar=a,nonce=n)
             assert reset['state']['mode']=='practice'
@@ -106,7 +170,7 @@ def main():
             for path in ('/match','/en/match'):
                 call('/allow',status=204,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET')
                 page=call(path).decode()
-                assert 'data-guest-duel' in page
+                assert 'data-guest-duel' in page and page.count('class="guest-note"')==1
                 src=re.search(r'src="(/account/friends/client/[^"]+)"',page)[1]
                 assert b'/account/friends' in call(src)
             base='/account/friends/'
@@ -122,6 +186,9 @@ def main():
             call(f+'ready',opts,jar=b,nonce=two)
             assert call(f+'ready',opts,jar=a,nonce=one)['friend']['phase']=='playing'
             assert one.encode() in call('/duel',jar=a) and two.encode() in call('/en/duel',jar=b)
+            assert a[TAG]==before and a[TAG]!=b[TAG]
+            stats()
+            clock[0]+=17
             call(f+'state',jar={},nonce=one,status=410)
             start=call(f+'state',jar=a,nonce=one)
             assert start['friend']['phase']=='playing'
@@ -135,6 +202,7 @@ def main():
             sync=call(f+'state?since='+str(v)+'&peer=sync&cue=0',jar=peer,nonce=pid)
             assert sync['state']['version']==v+2 and sync['state']['scores']==hit['state']['scores']
             assert sync['last']['paths']==hit['paths']
+            assert stats()[1:]==(17,2)
             print('PASS guest shot, turn enforcement, opponent animation and score sync')
             call(base+'chat',dict(nonce=one),jar=a)
             call(base+'chat',dict(nonce=two),jar=b)
@@ -152,6 +220,12 @@ def main():
             assert not call('/account/saves',dict(scope=p['scope']),jar=a)['saves']
             html=call('/practice',jar=a)
             assert b'data-owner' in html and b'data-guest' not in html
+            signed={COOKIE:a[COOKIE]}
+            assert b'data-owner' in call('/studio',jar=signed)
+            assert set(signed)=={COOKIE,PERSONAL,TAG}
+            prior=signed.copy()
+            call('/game',jar=signed)
+            assert signed==prior
             call('/allow',jar=a,status=204,HTTP_X_DS_URI='/match',HTTP_X_DS_METHOD='GET')
             # A signed-in player uses the normal game endpoint. Their guest
             # opponent is routed to that same room without any account cookie.
@@ -185,6 +259,7 @@ def main():
             print('PASS practice, tutorial, restore, guest friends, seat isolation, chat, cloud blocked')
         finally:
             server.close()
+            ledger.sql.close()
 
 
 if __name__=='__main__':

@@ -12,7 +12,7 @@ def build(home, monitor, output):
               '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5"/></svg>'
               '意见反馈</button>')
     home = insert(home, '<!-- feedback button -->', button)
-    monitor = insert(monitor, '历史统计</button></nav>', '历史统计</button>'
+    monitor = insert(monitor, '</nav>',
                      '<button id="open-inbox" aria-haspopup="dialog">玩家评论</button></nav>')
     static = output / 'notices'
     static.mkdir(parents=True, exist_ok=True)

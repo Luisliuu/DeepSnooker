@@ -28,6 +28,7 @@ HOST = 'direct.deepsnookerstudio.com'
 COOKIE = '__Host-DSLogin'
 PAGES = re.compile(r'^/(?:en/)?(?:game|flat|studio|play|duel|practice|match|tutorial)/?$')
 JSON = 'application/json; charset=utf-8'
+RESEND_SECONDS = 120
 
 
 def bucket(email):
@@ -38,6 +39,12 @@ def bucket(email):
 
 
 class Accounts(LocalAccounts):
+    @staticmethod
+    def _pending(letter, now):
+        pending=LocalAccounts._pending(letter,now)
+        pending['resend']=max(0,letter.sent+RESEND_SECONDS-now)
+        return pending
+
     def __init__(self, path, deliver, clock=time.time):
         if not callable(deliver):
             raise ValueError('Delivery required')
@@ -78,7 +85,7 @@ class Accounts(LocalAccounts):
                 addr = [t for t, _, s in rows if s == source]
                 total = [t for t, _, _ in rows]
                 wait = max([0] + [times[-n] + period - now for times, n, period in (
-                    (dest, 1, 60), (dest, 6, 3600), (dest, 10, 86400),
+                    (dest, 1, RESEND_SECONDS), (dest, 6, 3600), (dest, 10, 86400),
                     (addr, 6, 600), (addr, 30, 86400), (total, 15, 60),
                     (total, 280, 86400)) if len(times) >= n])
                 if wait:
@@ -132,6 +139,11 @@ class Gateway:
             raise AccountError('Forbidden', 403)
         raw = env.get('HTTP_COOKIE', '')
         token = get_cookie(raw)
+        if getattr(self,'previous_guests',False):
+            from previous_guests import forward
+            previous=forward(self,env,headers,token)
+            if previous is not None:
+                return previous
         if path == '/allow' and method == 'GET':
             uri = env.get('HTTP_X_DS_URI', '')
             part = uri.split('?')[0]
@@ -279,8 +291,11 @@ def main():
         Brevo(key, email).send(email, code, password=True)
     accounts = Accounts(Path(os.environ['STATE_DIRECTORY']) / 'players.sqlite3', deliver)
     gateway = Gateway(accounts)
+    gateway.previous_guests=os.environ.get('DS_DRAIN_GUESTS')=='1'
     gateway.bridge.chat.start()
     port = 8826 if os.environ.get('DS_ACCOUNT_PAIR')=='1' else 8825
+    if gateway.previous_guests:
+        port=8827
     serve(gateway, host='127.0.0.1', port=port, threads=13, max_request_body_size=16385,
           max_request_header_size=16384, expose_tracebacks=False, ident='DeepSnooker')
 

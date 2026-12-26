@@ -10,7 +10,7 @@ from threading import BoundedSemaphore, Lock
 import time
 
 from accounts import AccountError, digest
-from bridge import CLIENT, JS, SCRIPT
+from bridge import CLIENT, JS, SCRIPT, table_cookies, table_response
 from cloud import PERSONAL, cookie
 
 GUEST = '__Host-DSPractice'
@@ -61,7 +61,7 @@ class Practice:
             raise AccountError('请先进入练习大厅。',401)
         if path in LOBBIES and env.get('QUERY_STRING') == 'mode=tutorial':
             path += '?mode=tutorial'
-        safe = dict(env,HTTP_COOKIE=PERSONAL+'='+sid if sid else '')
+        safe = dict(env,HTTP_COOKIE=table_cookies(env.get('HTTP_COOKIE',''),PERSONAL,sid))
         code, meta, raw = self.bridge.fetch(safe,8816 if en or path.split('?')[0] in LOBBIES
                                             else self.port,path,PERSONAL)
         if code in (302,303,307):
@@ -72,6 +72,8 @@ class Practice:
                 headers[:] = [(a,b) for a,b in headers if a.lower()!=k]
                 headers.append((k,meta[k]))
         if code == 200:
+            if meta.get('_day'):
+                headers.append(('Set-Cookie',meta['_day']))
             html, count = SCRIPT.subn(r'\1/account/guest/client\2\3',raw.decode())
             if count != 1:
                 raise AccountError('练习页暂不可用。',503)
@@ -155,8 +157,9 @@ if(document.documentElement.dataset.guest==='1'){
                 raise AccountError('Invalid room',403)
         upstream = {'Host':self.bridge.host,'X-Real-IP':str(ipaddress.ip_address(env['HTTP_X_DS_SOURCE'])),
                     'Sec-Fetch-Site':'same-origin','Origin':'https://'+self.bridge.host,'Content-Type':'application/json'}
-        if sid:
-            upstream['Cookie'] = PERSONAL+'='+sid
+        cookies=table_cookies(env.get('HTTP_COOKIE',''),PERSONAL,sid)
+        if cookies:
+            upstream['Cookie']=cookies
         if nonce and cmd not in ('enter','layouts','table','session'):
             upstream.update({'X-DeepSnooker-Room':nonce,'X-DeepSnooker-Save':'1'})
         if not self.slots.acquire(False):
@@ -171,9 +174,12 @@ if(document.documentElement.dataset.guest==='1'){
             build = res.getheader('X-DeepSnooker-Build')
             if build:
                 headers.append(('X-DeepSnooker-Build',build))
+            if 200<=res.status<300:
+                assigned,day=table_response(res.getheaders(),PERSONAL)
+                if day:
+                    headers.append(('Set-Cookie',day))
             if res.status==200:
                 if cmd=='enter':
-                    assigned = cookie(res.getheader('Set-Cookie',''),PERSONAL)
                     if not assigned:
                         raise AccountError('No practice seat',502)
                     ticket = self.seat(env,assigned)

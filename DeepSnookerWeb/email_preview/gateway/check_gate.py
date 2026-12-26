@@ -60,7 +60,10 @@ def flow():
     verified,grant,_=req('/account/verify',proof,ticket)
     assert 'approved' in json.loads(verified)
     req('/api/state',cookie=grant.split(';')[0],status=401)
-    pw='testing the sign in flow'
+    invalid,_,_=req('/account/set-password',dict(payload,password='abcd'*4,confirm='abcd'*4),
+                    grant.split(';')[0],status=400)
+    assert json.loads(invalid)['passwordIssue']=='repeat'
+    pw='east sea'
     _,second,_=req('/account/set-password',dict(payload,password=pw,confirm=pw,remember=True),grant.split(';')[0])
     auth=second.split(';')[0]
     assert auth!=ticket and 'Max-Age=2592000' in second
@@ -69,6 +72,8 @@ def flow():
     req('/api/enter',{},auth,202)
     req('/account/verify',proof,ticket,410)
     req('/account/logout',{},auth)
+    invalid,_,_=req('/account/login',dict(payload,password='short'),status=401)
+    assert 'passwordIssue' not in json.loads(invalid)
     req('/api/enter',{},auth,401)
     req('/account/send',payload,status=429)
     print('PASS mail, cookie, session, logout, en/zh and unauthorized APIs',flush=True)
