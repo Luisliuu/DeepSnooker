@@ -10,7 +10,7 @@ export function aimingEngine(remote){
     jobs.clear();
   }
   function start(){
-    worker=new Worker(new URL('./predict-worker.js',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./predict-worker.js',import.meta.url.replace(/\/en\/(?:lang-[a-f0-9]{12}\/)?static\//,'/static/')),{type:'module'});
     worker.onerror=e=>{e.preventDefault();stop()};
     worker.onmessageerror=stop;
     worker.onmessage=({data})=>{

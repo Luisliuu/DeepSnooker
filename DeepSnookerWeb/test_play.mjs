@@ -13,6 +13,20 @@ import {aimingDrag,isAimTap,powerDrag} from './play/input.js';
 import {spread,simulated,previewQueue} from './play/guides.js';
 import {aimingEngine} from './play/prediction.js';
 import {mixCue,liveCue} from './play/live.js';
+import {parseBulletin} from './play/bulletin.js';
+
+{
+  const item={id:'n1',zh:'约球',en:'Match',until:9000};
+  const feed=o=>'<script type="application/json" id="ds-bulletin">'+JSON.stringify(o)+'</script>';
+  assert.deepEqual(parseBulletin(feed(item),8000),item);
+  assert.equal(parseBulletin(feed(item),9000),null);
+  for(const invalid of [{id:' '},{zh:15},{en:''},{until:'9000'},{en:'a'.repeat(361)}]){
+    assert.equal(parseBulletin(feed({...item,...invalid}),8000),null);
+  }
+  for(const prefix of ['',feed(item).slice(0,-4),feed(item).replace('{','?')]){
+    assert.equal(parseBulletin(prefix,8000),null);
+  }
+}
 
 // Crossing north must take the 2° arc with continuous elevation, spin and pull.
 const nearNorth={shot:pose(359),offset:10};

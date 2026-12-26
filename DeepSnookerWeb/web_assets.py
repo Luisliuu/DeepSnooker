@@ -16,7 +16,7 @@ PLAY = (
     'tutorial.css', 'tutorial.js', 'lesson-data.js', 'coach.js', 'review.css', 'review.js',
     'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js', 'spatial.js', 'views.js',
     'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css',
-    'live.js', 'options.js', 'scoreboard.js', 'play.js',
+    'live.js', 'bulletin.js', 'options.js', 'scoreboard.js', 'play.js',
     'prediction.js', 'predict-worker.js', 'predictor.js',
 )
 

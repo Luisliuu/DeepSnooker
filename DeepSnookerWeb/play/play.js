@@ -14,6 +14,7 @@ import {liveCue,mixCue} from './live.js';
 import {poseTools} from './tools.js';
 import {tableCoach} from './coach.js';
 import {playerOptions} from './options.js';
+import {matchAnnouncements} from './bulletin.js';
 import {scoreboard} from './scoreboard.js';
 
 const $=id=>document.getElementById(id);
@@ -41,6 +42,7 @@ let phase='loading',gesture=null,amount=0,film=null;
 let clearance=null,poseTimer,poseSerial=0,checking=false,polling=false;
 let previous=0,previousDrive=0,lensTimer,readyToRetry=false,recoverySave=null;
 const live=online?liveCue(packet=>api('aim',packet),()=>{if(phase==='ready')paint()}):null;
+let stopAnnouncements;
 const board=scoreboard({$,online,watching,owns,canAim});
 const forecast=$('forecast'),map=$('routeMap');
 const engine=aimingEngine(api);
@@ -388,6 +390,12 @@ function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_cro
   const stroke=data.last??(online&&state.shots?last:null);
   last=stroke?.action&&(online||stroke.state?.version===state.version)?stroke:null;
   board.update(state,friend);
+  if(match&&!watching&&document.documentElement.dataset.web){
+    stopAnnouncements??=matchAnnouncements(()=>ready()&&!gesture&&!amount&&!tools.dragging&&!state.done);
+  }else if(stopAnnouncements){
+    stopAnnouncements();
+    stopAnnouncements=null;
+  }
   if(last)previousDrive=last.action.drive;
   phase='ready';
   angle=preferred??address(state);

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公告管理 · DeepSnooker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css"><script src="/editor.js" defer></script></head>
+<body>
+<header><div class="bar"><strong><i></i>DeepSnooker</strong><span>公告管理</span><small id="sync" role="status">正在连接官网…</small><button id="refresh">刷新状态</button></div></header>
+<main>
+<div class="now"><div><a href="/monitor" id="back" hidden>← 球房监控</a><h2 id="live">正在读取…</h2><p id="liveNote"></p></div><button id="reset" class="primary">＋ 新建公告</button></div>
+<section class="library">
+<nav id="tabs"><button data-tab="live" aria-pressed="true">展示中</button><button data-tab="scheduled">待发布</button><button data-tab="history">历史记录</button><button data-tab="trash">回收站</button></nav>
+<p id="manageHint">撤下后可在历史记录中找回。删除会移入回收站。</p>
+<div id="list" aria-live="polite"></div>
+<div class="tools" id="pages" hidden><button id="prev">上一页</button><small id="page"></small><button id="next">下一页</button></div>
+</section>
+<div class="grid">
+<section class="form">
+<div class="row"><h1 id="heading">新建公告</h1><button id="copy" hidden>另存为新公告</button></div>
+<div id="quick" class="tools" hidden><button id="takeDown" class="warn">撤下</button><button id="remove" class="danger">删除</button></div>
+<form id="edit" autocomplete="off">
+<label for="title">公告标题 <span id="nt"></span></label>
+<input id="title" placeholder="例如　周五晚间维护安排" maxlength="60" required>
+<label for="text">正文 <span id="nb"></span></label>
+<textarea id="text" rows="5" placeholder="说明时间、涉及的功能和对玩家的影响。支持分段。" maxlength="1200" required></textarea>
+<details id="english"><summary>英文版本 <small>可选</small></summary>
+<label for="titleEn">英文标题</label><input id="titleEn" lang="en" maxlength="100">
+<label for="textEn">英文正文</label><textarea rows="4" id="textEn" lang="en" maxlength="2000"></textarea>
+</details>
+<label>显示位置</label>
+<div class="choices"><label><input type="radio" name="place" id="normal" checked>普通 · 折叠区内</label><label><input type="radio" name="place" id="important">重要 · 首页常显</label></div>
+<label class="check"><input type="checkbox" id="pinned">置顶到首页最前方</label>
+<label class="check"><input type="checkbox" id="ticker">同时推送对战滚动提醒</label>
+<div id="short" hidden>
+<label for="line">中文短句 · 最多 90 字</label><input id="line" maxlength="90" placeholder="留空时使用公告标题">
+<label for="lineEn">英文短句 · 最多 160 字</label><input id="lineEn" maxlength="160" placeholder="留空时使用英文标题或通用提示">
+</div>
+<label for="start">发布时间 <small>北京时间 UTC+8，留空立即发布</small></label>
+<div class="date"><input type="datetime-local" id="start" max="2099-12-31T23:59"><button type="button" id="later">10 分钟后</button><button type="button" id="immediate">立即</button></div>
+<label for="until">截止时间 <small>北京时间 UTC+8</small></label>
+<div class="date"><input type="datetime-local" id="until" max="2099-12-31T23:59"><button type="button" id="hour">1 小时</button><button type="button" id="day">24 小时</button><button type="button" id="clear">清空</button></div>
+<p id="expiry"></p>
+</form>
+</section>
+<aside>
+<div class="row"><h2>展示预览</h2><div class="switch"><button id="zh" aria-pressed="true">中文</button><button id="en" aria-pressed="false">English</button></div></div>
+<div class="preview">
+<div class="scene">
+<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<radialGradient id="bed"><stop stop-color="#207550"/><stop offset="1" stop-color="#0b402c"/></radialGradient>
+<radialGradient id="red" cx=".3" cy=".22" r=".8"><stop stop-color="#ff8975"/><stop offset=".28" stop-color="#dc3623"/><stop offset="1" stop-color="#6a0d07"/></radialGradient>
+<radialGradient id="white" cx=".38" cy=".24" r=".78"><stop stop-color="white"/><stop offset=".55" stop-color="#f4ebd3"/><stop offset="1" stop-color="#938768"/></radialGradient>
+</defs><path fill="url(#bed)" d="M0 0H460V126H0Z"/>
+<path d="M90 126V0M90 37a37 37 0 0 0 0 74" stroke="#d9ebd8" fill="none" opacity=".3"/>
+<path d="m0 114 142-34" stroke="#d6ad76" stroke-width="6"/><path d="m133 82 10-2.5" stroke="#ae8646" stroke-width="6"/>
+<path d="M181 70 310 40 460 84" stroke="#efe6c6" stroke-dasharray="4 5" fill="none" opacity=".65"/>
+<g opacity=".4"><ellipse cx="174" cy="80" rx="18" ry="7"/><ellipse cx="330" cy="42" rx="17" ry="7"/></g>
+<circle cx="174" cy="72" r="13" fill="url(#white)"/><circle cx="330" cy="34" r="13" fill="url(#red)"/>
+</svg></div>
+<div class="copy"><div id="top"></div><div class="fold" id="fold"></div><div id="bottom"></div></div></div>
+<div id="strip" hidden></div>
+<p id="help"></p>
+<p id="summaryHint" hidden>长公告在官网只显示两行摘要，读者可点「展开全文」。</p>
+<div class="actions"><button id="save">保存草稿</button><button id="publish" class="primary" disabled>预览并发布</button></div>
+<div id="status" role="status"></div>
+<p class="sub">发布至 <a href="https://direct.deepsnookerstudio.com/" target="_blank" rel="noreferrer">direct.deepsnookerstudio.com ↗</a><br>由香港站按北京时间执行，关闭编辑器后仍然有效。对战滚动提醒一次只显示优先级最高的一条。</p>
+</aside></div>
+</main>
+<dialog id="confirm"><h2 id="question"></h2><div id="content"></div><p id="note"></p><div class="actions"><button id="cancel" autofocus>取消</button><button id="accept" class="primary">确认发布</button></div></dialog>
+</body></html>

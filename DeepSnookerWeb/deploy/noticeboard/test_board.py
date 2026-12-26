@@ -11,7 +11,7 @@ import unittest
 from wsgiref.util import setup_testing_defaults
 
 from board import Inbox, Monitor, RETENTION
-from notice import add_notice
+from notice import add_notice, set_bulletin
 from build import build
 
 KEY = 'a'*43
@@ -34,6 +34,29 @@ class Primary(BaseHTTPRequestHandler):
 
 
 class NoticeTest(unittest.TestCase):
+    def test_match_notice(self):
+        original = '<meta charset="utf-8"></head><nav class="creator">'
+        until = '2027-01-01T04:00:00+08:00'
+        sample = '</script><b>hello</b>'
+        first = add_notice(original, sample, until, reminder_en='Update')
+        self.assertNotIn(sample, first)
+        tag = '<script type="application/json" id="ds-bulletin">'
+        def data(page):
+            self.assertEqual(page.count(tag), 1)
+            return json.loads(page.encode()[:2048].decode('utf-8','ignore').split(tag)[1].split('</script>')[0])
+        self.assertEqual(data(first)['zh'], sample)
+        self.assertEqual(data(first)['en'], 'Update')
+        second = set_bulletin(first, 'event-2', '约球', 'Find a match', until)
+        self.assertEqual(data(second)['id'], 'event-2')
+        self.assertEqual(data(second)['zh'], '约球')
+        self.assertEqual(data(second)['until'], data(first)['until'])
+        for key, msg, end in [('bad id', 'test', until), ('ok', '', until),
+                              ('ok', 'a'*181, until), ('ok', 'test', '2027-01-01')]:
+            with self.assertRaises(ValueError):
+                set_bulletin(first, key, msg, 'English', end)
+        with self.assertRaises(ValueError):
+            set_bulletin(' '*2050+original, 'late', '约球', 'Match', until)
+
     def test_static(self):
         site = Path(__file__).resolve().parents[2]
         original = (site/'home/index.html').read_text('utf-8')
