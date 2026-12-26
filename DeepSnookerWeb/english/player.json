@@ -1,4 +1,12 @@
 {
+  "自动 · 按实际首碰": "Auto · First contact",
+  "自由球自动": "Free · auto",
+  "自由球 ·": "Free ball ·",
+  "自由球（可手动指定）": "Free ball (optional nomination)",
+  "默认按首碰认定自由球。手动指定后须先碰指定球。自由球按原目标球分值计分。": "The first contact determines the free ball by default. If you nominate a ball, hit it first. It scores the value of the ball on.",
+  "犯规留下斯诺克时，选择自己打，默认按实际首碰认定自由球，也可手动指定。自由球按原目标计分。让杆或复位会取消自由球。D 区遮挡用多点检查，是否尽力由双方裁定。自动连打遇到判罚会暂停。": "When a foul leaves you snookered and you take the shot, the first contact determines the free ball unless you nominate one. It scores the value of the ball on. Passing the shot back or replacing the balls cancels the free ball. The game checks several positions in the D for obstructions. Players decide whether a fair attempt was made. Auto play pauses for rulings.",
+  "公告": "News",
+  "关闭公告": "Dismiss announcement",
   "球桌": "Table",
   "视角": "View",
   "返回项目首页": "Back to home",

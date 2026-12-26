@@ -34,4 +34,3 @@ if __name__=='__main__':
     allowed=create(data_dir())
     shutil.copyfile(allowed,dest/'allowed')
     print('Device ready. Public verification file only.')
-

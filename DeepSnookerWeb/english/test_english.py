@@ -77,6 +77,29 @@ class EnglishTests(unittest.TestCase):
             self.assertEqual(fetch.call_args.args[:2], (8801, path))
             self.assertEqual(gateway.route(dict(env, PATH_INFO='/en'+path))[2], b'Tutorial')
 
+    def test_hosted_navigation(self):
+        import tempfile
+        from subprocess import run
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            run([sys.executable, root/'deploy/noticeboard/build.py', root/'home/index.html',
+                 root/'monitor/index.html', out, '--official'], check=True)
+            self.assertIn('/monitor/announcements', (out/'monitor/index.html').read_text('utf8'))
+            home = (out/'index.html').read_text('utf8')
+            self.assertIn(b'id="ds-bulletin"', home.encode()[:2048])
+            self.assertEqual(home.count('mailto:luis.liu1830@gmail.com'), 4)
+            self.assertIn('id="ds-login"', home)
+            self.assertNotIn('/monitor/announcements', home)
+            for path in ui.LOBBIES:
+                page = home if path == '/' else self.assets[path][1].decode()
+                for en in (False, True):
+                    html = gateway.public_navigation(path, ui.document(path, page, en), en)
+                    self.assertNotIn('github.com/', html.lower(), path)
+                    self.assertNotIn('/downloads/', html, path)
+                    if en or path != '/':
+                        self.assertEqual(html.count('id="language"'), 1, path)
+
     def test_release_home(self):
         home = os.environ.get('DS_TEST_WEB_HOME')
         if not home:

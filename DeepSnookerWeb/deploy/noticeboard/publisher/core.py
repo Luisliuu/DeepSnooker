@@ -166,4 +166,3 @@ def verify(body,allowed):
     insist(run.returncode==0,'签名未通过，当前设备未获授权。',403)
     insist(req['action'] in ('status','update','check'))
     return req
-

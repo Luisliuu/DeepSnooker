@@ -146,4 +146,3 @@ if __name__=='__main__':
     os.umask(0o077)
     try:apply()
     except Exception as exc:print('Projection deferred:',type(exc).__name__)
-

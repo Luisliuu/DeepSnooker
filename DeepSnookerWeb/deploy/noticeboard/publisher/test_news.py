@@ -174,4 +174,3 @@ def fixture():
 if __name__=='__main__':
     if sys.argv[1:]==['--fixture']:fixture()
     else:unittest.main()
-

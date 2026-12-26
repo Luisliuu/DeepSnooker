@@ -123,4 +123,3 @@ class Catalog:
             return dict(version=stamp(),revision=rid,previewOnly=action=='check',items=current,now=now,page=page,
                         trash=deleted[page*PAGE:(page+1)*PAGE],trashMore=len(deleted)>(page+1)*PAGE,
                         records=records[:PAGE],more=len(records)>PAGE)
-
