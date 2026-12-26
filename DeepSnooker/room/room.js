@@ -32,7 +32,7 @@ const levels=['精确出杆','小幅波动','基准波动','较大波动'];
 const defaultShot=()=>({drive:1.178,azimuth_deg:68.88197,left_mm:0,up_mm:0,elevation_deg:1.5});
 let shot=defaultShot(),state=null,last=null,preview=null,edit=false,placement=null,drag=null;
 const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
-let playing=null,paused=false,elapsed=0,pull=0,busy=false,online=false,auto=false,audio=true,ac=null;
+let playing=null,paused=false,elapsed=0,pull=0,busy=false,online=false,auto=false,audio=true;
 let recommendation=false;
 let railPose=null,railPending=false,railQueued=null;
 const poseKey=()=>[state?.version,shot.azimuth_deg,shot.left_mm,shot.up_mm,shot.elevation_deg,shot.tip_crown_mm].join('/');
@@ -198,8 +198,7 @@ async function api(path,data){
     throw e
   }
 }
-// Studio serves the same recording bank to the 3D and flat pages. The
-// standalone core has no Studio resources and keeps its oscillator fallback.
+// All rooms use the same table sounds. Only Studio also serves music.
 let recorded=null,music=null;
 function syncShotAudio(){
   music?.focusShot(!!playing&&!paused&&!document.hidden);
@@ -209,11 +208,13 @@ function syncShotAudio(){
   else recorded.reset(playing,Math.max(0,elapsed));
 }
 if(art.soundPosition||window.location?.pathname==='/flat'){
-  const prefs={get sound(){return audio},volume:80,get venue(){return art.options?.venue||'club'}};
-  const project=art.soundPosition||(p=>({pan:p?clamp((2*p[1]*1000/SnookerBoard.L-1)*.68,-.85,.85):0,attenuation:1}));
   import('/play/music.js').then(({studioPlayer})=>{
     music=studioPlayer($('tools'));
   }).catch(e=>console.warn('背景音乐加载失败',e));
+}
+if(window.AudioContext){
+  const prefs={get sound(){return audio},volume:80,get venue(){return art.options?.venue||'club'}};
+  const project=art.soundPosition||(p=>({pan:p?clamp((2*p[1]*1000/SnookerBoard.L-1)*.68,-.85,.85):0,attenuation:1}));
   import('/play/sound.js').then(({shotAudio})=>{
     recorded=shotAudio(prefs,project,r=>art.returnSounds?.(r));
     syncShotAudio();
@@ -221,18 +222,7 @@ if(art.soundPosition||window.location?.pathname==='/flat'){
   document.addEventListener('visibilitychange',syncShotAudio);
   window.addEventListener('pagehide',()=>recorded?.stop());
 }
-function unlock(){
-  if(recorded){recorded.unlock();return}
-  if(audio&&window.AudioContext){if(!ac)ac=new AudioContext();if(ac.state==='suspended')ac.resume()}
-}
-function sound(kind){
-  if(!audio||!ac)return;
-  const o=ac.createOscillator(),g=ac.createGain(),now=ac.currentTime;
-  const [f,d,level]=({out:[165,.17,.09],pot:[240,.18,.11],contact:[1400,.046,.048],rail:[370,.065,.07],cue:[770,.085,.08]})[kind];
-  o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(.45*f,now+d);
-  g.gain.setValueAtTime(level,now);g.gain.exponentialRampToValueAtTime(.0001,now+d);
-  o.connect(g);g.connect(ac.destination);o.start();o.stop(now+d)
-}
+function unlock(){recorded?.unlock()}
 const needsRuling=()=>!!(state?.pending||state?.tie_choice);
 const handActive=()=>state?.in_hand&&!needsRuling()&&!edit&&!playing;
 const player=i=>state?.cpu!=null?(i===state.cpu?'AI':'你'):(i?'B':'A');
@@ -500,23 +490,19 @@ function playback(r,rewatch=false){
   let prev=performance.now();
   function frame(now){
     if(!playing)return;
-    const before=elapsed;
     if(!paused)elapsed+=Math.min(80,now-prev)*Number($('speed').value);
     prev=now;
-    if(elapsed>=duration&&!paused){finish(true);return}
+    if(elapsed>=duration&&!paused){
+      // The last pot can be the final physics tick in a flat room.
+      if(audio&&!document.hidden)recorded?.tick(duration,Number($('speed').value));
+      finish(true);return
+    }
     if(elapsed<0){
       const f=1+elapsed/210;
       art.paint({balls:r.start,caught:r.caught_start,shot:r.action,pivot:strokePivots.get(r),pull:110*Math.sin(Math.PI*f)-14*f});
     }else{
       draw();
-      if(recorded){
-        if(audio&&!paused&&!document.hidden)recorded.tick(elapsed,Number($('speed').value));
-      }else{
-        if(before<0)sound('cue');
-        const heard=new Set();
-        for(const e of r.events)if(!e.support&&before<e.ms&&elapsed>=e.ms)heard.add(e.kind);
-        for(const kind of heard)sound(kind);
-      }
+      if(audio&&!paused&&!document.hidden)recorded?.tick(elapsed,Number($('speed').value));
     }
     $('timeline').value=Math.max(0,elapsed);fill($('timeline'));
     $('time').textContent=(Math.max(0,elapsed)/1000).toFixed(1)+' / '+(duration/1000).toFixed(1)+' s';

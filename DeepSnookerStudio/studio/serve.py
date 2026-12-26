@@ -21,8 +21,6 @@ STATIC={
     '/play/music.js':(ROOT/'play/music.js','text/javascript'),
     **{'/play/'+name+'.mp3':(ROOT/'play'/(name+'.mp3'),'audio/mpeg')
        for name in ('afterhours','rainlight','frame-three')},
-    '/play/sound.js':(ROOT/'play/sound.js','text/javascript'),
-    '/play/table.wav':(ROOT/'play/table.wav','audio/wav'),
     '/vendor/open-palm.glb':(ROOT/'vendor/open-palm.glb','model/gltf-binary'),
     '/':(ROOT/'index.html','text/html'),'/flat':(WEB/'index.html','text/html'),
     '/studio.css':(ROOT/'studio.css','text/css'),

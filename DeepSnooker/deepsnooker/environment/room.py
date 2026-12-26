@@ -8,6 +8,7 @@ import numpy as np
 
 from deepsnooker.ai.planning import policy as sp_policy
 from deepsnooker.physics import clearance as sp_clearance
+from deepsnooker.physics import pocket
 
 from deepsnooker.common.geometry import L, COLORS, segment_dist
 from deepsnooker.physics.engine import Cloth, trace, supported_center, first_contacts, named_flight
@@ -45,6 +46,34 @@ def clearance(s, shot):
                                   obstacles={k:(u-CX,v-CY) for k,(u,v) in s['balls'].items() if k!='cue'})
 
 
+def _impact_motion(event):
+    """In-plane approach speeds in the local contact frame, including curved jaws."""
+    vx, vy = event['incoming_m_s']
+    nx, ny = event['normal']
+    return dict(normal_m_s=round(abs(nx*vx+ny*vy), 6),
+                tangent_m_s=round(abs(nx*vy-ny*vx), 6))
+
+
+def _pocket_motion(path, event):
+    """Measure the final approach before the pocket back removes horizontal speed."""
+    end = event['ms']
+    start = end
+    while start > 0 and path[start, 2] < 0:
+        start -= 1
+    x, y, _, vx, vy = path[start, :5]
+    speed = math.hypot(vx, vy)
+    # Perpendicular miss at the nominal mouth, in table-centred coordinates.
+    dx = math.copysign(CX, x) - x
+    dy = (0. if event['pocket'].endswith('M') else math.copysign(CY, y)) - y
+    miss = abs(dx*vy-dy*vx)/speed if speed else math.hypot(dx, dy)
+    result = dict(entry_m_s=round(speed, 6), mouth_offset_mm=round(float(miss)*1000, 2))
+    for tick in range(start, end):
+        if pocket.escaped(*path[tick, :2]):
+            result['back_ms'] = tick
+            break
+    return result
+
+
 def calculate(s, shot, *, frames=False, strict_clearance=False):
     if s['done']:
         raise ValueError('本局已结束，请重新开局。')
@@ -58,8 +87,17 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
     pots = {labels[p['ball']]:POCKET[p['pocket']] for p in t.pots}
     events = [dict(ms=e['tick'],time_ms=e['time_ms'],kind='pot',ball=labels[e['ball']],
                    pocket=POCKET[e['pocket']]) for e in t.pots]
-    events += [dict(ms=e['tick'],time_ms=e['time_ms'],kind='rail',ball=labels[e['ball']])
-               for e in t.banks]
+    # Keep stored Python replays unchanged. In the browser, sampled positions
+    # alone lose the approach angle if several contacts fall between frames.
+    browser = frames in ('room','studio')
+    if browser:
+        for event in events:
+            event.update(_pocket_motion(t.path[:, ids.index(event['ball'])], event))
+    for e in t.banks:
+        rail = dict(ms=e['tick'],time_ms=e['time_ms'],kind='rail',ball=labels[e['ball']])
+        if browser:
+            rail.update(_impact_motion(e), surface=e['surface'])
+        events.append(rail)
     off_table = [labels[e['ball']] for e in t.outs]
     events += [dict(ms=e['tick'],time_ms=e['time_ms'],kind='out',ball=labels[e['ball']])
                for e in t.outs]
@@ -74,9 +112,14 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
         supported[pair] = c['tick']
         if c.get('support') and previous>=c['tick']-1:
             continue
-        events.append(dict(ms=c['tick'],time_ms=c['time_ms'],kind='contact',
-                           balls=[ids[j] for j in c['balls']],wave=c.get('wave',0),
-                           support=c.get('support',False)))
+        hit = dict(ms=c['tick'],time_ms=c['time_ms'],kind='contact',
+                   balls=[ids[j] for j in c['balls']],wave=c.get('wave',0),
+                   support=c.get('support',False))
+        if browser:
+            hit.update(_impact_motion(c))
+            if 'normal_impulse_m_s' in c:
+                hit['normal_impulse_m_s'] = round(c['normal_impulse_m_s'], 6)
+        events.append(hit)
     events.sort(key=lambda e:e['time_ms'])
     end = t.path[-1] if frames else t.final
     final = {k:[float(p[0]+CX),float(p[1]+CY)] for k,p in zip(ids,end) if k not in pots and k not in off_table}
@@ -111,8 +154,18 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
             paths[k] = np.round(p+[CX,CY,0],6).tolist()
         out.update(duration=duration,ticks=ticks,paths=paths,start=s['balls'])
         # Include the speed in browser responses without changing recorded Python replays.
-        if frames in ('room','studio'):
+        if browser:
             out['initial_speed_m_s'] = round(math.hypot(*t.path[0,0,3:6]),6)
+        if frames=='room':
+            # Flat clients need only the scalar slip at the contact patch,
+            # not three angular velocity channels for rendering the balls.
+            out['slip_m_s'] = {}
+            for i, k in enumerate(ids):
+                if k in paths:
+                    v = t.path[ticks,i,3:5]-t.path[ticks,i,6:8]
+                    slip = np.hypot(v[:,0], v[:,1])
+                    if np.any(slip>.085):
+                        out['slip_m_s'][k] = np.round(slip,4).tolist()
         if frames=='studio':
             # R*wy, -R*wx, R*wz in the solver. Preserve rotation even on a stationary centre.
             out['cue_velocity'] = np.round(t.path[ticks,0,3:6],6).tolist()

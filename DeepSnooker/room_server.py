@@ -14,6 +14,7 @@ from ds_versions import API, VERSIONS
 
 WEB = Path(__file__).resolve().parent/'room'
 STATIC = {'/client.js':('client.js','text/javascript'), '/board.js':('board.js','text/javascript'),
+          '/play/sound.js':('play/sound.js','text/javascript'), '/play/table.wav':('play/table.wav','audio/wav'),
           '/pivot.js':('pivot.js','text/javascript'), '/pivot.css':('pivot.css','text/css'),
           '/desk.js':('desk.js','text/javascript'), '/desk.css':('desk.css','text/css'),
           '/':('index.html','text/html'), '/room.css':('room.css','text/css'),

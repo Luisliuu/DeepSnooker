@@ -13,6 +13,54 @@ from sp_lab import launch
 
 
 class RoomTests(unittest.TestCase):
+    def test_entry_before_pocket_back(self):
+        env = Room()
+        for dy, drive, speed in [(0., 3.2, 3.34), (.030, 3.2, 3.34), (0., 1.2, .60)]:
+            env.reset(balls=dict(cue=[.45, CY+dy], red1=[.94, CY+dy]))
+            move = dict(azimuth_deg=0, drive=drive, elevation_deg=0)
+            original = env.preview(move, frames=True)
+            self.assertFalse(any('entry_m_s' in e for e in original['events']))
+            for mode in ('room', 'studio'):
+                shot = env.preview(move, frames=mode)
+                self.assertEqual(shot['paths'], original['paths'])
+                pot, = [e for e in shot['events'] if e['kind']=='pot']
+                self.assertEqual(pot['pocket'], 'RM')
+                self.assertAlmostEqual(pot['entry_m_s'], speed, delta=.02)
+                self.assertAlmostEqual(pot['mouth_offset_mm'], dy*1000, delta=.1)
+                jaws = [e for e in shot['events'] if e.get('surface')=='middle' and e['ball']=='red1']
+                self.assertEqual(len(jaws), 2 if dy else 0)
+                if drive < 2:
+                    self.assertNotIn('back_ms', pot)
+                elif not dy:
+                    self.assertGreater(pot['ms']-pot['back_ms'], 45)
+                    i = shot['ticks'].index(pot['ms'])
+                    self.assertEqual(shot['paths']['red1'][i][:2], shot['paths']['red1'][i-2][:2])
+
+    def test_browser_contact_speed_components(self):
+        from deepsnooker.environment.room import _impact_motion
+        self.assertEqual(_impact_motion(dict(incoming_m_s=[1., 2.], normal=[.6, .8])),
+                         dict(normal_m_s=2.2, tangent_m_s=.4))
+        env = Room()
+        env.reset(balls=dict(cue=[.6, 1.2], red1=[1.1, 1.2]))
+        move = dict(drive=2, azimuth_deg=0, elevation_deg=0)
+        original = env.preview(move, frames=True)
+        self.assertTrue(all('normal_m_s' not in e for e in original['events']))
+        for mode in ('room','studio'):
+            shot = env.preview(move, frames=mode)
+            self.assertEqual(shot['paths'], original['paths'])
+            hit, rail = shot['events'][:2]
+            self.assertEqual((hit['kind'], rail['surface']), ('contact','straight'))
+            self.assertGreater(hit['normal_m_s'], rail['normal_m_s'])
+            self.assertGreater(rail['normal_m_s'], 0)
+            self.assertLess(rail['tangent_m_s'], .01)
+
+    def test_standalone_audio_assets(self):
+        from room_server import STATIC, WEB
+        for name, mime in [('sound.js', 'text/javascript'), ('table.wav', 'audio/wav')]:
+            filename, kind = STATIC['/play/'+name]
+            self.assertEqual(kind, mime)
+            self.assertTrue((WEB / filename).is_file())
+
     def test_classic_training_openings(self):
         for name, count in [('longpot',1), ('lineup',15), ('pink_t',15),
                             ('around_black',5), ('cushions',6)]:

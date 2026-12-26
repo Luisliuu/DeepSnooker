@@ -53,7 +53,7 @@ class StudioTests(unittest.TestCase):
         # The mixer's slot offsets are specific to this edited 48 kHz bank.
         bank=self.get('/play/table.wav')
         self.assertEqual(hashlib.sha256(bank).hexdigest(),
-                         'ec788ee3cc7206c1d70b52779933fa31a2a042934645e9d108ffbde6095e7305')
+                         '3fe9ade1fdd80ca29e3213db8044b4169685b80a21757f1bd0932387336f3db5')
         self.assertIn(b'export function shotAudio',self.get('/play/sound.js'))
         self.assertIn(b'export function musicPlayer',self.get('/play/music.js'))
         for name in ('afterhours','rainlight','frame-three'):
@@ -77,6 +77,9 @@ class StudioTests(unittest.TestCase):
         room=Session().command('preview',dict(version=1,action=a))
         frame=self.client.request('preview',action=a)
         self.assertNotIn('omega',room)
+        self.assertNotIn('slip_m_s',frame)
+        for slip, (vx,vy,_), (wx,wy,_) in zip(room['slip_m_s']['cue'], frame['cue_velocity'], frame['omega']['cue'], strict=True):
+            self.assertAlmostEqual(slip, math.hypot(vx-.02619375*wy,vy+.02619375*wx), delta=.000052)
         self.assertAlmostEqual(room['initial_speed_m_s'], math.hypot(*frame['cue_velocity'][0]), places=5)
         self.assertEqual(room['initial_speed_m_s'], frame['initial_speed_m_s'])
         self.assertEqual(frame['paths'],room['paths'])

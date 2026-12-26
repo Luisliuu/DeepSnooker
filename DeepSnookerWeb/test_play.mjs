@@ -406,7 +406,10 @@ for(const kind of ['cue','contact','rail','pot']){
   assert.ok(soft.filter<firm.filter);
   for(let i=0;i<20;i++){
     const snd=sample({kind,speed:i/5},i);
-    assert.ok(snd.slot>=0&&snd.slot<=12&&snd.rate>.9&&snd.rate<1.1);
+    const [first,last]={cue:[0,5],contact:[6,11],rail:[12,15],pot:[19,20]}[kind];
+    assert.ok(snd.slot>=first&&snd.slot<=last&&snd.rate>.9&&snd.rate<1.1);
+    assert.ok(snd.layers.every(l=>l.slot>=first&&l.slot<=last&&l.weight>0));
+    assert.ok(Math.abs(Math.hypot(...snd.layers.map(l=>l.weight))-1)<1e-7);
   }
 }
 assert.equal(JSON.stringify(result),saved);

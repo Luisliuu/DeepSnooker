@@ -753,8 +753,8 @@ class WebTest(unittest.TestCase):
         import wave
         with wave.open(BytesIO(bank)) as wav:
             self.assertEqual((wav.getnchannels(), wav.getframerate(), wav.getsampwidth()), (1, 48000, 2))
-            self.assertEqual(wav.getnframes(), 216000)
-            for start in [n * 12000 for n in range(13)] + [180000]:
+            self.assertEqual(wav.getnframes(), 8 * 48000)
+            for start in [n * 9600 for n in range(27)] + [259200, 345600]:
                 wav.setpos(start)
                 self.assertTrue(any(wav.readframes(960)))
         self.assertEqual(self.call('/healthz')[0]['studio'], STUDIO)
