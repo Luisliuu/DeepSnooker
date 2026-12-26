@@ -458,6 +458,10 @@ async function sync(text){
         if(error.name!=='AbortError'&&error.name!=='TypeError'&&![502,504].includes(error.status))throw error;
         say('连接不稳，正在重新读取球局…');
         snapshot=await api('state');
+      }else if(watching&&performance.now()-data.friend.received>5000){
+        // Shader setup and the first draw can each block the UI. Refresh a
+        // stale spectator seat between them before showing the first frame.
+        snapshot=await api('state');
       }else snapshot=data;
       if(view.failed)say('3D 暂不可用，切换到全台视角');
     }else snapshot=await api('state');

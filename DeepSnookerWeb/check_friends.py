@@ -307,6 +307,13 @@ class FriendsTest(unittest.TestCase):
             duplicate = submit(self.request, 'step', a, shot, 409)
             status = submit(self.request, 'status', b)
             self.request('step', a, shot, 503)  # bounded queue
+            self.web.now += 1
+            seat = next(iter(self.rooms.seats.values()))
+            self.request('activity', a, {'invalid':True}, 400)
+            self.assertLess(seat.touched, self.web.now)
+            self.request('activity', a, {}, 204)
+            self.assertEqual(seat.touched, self.web.now)
+            self.assertEqual(len(seat.friend.waiters), 3)
             self.request('state?since=%d' % v, b, expected=204)
             self.assertTrue(self.request('aim', a, dict(version=v+1))['busy'])
             # Waiting must not hold the registry lock or block another table.
