@@ -1,0 +1,7 @@
+.ds-ball{display:inline-block;height:1em;width:1em;flex-shrink:0;border-radius:50%;background:radial-gradient(ellipse at 32% 22%,#ffffffed 0%,#fff7 6%,transparent 17%),radial-gradient(circle at 37% 30%,#ffffff24,transparent 39%,#08000048 68%,#0009),var(--ball,#d22429);box-shadow:inset 0 0 0 1px #fffcdf36,0 2px 4px #0005}
+.ds-ball[data-ball="1"]{--ball:#ffd12f}
+.ds-ball[data-ball="2"]{--ball:#17af67}
+.ds-ball[data-ball="6"]{--ball:#a95b2c}
+.ds-ball[data-ball="3"]{--ball:#2888f2}
+.ds-ball[data-ball="4"]{--ball:#ff89b6}
+.ds-ball[data-ball="5"]{--ball:#24252b}

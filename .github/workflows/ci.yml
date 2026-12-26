@@ -29,6 +29,8 @@ jobs:
         run: python DeepSnooker/ds_versions.py
       - name: Check local documentation links
         run: python docs/check_links.py
+      - name: Validate module entries and focused source reads
+        run: python tools/check_guide.py
       - name: Reproduce README examples
         run: python preview/check.py
       - name: Core, referee, provenance and weight checks
@@ -57,12 +59,22 @@ jobs:
         run: 'python -m pip install --only-binary=:all: --require-hashes -r DeepSnookerWeb/requirements.txt'
       - name: Web API and isolated sessions
         run: python DeepSnookerWeb/check_web.py
+      - name: Shared Web assets and offline payloads
+        run: python DeepSnookerWeb/check_assets.py
       - name: Verify simulated shots in the player guide
         run: python DeepSnookerWeb/make_lesson.py --check
       - name: English pages, controls and shared sessions
         run: python DeepSnookerWeb/english/test_english.py
       - name: Loopback email preview with mock delivery
         run: python DeepSnookerWeb/email_preview/check_accounts.py
+      - name: Password setup, guest access, chat and account saves with mock mail
+        shell: pwsh
+        working-directory: DeepSnookerWeb/email_preview/gateway
+        run: |
+          foreach ($test in "check_passwords.py", "check_guest.py", "check_chat.py", "check_cloud.py") {
+            python $test
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Friend rooms, turn ownership and reconnection
         run: python DeepSnookerWeb/check_friends.py
       - name: Process pool, shot priority and replay equivalence
@@ -135,6 +147,10 @@ jobs:
         shell: pwsh
         run: |
           node DeepSnookerWeb/monitor/test_dashboard.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/monitor/test_insights.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node DeepSnookerWeb/email_preview/gateway/test_password_ui.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $out = Join-Path $env:RUNNER_TEMP "noticeboard"
           python DeepSnookerWeb/deploy/noticeboard/build.py DeepSnookerWeb/home/index.html DeepSnookerWeb/monitor/index.html $out

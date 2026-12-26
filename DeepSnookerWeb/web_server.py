@@ -3,8 +3,6 @@ import argparse
 from contextlib import ExitStack
 from dataclasses import dataclass
 import gzip
-import hashlib
-from html import escape
 from http import HTTPStatus
 from http.cookies import SimpleCookie, CookieError
 import ipaddress
@@ -23,6 +21,7 @@ sys.path.insert(0, str(HERE))
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 from studio.serve import STATIC, STUDIO
+from web_assets import PORTAL, TABLE_PAGES, build_assets, preload, version_static
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
 from friends import Friends
@@ -33,8 +32,6 @@ from deepsnooker.environment.presets import TRAINING, preset
 ALLOWED = frozenset(('restore', 'reset', 'undo', 'redo', 'level', 'cloth', 'decision',
                      'clearance', 'preview', 'step', 'ai', 'tactics', 'suggest', 'cpu'))
 JSON = 'application/json'
-PORTAL = ('/', '/match', '/practice', '/tutorial', '/docs')
-TABLE_PAGES = ('/studio', '/flat', '/game')
 PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
@@ -85,92 +82,10 @@ def encoded(obj):
     return json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
 
 
-def version_static(paths):
-    # A shared prefix keeps relative module imports in the same generation.
-    # Never alias a page, an API route, or anything outside the static allowlist.
-    digest = hashlib.sha256(b"ds-static-v2\0")  # Includes Studio and flat runtime URLs.
-    for url, (mime, raw) in sorted(paths.items()):
-        if mime != 'text/html':
-            digest.update(url.encode() + b'\0' + mime.encode() + b'\0' + hashlib.sha256(raw).digest())
-    return '/static/' + digest.hexdigest()[:24]
-
-
-def preload(names):
-    return ''.join(f'<link rel="modulepreload" href="/play/{name}.js">' for name in names).encode()
-
-
 def read_assets(*, usage=False, portal=None):
-    assets = {}
     paths = {url: (WEB / name, mime) for url, (name, mime) in FLAT.items()}
     paths.update(STATIC)
-    paths['/studio'] = paths.pop('/')
-    for url in PORTAL:
-        paths[url] = ((portal or HERE / 'home') / ('docs.html' if url == '/docs' else 'index.html'), 'text/html')
-    for name, mime in (('site.css', 'text/css'), ('site.js', 'text/javascript'),
-                       ('arena.jpg', 'image/jpeg'), ('arena-1920.webp', 'image/webp'),
-                       ('mark.svg', 'image/svg+xml')):
-        paths['/home/' + name] = ((portal or HERE / 'home') / name, mime)
-    paths['/game'] = (HERE / 'play/index.html', 'text/html')
-    paths['/table-use.js'] = (HERE / 'table-use.js', 'text/javascript')
-    for name in ('tutorial.css', 'tutorial.js', 'lesson-data.js', 'coach.js',
-                 'review.css', 'review.js', 'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js',
-                 'spatial.js', 'views.js', 'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css', 'live.js', 'play.js'):
-        mime = 'text/css' if name.endswith('.css') else 'text/javascript'
-        paths['/play/' + name] = (HERE / 'play' / name, mime)
-    files = {url: (mime, path.read_bytes()) for url, (path, mime) in paths.items()}
-    prefix = version_static(files)
-
-    def link(match):
-        name = match[2].decode()
-        if name in files and files[name][0] != 'text/html':
-            return match[1] + prefix.encode() + match[2]
-        return match[0]
-
-    for url, (mime, raw) in files.items():
-        if url in PORTAL:
-            raw = raw.replace(b'PAGE_NAME', (url[1:] or 'home').encode(), 1)
-            if url == '/docs' and usage:
-                raw = raw.replace(b'<!--USAGE-->', (
-                    '<h2>球桌使用统计</h2><p>进入球桌时，本站用第一方 Cookie 生成当日随机标记，'
-                    '北京时间零点后更换。手动成功击球后才计入当日玩家。相邻操作间隔用于估算'
-                    '游玩时长，超过 90 秒的间隔不计入。统计库不保存 IP、口令或球位，'
-                    '当日去重记录于跨日后清除，汇总数据保留 90 天。</p>'
-                ).encode())
-            scripts = b''
-            if url == '/practice':
-                scripts += b'<script defer src="/board.js"></script>'
-            if url in ('/practice', '/tutorial'):
-                scripts += b'<link rel="stylesheet" href="/play/tutorial.css">'
-            if url in ('/practice', '/match', '/tutorial'):
-                scripts += preload(('game', 'stroke'))
-                scripts += (b'<script defer src="/client.js"></script>'
-                            b'<script type="module" src="/home/site.js"></script>')
-            raw = raw.replace(b'<!--SETUP_SCRIPTS-->', scripts, 1)
-        elif url in TABLE_PAGES:
-            if b'<html ' not in raw:
-                raise RuntimeError('Missing HTML root element')
-            raw = raw.replace(b'<html ', b'<html data-web="ROOM_NONCE" ', 1)
-            if url == '/game':
-                # Public geometry only. State and cue clearance still come from the live session.
-                table = escape(encoded(TABLE).decode()).encode()
-                hints = preload(('stroke', 'game', 'input', 'guides', 'editor', 'ruling', 'sound', 'review',
-                                 'views', 'camera', 'tools', 'view'))
-                raw = raw.replace(b'</title>', b'</title><meta name="table" content="' + table + b'">' + hints, 1)
-            raw = raw.replace(b'</head>', b'<script defer src="/table-use.js"></script></head>', 1)
-        if url in PORTAL or url in TABLE_PAGES:
-            raw = re.sub(rb'((?:src|href|srcset)=")(/[^"]+)', link, raw)
-        elif url in ('/main.js', '/room.js', '/hand.js', '/soundtrack.js'):
-            # Studio loads classic scripts after the renderer and also fetches
-            # the hand and audio bank. These root-relative, literal paths must
-            # follow this document's build, including for an older open tab.
-            # link() only rewrites public assets; API calls remain unversioned.
-            raw = re.sub(rb"""((?:script|import|fetch)\(['"])(/[^'"]+)(?=['"])""", link, raw)
-        compressed = gzip.compress(raw, compresslevel=5, mtime=0) if len(raw) > 1400 and mime not in ('text/html', 'image/jpeg', 'image/webp', 'audio/mpeg') else None
-        etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
-        assets[url] = (mime, raw, compressed, etag)
-        if mime != 'text/html':
-            assets[prefix + url] = assets[url]
-    return assets
+    return build_assets(paths, HERE, encoded(TABLE), usage=usage, portal=portal)
 
 
 def accepts_gzip(header):
@@ -382,7 +297,10 @@ class WebApp:
                 headers += [('Content-Encoding', 'gzip'), ('Vary', 'Accept-Encoding')]
             headers.append(('Content-Length', str(len(raw))))
             headers.append(('Content-Type', mime + ('; charset=utf-8' if mime.startswith('text/') or mime == JSON else '')))
-        headers += [('Content-Security-Policy', CSP), ('X-Content-Type-Options', 'nosniff'),
+        policy = CSP
+        if env['PATH_INFO'].endswith('/play/predict-worker.js'):
+            policy += "; script-src 'self' 'wasm-unsafe-eval'"
+        headers += [('Content-Security-Policy', policy), ('X-Content-Type-Options', 'nosniff'),
                     ('Referrer-Policy', 'same-origin'), ('Cross-Origin-Resource-Policy', 'same-origin')]
         start_response(f'{int(code)} {HTTPStatus(code).phrase}', headers)
         return [] if code in (204, 304) or env['REQUEST_METHOD'] == 'HEAD' else [raw]

@@ -1,0 +1,149 @@
+[home]
+title = "官网首页、练习大厅、入口与手册"
+base = "DeepSnookerWeb/home"
+entry = ["index.html", "site.js", "site.css", "docs.html"]
+test = ["DeepSnookerWeb/check_web.py", "DeepSnookerWeb/test_browser.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "这里是仓库版。线上独立首页和运营公告另有部署，改前核对线上版本。"
+
+[play]
+title = "对战页 · 出杆、手势和相机"
+base = "DeepSnookerWeb/play"
+entry = ["play.js", "input.js", "stroke.js"]
+scope = ["index.html", "*.css", "camera.js", "game.js", "guides.js", "view.js", "views.js", "spatial.js", "tools.js", "ruling.js", "editor.js"]
+test = ["DeepSnookerWeb/test_play.mjs", "DeepSnookerWeb/test_browser.cjs"]
+doc = "docs/PLAY.md"
+note = "play 管会话和击球周期，比分看 score，偏好看 options，新增资源看 assets。"
+
+[score]
+title = "记分牌、出杆方与倒计时"
+base = "DeepSnookerWeb/play"
+entry = ["scoreboard.js", "live.js", "game.js"]
+scope = ["play.js", "match.css"]
+test = ["DeepSnookerWeb/test_play.mjs", "DeepSnookerWeb/test_friends.cjs", "DeepSnookerWeb/test_live.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "比分来自服务端，时钟与观战更新用 board.turn。test_friends.cjs 分别带 --live 和 --clock 跑两组，test_live.cjs 是辅助文件。"
+
+[options]
+title = "玩家设置、装备面板与本机偏好"
+base = "DeepSnookerWeb/play"
+entry = ["options.js", "play.js"]
+scope = ["index.html", "controls.css"]
+test = ["DeepSnookerWeb/test_browser.cjs", "DeepSnookerWeb/test_tutorial.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "设置键沿用 ds.play.*，课程镜头不能覆盖常规偏好。模型与材质看 equipment。"
+
+[tutorial]
+title = "新手教程、练习球形与摆球"
+base = "DeepSnookerWeb/play"
+entry = ["tutorial.js", "coach.js", "editor.js"]
+scope = ["tutorial.css", "game.js"]
+test = ["DeepSnookerWeb/test_tutorial.cjs", "DeepSnookerWeb/test_play.mjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "课程素材用 DeepSnookerWeb/make_lesson.py --check 验证。球形定义在 room 模块。"
+
+[replay]
+title = "对战回放、轨迹与视角"
+base = "DeepSnookerWeb/play"
+entry = ["review.js", "camera.js", "views.js"]
+scope = ["review.css", "play.js", "spatial.js"]
+test = ["DeepSnookerWeb/test_play.mjs", "DeepSnookerWeb/test_browser.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "客户端回放只读，视频导出看 export。"
+
+[web]
+title = "Web 服务 · HTTP、会话与个人桌"
+base = "DeepSnookerWeb"
+entry = ["web_server.py", "rooms.py", "table_watch.py"]
+scope = ["saves.py"]
+test = ["DeepSnookerWeb/check_web.py", "DeepSnookerWeb/test_browser.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "从 WebApp 追踪 Rooms 到 StudioSession。静态路径看 assets，房间看 friends。"
+
+[assets]
+title = "网页资源、打包清单与缓存"
+base = "DeepSnookerWeb"
+entry = ["web_assets.py", "pack_web.py", "web_server.py"]
+test = ["DeepSnookerWeb/check_assets.py", "DeepSnookerWeb/check_web.py", "DeepSnookerWeb/english/test_english.py"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "Web 自有静态资源只登记到 web_assets.py。Studio 与 2D 的清单独立维护。"
+
+[saves]
+title = "浏览器续局、签名存档与服务端恢复"
+base = "DeepSnookerWeb"
+entry = ["saves.py", "rooms.py", "round_store.py"]
+scope = ["web_server.py"]
+test = ["DeepSnookerWeb/test_resume.cjs", "DeepSnookerWeb/check_web.py"]
+doc = "DeepSnookerWeb/ROLLOUT.md"
+note = "浏览器备份、服务端进度和账号云档各有生命周期。恢复必须检查球桌版本。"
+
+[friends]
+title = "好友约战、房间、观战和重连"
+base = "DeepSnookerWeb"
+entry = ["friends.py", "play/live.js", "home/site.js"]
+scope = ["play/scoreboard.js"]
+test = ["DeepSnookerWeb/check_friends.py", "DeepSnookerWeb/test_friends.cjs", "DeepSnookerWeb/test_live.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "区分座位、轮次和观战。node DeepSnookerWeb/test_friends.cjs 分别跑无参数、--live、--clock。test_live.cjs 不能单跑。"
+
+[compute]
+title = "容量、AI 等待与计算队列"
+base = "DeepSnookerWeb"
+entry = ["compute.py", "solver_pool.py", "rooms.py"]
+scope = ["rollout.py"]
+test = ["DeepSnookerWeb/check_compute.py", "DeepSnookerWeb/check_rollout.py"]
+doc = "DeepSnookerWeb/ROLLOUT.md"
+note = "区分预览、手动出杆和 AI 计算。测量先在隔离环境进行。"
+
+[rollout]
+title = "滚动更新与球局迁移"
+base = "DeepSnookerWeb"
+entry = ["rollout.py", "rollout_worker.py", "round_store.py"]
+test = ["DeepSnookerWeb/check_rollout.py", "DeepSnookerWeb/test_rollout.cjs"]
+doc = "DeepSnookerWeb/ROLLOUT.md"
+note = "旧局留在原版本。对照两套工作进程、共享队列和恢复记录。"
+
+[stats]
+title = "通用球桌监控、用量汇总"
+base = "DeepSnookerWeb"
+entry = ["usage.py", "monitor/combined.py", "monitor/ui.js"]
+scope = ["monitor/*.py", "monitor/*.css", "monitor/*.html", "table-use.js", "Monitor.html"]
+test = ["DeepSnookerWeb/check_usage.py", "DeepSnookerWeb/monitor/test_combined.py", "DeepSnookerWeb/monitor/test_dashboard.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "区分浏览器、账号、连接和有效时间。正式站定制另见工作区 monitor。"
+
+[english]
+title = "英文版、翻译和语言切换"
+base = "DeepSnookerWeb/english"
+entry = ["locale_ui.py", "gateway.py", "messages.js"]
+scope = ["*.js", "*.json", "english.css", "gateway.caddy", "publish.py", "deepsnooker-english.service"]
+test = ["DeepSnookerWeb/english/test_english.py"]
+doc = "DeepSnookerWeb/english/README.md"
+note = "脚本、字典与资源路径联动。翻译不得修改 API、Cookie 和邀请片段。"
+
+[board]
+title = "公告、反馈及站内信"
+base = "DeepSnookerWeb/deploy/noticeboard"
+entry = ["board.py", "notice.py", "build.py"]
+scope = ["*.html", "*.js", "*.css", "gateway.caddy"]
+test = ["DeepSnookerWeb/deploy/noticeboard/test_board.py", "DeepSnookerWeb/deploy/noticeboard/test_board.cjs"]
+doc = "DeepSnookerWeb/deploy/noticeboard/README.md"
+note = "通用公告模板。对战中滚动提示和正式站账号网关在独立开发分支。"
+
+[email]
+title = "本地邮箱验证预览"
+base = "DeepSnookerWeb/email_preview"
+entry = ["server.py", "accounts.py", "account.js"]
+scope = ["account.*", "brevo_mail.py"]
+test = ["DeepSnookerWeb/email_preview/check_accounts.py", "DeepSnookerWeb/email_preview/test_login.cjs"]
+doc = "DeepSnookerWeb/DEVELOPMENT.md"
+note = "仅本地预览，默认模拟投递。正式站个人中心用工作区 account。"
+
+[host]
+title = "部署工具与主机配置"
+base = "DeepSnookerWeb/deploy"
+entry = ["host.py", "pack_server.py"]
+scope = ["check_tls.py", "firewall_*.py", "Caddyfile"]
+test = ["DeepSnookerWeb/deploy/test_host.py", "DeepSnookerWeb/deploy/test_firewall.py"]
+doc = "DeepSnookerWeb/deploy/START.md"
+note = "只按任务使用准备工具。运行前核对目标、实例和现有球局。"

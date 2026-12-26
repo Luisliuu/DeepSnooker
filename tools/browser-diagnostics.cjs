@@ -2,7 +2,7 @@
 // URLs, DOM text, headers, bodies, cookies, room IDs, screenshots or traces.
 const fs=require('node:fs'),path=require('node:path');
 const active=process.env.DS_BROWSER_LOG==='1'&&process.env.RUNNER_TEMP;
-const routes=/^\/(?:api\/(?:friend\/)?(?:status|state|aim|step|decision|activity|restore|preview|clearance|again|concede|leave|watch|join|ready|enter|reset|create|cpu|session|table)|notices\/comments|monitor\/(?:comments|data))$/;
+const routes=/^\/(?:api\/(?:friend\/)?(?:status|state|aim|step|decision|activity|restore|preview|clearance|again|concede|leave|watch|join|ready|enter|reset|undo|redo|create|cpu|session|table)|notices\/comments|monitor\/(?:comments|data))$/;
 const busyReasons=new Map([
   ['本桌请求队列已满，请稍后重试。','table-queue-full'],
   ['本桌正在处理其他请求，请稍后重试。','table-busy'],

@@ -1,0 +1,29 @@
+# DeepSnooker verified accounts. Public content does not need a table.
+    @dsTable not path /game /en/game / /en /en/ /docs /en/docs /healthz /favicon.ico /robots.txt /static/* /en/static/* /en/lang-* /en/switch.js /en/feedback.js /en/ui/* /home/* /portal15/* /downloads/* /creator/* /notices/* /monitor /monitor/* /account /account/*
+    forward_auth @dsTable 127.0.0.1:8826 {
+        uri /allow
+        header_up X-DS-Method {http.request.orig_method}
+        header_up X-DS-Uri {http.request.orig_uri}
+        header_up X-DS-Source {remote_host}
+        header_up Host direct.deepsnookerstudio.com
+    }
+    @dsOldGame path /game /en/game
+    forward_auth @dsOldGame 127.0.0.1:8825 {
+        uri /allow
+        header_up X-DS-Method {http.request.orig_method}
+        header_up X-DS-Uri {http.request.orig_uri}
+        header_up X-DS-Source {remote_host}
+        header_up Host direct.deepsnookerstudio.com
+    }
+    @dsLogin path /account /account/* /monitor/players /monitor/players/* /monitor/ui.js /practice /match /game /flat /studio /duel /en/practice /en/match /en/game /en/flat /en/studio /en/duel
+    handle @dsLogin {
+        @dsPractice path /account/guest/* /practice /en/practice /game /en/game
+        reverse_proxy @dsPractice 127.0.0.1:8825 {
+            header_up X-DS-Source {remote_host}
+            header_up Host direct.deepsnookerstudio.com
+        }
+        reverse_proxy 127.0.0.1:8826 {
+            header_up X-DS-Source {remote_host}
+            header_up Host direct.deepsnookerstudio.com
+        }
+    }

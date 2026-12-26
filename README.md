@@ -1,6 +1,6 @@
 # <img src="preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**一款集人机对战、专项训练和逐帧复盘于一体的 3D 斯诺克模拟器。** 六档 AI 球手根据比分选择进攻或防守，部分档位能提前规划三杆走位。实打、AI 试打和球路预测共用一套自研物理引擎，模拟旋转、碰库和多球碰撞。
+**在 3D 球桌上练球、对战，逐帧复盘每一次碰撞。** 六档 AI 会根据比分和球形选择进攻或防守，部分档位能规划未来三杆。自研物理引擎模拟击球、滑滚转换、旋转、连续碰库和多球碰撞。
 
 [**中文官网**](https://direct.deepsnookerstudio.com/)　·　[**新手教程**](https://direct.deepsnookerstudio.com/practice?mode=tutorial)　·　[训练模式](https://direct.deepsnookerstudio.com/practice)　·　[在线对战](https://direct.deepsnookerstudio.com/match)　·　[下载与申请](#下载与申请)　·　[文档](docs/README.md)　·　[English site](https://direct.deepsnookerstudio.com/en)　·　[English README](docs/README_EN.md)
 
@@ -18,17 +18,33 @@
 
 ## 在线对战
 
-[对战模式](https://direct.deepsnookerstudio.com/match)支持挑战 AI、两人同机轮流击球，也可以[创建好友房间](https://direct.deepsnookerstudio.com/match#friends)，分享邀请链接。好友房支持实时运杆、击球倒计时和独立观战。个人桌与好友桌共用八款台呢、96 种配杆组合及新版袋口模型。加塞时可选择固定手架、固定后手或平移球杆。[更新记录](docs/CHANGELOG.md)
+[对战模式](https://direct.deepsnookerstudio.com/match)支持人机对战、同屏双人和[好友约战](https://direct.deepsnookerstudio.com/match#friends)。分享房间号或邀请链接，双方就能看到彼此瞄准、运杆和出杆。房间支持击球倒计时，观众使用独立链接，无法查看双方的文字聊天。
+
+获判自由球并选择自己打时，可以手动指定替代球。留在「自动」时，游戏根据首碰判断是否使用替代球。打进合法替代球按原目标的分值计分。
+
+### 游客和账号
+
+- **游客**可以跟练、自由练习和参加好友约战。游客练习保存在当前浏览器，返回好友房也请使用原浏览器。
+- **[邮箱账号](https://direct.deepsnookerstudio.com/account)** 可以在不同设备上恢复最近 12 条个人练习、人机和同屏对局存档。好友房和观战席位保留在原房间。已用邮箱玩过的玩家可用原邮箱首次设密，保留资料和存档。
+- 注册、首次设密和找回密码时，页面会在发验证码前列出要求。新密码为 **8–128 个字符**，至少 4 个不同字符，大小写按同一个字符计。支持中文和空格，无需混用数字、字母和符号。平时用密码登录，无需每次收邮件。
+
+### 辅助线与正式击球
+
+支持 WebAssembly 的浏览器会在本地预演球路、检查挡杆。模块不可用或计算超时时，页面会请求服务器试算。**正式击球、挡杆复核、判罚和 AI 应手由服务器计算**。大力击球、连续碰库和密集球堆可能放大停点误差。[预测模型与误差测试](DeepSnookerWeb/lite/RESULTS-V2.md)
+
+服务器优先处理玩家出杆，复用相同局面的 AI 计算结果。一次隔离短测模拟 24 桌标准 AI 和 16 桌练习，每桌约 11 秒一次操作。不同球位组的服务端响应时间 P95 为玩家出杆 **0.79 秒**、AI 应手 **2.37 秒**。测试不含公网往返、浏览器绘制或长局后半程。[测试条件与完整结果](DeepSnookerWeb/lite/AI-CAPACITY.md)
+
+[运营与部署](DeepSnookerWeb/README.md) · [账号与云存档](DeepSnookerWeb/email_preview/gateway/README.md) · [公告管理](DeepSnookerWeb/deploy/noticeboard/publisher/README.md) · [更新记录](docs/CHANGELOG.md)
 
 <a id="下载离线版"></a>
 
 ## 下载与申请
 
-**独立离线游戏 0.8.1**　Windows 和 Android 安装包已关闭公开下载。请发邮件至 [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) 申请，并注明平台和系统版本。Studio 与 2D 球房仍可直接下载。
+**软件申请与商务合作**　独立离线游戏 0.8.1（Windows、Android）已关闭公开下载。官网通过邮件受理 Studio 和独立版申请，请向 [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com) 说明所需软件、操作系统及版本和具体用途。商务合作请简述来意、合作方向和需求。下方是 GitHub 保留的已发布版本。
 
 **离线游戏**内置中英文新手教程、操作手册和六种练习球形，无需登录。好友约战与观战请使用在线版。
 
-**Studio** 启动窗口新增「离线游戏」，使用独立练习桌，保留原有分析球局。Studio 0.8.1 和 2D 球房 0.15.0 共用物理引擎和 AI。请完整解压 ZIP 后再启动。
+**Studio** 启动窗口的「离线游戏」使用独立练习桌，保留原有分析球局。Studio 0.8.1 和 2D 球房 0.15.0 共用物理引擎和 AI。请完整解压 ZIP 后再启动。近期的账号、公告和浏览器预测更新见官网和当前源码。
 
 | 系统 | 官方下载 | 启动方式 |
 | --- | --- | --- |

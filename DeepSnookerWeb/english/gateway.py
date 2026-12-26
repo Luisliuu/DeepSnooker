@@ -70,6 +70,21 @@ def asset(path):
     return 200, [('Content-Type', mime), ('Cache-Control', 'public, max-age=300')], body
 
 
+def public_navigation(path, text, en):
+    if path not in LOBBIES:
+        return text
+    # The normal renderer inserts the language switch immediately before
+    # the repository link. Remove links only after it has finished.
+    text = re.sub(r'(?im)^[ \t]*<a href="https://github\.com/Luisliuu/DeepSnooker(?:/[^"]*)?"[^>]*>.*?</a>[ \t]*\n?', '', text)
+    if path == '/docs':
+        text = text.replace('以下技术文档来自 GitHub，需要联网查看。', '')
+        text = text.replace(' The technical guides below are on GitHub and require an internet connection.', '')
+    if path == '/' and en and 'id="language"' not in text:
+        link = '<a id="language" lang="zh-CN" hreflang="zh-CN" href="/">中文</a>'
+        text = text.replace('<!--language-position-->', link, 1)
+    return text
+
+
 def route(env):
     method = env['REQUEST_METHOD']
     if method not in ('GET', 'HEAD'):
@@ -112,7 +127,7 @@ def route(env):
                     re.split('[?#]', v)[0] in PAGES else v)
                    for k, v in meta if k.lower() in PASSTHROUGH]
     if data and any(k.lower() == 'content-type' and 'text/html' in v for k, v in headers):
-        data = document(path, data.decode('utf-8'), en).encode('utf-8')
+        data = public_navigation(path, document(path, data.decode('utf-8'), en), en).encode('utf-8')
         headers.append(('Content-Language', 'en-GB' if en else 'zh-CN'))
     return status, headers, data
 

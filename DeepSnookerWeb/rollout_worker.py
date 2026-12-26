@@ -16,6 +16,7 @@ def serve_worker(pipe, folder, build, config):
     sys.path.insert(0,str(folder))
     # The spawn bootstrap may have imported the launcher's copy.
     sys.modules.pop('round_store',None)
+    sys.modules.pop('web_assets',None)
     import web_server as web
     from round_store import Ledger
     from rooms import Rooms

@@ -1,20 +1,21 @@
 import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
 import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
-import {savedAid,aids,computer,playing,matchPrompt,practicePrompt,nameOf,titleOf,initialAim,player,retryRequest,drills} from './game.js';
+import {aimingEngine} from './prediction.js';
+import {computer,playing,nameOf,matchPrompt,practicePrompt,initialAim,retryRequest} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
 import {musicPlayer} from './music.js';
 import {shotAudio} from './sound.js';
 import {reviewControls,lookAround} from './review.js';
 import {playerViews} from './views.js';
-import {ease,cueTravel} from './camera.js';
-import {clockDisplay,liveCue,mixCue} from './live.js';
+import {ease} from './camera.js';
+import {liveCue,mixCue} from './live.js';
 import {poseTools} from './tools.js';
 import {tableCoach} from './coach.js';
-import {cueColour} from '../resin.js';
-import {equipmentPreview} from '../equipment.js';
-import {designs,matchingCue,cloths,configureCue,cueControls,restoreCue,saveCue} from '../catalogue.js';
+import {playerOptions} from './options.js';
+import {matchAnnouncements} from './bulletin.js';
+import {scoreboard} from './scoreboard.js';
 
 const $=id=>document.getElementById(id);
 const panel=$('panel'),bar=$('power'),canvas=$('table');
@@ -26,87 +27,13 @@ const owns=()=>!online||!watching&&!!state&&state.me===state.turn;
 const canAim=()=>playing(state)&&owns();
 const editable=()=>!online&&state?.mode==='practice';
 const hasChoice=()=>match&&!watching&&!computer(state)&&(state.done||owns()&&(state.pending||state.tie_choice));
-const prefs={overview:false,southpaw:false,sound:true,three:true,follow:true,followCue:false,linear:true,dots:false,showStick:false,depthEnabled:true};
-for(const key of Object.keys(prefs)){
-  try{
-    const v=localStorage.getItem('ds.play.'+key);
-    if(v!==null)prefs[key]=v==='1';
-  }catch{}
-}
+
 const setupOptions=new URLSearchParams(location.hash.slice(1));
-const fromSetup=setupOptions.get('guide');
-const lessonMode=!online&&setupOptions.get('lesson');
-prefs.guide=aids.includes(fromSetup)?fromSetup:savedAid();
-for(const [id,spec] of Object.entries(designs))$('cueModel').add(new Option(spec.name,id));
-for(const [id,name] of Object.entries(cloths))$('baize').add(new Option(name,id));
-Object.assign($('cueDepth'),cueTravel);
-for(const key of ['venue','baize','finish','cueModel','cueTone','cueWear','volume','dotSize','cueDepth']){
-  const el=$(key),numeric=el.type==='range';
-  try{
-    const v=localStorage.getItem('ds.play.'+key);
-    if(v!==null&&(numeric?Number.isFinite(+v):Array.from(el.options).some(o=>o.value===v)))el.value=v;
-  }catch{}
-  prefs[key]=numeric?Number(el.value):el.value;
-  el.addEventListener(numeric?'input':'change',()=>{
-    preference(key,numeric?Number(el.value):el.value);
-  });
-}
-restoreCue(prefs,'ds.play.');
-const custom=new Option('自选组合','');
-custom.disabled=true;
-let equipment=null;
-const syncCue=cueControls($('cueBuilder'),chooseCue);
-function chooseCue(patch,part='butt'){
-  configureCue(prefs,patch);saveCue(prefs,'ds.play.');
-  paintOptions();paint();equipment?.show(part)
-}
+const {prefs,preference,openEquipment,closeEquipment}=playerOptions({
+  $,setupOptions,online,paint,mix:()=>audio.mix()
+});
 const music=musicPlayer([$('music'),$('musicSettings')]);
 const audio=shotAudio(prefs,p=>view.soundPosition(p),r=>view.returnSounds(r));
-function preference(key,on){
-  if(key==='cueModel')return chooseCue({cueModel:on});
-  prefs[key]=on;
-  // Switching to overhead for a lesson must not change the next regular game's camera.
-  if(!(lessonMode&&key==='three')){
-    try{localStorage.setItem('ds.play.'+key,typeof on==='boolean'?Number(on):on)}catch{}
-  }
-  audio.mix();paintOptions();paint();
-  if(['baize','finish','cueTone','cueWear','venue'].includes(key))equipment?.show('cloth');
-  else if(key==='dots'||key==='dotSize')equipment?.show();
-}
-function paintOptions(){
-  const match=matchingCue(prefs),{preset,note}=syncCue(prefs);
-  if(preset)custom.remove();
-  else if(!custom.parentNode)$('cueModel').add(custom);
-  $('cueModel').value=preset??'';
-  $('cueNote').textContent=note;
-  $('matchCue').textContent='按场景配杆 · '+designs[match].name;
-  $('matchCue').disabled=match===preset;
-  document.body.classList.toggle('southpaw',prefs.southpaw);
-  $('aid').value=prefs.guide;
-  $('curve').querySelector('span').textContent=prefs.linear?'线性':'轻推';
-  $('curve').querySelector('use').setAttribute('href',prefs.linear?'#i-linear':'#i-curve');
-  $('curve').setAttribute('aria-pressed',String(prefs.linear));
-  $('curve').title=prefs.linear?'切至轻推力度':'切至线性力度';
-  $('follow').checked=prefs.follow;$('overview').checked=prefs.overview;
-  $('followCue').checked=$('pivotFollowCue').checked=prefs.followCue;
-  $('dots').checked=prefs.dots;$('showStick').checked=prefs.showStick;
-  $('dotControl').hidden=!prefs.dots;
-  prefs.cueColour=cueColour(prefs);
-  document.body.style.setProperty('--cue-resin',prefs.cueColour);
-  $('dotValue').textContent=prefs.dotSize+' mm';
-  $('dotSize').setAttribute('aria-valuetext',prefs.dotSize+' 毫米');
-  $('dotPreview').style.setProperty('--mark',100*prefs.dotSize/52.3875+'%');
-  const depth=prefs.cueDepth?(prefs.cueDepth>0?'前移 ':'后移 ')+Math.abs(prefs.cueDepth)+' cm':'默认';
-  $('depthEnabled').checked=prefs.depthEnabled;
-  $('cueDepth').disabled=$('depthReset').disabled=!prefs.depthEnabled;
-  $('cueDepth').setAttribute('aria-valuetext',depth);
-  $('depthText').textContent=prefs.depthEnabled?depth:'已锁定 · '+depth;
-  $('volume').disabled=$('audition').disabled=!prefs.sound;
-  $('linear').checked=prefs.linear;
-  $('calibration').textContent=prefs.linear?'力度随回拉行程均匀增加。':'前段方便轻推，后段逐渐加力。';
-  $('southpaw').checked=prefs.southpaw;$('sound').checked=prefs.sound;
-}
-paintOptions();
 
 let tip=centered(),firstTip=centered(),displayPose=null;
 let view,state,last=null,angle=90,firstAngle;
@@ -115,9 +42,13 @@ let phase='loading',gesture=null,amount=0,film=null;
 let clearance=null,poseTimer,poseSerial=0,checking=false,polling=false;
 let previous=0,previousDrive=0,lensTimer,readyToRetry=false,recoverySave=null;
 const live=online?liveCue(packet=>api('aim',packet),()=>{if(phase==='ready')paint()}):null;
-const clock=online?clockDisplay($('shotClock')):null;
+let stopAnnouncements;
+const board=scoreboard({$,online,watching,owns,canAim});
 const forecast=$('forecast'),map=$('routeMap');
-const trials=previewQueue(body=>api('preview',body),paint);
+const engine=aimingEngine(api);
+const localAim=()=>engine.local&&state?.cloth!=='replay';
+const predict=(kind,body,signal)=>engine.request(kind,body,state,geometry,signal);
+const trials=previewQueue((body,signal)=>predict('preview',body,signal),paint,()=>localAim()?32:230);
 function hideForecast(){
   trials.clear();map.hidden=forecast.hidden=true;forecast.removeAttribute('data-state');
 }
@@ -346,14 +277,14 @@ function checkPose(immediate=false){
   poseSerial++;clearance=null;clearTimeout(poseTimer);buttons();
   if(phase!=='ready'||!canAim())return;
   if(immediate)resolvePose();
-  else poseTimer=setTimeout(resolvePose,45);
+  else poseTimer=setTimeout(resolvePose,localAim()?8:45);
 }
 async function resolvePose(){
   if(checking||phase!=='ready'||!canAim())return;
   const serial=poseSerial;
   checking=true;
   try{
-    const answer=await api('clearance',{version:state.version,action:pose(angle,tip)});
+    const answer=await predict('clearance',{version:state.version,action:pose(angle,tip)});
     if(serial!==poseSerial||phase!=='ready')return;
     if(displayPose?.allowed&&answer.allowed&&!view.moving&&
        Math.abs(displayPose.effective_deg-answer.effective_deg)>3&&
@@ -366,57 +297,11 @@ async function resolvePose(){
   }finally{
     checking=false;
     if(serial!==poseSerial&&phase==='ready'&&canAim()&&!clearance){
-      clearTimeout(poseTimer);poseTimer=setTimeout(resolvePose,50);
+      clearTimeout(poseTimer);poseTimer=setTimeout(resolvePose,localAim()?8:50);
     }
   }
 }
 
-function setScoreboard(){
-  document.body.classList.toggle('competing',match);
-  const title=titleOf(state);
-  $('tableTitle').textContent=title;
-  document.title=title+' · DeepSnooker';
-  $('drillScore').hidden=match;
-  $('matchScore').hidden=!match;
-  $('lesson').textContent=match?'在左下角的球局菜单中进行 D 区选位、指定彩球或自由球。出现判罚时可选择自己打、让杆或复位重解。':
-    (drills[state.preset]||drills.practice).guide+' 彩球进袋或飞出台面后自动回点。球停稳后，左下角可手动摆球、撤回或重开。';
-  if(!match)return;
-  for(const i of [0,1]){
-    $('p'+i).textContent=player(state,i);
-    $('s'+i).textContent=state.scores[i];
-    $('s'+i).parentElement.classList.toggle('turn',!state.done&&state.turn===i);
-  }
-  $('run').textContent=state.break_score;
-  const ball=state.nomination||state.on;
-  const note=state.in_hand?'D 区':state.free_ball?'自由球':state.touching?.length?'贴球':state.can_claim?'可认胜':'';
-  $('target').dataset.ball=ball?.startsWith('red')?'red':ball;
-  $('onBall').textContent=canAim()?[nameOf(ball),note].filter(Boolean).join(' · '):'';
-  $('manage').title=matchPrompt(state)+'，点按管理球局';
-  $('manage').setAttribute('aria-label','球局，'+matchPrompt(state));
-  const diff=Math.abs(state.scores[0]-state.scores[1]);
-  $('margin').textContent=diff?'分差 '+diff:'平分';
-  $('remaining').textContent='台面剩余 '+state.remaining;
-  if(online)turnStatus();
-  $('matchScore').setAttribute('aria-label',state.done?'比赛结束':player(state,state.turn)+'出杆');
-}
-
-function turnStatus(){
-  const status=$('turnStatus');
-  clock(friend);
-  $('audience').hidden=!friend.watch;
-  $('audience').textContent='观战 '+friend.viewers;
-  status.hidden=false;
-  if(watching){
-    status.textContent=state.done?'本局结束':player(state,state.turn)+(state.pending||state.tie_choice?'选择中':'出杆');
-    $('onBall').textContent='观战席';
-    $('manage').setAttribute('aria-label','观战席与退出');
-    $('lesson').textContent='观战席可观看双方运杆，切换全台、杆后或绕台观察。点左下角观战席可退出。';
-    return;
-  }
-  status.textContent=state.done?(friend.peerReady?'对手邀请再战':friend.ready?'等待再战':'本局结束'):
-    friend.peer==='away'?'对手暂时离线':
-    state.pending||state.tie_choice?(owns()?'请你选择':'对手选择中'):owns()?'轮到你出杆':'对手出杆';
-}
 function drawRuling(paused=false){
   ruling($('ruling'),state,decide,()=>panel.close(),paused,friend,roomAction);
 }
@@ -433,7 +318,7 @@ async function roomAction(cmd){
     if(cmd==='leave')return location.replace('/match#friends');
     if(cmd==='again'&&data.friend.phase==='playing')return sync('双方已准备，开始新一局');
     if(data.state)adopt(data);
-    else{friend=data.friend;phase='ready';buttons();turnStatus()}
+    else{friend=data.friend;phase='ready';buttons();board.turn(state,friend)}
     showRuling();
   }catch(e){recover(e)}
 }
@@ -504,7 +389,13 @@ function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_cro
   match=state.mode==='match';
   const stroke=data.last??(online&&state.shots?last:null);
   last=stroke?.action&&(online||stroke.state?.version===state.version)?stroke:null;
-  setScoreboard();
+  board.update(state,friend);
+  if(match&&!watching&&document.documentElement.dataset.web){
+    stopAnnouncements??=matchAnnouncements(()=>ready()&&!gesture&&!amount&&!tools.dragging&&!state.done);
+  }else if(stopAnnouncements){
+    stopAnnouncements();
+    stopAnnouncements=null;
+  }
   if(last)previousDrive=last.action.drive;
   phase='ready';
   angle=preferred??address(state);
@@ -553,6 +444,7 @@ async function sync(text){
     if(!view){
       const table=document.querySelector('meta[name="table"]');
       geometry=table?JSON.parse(table.content):await api('table');
+      if(!watching)engine.prepare(geometry);
       say('正在载入 3D 球桌…');
       // Keep the initialized renderer even if the parallel read times out.
       // A fresh state read is safe. The start, reset and shot writes are not.
@@ -565,6 +457,10 @@ async function sync(text){
       if(error){
         if(error.name!=='AbortError'&&error.name!=='TypeError'&&![502,504].includes(error.status))throw error;
         say('连接不稳，正在重新读取球局…');
+        snapshot=await api('state');
+      }else if(watching&&performance.now()-data.friend.received>5000){
+        // Shader setup and the first draw can each block the UI. Refresh a
+        // stale spectator seat between them before showing the first frame.
         snapshot=await api('state');
       }else snapshot=data;
       if(view.failed)say('3D 暂不可用，切换到全台视角');
@@ -610,7 +506,7 @@ async function poll(){
           if(data.motion)receive(data.motion);
           if(data.friend){
             const changed=friend.peerReady!==data.friend.peerReady||friend.peer!==data.friend.peer;
-            friend=data.friend;refreshed=performance.now();turnStatus();
+            friend=data.friend;refreshed=performance.now();board.turn(state,friend);
             if(changed&&panel.open&&!$('ruling').hidden&&state.done)drawRuling();
           }
           return;
@@ -662,6 +558,10 @@ function finish(skip=false){
     if(!clearance)checkPose();
   }else{
     adopt(latest||{state:result.state,last:result,friend:result.friend});
+    if(result.free_ball_used&&!result.foul&&!state.pending&&!state.done){
+      say((location.pathname.startsWith('/en/')?'Free ball · ':'自由球 · ')+
+          nameOf(result.free_ball_used)+' → '+nameOf(result.free_ball_on)+' · +'+result.points);
+    }
   }
   poll();
 }
@@ -1013,29 +913,21 @@ function openHelp(){
 }
 $('help').onclick=openHelp;
 $('settingsHelp').onclick=()=>{
-  equipment?.close();equipment=null;customize(false);
+  closeEquipment();
   openHelp();
 };
-$('matchCue').onclick=()=>chooseCue({cueModel:matchingCue(prefs)});
-function customize(open){
-  $('cueBuilder').hidden=$('cueNote').hidden=!open;
-  $('inspectCue').setAttribute('aria-expanded',String(open));
-  if(open)equipment?.show('butt')
-}
-$('inspectCue').onclick=()=>customize($('cueBuilder').hidden);
 $('settings').onclick=()=>{
   const saved=!online&&SnookerClient.savedAt(state.version);
   $('saveStatus').hidden=online||state.done||state.version===1;
   $('saveStatus').textContent=saved?'已自动保存到本机 · '+new Date(saved).toLocaleString('zh-CN')+
     ' · '+state.shots+' 杆':'当前进度尚未在本机保存';
   dialog('options','球桌设置');
-  equipment?.close();
-  equipment=equipmentPreview($('cuePreview'),prefs,view?.rack);
+  openEquipment(view?.rack);
 };
 $('close').onclick=()=>panel.close();
 panel.addEventListener('close',()=>{
   if(panel.open)return;
-  equipment?.close();equipment=null;customize(false);
+  closeEquipment();
   prefs.audition=false;audio.stop();buttons();
 });
 $('orbit').onclick=()=>walk(!view.walking);

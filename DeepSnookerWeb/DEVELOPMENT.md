@@ -2,6 +2,17 @@
 
 部署 Windows 成品包请看 [README](README.md)。以下命令从仓库根目录运行，默认使用 Python 3.12。后端依赖与桌面版分开管理。
 
+## 改动入口
+
+| 任务 | 先看 | 快速验证 |
+| --- | --- | --- |
+| 球桌装配、击球与轮询 | [play.js](play/play.js) | `node DeepSnookerWeb/test_play.mjs` |
+| 球杆、台呢与设备偏好 | [options.js](play/options.js) | [浏览器测试](test_browser.cjs)与[教程测试](test_tutorial.cjs) |
+| 比分、回合与观战时钟 | [scoreboard.js](play/scoreboard.js) 调用 [live.js](play/live.js) | `node DeepSnookerWeb/test_friends.cjs`，再分别加 `--live` 与 `--clock` |
+| 页面、脚本与离线包 | [web_assets.py](web_assets.py) | `python DeepSnookerWeb/check_assets.py` 和 `python DeepSnookerWeb/english/test_english.py` |
+
+Web 自有文件通过 `routes()` 显式公开。增加对战脚本或样式时更新 `PLAY`，首页资源更新 `HOME`。服务、[打包器](pack_web.py) 和[滚动发布器](rollout.py)共享清单。升级独立发布器时带上同版 `web_assets.py`，工作进程仍读取自己的版本。私有 Python 模块只登记在打包器。Studio 与 2D 各自管理资源，离线裁剪在 [payload.py](../DeepSnookerOffline/tools/payload.py)。新增中文界面文案还要更新 [英文词典](english/README.md)。
+
 ## 源码试运行
 
 涉及版本切换、持久化或排队的变更，还要运行[滚动发布验收](ROLLOUT.md)。它会模拟故障并检查切换前后的球局和计算名额。
@@ -14,6 +25,10 @@ python -B DeepSnookerWeb/check_friends.py
 node DeepSnookerWeb/test_play.mjs
 python -B DeepSnookerWeb/web_server.py
 ```
+
+## 香港直连站邮箱登录
+
+香港正式站的账号服务独立运行。入口为 [邮箱登录](https://direct.deepsnookerstudio.com/account)，配置和回归测试见 [gateway](email_preview/gateway/README.md)。正式网关在请求分配球桌之前检查会话，以下两种本机预览保留原来的游客开发流程。
 
 ## 邮箱验证码登录本机预览
 
@@ -40,6 +55,10 @@ python -B DeepSnookerWeb/email_preview/server.py
 ```powershell
 python -B DeepSnookerWeb/email_preview/server.py --brevo
 ```
+
+Windows 下如需再次启动时免输入，可先运行 `python -B DeepSnookerWeb/email_preview/server.py --save-brevo`。该命令仅用当前 Windows 用户的 DPAPI 加密保存密钥和唯一收件地址，校验后退出，不发邮件。默认文件为 `DeepSnookerWeb/runs/private/email-preview/brevo.dpapi`，不应提交或随安装包分发。在同一 Windows 账户下运行的程序也可解密此文件。
+
+未设置上述两个环境变量时，`--brevo` 启动和双击脚本会自动读取现有配置。密钥过期后，先停止本机服务，将原文件移到仓库外的安全位置，然后用新密钥重新执行 `--save-brevo` 并启动。保存命令不会覆盖已有文件，配置损坏时服务会停止启动。
 
 1. 打开 [真实邮件本机测试站](http://127.0.0.1:8798/)，点击「邮箱登录」。确认窗口显示「真实邮件」且没有模拟收件箱。启动服务本身不会发信。
 2. 输入指定邮箱并点击「获取验证码」。只有实际提交才会调用 Brevo。接口受理并不代表成功送达，应核对收件时间、发件人、垃圾邮件文件夹和正文，检查是否包含不希望公开的机构资料。验证码 5 分钟内单次有效，输错 5 次失效。应用不记录明文验证码，服务商的邮件预览保留策略需单独核对。
@@ -77,9 +96,15 @@ python -B DeepSnookerWeb/email_preview/server.py --brevo
 
 ## 可选的计算进程和统计
 
+合并监控可以在 `combined.py` 同目录读取私有的 `history-estimates.json`。文件仅放在对应服务器。按 `primary` 和 `friend` 分组，下一级键为北京时间日编号字符串，每个日期包含 `until`（当日基准采样的 Unix 秒）、`base` 及 `estimate`（分别为该采样的原始、估算三元组，顺序为玩家数、有效秒数、击球数）。只对登录后的历史接口追加估算字段。原始日汇总保留，超出基准的增量照常累加。日期、基准或采样时刻不匹配时使用原始记录。卡片、每日表和趋势图支持切回原始数据。
+
+日期下可选的 `online` 数组仅列出受影响的完整 15 分钟时段。各行依次为当天时段索引（0 至 95）、样本数、原始在线人数之和、原始峰值、估算在线人数之和、估算峰值。该日任一修正行与实际采样不匹配时，整日在线指标回退到原始数据。平均在线按样本数加权，峰值取时段最大值。估算峰值的时间只显示时段，正常采样保留具体时间。联机在赛、观战及局数使用独立原始记录。
+
 单机默认继续使用原有线程模式，关闭历史统计。独立主机可用 `python DeepSnookerWeb/web_server.py --parallel --jobs 2 --tables 32` 启动两个常驻计算进程。主进程管理会话、同桌写锁和撤销栈。正式出杆优先于等待中的试算和 AI 任务，已经开始的任务会正常完成。相同球局版本、动作、严格校验设置下可复用无扰动预演。等待队列最多 30 项，超时仍可能返回 503。服务不会自动重放写请求。
 
 使用 `--origin` 的 HTTPS 服务可增加 `--usage-dir`，指定 Web 静态文件目录之外的私有目录。开启后，操作指南会显示统计说明。按北京时间每日更换浏览器标记，至少成功手动出杆一次才计作玩家。有效时长累加连续操作之间不超过 90 秒的间隔。次日清理去重记录，汇总保留 90 天。每 5 秒更新 `runs/usage-端口.json` 的汇总，SQLite 文件只供统计进程使用。
+
+使用同一统计库的游戏进程应全部更新采集代码，好友桌的独立统计库也需更新。新旧采集器混用时，旧进程仍可能覆盖汇总。每天零点立即切换在线人数的统计日期，上一日的去重记录另保留 15 秒供迟到的一批操作结算。清理后收到上一日的击球时只补杆数，无法可靠去重的人数和时长不补算。各批在事务内按增量累计。用 `python -B DeepSnookerWeb/check_usage.py` 验证双进程跨日、过期清理和迟到事件。当天的浏览器数和账号后台按账号汇总的游玩数据口径不同。
 
 源码中的 [只读监控服务](monitor/monitor.py) 单独运行，游戏进程不提供管理路由。只在同机反向代理后使用，代理需覆盖 Host 和 X-Real-IP，并且仅把 `/monitor` 及其子路径交给监控服务。启动前准备独立的随机口令，使用 24 个大写字母或数字（不含 I、O、0、1），将其 ASCII 字节的 SHA-256 十六进制摘要保存到私有文件中。不要使用文档或测试里的示例值。以下主机名与私有目录均为示例。
 
@@ -106,6 +131,13 @@ python DeepSnookerWeb/monitor/combined.py --host play.example.org --upstream 879
 - 实时桌况每 5 秒刷新，历史面板每 30 秒刷新。联机接入前的时段没有样本，不能补作零。保留最近 90 天的汇总。迁移内存房间服务时先等待旧服务完全空闲，暂停新建房间并复核有无新增桌，保留正在使用的原服务。
 
 运行 `python DeepSnookerWeb/monitor/test_combined.py` 验证计时、认证、跨日汇总和快照失效。安装 Chrome、playwright-core 后运行 `node DeepSnookerWeb/monitor/test_dashboard.cjs` 检查桌面和手机界面的合成样本、指标切换和退出登录。
+
+### 监控后台分析
+
+- 网关在监控脚本末尾追加 `email_preview/gateway/monitor_link.js`。新版通过 `playerAnalytics.enable()` 启用「玩家分析」和「用户管理」，原有的活跃球友与分析共用一次 `/monitor/players/data`。旧网关仍在运行时，可以在组合监控的发布包 `ui.js` 末尾加一行 `playerAnalytics.enable();`。新版导航使用 `monitorTabs`，旧网关找不到旧导航，不会启动第二轮查询。独立监控不启用账号功能。
+- 所有分析都在管理员浏览器内存中完成。实时数据成功刷新时才检查账号快照，间隔至少 15 秒。按北京时间统计现存账号的每日新增和累计数量。邮箱后缀统一小写，概览只显示至少 5 人的前 6 个，其余合并。展开明细可查看每个后缀的账号数及占全部账号的比例，默认少数优先，切换排序不请求服务器。无效后缀单列为“未识别”。有效打球时间按 5 分钟、30 分钟、2、10、30、100 小时分级，恰好到达门槛即晋级，零时长单列。排行榜不含观战，时长相同时按账号编号升序。隐藏页面、退出或失去访问权限时清除展示数据。
+- 「历史统计」复用原有的历史响应。热力图按北京时间星期和小时汇总，以实际采样数加权，随 7、30、90 天范围、个人和联机池及原始和估算视图联动。数据检查始终读取原始日汇总与时段，核对人数、杆数、时长、峰值及整段缺失。以当前座位数提示历史高峰，只作排查参考，不做数据回写或后台告警。当日尚未结束的时段与首日采集前的时段不计缺失。
+- 运行 `node DeepSnookerWeb/monitor/test_insights.cjs`。使用合成数据、模拟时钟和拦截的 HTTP 请求核验界面、时区、口径、清屏和请求次数。
 
 ## 玩家页
 

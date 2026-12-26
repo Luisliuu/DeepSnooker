@@ -1,6 +1,6 @@
 # <img src="../preview/mark.svg" width="38" alt=""> DeepSnooker
 
-**A 3D snooker simulator for matches, practice and frame-by-frame review.** Play against six AI levels that weigh attack against safety as the score changes. Some levels plan three shots ahead. One custom physics engine models spin, cushion rebounds and multi-ball collisions for your shots, AI trials and trajectory previews.
+**Play matches, practise shots and review each collision frame by frame on a 3D snooker table.** Six AI levels weigh attack against safety as the score changes. Some plan three shots ahead. The physics engine models tip contact, sliding and rolling, spin, successive cushion rebounds and multi-ball collisions.
 
 [**English site**](https://direct.deepsnookerstudio.com/en) · [**Tutorial**](https://direct.deepsnookerstudio.com/en/tutorial) · [Practise](https://direct.deepsnookerstudio.com/en/practice) · [Play a match](https://direct.deepsnookerstudio.com/en/match) · [Downloads](#downloads) · [Guide](GUIDE_EN.md) · [中文官网](https://direct.deepsnookerstudio.com/) · [中文 README](../README.md)
 
@@ -18,13 +18,29 @@ Open the [tutorial](https://direct.deepsnookerstudio.com/en/tutorial) on a phone
 
 ## Play a match online
 
-[Play against the AI or take turns on one device](https://direct.deepsnookerstudio.com/en/match). To play remotely, [invite a friend](https://direct.deepsnookerstudio.com/en/match#friends) for a live match with cue tracking, an optional shot clock and a separate spectator link. Choose from eight cloths and 96 cue builds. Apply sidespin by translating the cue or pivoting about the bridge or grip.
+[Play the AI or take turns on one device](https://direct.deepsnookerstudio.com/en/match). To [play a friend](https://direct.deepsnookerstudio.com/en/match#friends), share the room code or invitation link. Watch your opponent aim, feather the cue and shoot. Rooms support a shot clock and a separate spectator link. Only the two players can read the room chat.
+
+When awarded a free ball, you can nominate a substitute before shooting. In **Auto**, the game uses first contact to decide whether you played a substitute. A legal substitute scores the value of the ball on.
+
+### Guest play and accounts
+
+- **Guests** can take lessons, practise and play friends. Guest practice saves stay in the current browser. Use the same browser to return to a friend match.
+- **[Sign in by email](https://direct.deepsnookerstudio.com/account?lang=en)** to restore up to 12 recent practice, AI and local two-player saves across devices. Friend matches and spectator seats stay in their room. Returning players can set a first password with their original email to keep their profile and saves.
+- Registration, first-time setup and recovery show the requirements before you request a code. New passwords take **8–128 characters**, with at least 4 distinct characters when ignoring case. Spaces and Chinese characters are welcome. No particular mix of letters, numbers or symbols is required. Subsequent sign-ins use your password.
+
+### Aim previews and match physics
+
+Browsers with WebAssembly preview trajectories and check cue clearance locally. If the module is unavailable or times out, the page requests a server preview. **The server checks clearance again and handles the shot, rulings and AI play.** Power shots, repeated cushions and clusters can amplify differences in final position. [Prediction accuracy tests](../DeepSnookerWeb/lite/RESULTS-V2.md)
+
+The server prioritises player shots and reuses AI calculations for identical positions. A short, isolated test combined 24 Standard AI tables with 16 practice tables, averaging one action per table every 11 seconds. With different positions, the 95th percentile of server response time was **0.79 s for player shots** and **2.37 s for AI replies**. The test excluded internet latency, rendering and the later stages of long frames. [Workload and results](../DeepSnookerWeb/lite/AI-CAPACITY.md)
+
+[Web deployment](../DeepSnookerWeb/README.md) · [Accounts and saves](../DeepSnookerWeb/email_preview/gateway/README.md) · [Announcement management](../DeepSnookerWeb/deploy/noticeboard/publisher/README.md) · [Changelog](CHANGELOG.md)
 
 <a id="offline-downloads"></a>
 
 ## Downloads
 
-**Standalone game for Windows and Android** · Direct downloads are closed. To request a copy of 0.8.1, email [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) with your platform and OS version. Studio and the 2D room remain available below.
+**Software requests and partnerships** · Public downloads of the standalone game 0.8.1 for Windows and Android are closed. To request Studio or the standalone game, email [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com) with the software, OS version and intended use. For partnerships, describe your proposal and requirements. The GitHub downloads below are existing releases. Recent account, announcement and browser prediction updates are available on the website and in the current source tree.
 
 **Offline play** includes four guided lessons, a searchable player guide and six practice layouts in English and Chinese. No sign-in is required. Friend matches and spectating use the website.
 

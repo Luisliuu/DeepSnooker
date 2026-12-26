@@ -22,6 +22,7 @@ function occupancy(id,num,cap){
   $(id).replaceChildren(String(num),cell('small','/ '+cap));
 }
 let ticking=[];
+const seats={primary:0,friend:0};
 function tick(){
   const now=performance.now();
   for(const {el,start,base} of ticking)el.textContent=duration(base+Math.min(8,Math.floor((now-start)/1000)));
@@ -75,6 +76,8 @@ function render(d){
   const main=mixed?d.tables.filter(t=>t.mode!=='friend'):d.tables;
   const matches=mixed?d.tables.filter(t=>t.mode==='friend'&&t.phase):[];
   const pool=linked?d.friend:mixed?{tables:matches,used:matches.length,capacity:d.capacity}:undefined;
+  seats.primary=mixed?2*d.capacity:d.capacity;
+  seats.friend=pool?pool.capacity*2:0;
   friendRows(pool);
   text('mainTitle',mixed?'共用桌位':'个人球桌');
   text('usedLabel',mixed?'共用桌占用':'个人桌占用');
@@ -117,10 +120,11 @@ function render(d){
   text('uptime','个人服务运行 '+span(d.uptime)+(d.friend?' · 联机服务运行 '+span(d.friend.uptime):''));
   text('status',at(d.updated)+' 更新');$('status').className='live';
   trends.update();
+  playerAnalytics.tick();
 }
 let timer,serial=0,polling=true,logged=false;
 function conceal(){
-  trends.reset();ticking=[];
+  trends.reset();playerAnalytics.clear();ticking=[];
   visible('report',false);
   for(const id of ['map','rows','history','friendRows','friendMap'])$(id).replaceChildren();
   for(const id of ['free','used','total','load','cached','released','reasons','counts','uptime','modes','policy','playingNow','watchNow','watchRooms','allSeats','fUsed','fLoad','friendEmpty'])text(id,'');
@@ -208,10 +212,14 @@ const trends=(()=>{
  const duration=s=>s==null?'—':span(Math.round(s));
  const round=n=>n===0?'0':n<.01?'<0.01':String(+n.toFixed(2));
  const first=()=>({count:0,sum:0,max:0,when:0});
- const accumulate=(obj,n,sum,peak,stamp)=>{
-   if(!obj.count||peak>obj.max){obj.max=peak;obj.when=stamp}
+ const accumulate=(obj,n,sum,peak,stamp,estimatedQ=null)=>{
+   if(!obj.count||peak>obj.max){obj.max=peak;obj.when=stamp;obj.peakQ=estimatedQ}
+   if(estimatedQ!=null)obj.estimated=true;
    obj.count+=n;obj.sum+=sum;
  };
+ const meanLabel=v=>v.count?(v.estimated?'约 ':'')+round(v.sum/v.count):'—';
+ const peakLabel=v=>v.count?(v.peakQ!=null?'约 ':'')+v.max:'—';
+ const peakTime=v=>!v.max?'—':v.peakQ==null?at(v.when):quarter(v.peakQ)+'–'+quarter(v.peakQ+1);
  let enabled=false,requestID=0,lastRead=0,snap=null,selected=null,dates=[],days=new Map(),point=null,focusDay=true;
  const has=el=>!$(el).hidden;
  const step=()=>Number($('resolution').value);
@@ -219,15 +227,31 @@ const trends=(()=>{
  const hourOf=t=>Math.floor((t+28800)%86400/900);
  const maxDay=()=>Math.floor((snap.at+28800)/86400);
  const dayList=()=>dates.filter(d=>d>maxDay()-period());
- let dataset=null,isFriend=false;
+ let dataset=null,isFriend=false,inPlayers=false,heatChoice=null,gridPeriod=0;
+ let showOriginal=false;
+ const estimateBar=cell('div','','row historyTop');
+ const estimateNote=cell('span','','sub');
+ const switchBox=cell('div','','range'),switchData=cell('button','查看原始值');
+ switchData.id='switchEstimates';
+ switchData.type='button';
+ switchData.onclick=()=>{showOriginal=!showOriginal;if(snap)ingest(snap)};
+ switchBox.append(switchData);estimateBar.append(estimateNote,switchBox);
+ estimateBar.hidden=true;
+ $('analysis').prepend(estimateBar);
+ const mark=v=>v?.projected?'约 ':'';
  function clearSeries(){
    snap=null;days.clear();dates=[];point=null;
+   gridPeriod=0;heatChoice=null;
+   for(const id of ['heat','heatPoint','heatTop','healthSummary','healthBody'])$(id).replaceChildren();
+   $('health').open=false;
+   estimateBar.hidden=true;estimateNote.textContent='';
    visible('analysis',false);
    for(const key of ['dayPick','daily','byHour','byDay','roundRows'])$(key).replaceChildren();
    for(const key of ['average','mean','hits','people','hours','denied','peak','when','point','dayInfo','coverage',
        'starts','abandoned','finishes','gameTime','topTables','topPlayers','topWatch','meanWatch'])text(key,'');
  }
  function setPool(friends){
+   if(friends!==isFriend)heatChoice=null;
    isFriend=friends;point=null;
    const data=friends?dataset?.friend:dataset;
    visible('pools',!!dataset&&Object.hasOwn(dataset,'friend'));
@@ -236,7 +260,7 @@ const trends=(()=>{
    const extra=friends||(!dataset?.friend&&!!data?.audience?.length&&!Object.hasOwn(data,'friend'));
    for(const k of ['frameRecord','matchStats','hourKind'])visible(k,extra);
    visible('hourTitle',!extra);
-   const choices={users:'玩家数',meanTime:'人均时长',high:'在线峰值'};
+   const choices={users:'玩家数',meanTime:'人均时长',high:'在线峰值',meanOnline:'平均在线'};
    if(extra)Object.assign(choices,{games:'完成对局',gameTime:'每局时长',viewers:'观战峰值',players:'在赛选手峰值'});
    else $('hourKind').value='active';
    const cur=$('trend').value;
@@ -253,15 +277,22 @@ const trends=(()=>{
  $('friendBtn').onclick=()=>setPool(true);
  $('hourKind').onchange=()=>{point=null;if(snap)drawHour()};
  function ingest(data){
-   snap=data;days.clear();
-   for(const [date,users,seconds,hits,denied,from,to] of data.days){
-     days.set(date,{...first(),date,users,seconds,hits,denied,from,to,meanTime:users?seconds/users:null,slots:[],
+   snap=data;days.clear();gridPeriod=0;
+   for(const [date,rawUsers,rawSeconds,rawHits,denied,from,to] of data.days){
+     const estimate=data.estimates?.[date],projected=!!estimate&&!showOriginal;
+     const [users,seconds,hits]=projected?estimate.values:[rawUsers,rawSeconds,rawHits];
+     days.set(date,{...first(),date,users,seconds,hits,estimate,projected,denied,from,to,meanTime:users?seconds/users:null,slots:[],
+       rawUsers,rawHits,rawSeconds,rawPeak:0,
        tables:{...first(),slots:[]},players:{...first(),slots:[]},viewers:{...first(),slots:[]},
        started:0,completed:0,abandoned:0,elapsed:0,gameTime:null});
    }
    for(const [d,q,n,sum,peak,stamp] of data.slots){
      const item=days.get(d);
-     if(item){item.slots.push([q,n,sum,peak,stamp]);accumulate(item,n,sum,peak,stamp)}
+     if(!item)continue;
+     const adjusted=item.projected&&item.estimate.online?.[q];
+     item.rawPeak=Math.max(item.rawPeak,peak);
+     const values=adjusted?[n,...adjusted,0,q]:[n,sum,peak,stamp,null];
+     item.slots.push([q,...values]);accumulate(item,...values);
    }
    for(const [d,started,completed,elapsed,abandoned] of data.frames||[]){
      const item=days.get(d);
@@ -279,7 +310,7 @@ const trends=(()=>{
    if(focusDay||!days.has(selected))selected=maxDay();
    if(!days.has(selected))selected=dates[dates.length-1];
    if(selected<=maxDay()-period())$('window').value='90';
-   const items=dates.slice().reverse().map(n=>{const o=cell('option',dayName(n));o.value=n;return o});
+   const items=dates.slice().reverse().map(n=>{const o=cell('option',dayName(n)+(days.get(n).projected?' · 估算':''));o.value=n;return o});
    $('dayPick').replaceChildren(...items);
    draw();
  }
@@ -289,7 +320,7 @@ const trends=(()=>{
    lastRead=Date.now();const id=++requestID;
    try{
      const r=await request('history');
-     if(id!==requestID||!enabled||!logged)return;
+     if(id!==requestID||!logged)return;
      if(r.status===401){logged=polling=false;state();return}
      if(r.status!==200||!r.data.days.length)throw Error();
      dataset=r.data;setPool(isFriend&&Object.hasOwn(dataset,'friend'));
@@ -299,17 +330,20 @@ const trends=(()=>{
    }
  }
  function reset(){
-   requestID++;dataset=null;lastRead=0;clearSeries();
-   visible('archive',false);visible('views',false);visible('pools',false);
+   requestID++;dataset=null;lastRead=0;showOriginal=false;clearSeries();
+   visible('archive',false);visible('monitorTabs',false);visible('pools',false);visible('playerView',false);
    status('正在读取统计…');
  }
- function view(history){
-   enabled=history;
-   visible('views',true);visible('archive',enabled);visible('report',!enabled);
-   $('liveBtn').setAttribute('aria-pressed',String(!enabled));$('histBtn').setAttribute('aria-pressed',String(enabled));
-   if(enabled)sync();else {$('historyState').classList.remove('problem')}
+ function view(history,players=false){
+   enabled=history;inPlayers=players;
+   const live=!history&&!players;
+   visible('monitorTabs',true);visible('archive',history);visible('report',live);visible('playerView',players);
+   $('liveBtn').setAttribute('aria-pressed',String(live));$('histBtn').setAttribute('aria-pressed',String(history));
+   $('playerBtn').setAttribute('aria-pressed',String(players));
+   visible('livePlayers',!players&&!!$('livePlayers').childElementCount);
+   if(enabled)sync();
  }
- function chart(id,vals,labels,chosen,choose,yFormat){
+ function chart(id,vals,labels,chosen,choose,yFormat,curve=false){
    const box=$(id),w=Math.max(234,box.clientWidth),h=box.clientHeight||170;
    const create=(tag,attrs,content)=>{
      const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -332,9 +366,13 @@ const trends=(()=>{
    vals.forEach((v,i)=>{
      const x=start+i*col,m=x+col/2,bar=Math.max(1,Math.min(36,col*.64));
      if(i===chosen||!v)add('rect',{x,y:top,width:Math.max(1,col-.7),height:bottom-top,fill:i===chosen?'#d9eadc':'#ebece6',opacity:i===chosen?1:.6});
-     if(v){
+     if(v&&curve){
+       if(last)add('line',{x1:last.x,y1:last.y,x2:m,y2:y(v.y),stroke:'#196d50','stroke-width':2});
+       if(i===chosen||col>12)add('circle',{cx:m,cy:y(v.y),r:i===chosen?4:2.5,fill:i===chosen?'#b37a26':'#196d50'});
+       last={x:m,y:y(v.y)};
+     }else if(v){
        const rectH=Math.max(1.5,bottom-y(v.y));
-       add('rect',{x:m-bar/2,y:bottom-rectH,width:bar,height:rectH,rx:Math.min(3,bar/4,rectH/2),fill:i===chosen?'#08503c':'#278063'});
+       add('rect',{x:m-bar/2,y:bottom-rectH,width:bar,height:rectH,rx:Math.min(3,bar/4,rectH/2),fill:v.estimated?(i===chosen?'#89551b':'#bd8639'):(i===chosen?'#08503c':'#278063')});
        if(v.top!=null){
          if(last)add('line',{x1:last.x,y1:last.y,x2:m,y2:y(v.top),stroke:'#bb8027','stroke-width':1.4});
          add('circle',{cx:m,cy:y(v.top),r:Math.min(3.4,.35*col),fill:'#b37a26'});
@@ -356,22 +394,110 @@ const trends=(()=>{
      }
    };
  }
+ function drawHealth(){
+   // Always check original observations, including when estimates are displayed.
+   const cap=isFriend?seats.friend:seats.primary,issues=[];
+   const start=Math.max(dates[0],maxDay()-period()+1);
+   let adjusted=0;
+   for(let d=start;d<=maxDay();d++){
+     const v=days.get(d),notes=[];
+     if(!v){issues.push([d,['整日没有采样']]);continue}
+     if(v.estimate)adjusted++;
+     const {rawUsers:n,rawSeconds:s,rawPeak:p,rawHits:h}=v;
+     if(p>n)notes.push('在线峰值 '+p+' 超过当日玩家 '+n+' 人');
+     if(cap&&p>cap)notes.push('峰值 '+p+' 超过当前 '+cap+' 个座位');
+     if(n>h)notes.push('玩家数超过击球数');
+     if(n>=20){
+       const baseline=[];
+       for(let i=d-7;i<d;i++){
+         const r=days.get(i);
+         if(r&&!r.estimate&&r.rawUsers>=20&&r.rawSeconds/r.rawUsers>=10)baseline.push(r.rawSeconds/r.rawUsers);
+       }
+       if(s/n<10)notes.push('人均仅 '+round(s/n)+' 秒');
+       else if(baseline.length>=3&&s/n<median(baseline)*.2)notes.push('人均时长低于近 7 天中位数的 20%');
+       if(h>=n&&h/n<1.25)notes.push('人均仅 '+round(h/n)+' 杆');
+     }
+     const present=new Set(v.slots.map(row=>row[0]));
+     const firstQ=d===dates[0]?hourOf(v.from):0;
+     // The current 15-minute interval can still be awaiting its first sample.
+     const endQ=d===maxDay()?hourOf(snap.at):96;
+     let missing=0,firstGap;
+     for(let q=firstQ;q<endQ;q++)if(!present.has(q)){firstGap??=q;missing++}
+     if(missing)notes.push('缺 '+missing+' 个时段，首处 '+quarter(firstGap));
+     if(notes.length)issues.push([d,notes]);
+   }
+   $('health').classList.toggle('flagged',!!issues.length);
+   text('healthSummary','数据检查 · 近 '+period()+' 天 · '+(issues.length?issues.length+' 天需核对':'未发现异常')+
+     (adjusted?' · '+adjusted+' 天有估算':''));
+   $('healthBody').replaceChildren(...issues.reverse().map(([d,notes])=>{
+     const row=cell('div',''),v=days.get(d);
+     const label=cell(v?'button':'span',short(d)+(v?.estimate?' · 有估算':''));
+     if(v)label.onclick=()=>{select(d);$('archive').scrollIntoView({block:'start'})};
+     row.append(label,cell('span',notes.join(' · ')));return row;
+   }));
+ }
+ function drawHeat(){
+   const names=Array.from('一二三四五六日'),grid=$('heat');
+   const bins=Array.from({length:168},first),buttons=[];
+   for(const d of dayList()){
+     const start=((d+3)%7)*24; // Jan 1, 1970 was a Thursday.
+     for(const [q,n,sum,peak,stamp,est] of days.get(d).slots)
+       accumulate(bins[start+Math.floor(q/4)],n,sum,peak,stamp,est);
+   }
+   let best=null,max=-1;
+   bins.forEach((bin,i)=>{
+     if(bin.count&&bin.sum/bin.count>max){max=bin.sum/bin.count;best=i}
+   });
+   const label=i=>'周'+names[Math.floor(i/24)]+' '+two(i%24)+':00–'+two(i%24+1)+':00';
+   const describe=i=>label(i)+' · '+(bins[i].count?'平均 '+meanLabel(bins[i])+' 人':'无采样');
+   text('heatTop',best==null?'暂无在线采样':max>0?'最活跃时段　'+describe(best):'已采样时段均为 0 人');
+   const hasFocus=grid.contains(document.activeElement);
+   const header=cell('span','');
+   const headers=Array.from({length:24},(_,i)=>cell('span',two(i),'hmHour'));
+   const rows=names.map(v=>cell('span','周'+v,'hmDay'));
+   function choose(i,focus=false){
+     const prev=buttons[heatChoice];
+     if(prev){prev.tabIndex=-1;prev.setAttribute('aria-pressed','false')}
+     heatChoice=i;
+     buttons[i].tabIndex=0;buttons[i].setAttribute('aria-pressed','true');
+     if(focus)buttons[i].focus();
+     text('heatPoint',describe(i)+(bins[i].count?' · '+bins[i].count+' 次采样':''));
+   }
+   const parts=[header,...headers];
+   bins.forEach((v,i)=>{
+     if(i%24===0)parts.push(rows[i/24]);
+     const level=!v.count?'empty':!v.sum?0:Math.min(4,Math.ceil(4*v.sum/v.count/max));
+     const b=cell('button','','hm'+level+(v.estimated?' projected':''));
+     b.title=describe(i)+(v.estimated?'（含估算）':'');b.setAttribute('aria-label',b.title);
+     b.tabIndex=-1;b.onclick=()=>choose(i);
+     b.onkeydown=e=>{
+       const portrait=matchMedia('(max-width:780px)').matches;
+       const [dx,dy]=portrait?[24,1]:[1,24];
+       const delta={ArrowLeft:-dx,ArrowRight:dx,ArrowDown:dy,ArrowUp:-dy}[e.key];
+       if(!delta)return;
+       e.preventDefault();
+       if(i+delta>=0&&i+delta<168&&(Math.abs(delta)!==1||Math.floor(i/24)===Math.floor((i+delta)/24)))choose(i+delta,true);
+     };
+     buttons.push(b);parts.push(b);
+   });
+   grid.replaceChildren(...parts);choose(heatChoice??best??0,hasFocus);
+ }
  function drawHour(){
    const item=days.get(selected),size=step(),metric=$('hourKind').value;
    if(!item)return;
    const data=metric==='active'?item:item[metric];
    text('avgLegend',({active:'平均在线',tables:'平均桌数',viewers:'平均观战',players:'平均在赛'})[metric]);
    const slots=Array.from({length:96/size},first);
-   for(const [q,n,sum,p,t] of data.slots)accumulate(slots[Math.floor(q/size)],n,sum,p,t);
+   for(const [q,...values] of data.slots)accumulate(slots[Math.floor(q/size)],...values);
    if(point==null){
      const peak=slots.findIndex(v=>v.count&&v.max===data.max);
      point=data.max&&peak>=0?peak:Math.floor(hourOf(item.to)/size);
    }
    point=Math.min(slots.length-1,Math.max(0,point));
-   chart('byHour',slots.map(v=>v.count?{y:v.sum/v.count,top:v.max}:null),
+   chart('byHour',slots.map(v=>v.count?{y:v.sum/v.count,top:v.max,estimated:v.estimated}:null),
      slots.map((_,i)=>quarter(i*size).slice(0,2)+'时'),point,i=>{point=i;drawHour()},String);
    const v=slots[point],a=quarter(size*point),b=quarter(size*(point+1));
-   text('point',a+'–'+b+' · '+(v.count?'均值 '+round(v.sum/v.count)+' · 峰值 '+v.max:'未采样'));
+   text('point',a+'–'+b+' · '+(v.count?'均值 '+meanLabel(v)+' · 峰值 '+peakLabel(v):'未采样'));
    $('prevQ').disabled=point===0;$('nextQ').disabled=point===slots.length-1;
  }
  function select(d){
@@ -382,20 +508,23 @@ const trends=(()=>{
  function drawDay(){
    const seq=Array.from({length:period()},(_,i)=>maxDay()-period()+1+i),metric=$('trend').value;
    const minutes=['meanTime','gameTime'].includes(metric);
-   const fmt=minutes?n=>String(+n.toFixed(1)):String;
+   const fmt=minutes?n=>String(+n.toFixed(1)):metric==='meanOnline'?round:String;
    const vals=seq.map(d=>{
      const v=days.get(d);if(!v||!v.count)return null;
-     if(minutes)return v[metric]==null?null:{y:v[metric]/60};
+     if(minutes)return v[metric]==null?null:{y:v[metric]/60,estimated:metric==='meanTime'&&v.projected};
      if(metric==='games')return v.tables.count?{y:v.completed}:null;
      if(metric==='players'||metric==='viewers')return v[metric].count?{y:v[metric].max}:null;
-     return {y:metric==='high'?v.max:v.users};
+     if(metric==='meanOnline')return {y:v.sum/v.count,estimated:v.estimated};
+     if(metric==='high')return {y:v.max,estimated:v.peakQ!=null};
+     return {y:v.users,estimated:v.projected};
    });
    chart('byDay',vals,seq.map(short),seq.indexOf(selected),i=>select(seq[i]),fmt);
    const u=days.get(selected),index=dayList().indexOf(selected);
-   text('compare',(minutes?'单位为分钟':metric==='games'?'单位为局':'单位为人')+' · 点击柱形切换日期');
+   text('compare',(minutes?'单位为分钟':metric==='games'?'单位为局':'单位为人')+
+     (vals.some(v=>v?.estimated)?' · 金色为估算':'')+' · 点击柱形切换日期');
    const value=vals[seq.indexOf(selected)];
-   text('dayInfo',short(selected)+' · '+$('trend').selectedOptions[0].textContent+' '+
-     (!value?'—':minutes?duration(value.y*60):value.y+(metric==='games'?' 局':' 人')));
+   text('dayInfo',short(selected)+' · '+$('trend').selectedOptions[0].textContent+(value?.estimated?'（估算）':' ')+
+     (!value?'—':minutes?duration(value.y*60):(metric==='meanOnline'?round(value.y):value.y)+(metric==='games'?' 局':' 人')));
    $('prevD').disabled=index<=0;$('nextD').disabled=index<0||index===dayList().length-1;
  }
  function draw(){
@@ -403,10 +532,18 @@ const trends=(()=>{
    const u=days.get(selected);
    $('dayPick').value=String(selected);$('today').disabled=selected===maxDay();
    status('北京时 '+at(snap.at)+' 更新 · '+(selected===maxDay()?'今日已采集 ':'采集区间 ')+at(u.from)+' – '+at(u.to)+' · 每 30 秒刷新');
-   text('people',u.users);text('hits','成功击球 '+u.hits+' 杆');
-   text('average',duration(u.meanTime));text('hours','合计 '+span(u.seconds));
-   text('peak',u.count?u.max:'—');text('when',u.max?'首次峰值 '+at(u.when):'暂无在线玩家');
-   text('mean',u.count?round(u.sum/u.count):'—');text('denied','计算繁忙 '+u.denied+' 次');
+   estimateBar.hidden=!dayList().some(d=>days.get(d)?.estimate);
+   switchData.textContent=showOriginal?'查看估算值':'查看原始值';
+   const cutoff=u.estimate?.until;
+   const scope=u.estimate?.hits?'人数、时长与杆数':'人数与时长';
+   estimateNote.textContent=showOriginal?'原始记录 · 异常日期存在重复计数或汇总缺失。':
+     u.projected?'估算 · '+scope+(cutoff<u.to?'按 '+at(cutoff)+' 前的估算加后续增量。':'根据相邻日期与分时采样推算。')+
+       (u.estimated?'金色柱表示含估算的时段，估算峰值按 15 分钟定位。':'在线采样保留原值，可能偏高。'):
+     '部分日期含估算值，已在明细中标注。';
+   text('people',mark(u)+u.users);text('hits','成功击球 '+(u.estimate?.hits?mark(u):'')+u.hits+' 杆');
+   text('average',mark(u)+duration(u.meanTime));text('hours','合计 '+mark(u)+span(u.seconds));
+   text('peak',peakLabel(u));text('when',u.max?(u.peakQ==null?'首次峰值 ':'峰值时段 ')+peakTime(u):'暂无在线玩家');
+   text('mean',meanLabel(u));text('denied','计算繁忙 '+u.denied+' 次');
    const total=(v,k)=>v[k].count?v[k].max:'—';
    const tally=(v,k)=>v.tables.count?v[k]:'—';
    const timed=(v,time)=>v.tables.count?duration(time):'—';
@@ -423,20 +560,28 @@ const trends=(()=>{
      if(selected===d)row.className='chosen';return row;
    }));
    drawHour();drawDay();
+   if(gridPeriod!==period()){
+     if(gridPeriod)heatChoice=null;
+     gridPeriod=period();$('heatDays').value=String(period());
+     drawHealth();drawHeat();
+   }
    const names=Array.from(document.querySelectorAll('#records th'),n=>n.textContent);
    $('daily').replaceChildren(...dayList().reverse().map(d=>{
      const row=cell('tr','',selected===d?'chosen':''),v=days.get(d),a=cell('button',short(d));
      a.onclick=()=>{select(d);$('archive').scrollIntoView({block:'start'})};
-     const values=['',v.users,duration(v.meanTime),v.count?round(v.sum/v.count):'—',v.max,v.max?at(v.when):'—',v.hits,v.denied];
+     if(v.estimate)a.textContent+=v.projected?' 估算':' 原始';
+     const values=['',mark(v)+v.users,mark(v)+duration(v.meanTime),meanLabel(v),peakLabel(v),peakTime(v),(v.estimate?.hits?mark(v):'')+v.hits,v.denied];
      values.forEach((value,i)=>{const td=cell('td',value);td.dataset.name=names[i];if(!i)td.append(a);row.append(td)});
      return row;
    }));
    text('coverage','自 '+dayName(dates[0])+' 起 · 有样本 '+dayList().length+' 天');
  }
- $('histBtn').onclick=()=>{lastRead=0;view(true);draw()};
+ $('histBtn').onclick=()=>{view(true);draw()};
  $('liveBtn').onclick=()=>view(false);
+ $('playerBtn').onclick=()=>{view(false,true);playerAnalytics.draw()};
  $('resolution').onchange=()=>{point=null;drawHour()};
- $('window').onchange=()=>select(selected<=maxDay()-period()?maxDay():selected);
+ $('window').onchange=()=>{if(snap)select(selected<=maxDay()-period()?maxDay():selected)};
+ $('heatDays').onchange=()=>{$('window').value=$('heatDays').value;$('window').onchange()};
  $('trend').onchange=drawDay;$('dayPick').onchange=()=>select(Number($('dayPick').value));
  $('prevD').onclick=()=>select(dayList()[dayList().indexOf(selected)-1]);
  $('nextD').onclick=()=>select(dayList()[dayList().indexOf(selected)+1]);
@@ -444,8 +589,189 @@ const trends=(()=>{
  $('today').onclick=()=>select(maxDay());
  $('retry').addEventListener('click',()=>{lastRead=0});
  let redraw;
- window.addEventListener('resize',()=>{clearTimeout(redraw);redraw=setTimeout(()=>{if(enabled&&has('analysis'))draw()},100)});
- return {reset,update:()=>view(enabled)};
+ window.addEventListener('resize',()=>{clearTimeout(redraw);redraw=setTimeout(()=>{
+   if(enabled&&has('analysis'))draw();
+   if(inPlayers)playerAnalytics.draw();
+ },100)});
+ return {reset,chart,update:()=>view(enabled,inPlayers)};
+})();
+
+function median(values){
+  if(!values.length)return null;
+  const a=values.slice().sort((x,y)=>x-y),i=Math.floor(a.length/2);
+  return (a[i]+a[a.length-1-i])/2;
+}
+
+// Account gateways opt in via monitor_link.js. Standalone monitors never poll accounts.
+const playerAnalytics=(()=>{
+  const dayAt=t=>Math.floor((t+28800)/86400);
+  const short=d=>new Date(d*86400000).toISOString().slice(5,10).replace('-','/');
+  const colors=['#12664e','#c49342','#527398','#80b7a0','#9a685e','#616988','#c8cfc6'];
+  const tierNames=['路过看看','初次上手','斯诺克爱好者','常驻球友','球房常客','重度玩家','百小时传奇'];
+  const bounds=[300,1800,7200,36000,108000,360000,Infinity];
+  const labels=['不足 5 分','5–30 分','30 分–2 时','2–10 时','10–30 时','30–100 时','100 时以上'];
+  let attached=false,revision=0,pending=false,last=-Infinity,snapshot=null,choice=null;
+  function enable(){
+    attached=true;visible('playerBtn',true);visible('managePlayers',true);
+  }
+  function clear(message='正在读取账号统计…'){
+    revision++;pending=false;last=-Infinity;snapshot=null;choice=null;
+    closeDomains();
+    visible('livePlayers',false);visible('playerContent',false);
+    for(const id of ['livePlayers','domains','tiers','leaders','growthTotal','growthPlot','growthPoint',
+      'memberCount','newToday','memberActive','memberPlayed','noPlay','memberMedian'])$(id).replaceChildren();
+    $('growthPlot').onclick=$('growthPlot').onkeydown=null;
+    $('growthPrev').onclick=$('growthNext').onclick=null;
+    text('playerStatus',message);
+  }
+  function summarize(data){
+    const today=dayAt(data.now),domains=new Map(),registrations=new Map(),tiers=bounds.map(()=>0);
+    const players=[],active=[];
+    for(const u of data.users){
+      const suffix=String(u.email).split('@')[1]?.trim().toLowerCase();
+      const d=dayAt(u.created);
+      registrations.set(d,(registrations.get(d)||0)+1);
+      const key=suffix&&/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(suffix)?suffix:'未识别';
+      domains.set(key,(domains.get(key)||0)+1);
+      if(u.play>0){
+        tiers[bounds.findIndex(n=>u.play<n)]++;
+        players.push({id:u.id,name:u.name,play:u.play,today:u.today});
+      }
+      for(const t of u.live){
+        const mode=t.mode==='watch'?'观战':modes[t.mode];
+        active.push(t.desk+' · '+mode+'　#'+u.id+' '+u.name+'　'+u.email+(t.shots==null?'':'　'+t.shots+' 杆'));
+      }
+    }
+    const total=data.users.length;
+    const all=[...domains].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+    const top=all.filter(([name,n])=>n>=5&&name!=='未识别').slice(0,6);
+    const rest=total-top.reduce((sum,[,n])=>sum+n,0);
+    if(rest)top.push(['其他',rest]);
+    return {total,today,top,all,tiers,players,registrations,active,now:data.now};
+  }
+  function showLive(){
+    const list=snapshot.active,link=cell('a','用户管理 →');
+    link.href='/monitor/players';
+    const head=cell('div','','row');
+    head.append(cell('h2','活跃球友 · '+list.length),link);
+    const rows=cell('div','','memberRows');
+    rows.append(...list.sort().map(v=>cell('p',v)));
+    $('livePlayers').replaceChildren(head,rows);
+    visible('livePlayers',$('playerView').hidden);
+  }
+  async function tick(){
+    if(!attached||pending||document.hidden||!logged||!polling||performance.now()-last<15000)return;
+    const id=++revision;
+    pending=true;last=performance.now();
+    try{
+      const {status,data}=await request('players/data');
+      if(id!==revision||document.hidden||!polling)return;
+      if(status!==200||!Array.isArray(data.users))throw Error();
+      snapshot=summarize(data);showLive();draw();
+    }catch{
+      if(id===revision){clear('账号统计暂不可用，将自动重试。');last=performance.now()}
+    }finally{if(id===revision)pending=false}
+  }
+  function closeDomains(){
+    visible('domainToggle',false);visible('domainDetail',false);
+    $('domainToggle').setAttribute('aria-expanded','false');
+    $('domainSort').value='asc';text('domainToggle','展开全部');
+    $('domainRows').replaceChildren();text('domainSummary','');
+  }
+  function drawDomains(){
+    const open=!$('domainDetail').hidden,list=$('domainRows');
+    const {total,all}=snapshot;
+    $('domainToggle').setAttribute('aria-expanded',String(open));
+    text('domainToggle',open?'收起明细':'展开全部（'+all.length+' 种）');
+    if(!open){list.replaceChildren();text('domainSummary','');return}
+    const single=all.filter(([,count])=>count===1).length;
+    text('domainSummary',all.length+' 种后缀 · '+total+' 个账号 · 仅 1 人使用的后缀有 '+single+' 种');
+    const rows=$('domainSort').value==='asc'?
+      all.slice().sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])):all;
+    const scroll=list.scrollTop;
+    list.replaceChildren(...rows.map(([name,count])=>{
+      const row=cell('div','','domainGrid'),share=count*100/total;
+      const pct=share<.05?'<0.1%':share.toFixed(1)+'%';
+      row.append(cell('span',name),cell('b',count),cell('span',pct));
+      const bar=cell('i','');bar.style.width=share+'%';row.append(bar);
+      return row;
+    }));
+    list.scrollTop=scroll;
+  }
+  $('domainToggle').onclick=()=>{
+    if(!snapshot)return;
+    $('domainDetail').hidden=!$('domainDetail').hidden;
+    $('domainRows').scrollTop=0;drawDomains();
+    if(!$('domainDetail').hidden)$('domainDetail').scrollIntoView({block:'nearest'});
+  };
+  $('domainSort').onchange=()=>{if(snapshot){$('domainRows').scrollTop=0;drawDomains()}};
+  function domains(){
+    const {total,top}=snapshot,box=$('domains');
+    if(!total){closeDomains();box.replaceChildren(cell('p','暂无注册账号','blank'));return}
+    visible('domainToggle',true);drawDomains();
+    const ring=cell('div','','ring'),legend=cell('div','','domainList');
+    const center=cell('div','');
+    center.append(cell('strong',total),cell('small','个账号'));ring.append(center);
+    const stops=[];let offset=0;
+    top.forEach(([name,count],i)=>{
+      const frac=count*100/total,color=name==='其他'?colors[6]:colors[i];
+      stops.push(color+' '+offset+'% '+(offset+frac)+'%');offset+=frac;
+      const row=cell('div',''),dot=cell('i',''),label=cell('span',name);
+      label.title=name;dot.style.backgroundColor=color;
+      row.append(dot,label,cell('b',count),cell('small',frac.toFixed(1)+'%'));legend.append(row);
+    });
+    ring.style.backgroundImage='conic-gradient('+stops.join(',')+')';box.replaceChildren(ring,legend);
+  }
+  function growth(){
+    if(!snapshot||$('playerView').hidden)return;
+    const {today,registrations,total}=snapshot,n=Number($('growthDays').value);
+    const seq=Array.from({length:n},(_,i)=>today-n+i+1);
+    const added=seq.map(d=>registrations.get(d)||0);
+    const delta=added.reduce((a,b)=>a+b,0);
+    let running=total-delta;
+    const sums=added.map(v=>running+=v);
+    const index=choice!=null&&seq.includes(choice)?seq.indexOf(choice):n-1;
+    text('growthTotal','期间新增 '+delta+' 人 · 期初 '+(total-delta)+' 人');
+    const values=$('growthType').value==='delta'?added:sums;
+    trends.chart('growthPlot',values.map(y=>({y})),seq.map(short),index,i=>{choice=seq[i];growth()},String,values===sums);
+    text('growthPoint',short(seq[index])+' · 新增 '+added[index]+' · 累计 '+sums[index]);
+    $('growthPrev').disabled=!index;$('growthNext').disabled=index===n-1;
+    $('growthPrev').onclick=()=>{choice=seq[index-1];growth()};
+    $('growthNext').onclick=()=>{choice=seq[index+1];growth()};
+  }
+  function ranks(){
+    if(!snapshot||$('playerView').hidden)return;
+    const key=$('rankPeriod').value;
+    const list=snapshot.players.filter(p=>p[key]>0).sort((a,b)=>b[key]-a[key]||a.id-b.id).slice(0,10);
+    const rows=list.map((p,i)=>{
+      const row=cell('div','','leader'),name=cell('span',p.name);name.title=p.name;
+      row.append(cell('b',two(i+1)),name,cell('small','#'+p.id),cell('strong',duration(p[key])));
+      return row;
+    });
+    $('leaders').replaceChildren(...(rows.length?rows:[cell('p','暂无有效打球时长','blank')]));
+  }
+  function draw(){
+    if(!snapshot||$('playerView').hidden)return;
+    const {today,total,players,tiers,registrations}=snapshot;
+    visible('playerContent',true);
+    text('playerStatus','北京时间 '+at(snapshot.now)+' · 约 15 秒刷新');
+    text('memberCount',total);text('newToday','今日新增 '+(registrations.get(today)||0)+' 人');
+    text('memberActive',players.filter(p=>p.today>0).length+' 人');
+    text('memberPlayed',players.length+' 人');text('noPlay','暂无时长 '+(total-players.length)+' 人');
+    text('memberMedian',players.length?duration(Math.round(median(players.map(p=>p.play)))):'—');
+    const max=Math.max(1,...tiers,total-players.length);
+    $('tiers').replaceChildren(...[...tiers,total-players.length].map((num,i)=>{
+      const row=cell('div','','tier'),bar=cell('div',''),fill=cell('i','');
+      fill.style.width=100*num/max+'%';bar.append(fill);
+      row.append(cell('span',tierNames[i]||'暂无打球记录'),cell('small',labels[i]||'0 秒'),bar,cell('b',num));
+      return row;
+    }));
+    domains();growth();ranks();
+  }
+  $('growthType').onchange=growth;
+  $('growthDays').onchange=()=>{choice=null;growth()};
+  $('rankPeriod').onchange=ranks;
+  return {enable,clear,tick,draw};
 })();
 
 refresh();

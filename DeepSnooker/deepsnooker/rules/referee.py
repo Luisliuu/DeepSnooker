@@ -149,6 +149,12 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,tim
             touching_on = []
         if touching_on:
             hits = [touching_on[0]]
+        # Casual play: only an unambiguous first contact can stand in for a
+        # declaration. Never infer from a subsequent collision or a pocket.
+        if state.get('free_ball') and not nominated and on!='color' and not timed_out:
+            options = {k for k in hits if k in COLORS and k in state['balls'] and not legal(k,on)}
+            if len(options)==1:
+                free = next(iter(options))
         failed = not hits or not any(k==free if free else legal(k,target) for k in hits)
         simultaneous = len(hits)>1 and not (
             (free and free in hits and all(permitted(k) for k in hits)) or
@@ -211,5 +217,8 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,tim
     s['balls'] = check_balls(final)
     if match and foul and not s['done'] and not s['tie_choice']:
         _after_foul(s,state,foul,penalty,failed)
-    return s,dict(points=gain,penalty=penalty,foul=foul,reward=gain-penalty,
+    result = dict(points=gain,penalty=penalty,foul=foul,reward=gain-penalty,
                   player=turn,scratch=scratch)
+    if match and free and not timed_out:
+        result.update(free_ball_used=free, free_ball_on=on)
+    return s,result

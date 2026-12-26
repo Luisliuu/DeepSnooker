@@ -330,7 +330,22 @@ class Room:
                     planning_seed=draw_seed,baseline=reports[0])
 
     def tactics(self,*,level=None,seed=8021):
-        return sp_player.plan(self._state,calculate,level=self._state['level'] if level is None else level,seed=seed)
+        level = self._state['level'] if level is None else level
+        cache = getattr(self, '_plan_cache', None)
+        if cache is None or type(level) is not str or type(seed) is not int:
+            return sp_player.plan(self._state,calculate,level=level,seed=seed)
+        # Built-in state only. Preserve order, full float precision, elections
+        # and scores. Never reuse a physical shot or an execution RNG draw.
+        key = repr((self._state,level,seed))
+        if key in cache:
+            cache.move_to_end(key)
+            return deepcopy(cache[key])
+        result = sp_player.plan(self._state,calculate,level=level,seed=seed)
+        if len(key)<=32768:
+            cache[key] = deepcopy(result)
+            if len(cache)>64:
+                cache.popitem(last=False)
+        return result
 
     def player_step(self,*,frames=False,level=None,seed=8021):
         # Validate the entire election + shot against one lie and publish it once.

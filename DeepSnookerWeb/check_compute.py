@@ -147,10 +147,63 @@ class Parallel(unittest.TestCase):
                 rows.append(tuple(frame))
             self.assertEqual(np.asarray(rows).tobytes(),engine._dense_path(rows).tobytes())
 
+class PlanCache(unittest.TestCase):
+    def test_worker_releases_cache_on_success_and_conflict(self):
+        import compute
+        from collections import OrderedDict
+        from deepsnooker.environment import room
+        state=room.Room('rack',mode='match',cpu=0,level='club')
+        with patch.object(compute,'_plans',OrderedDict()) as plans:
+            status,_,_=compute._solve(state,[],'cpu',dict(version=state.version+1))
+            self.assertEqual(status,'conflict')
+            self.assertFalse(hasattr(state,'_plan_cache'))
+            self.assertFalse(plans)
+            with patch.object(room.sp_player,'plan',wraps=room.sp_player.plan) as planner:
+                for _ in range(2):
+                    game=room.Room('rack',mode='match',cpu=0,level='club')
+                    status,_,result=compute._solve(game,[],'cpu',dict(version=game.version))
+                    self.assertEqual(status,'ok')
+                    self.assertFalse(hasattr(result,'_plan_cache'))
+                self.assertEqual(len(plans),1)
+                self.assertEqual(planner.call_count,1)
+
+    def test_reuse_is_exact_and_does_not_share_executions(self):
+        from collections import OrderedDict
+        from deepsnooker.environment import room
+        def game(seed):
+            return room.Room('rack',mode='match',cpu=0,level='club',seed=seed)
+        cache=OrderedDict()
+        first=game(1)
+        first._plan_cache=cache
+        reference=game(2)
+        other=game(2)
+        other._plan_cache=cache
+        expected=reference.player_step(frames='studio')
+        with patch.object(room.sp_player,'plan',wraps=room.sp_player.plan) as planner:
+            plan=first.tactics()
+            plan.clear()
+            self.assertEqual(other.player_step(frames='studio'),expected)
+            self.assertEqual(other._rng.getstate(),reference._rng.getstate())
+            self.assertEqual(planner.call_count,1)
+            first.tactics(seed=8022)
+            first.tactics(level='standard')
+            first._state['scores']=[1,0]
+            first.tactics()
+            self.assertEqual(planner.call_count,4)
+        with patch.object(room.sp_player,'plan',return_value={}):
+            for seed in range(100):
+                first.tactics(seed=seed)
+        self.assertEqual(len(cache),64)
+
 class PriorityCase(unittest.TestCase):
     def wait_count(self,n):
-        with self.s.cv:
-            self.assertTrue(self.s.cv.wait_for(lambda:len(self.s.waiting)==n,timeout=2))
+        # Queue changes only notify the eligible ticket. The test is an observer.
+        for _ in range(1000):
+            with self.s.cv:
+                if len(self.s.waiting)==n:
+                    return
+            time.sleep(.002)
+        self.fail(f'Expected {n} queued jobs, got {len(self.s.waiting)}')
     def setUp(self):
         self.s=Scheduler(1)
         self.addCleanup(self.s.close)
@@ -159,20 +212,31 @@ class PriorityCase(unittest.TestCase):
         def work(i,cmd):
             with self.s.slot(cmd):
                 order.append(i)
-        with ThreadPoolExecutor(4) as x:
+        with ThreadPoolExecutor(5) as x:
             with self.s.slot('cpu'):
                 jobs=[]
-                for i,cmd in enumerate(['cpu','step','cpu','step']):
+                for i,cmd in enumerate(['cpu','step','preview','cpu','step']):
                     jobs.append(x.submit(work,i,cmd))
-                    for _ in range(1000):
-                        with self.s.cv:
-                            if len(self.s.waiting)==i+1:break
-                        time.sleep(.002)
                     self.wait_count(i+1)
                 self.assertEqual(order,[])
             for j in jobs:j.result()
-        self.assertEqual(order,[1,3,0,2])
+        self.assertEqual(order,[1,4,0,3,2])
         self.assertEqual(self.s.running,0)
+    def test_old_ai_turn_is_not_overtaken(self):
+        order=[]
+        def work(cmd):
+            with self.s.slot(cmd):
+                order.append(cmd)
+        with ThreadPoolExecutor(2) as executor:
+            with self.s.slot('step'):
+                with patch('compute.monotonic',return_value=time.monotonic()-3):
+                    old=executor.submit(work,'cpu')
+                    self.wait_count(1)
+                later=executor.submit(work,'step')
+                self.wait_count(2)
+            old.result()
+            later.result()
+        self.assertEqual(order,['cpu','step'])
     def test_capacity(self):
         s=Scheduler(2)
         self.addCleanup(s.close)

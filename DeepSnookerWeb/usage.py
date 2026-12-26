@@ -15,6 +15,9 @@ import time
 OFFSET=28800
 DAY=86400
 ACTIVE=90
+# Give independent five-second collectors three flush intervals to drain
+# pre-midnight actions. A previous-day marker never counts as online today.
+ROLLOVER_GRACE=15
 TAG='__Host-DSDay'
 KEEP=90
 MANUAL={'/api/step','/api/activity','/api/enter','/api/reset','/api/decision',
@@ -134,6 +137,17 @@ class Ledger:
             def ensure(d,at):
                 sql.execute('INSERT OR IGNORE INTO days (d,first,last) VALUES(?,?,?)',(d,at,at))
             ensure(current,now)
+            # The INSERT above takes the SQLite write lock. A second collector
+            # can already have sampled a later day before this batch arrived.
+            watermark=max(now,sql.execute('SELECT last FROM days ORDER BY d DESC LIMIT 1').fetchone()[0])
+            current=dayof(watermark)
+            oldest=dayof(watermark-ROLLOVER_GRACE)
+            if oldest<current and sql.execute(
+                    'SELECT 1 FROM days WHERE d=? AND players>0 AND NOT EXISTS '
+                    '(SELECT 1 FROM today WHERE d=?)',(oldest,oldest)).fetchone():
+                # A previous collector version may have purged the details.
+                oldest=current
+            deltas={}
             for event in sorted(events,key=lambda e:e[0]):
                 ts,key,hit=event[:3]
                 d=dayof(ts)
@@ -148,6 +162,12 @@ class Ledger:
                 if key is None:
                     sql.execute('UPDATE days SET busy=busy+1 WHERE d=?',(d,))
                     continue
+                delta=deltas.setdefault(d,[0,0,0])
+                delta[2]+=int(hit)
+                if d<oldest:
+                    # Late hits remain countable, their distinct owners and
+                    # intervals do not. Never replace a whole day with a tail.
+                    continue
                 r=sql.execute('SELECT recent,seconds,shots FROM today WHERE k=? AND d=?',(key,d)).fetchone()
                 last,elapsed,shots=r or self.waiting.get((d,key),(ts,0,0))
                 gap=max(0,ts-last)
@@ -158,20 +178,26 @@ class Ledger:
                 last=max(ts,last)
                 if hit or shots:
                     self.waiting.pop((d,key),None)
+                    delta[0]+=int(r is None)
+                    delta[1]+=elapsed-(r[1] if r else 0)
                     sql.execute('INSERT OR REPLACE INTO today VALUES(?,?,?,?,?)',(key,d,last,elapsed,shots+int(hit)))
                 else:
                     self.waiting[(d,key)]=(last,elapsed,0)
                     self.waiting.move_to_end((d,key))
                     if len(self.waiting)>4096:self.waiting.popitem(last=False)
             for item,v in list(self.waiting.items()):
-                if item[0]!=current or now-v[0]>ACTIVE:self.waiting.pop(item,None)
-            for d, in sql.execute('SELECT DISTINCT d FROM today'):
-                row=sql.execute('SELECT count(*),sum(seconds),sum(shots) FROM today WHERE d=?',(d,)).fetchone()
-                sql.execute('UPDATE days SET players=?,seconds=?,shots=? WHERE d=?',(*row,d))
-            sql.execute('DELETE FROM today WHERE d<>?',(current,))
+                if item[0]<oldest or now-v[0]>ACTIVE:self.waiting.pop(item,None)
+            for d,(players,seconds,shots) in deltas.items():
+                sql.execute('UPDATE days SET players=players+?,seconds=seconds+?,shots=shots+? WHERE d=?',
+                            (players,seconds,shots,d))
+            sql.execute('DELETE FROM today WHERE d<?',(oldest,))
             for table in ('days','slots','frames','audience'):
                 sql.execute(f'DELETE FROM {table} WHERE d<?',(current-KEEP+1,))
-            online=sql.execute('SELECT count(*) FROM today WHERE recent>? AND recent<=?',(now-ACTIVE,now)).fetchone()[0]
+            online=sql.execute('SELECT count(*) FROM today WHERE d=? AND recent>? AND recent<=?',
+                               (current,watermark-ACTIVE,watermark)).fetchone()[0]
+            if now<watermark:
+                self.online=online
+                return
             q=((now+OFFSET)%DAY)//900
             prev=sql.execute('SELECT first,last FROM days WHERE d=?',(current,)).fetchone()
             if prev[0]==prev[1] or now-prev[1]>=4:

@@ -23,7 +23,7 @@ from deepsnooker.physics.boundary import (
     _boundary, _finish_boundary
 )
 from deepsnooker.physics.contacts import (
-    _ball, _touching, _candidates, _integrate, _horizon, _separate, _events, _step_group
+    _ball, _touching, _candidates, _integrate, _horizon, _separate, _events, _step_group, _fastpairs
 )
 
 
@@ -170,6 +170,10 @@ def _dense_path(rows):
     """Keep all 1 ms samples. Stationary balls reuse the same tuple until moved."""
     if len(rows)<100 or len(rows[0])<4:
         return np.asarray(rows)
+    if _fastpairs is not None:
+        raw = _fastpairs.dense(rows)
+        if raw is not NotImplemented:
+            return np.frombuffer(raw,dtype=float).reshape(len(rows),len(rows[0]),9)
     path = np.empty((len(rows),len(rows[0]),9),dtype=float)
     for i,track in enumerate(zip(*rows)):
         first = track[0]

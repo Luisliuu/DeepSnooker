@@ -93,16 +93,20 @@ def main():
     parser = argparse.ArgumentParser(description='DeepSnooker 本机邮箱登录')
     parser.add_argument('--port', type=int)
     parser.add_argument('--brevo', action='store_true', help='仅向指定邮箱发送真实验证码')
+    parser.add_argument('--save-brevo', action='store_true', help='用当前 Windows 用户加密保存发信配置并退出')
     parser.add_argument('--data-dir', type=Path, default=DATA, help='本机测试数据目录')
     parser.add_argument('--open-site', action='store_true', help='启动后打开本机测试首页')
     args = parser.parse_args()
     delivery = None
-    if args.brevo:
+    if args.brevo or args.save_brevo:
         from brevo_mail import Brevo
         try:
-            delivery = Brevo.configured()
-        except (ValueError, AccountError, EOFError) as error:
+            delivery = Brevo.configured(args.data_dir / 'brevo.dpapi', save=args.save_brevo)
+        except (ValueError, AccountError, EOFError, OSError) as error:
             parser.error(str(error) or '请提供 Brevo 密钥和指定邮箱。')
+        if args.save_brevo:
+            print('已使用当前 Windows 用户加密保存。未发送邮件。')
+            return
     port = args.port if args.port is not None else (8798 if delivery else 8797)
     app = Preview(port, args.data_dir, delivery=delivery)
     server = create_server(app, host=app.site.bind, port=app.site.port, threads=8,

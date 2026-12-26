@@ -4,7 +4,12 @@ const assert=require('node:assert/strict');
 
 module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,portrait,landscape,strike}){
   const pages=[pc,phone,viewer];
+  const predictions=[];
   for(const p of pages){
+    p.on('request',r=>{
+      const path=new URL(r.url()).pathname;
+      if(/^\/api\/(?:friend\/)?(?:preview|clearance)$/.test(path))predictions.push(path);
+    });
     await p.route('**/play/views.js',async route=>{
       const response=await route.fetch();
       const source=await response.text();
@@ -17,6 +22,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
       `)});
     });
   }
+  await pc.addInitScript(()=>localStorage.setItem('ds.play.guide','full'));
   await pc.goto(url+'/match#friends');
   await pc.waitForSelector('#createRoom:visible');
   assert.equal(await pc.locator('#seconds').inputValue(),'60');
@@ -59,6 +65,9 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   const role=(await call(pc,'state')).friend.me;
   const actor=role===0?pc:phone,peer=role===0?phone:pc;
   await armed(actor);
+  assert.equal(await actor.locator('#aid').inputValue(),'full');
+  await actor.waitForSelector('#forecast[data-state="ready"]:visible');
+  assert.deepEqual(predictions,[]);
   const observers=[peer,viewer];
   await Promise.all(observers.map(p=>until(p,()=>window.draws?.at(-1)?.remote&&window.draws.at(-1).cue)));
   console.log('OK linked 3 seats and read-only spectator lobby');
@@ -146,5 +155,6 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   await viewer.waitForURL(url+'/duel');
   await until(viewer,()=>document.querySelector('#shots').textContent==='1');
   assert.ok(await viewer.locator('#resolve').isHidden());
+  assert.deepEqual(predictions,[]);
   console.log('OK synchronized forward stroke, score, paths, spectator exit and manual re-entry');
 };

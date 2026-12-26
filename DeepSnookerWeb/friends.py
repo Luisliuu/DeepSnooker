@@ -309,6 +309,15 @@ class Friends:
                 raise Reject(403, '观战席只能查看比赛。')
             (p.motion if cmd == 'aim' else p.moves).spend(now)
             if seat.users or m.waiters:
+                # Input heartbeats carry no shot or rule decision. Keep them
+                # out of the write queue while another request owns the table.
+                # An absent player must still go through the normal clock check.
+                if cmd == 'activity' and now - p.seen < pool.absent:
+                    if data != {}:
+                        raise Reject(400, '活动通知不接受参数。')
+                    p.seen = now
+                    pool._touch(seat, now)
+                    return None
                 # Do not let replaceable samples queue behind a stroke, or
                 # allow a burst of polling to jump ahead of a pending write.
                 if cmd == 'aim':

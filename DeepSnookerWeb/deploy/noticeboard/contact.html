@@ -1,0 +1,44 @@
+<style>
+.get-game{position:relative;order:1}
+.get-game summary{list-style:none;display:flex;align-items:center;gap:8px;color:var(--gold);min-height:44px;cursor:pointer}
+.get-game summary::-webkit-details-marker{display:none}
+.get-game summary svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65}
+.get-game section{position:absolute;right:0;top:calc(100% + 5px);z-index:20;width:min(384px,88vw);background:#0b211c;border:1px solid #e8cd9838;border-radius:12px;box-shadow:0 15px 40px #0007;overscroll-behavior:contain}
+.get-game h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.get-game small{font:normal 12px/1.55 system-ui;color:#bdd0c8}
+.get-game p{font-size:13px}
+@media(max-width:760px){.get-game section{position:fixed;top:72px;right:12px}}
+.get-game .dn-en,html:lang(en) .get-game .dn-zh{display:none}
+html:lang(en) .get-game .dn-en{display:inline}
+.get-game section{padding:7px 20px 15px;max-height:calc(100dvh - 100px);max-width:calc(100vw - 24px);overflow:auto}
+.get-game .inquiry{padding:6px 0 15px;border-bottom:1px solid #e8cd9838}
+.get-game .inquiry h2{font-size:16px;line-height:1.45}
+.get-game .inquiry a{min-height:44px;display:inline-flex;gap:5px;flex-shrink:0;color:var(--gold);font:500 13px/1.4 system-ui}
+.get-game .inquiry a.dn-en,html:lang(en) .get-game .inquiry a.dn-zh{display:none}
+html:lang(en) .get-game .inquiry a.dn-en{display:inline-flex}
+.get-game .inquiry a:hover{text-decoration:underline;text-underline-offset:4px}
+.get-game .inquiry a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.get-game .inquiry p{margin:2px 0 0;line-height:1.65;color:#d6e0d8}
+.get-game .inquiry small{display:block;margin:0 0 7px;line-height:1.65}
+.get-game .address{display:block;letter-spacing:.01em;margin-top:12px;color:#d6e0d8;font:14px/1.6 system-ui;user-select:all;-webkit-user-select:all}
+@media(max-width:370px){.get-game section{padding-inline:14px}.get-game .inquiry h2{font-size:14px}.get-game summary{gap:5px}}
+</style>
+<details class="get-game">
+  <summary id="ds-contact"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="1.8" y="3.4" width="16.4" height="13.2" rx="2.1"/><path d="m2.4 5 7.6 5.7L17.6 5"/></svg><span class="dn-zh">申请与合作</span><span class="dn-en">Contact</span></summary>
+  <section aria-labelledby="ds-contact">
+    <div class="inquiry">
+      <h2><span class="dn-zh">软件申请</span><span class="dn-en">Software requests</span>
+      <a class="dn-zh" href="mailto:luis.liu1830@gmail.com?subject=DeepSnooker%20%E8%BD%AF%E4%BB%B6%E7%94%B3%E8%AF%B7&amp;body=%E6%89%80%E9%9C%80%E8%BD%AF%E4%BB%B6%EF%BC%88Studio%20%E6%88%96%E7%8B%AC%E7%AB%8B%E7%A6%BB%E7%BA%BF%E7%89%88%EF%BC%89%20%20%20%0D%0A%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E5%8F%8A%E7%89%88%E6%9C%AC%20%20%20%0D%0A%E4%BD%BF%E7%94%A8%E7%9B%AE%E7%9A%84%20%20%20">邮件申请<span aria-hidden="true"> ↗</span></a>
+      <a class="dn-en" href="mailto:luis.liu1830@gmail.com?subject=DeepSnooker%20software%20request&amp;body=Software%20%28Studio%20or%20standalone%20game%29%20%20%20%0D%0AOperating%20system%20and%20version%20%20%20%0D%0AIntended%20use%20%20%20">Request by email<span aria-hidden="true"> ↗</span></a></h2>
+      <small>Studio 0.8.1 · Windows / Intel Mac<br><span class="dn-zh">独立离线版</span><span class="dn-en">Standalone game</span> 0.8.1 · Windows / Android</small>
+      <p><span class="dn-zh">请在申请邮件中注明所需软件、操作系统及版本，并简要说明使用目的。</span><span class="dn-en">Please specify the software, your operating system and its version, and how you plan to use the software.</span></p>
+    </div>
+    <div class="inquiry">
+      <h2><span class="dn-zh">商务合作</span><span class="dn-en">Partnerships</span>
+      <a class="dn-zh" href="mailto:luis.liu1830@gmail.com?subject=DeepSnooker%20%E5%95%86%E5%8A%A1%E5%90%88%E4%BD%9C&amp;body=%E6%9D%A5%E6%84%8F%E4%B8%8E%E5%90%88%E4%BD%9C%E6%96%B9%E5%90%91%20%20%20%0D%0A%E5%85%B7%E4%BD%93%E9%9C%80%E6%B1%82%20%20%20">联系洽谈<span aria-hidden="true"> ↗</span></a>
+      <a class="dn-en" href="mailto:luis.liu1830@gmail.com?subject=DeepSnooker%20partnership%20enquiry&amp;body=Reason%20for%20contacting%20us%20%20%20%0D%0AProposed%20partnership%20and%20requirements%20%20%20">Get in touch<span aria-hidden="true"> ↗</span></a></h2>
+      <p><span class="dn-zh">请在邮件中简述来意、合作方向及具体需求。</span><span class="dn-en">Tell us why you’re getting in touch, what kind of partnership you have in mind and what you need.</span></p>
+    </div>
+    <span class="address">luis.liu1830@gmail.com</span>
+  </section>
+</details>

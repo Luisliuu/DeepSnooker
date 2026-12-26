@@ -63,7 +63,10 @@ async function run(){
       }));
       throw Error(JSON.stringify([String(fn),errors,details]))
     }
-    const connected=()=>typeof state!=='undefined'&&!!state&&!!limitNow()&&document.getElementById('status').textContent==='在线球房';
+    // The first clearance precedes the debounced preview. Finish both table
+    // reads before testing the next write, including after an undo or redo.
+    const connected=()=>typeof state!=='undefined'&&!!state&&!!limitNow()&&!railPending&&!!preview&&
+      document.getElementById('status').textContent==='在线球房';
     const click=(page,id)=>page.evaluate(id=>document.getElementById(id).click(),id);
     await Promise.all([a.goto(url+'/studio'),b.goto(url+'/flat')]);
     await ready(a,connected);await ready(b,connected);
@@ -88,15 +91,15 @@ async function run(){
     await click(a,'shoot');
     await ready(a,()=>!!playing||!!last);
     await a.evaluate(()=>{if(playing)finish()});
-    await ready(a,()=>!blocked()&&state.shots===1);
+    await ready(a,()=>!blocked()&&state.shots===1&&!!preview&&!railPending);
     const game=await a.evaluate(()=>JSON.stringify(state.balls));
     const snapshot=await b.evaluate(()=>api('state'));
     assert.equal(snapshot.state.shots,0);assert.equal(snapshot.state.preset,'practice');
     await a.goto(url+'/flat');await ready(a,connected);
     assert.equal(await a.evaluate(()=>JSON.stringify(state.balls)),game);
     assert.ok(await a.evaluate(()=>document.getElementById('api').textContent.includes('3D')));
-    await click(a,'undo');await ready(a,()=>state.shots===0&&state.can_redo);
-    await click(a,'redo');await ready(a,()=>state.shots===1&&state.can_undo);
+    await click(a,'undo');await ready(a,()=>state.shots===0&&state.can_redo&&!!preview&&!railPending);
+    await click(a,'redo');await ready(a,()=>state.shots===1&&state.can_undo&&!!preview&&!railPending);
     console.log('OK real stroke, same-browser handoff, undo and redo');
     // Let the 2D page issue its own automatic opening shot. A second, manual
     // CPU request used to race its polling timer and result in a spurious 409.
@@ -136,6 +139,9 @@ async function run(){
     console.log('OK expired session requires a reload and creates a fresh room');
     await a.context().close();await b.context().close();
     const player=await open(true),requests=[];
+    // Exercise the compatibility route (including the exact server preview
+    // and its table lock) on a browser that cannot load WebAssembly.
+    await player.route('**/play/lite.wasm',route=>route.abort('failed'));
     player.on('request',req=>{
       // Preserve the distinction between the initial GET and an ordinary
       // state?since= poll, which may already have run on slower GPUs.
@@ -516,6 +522,9 @@ async function run(){
     assert.equal(requests.filter(p=>p==='/api/step').length,practiceSteps+1);
     assert.equal(await el('shots').textContent(),'2');
     console.log('OK fullscreen, touch, power switch, layout, guide modes, exact preview and replay');
+    await player.unroute('**/play/lite.wasm');
+    const predictionReads=()=>requests.filter(p=>p==='/api/preview'||p==='/api/clearance').length;
+    const priorReads=predictionReads();
 
     // The editor must also be reachable on an untouched fixed layout.
     await player.goto(url+'/practice');
@@ -552,6 +561,7 @@ async function run(){
     await player.setViewportSize({width:844,height:390});await layoutCheck();
     await el('mode').click();await ready(player,playable);await layoutCheck();
     await el('aid').selectOption('full');await ready(player,previewed);
+    assert.equal(predictionReads(),priorReads,'the game should now use the local predictor');
     await player.setViewportSize({width:1366,height:768});await layoutCheck();
     assert.ok(await el('routeMap').isHidden());
     await el('settings').click();await el('overview').check();await el('close').click();

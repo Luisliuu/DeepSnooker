@@ -1,0 +1,97 @@
+[studio]
+title = "Studio 场景、三维入口与渲染"
+base = "DeepSnookerStudio/studio"
+entry = ["main.js", "scene.js", "materials.js"]
+scope = ["index.html", "studio.css", "director.js"]
+test = ["DeepSnookerStudio/studio/check.py", "DeepSnookerStudio/tests/controls.cjs"]
+doc = "DeepSnookerStudio/README.md"
+note = "StudioSession 在 serve.py。球台表现与物理解算分离。"
+
+[session]
+title = "桌面服务、共享会话与 2D 切换"
+base = "DeepSnookerStudio/studio"
+entry = ["serve.py", "core_path.py", "host.py"]
+scope = ["demo.py"]
+test = ["DeepSnookerStudio/studio/check.py", "DeepSnookerStudio/tests/controls.cjs"]
+doc = "docs/ARCHITECTURE.md"
+note = "桌面只用本机监听，公网多桌服务另见 web。"
+
+[equipment]
+title = "球杆、台呢、树脂与装备预览"
+base = "DeepSnookerStudio/studio"
+entry = ["catalogue.js", "equipment.js", "cues.js", "cloth.js"]
+scope = ["equipment.css", "resin.js", "finishes.js"]
+test = ["DeepSnookerStudio/tests/controls.cjs"]
+doc = "DeepSnookerStudio/README.md"
+note = "材质和装备共用 catalogue。网页设置事件看 options。"
+
+[venues]
+title = "球房、剧院和室内灯光"
+base = "DeepSnookerStudio/studio"
+entry = ["venues.js", "theatre.js", "hall.js", "interior.js"]
+scope = ["materials.js"]
+test = ["DeepSnookerStudio/tests/controls.cjs"]
+doc = "DeepSnookerStudio/README.md"
+note = "核对移动端和低特效模式。"
+
+[hand]
+title = "手架、骨骼与杆姿表现"
+base = "DeepSnookerStudio/studio"
+entry = ["hand.js", "rig.js"]
+scope = ["cues.js"]
+test = ["DeepSnookerStudio/tests/rig.mjs", "DeepSnookerStudio/tests/controls.cjs"]
+doc = "DeepSnookerStudio/README.md"
+note = "三维手架仅作表现。实际杆姿约束看 cue。"
+
+[returns]
+title = "袋网、滑道和回球动画"
+base = "DeepSnookerStudio/studio"
+entry = ["pockets.js", "returns.js"]
+test = ["DeepSnookerStudio/tests/pockets.mjs", "DeepSnookerStudio/tests/returns.mjs"]
+doc = "DeepSnookerStudio/README.md"
+note = "只接收落袋结果。物理袋口看 pocket。"
+
+[export]
+title = "录像导出、镜头与声音"
+base = "DeepSnookerStudio/studio"
+entry = ["capture.js", "director.js", "soundtrack.js"]
+scope = ["play/*.js"]
+test = ["DeepSnookerStudio/tests/export.cjs", "DeepSnookerStudio/tests/soundtrack.mjs"]
+doc = "DeepSnookerStudio/studio/README.md"
+note = "保留静音、慢放、裁剪与轨迹时序。录制素材与私人回放分开。"
+
+[offline]
+title = "离线版 · 共用载荷与语言"
+base = "DeepSnookerOffline"
+entry = ["tools/payload.py", "shared/offline.py", "shared/language.py"]
+scope = ["tools/prepare.py", "tools/bootstrap.py"]
+test = ["DeepSnookerWeb/check_assets.py", "DeepSnookerOffline/tools/desktop.cjs"]
+doc = "DeepSnookerOffline/README.md"
+note = "tune 通过精确替换裁剪网页。改上游锚点要同时检查桌面与手机离线版。"
+
+[android]
+title = "Android 安装包与 WebView"
+base = "DeepSnookerOffline"
+entry = ["tools/android.py", "android/app/src/main/java/com/deepsnookerstudio/offline/GameActivity.java"]
+scope = ["android/*.gradle", "android/gradle.properties", "android/app/*.gradle", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/res/*/*.xml", "tools/alignment.py", "tools/sign.py"]
+test = ["DeepSnookerOffline/tools/mobile.cjs"]
+doc = "DeepSnookerOffline/README.md"
+note = "依赖离线包。签名与密钥不进入仓库。"
+
+[windows]
+title = "Windows 便携包与离线启动器"
+base = "DeepSnookerOffline"
+entry = ["tools/windows.py", "windows/Game.cs", "windows/Portable.cs"]
+scope = ["tools/bootstrap.py"]
+test = ["DeepSnookerOffline/tools/desktop.cjs"]
+doc = "DeepSnookerOffline/README.md"
+note = "独立离线球房与 Studio 便携版对应不同清单。"
+
+[package]
+title = "Studio 打包与 macOS 原生启动器"
+base = "DeepSnookerStudio"
+entry = ["studio/pack.py", "studio/Launcher.cs", "macos/build.py", "macos/Launcher.swift"]
+scope = ["macos/*.swift"]
+test = ["DeepSnookerStudio/studio/check.py", "DeepSnookerWeb/check_assets.py"]
+doc = "docs/MACOS.md"
+note = "通用基线。进行中的原生桌面工作在本地 native。共享核心打包见 release。"

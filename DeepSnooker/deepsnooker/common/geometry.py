@@ -42,12 +42,32 @@ def candidates(s, margin=0):
     validate(s)
     return direct_routes(s, margin)
 
-def direct_routes(s, margin=0):
+def _gap(balls,target,a,b,margin,best):
+    # Same projection and rounding as segment_dist, with invariant arithmetic
+    # outside the obstacle loop. Once blocked, the route cannot be retained.
+    x,y = a
+    dx,dy = sub(b,a)
+    dd = dx*dx+dy*dy
+    for j,q in balls.items():
+        if j=='cue' or j==target:
+            continue
+        t = ((q[0]-x)*dx+(q[1]-y)*dy)/dd
+        t = 0 if t<=0 else 1 if t>=1 else t
+        gap = m.dist(q,(x+t*dx,y+t*dy))-D
+        if gap<=margin+1e-10:
+            return -m.inf
+        if gap<best:
+            best=gap
+    return best
+
+
+def direct_routes(s, margin=0, *, best_only=False):
     """Screen a prevalidated layout. The room uses its own rounded jaw boundaries."""
     if margin<0: raise ValueError('negative margin')
     b,on=s['balls'],s['on']
     c=b['cue']
     out=[]
+    best_cost=m.inf
     for k,t in b.items():
         if not (on==k or (on=='red' and k.startswith('red')) or
                 (on=='color' and k in COLORS)): continue
@@ -58,16 +78,24 @@ def direct_routes(s, margin=0):
             d=unit(sub(g,c))
             cos=dot(d,u)
             if cos<=1e-9: continue
-            gaps=[min(segment_dist(q,c,g),segment_dist(q,t,p))-D
-                  for j,q in b.items() if j not in ('cue',k)]
-            if gaps and min(gaps)<=margin+1e-10: continue
+            cost=(m.dist(c,g)+m.dist(t,p))/cos
+            if best_only and cost>best_cost:
+                continue
+            gap=_gap(b,k,t,p,margin,m.inf)
+            if gap==-m.inf: continue
+            gap=_gap(b,k,c,g,margin,gap)
+            if gap==-m.inf: continue
+            if best_only and cost<best_cost:
+                best_cost=cost
+                out.clear()
             # Heuristic: penalize thin cuts and long shots. Not a probability.
             out.append(dict(target=k,pocket=label,ghost_m=g,
                       azimuth_deg=m.degrees(m.atan2(d[1],d[0]))%360,
                       cut_deg=m.degrees(m.acos(min(1,cos))),
-                      clearance_mm=1000*min(gaps) if gaps else None,
-                      cost=(m.dist(c,g)+m.dist(t,p))/cos))
-    return sorted(out,key=lambda x:(x['cost'],x['pocket'],x['ghost_m']))
+                      clearance_mm=1000*gap if gap!=m.inf else None,
+                      cost=cost))
+    out.sort(key=lambda x:(x['cost'],x['pocket'],x['ghost_m']))
+    return out[:1] if best_only else out
 
 def impact(c,t,d):
     """First intersection of cue-centre ray and the expanded object ball."""

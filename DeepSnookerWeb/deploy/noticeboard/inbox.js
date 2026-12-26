@@ -55,5 +55,6 @@
   const close = () => { clear(); if (dialog.open) dialog.close(); };
   window.addEventListener('pagehide', close);
   el('out').addEventListener('click', close);
-  new MutationObserver(() => { if (el('views').hidden) close(); }).observe(el('views'), {attributes:true,attributeFilter:['hidden']});
+  const nav = el('monitorTabs') || el('views');
+  new MutationObserver(() => { if (nav.hidden) close(); }).observe(nav, {attributes:true,attributeFilter:['hidden']});
 })();

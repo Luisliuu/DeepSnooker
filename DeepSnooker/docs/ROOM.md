@@ -120,7 +120,9 @@ rail_min_deg、rail、part 和 at_mm 描述库边限制与后向水平距离。b
 
 三种选择均保留罚分和实际杆数，犯规前的单杆已经结束。选定后不能在裁判栏改选。**撤销** 是训练工具，会回退整个操作，包括比分。**重摆** 从预设或导入的球形重新开局。
 
-**自由球**　只在犯规后形成斯诺克时判给对手。按 [2.17](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=18) 检查是否有至少一颗应击球两侧都能直接薄碰，忽略其他应击球和库边的遮挡。母球在手时检查整个 D 区的候选点。选自己打后可放弃指定，或指定非应击球代打。必须先碰指定球，允许与原应击球同时首碰。指定球入袋按原应击球分值计分后复位。两球同进时红球阶段各计 1 分，清彩阶段只计实际应击球一次。只打进代打彩球时原顺序彩球仍待打。无得分时用指定球直接做成斯诺克会受罚，末两彩的规则例外另计。详见 [3.12](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=32)。
+**自由球**　只在犯规后形成斯诺克时判给对手。按 [2.17](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=18) 检查是否有至少一颗应击球两侧都能直接薄碰，忽略其他应击球和库边的遮挡。母球在手时检查整个 D 区的候选点。
+
+选择自己打后，游戏默认按实际首碰自动认定。先碰原应击球照常处理，先碰一颗合法替代彩球时，该球成为这一杆的自由球。后续碰球、进球都不会更改认定。也可以手动指定，此时必须先碰指定球，允许与原应击球同时首碰。自由球入袋按原应击球分值计分后复位。两球同进时红球阶段各计 1 分，清彩阶段只计实际应击球一次。只打进代打彩球时原顺序彩球仍待打。无得分时用指定球直接做成斯诺克会受罚，末两彩的规则例外另计。自动认定是游戏提供的便利操作，正式比赛的指定与计分规则见 [3.12](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=32)。
 
 **Miss 与连续解球**　未先碰到应击球时，程序检查直线球路。若有直线可碰，且出杆前后双方都无需依靠罚分追平，默认判 Miss。完全被挡或需要罚分时，由双方结合是否尽力、是否故意在裁判栏复核。能打到全球时，要求在原位重解后再次未先碰应击球，即使分差变大也判 Miss。再次选择原位重解会发出警告，警告后第三次失败直接判负。现位续打会中断连续判罚。只能薄碰或完全被挡的球位没有这项自动判负。详见 [3.14](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=33)。
 
@@ -147,7 +149,7 @@ shot = room.ai_step()
 assert shot["points"] == 1 and shot["state"]["scores"] == [0, 5]
 ~~~
 
-- 先看 `state.pending`、`in_hand`、`free_ball`、`nomination`、`miss_count` 和 `tie_choice`。前端要求先完成判罚选择。为兼容既有无界面训练，直接提交下一杆默认接受现位，未指定时放弃自由球，争黑默认由抽签选中的一方开球。
+- 先看 `state.pending`、`in_hand`、`free_ball`、`nomination`、`miss_count` 和 `tie_choice`。前端要求先完成判罚选择。无界面训练直接提交下一杆默认接受现位，未指定时按首碰自动认定自由球，争黑默认由抽签选中的一方开球。
 - 有待处理犯规时调用 `room.decide("accept")`、`room.decide("play_again")` 或 `room.decide("replace")`。裁判复核可先用 `room.decide("miss", value=True)` 或 `room.decide("free", value=False)`。只有允许复核的情形才接受改判。
 - 手中球用 `room.decide("place", position=[.8, .56])`。指定自由球或彩球用 `room.decide("nominate", ball="blue")`，传入 `None` 取消指定。争黑选手用 `room.decide("choose_break", value=1)` 选择 B 开球。仅余黑球且满足条件时用 `room.decide("claim")` 确认胜局。
 - `state.winner` 是胜方编号，A 为 0，B 为 1。发生判负时以此为准。球形 JSON 只用于重新摆球，不保存裁判决定和比分。

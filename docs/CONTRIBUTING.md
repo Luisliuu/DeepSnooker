@@ -1,5 +1,21 @@
 # 开发与提交
 
+## 按任务定位
+
+从仓库根运行 [模块导航](../tools/guide.py)，只需 Python 3.11 以上版本的标准库。它只读取声明的路径，不安装依赖、不运行测试、不访问网络。参数可用模块名或中文关键词。
+
+```sh
+python tools/guide.py play
+python tools/guide.py play find "function adopt"
+python tools/guide.py play outline play.js
+python tools/guide.py play show play.js 360
+python tools/guide.py changed
+```
+
+`list` 按领域列出模块，`list web` 展开 Web 任务，`play files` 列出文件。标题下方为模块目录和入口，Tests 与 Read 路径相对仓库根。查找按字面量匹配，最多 10 行。大纲按常见声明格式提取，最多 40 行。正文从指定行起最多显示 28 行，长行只显示片段。修改前再核对目标函数全貌。
+
+模块表按领域拆在 [tools/modules](../tools/modules/)。`base` 相对仓库根，`entry` 和非递归 `scope` 相对 base，`test` 与 `doc` 相对仓库根。调整路径后用 `python tools/guide.py check` 检查有效性。`audit` 提示 Git 已跟踪但未覆盖的源码和配置，忽略供应商目录和包初始化文件。它不改变提交状态。`changed` 给出命中模块和未覆盖数量，跨模块影响仍需按调用链核实。
+
 ## 开发环境
 
 从仓库根目录运行以下命令。推荐 Python 3.12 和 Node.js 24。Windows 也可以用 `DeepSnooker\start.cmd setup` 准备核心环境。请在同一 Python 环境中安装依赖并执行测试。

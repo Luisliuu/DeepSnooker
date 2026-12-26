@@ -9,7 +9,9 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(REPO / 'DeepSnookerStudio'))
+sys.path.insert(0, str(HERE))
 from studio import pack
+from web_assets import public_files
 
 base = pack.base
 NAME = 'DeepSnookerWeb'
@@ -17,17 +19,11 @@ WHEEL = 'waitress-3.0.2-py3-none-any.whl'
 
 
 def stage_web(dst, *, private=False):
-    for file in ('rooms.py','friends.py','saves.py','web_server.py','check_web.py','table_watch.py','table-use.js','compute.py','solver_pool.py','usage.py',
-                 'round_store.py','rollout.py','rollout_worker.py','check_rollout.py','check_friends.py','home/index.html','home/docs.html','home/site.js','home/site.css',
-                 'home/arena.jpg','home/arena-1920.webp','home/mark.svg','play/game.js','play/match.css',
-                 'play/live.js','play/editor.js','play/input.js','play/ruling.js','play/guides.js','play/index.html','play/play.css',
-                 'play/review.css','play/review.js',
-                 'play/tutorial.css','play/tutorial.js','play/lesson-data.js','play/coach.js',
-                 'play/controls.css','play/stroke.js','play/view.js','play/camera.js',
-                 'play/spatial.js','play/views.js','play/tools.js','play/play.js'):
-        if private and file.endswith('.py') and file not in {
-                'web_server.py','rooms.py','friends.py','saves.py','solver_pool.py'}:
-            continue
+    shared = ('web_server.py', 'web_assets.py', 'rooms.py', 'friends.py', 'saves.py', 'solver_pool.py')
+    server = ('check_web.py', 'table_watch.py', 'compute.py', 'usage.py', 'round_store.py',
+              'rollout.py', 'rollout_worker.py', 'check_rollout.py', 'check_friends.py')
+    scripts = shared if private else shared + server
+    for file in (*scripts, *public_files()):
         base.copy(HERE / file, dst / 'app' / file)
 
 

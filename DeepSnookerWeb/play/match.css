@@ -116,3 +116,41 @@
   #rack{width:auto}#rack button{min-width:35px}
   #tray button,.editHeader button{padding:0 10px;min-height:36px}
 }
+
+/* Match bulletins occupy a temporary strip above the score. Table coordinates,
+   gesture targets and cue-power mapping do not change. */
+@media(max-width:550px){
+ body:has(#matchBulletin) :is(header,.status){translate:0 var(--bulletin-space,32px)}
+}
+#matchBulletin{
+ position:fixed;top:env(safe-area-inset-top,0px);left:var(--left);right:var(--right);
+ max-width:780px;margin:auto;z-index:5;display:flex;align-items:center;
+ background:#091613ed;border:1px solid #ebce903d;border-top:none;border-radius:0 0 9px 9px;
+ color:var(--ink);font-size:14px;line-height:1.45;pointer-events:none;
+}
+#matchBulletin strong{padding:0 12px;color:var(--gold);font-size:13px;border-right:1px solid #ebce9050}
+#matchBulletin div{min-width:0;flex:1;overflow:hidden;margin-left:10px}
+#matchBulletin span{display:inline-block;white-space:nowrap;padding-right:10px;vertical-align:middle}
+#matchBulletin.still span{white-space:normal;overflow-wrap:anywhere;padding-block:5px}
+#matchBulletin button{
+ pointer-events:auto;border:none;border-radius:6px;background:none;min-width:38px;
+ width:38px;height:32px;min-height:32px;padding:0;font:21px/1 system-ui;color:var(--gold);
+}
+#matchBulletin button:is(:hover,:focus-visible){background:#edf2db21}
+@media(max-width:600px),(max-height:500px){
+ #matchBulletin{font-size:12px}
+ #matchBulletin strong{padding:0 8px;font-size:12px}
+ #matchBulletin div{margin-left:7px}
+}
+/* In short windows leave both control clusters in their normal positions,
+   particularly the fullscreen button above the power meter. */
+@media(min-width:551px){
+ #matchBulletin{left:calc(var(--left) + 192px);right:calc(var(--right) + 192px)}
+ body:has(#matchBulletin) :is(.scoreboard,.status){
+   translate:0 max(0px,calc(var(--bulletin-space,32px) - var(--edge) + 2px))
+ }
+}
+@media(min-width:1001px){
+ #matchBulletin{left:calc(var(--left) + 240px);right:calc(var(--right) + 240px)}
+}
+#matchBulletin.still div{pointer-events:auto;max-height:5em;overflow-y:auto}

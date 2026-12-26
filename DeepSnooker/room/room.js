@@ -279,7 +279,7 @@ function ruling(lock){
       const free=s.free_ball,title=free?'指定自由球':'指定彩球';
       const keys=Object.keys(s.balls).filter(k=>k!=='cue'&&(free?(s.on==='red'?!k.startsWith('red'):k!==s.on):!k.startsWith('red')));
       items.push('<label>'+title+' <select id="nomination" aria-label="'+title+'"><option value="">'+
-        (free?'不用自由球':'按首碰判断')+'</option>'+keys.map(k=>'<option value="'+k+'" '+(k===s.nomination?'selected':'')+'>'+nameOf(k)+'</option>').join('')+'</select></label>');
+        (free?(location.pathname.startsWith('/en/')?'Auto · first contact':'自动 · 按实际首碰'):'按首碰判断')+'</option>'+keys.map(k=>'<option value="'+k+'" '+(k===s.nomination?'selected':'')+'>'+nameOf(k)+'</option>').join('')+'</select></label>');
       if(s.nomination)items.push(ballHTML(s.nomination)+'<span>'+(free?'代替'+names[s.on]:'须先碰'+names[s.nomination])+'</span>');
     }
     if(s.preset==='freeball'&&!s.shots)items.push('<strong>自由球练习</strong>按空格轻打，留下蓝球遮挡红球的局面');
@@ -831,7 +831,7 @@ $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击�
   '<p><strong>人机对战</strong>　左上角选择我先或 AI 先。AI 会选位、出杆、处理对手犯规，得分后继续击球。可切换入门、标准、高手、大师、连杆和精控连杆。连杆档会预演最多三杆，再用走位网络估算后续机会。高手、大师和连杆的出杆误差相同。精控连杆把误差倍数从 0.55 降到 0.25。点「暂停 AI」或按 Esc，已提交的杆会完成。撤销到 AI 回合时点击「继续 AI」。在「工具 → AI 决策」查看选择依据。</p>'+
   '<p><strong>比赛</strong>　自由击球允许任意进球。标准球局开球、母球落袋或飞出台面时，可直接拖母球在高亮 D 区内选位。进红球后可指定彩球。平分争黑时由抽签方选择开球人。</p>'+
   '<p><strong>判罚</strong>　犯规后先复核 Miss 和自由球，再选自己打、让犯规方在现位续打或判 Miss 后复位重解。复位保留罚分。若能打到全球，连续两次失误后再次复位会警告，再次未先碰应击球判负。</p>'+
-  '<p><strong>自由球</strong>　犯规留下斯诺克时，可选自己打，再指定另一颗球代打，也可放弃指定。让杆或复位会取消自由球。D 区遮挡用多点检查，是否尽力由双方裁定。自动连打遇到判罚会暂停。</p>'+
+  '<p><strong>自由球</strong>　犯规留下斯诺克时，选择自己打，默认按实际首碰认定自由球，也可手动指定。自由球按原目标计分。让杆或复位会取消自由球。D 区遮挡用多点检查，是否尽力由双方裁定。自动连打遇到判罚会暂停。</p>'+
   '<p><strong>工具</strong>　「推荐一杆」会填入 AI 试算的杆法。开启出杆波动时，下方的试杆得分次数只供参考，悬停可查看停点分布。「自动连打」让 AI 代替双方出杆，按 Esc 停止。球形可以保存为 JSON 文件。</p>');
 window.addEventListener('keydown',e=>{
   if($('dialog').open)return;

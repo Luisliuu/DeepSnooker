@@ -2,6 +2,7 @@
 import math
 from deepsnooker.ai.models import pot_net as net
 from deepsnooker.rules.state import remaining
+from deepsnooker.common.geometry import direct_routes
 from deepsnooker.rules.visibility import sightlines, snookered
 from deepsnooker.ai.evaluation.position import strength
 from deepsnooker.ai.execution import execution
@@ -13,7 +14,15 @@ def _chance(s,learned=False):
     """Estimate the best unobstructed direct continuation or opponent reply."""
     if s['done']:
         return 0.
-    options = routes(s)
+    # For equal-value reds the non-learned score decreases with cost.
+    # Keep the whole shortlist for colour choices and neural scoring.
+    if not learned and s['on']=='red' and not s.get('nomination'):
+        try:
+            options=direct_routes(s,best_only=True)
+        except ValueError:
+            return 0.
+    else:
+        options = routes(s)
     if learned and options:
         shortlist = [r for r in options[:6] if r['cut_deg']<73]
         if shortlist:

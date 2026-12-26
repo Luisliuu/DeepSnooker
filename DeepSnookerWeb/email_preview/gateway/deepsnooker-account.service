@@ -1,0 +1,28 @@
+[Unit]
+Description=DeepSnooker email sessions
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=deepsnooker-account
+StateDirectoryMode=0700
+LoadCredential=brevo:/etc/deepsnooker-account/brevo.key
+WorkingDirectory=/opt/deepsnooker-account
+ExecStart=/opt/deepsnooker-hk/venv/bin/python -IB -X utf8 -c "import sys; sys.path.insert(0, '/opt/deepsnooker-account'); import gate; gate.main()"
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+TasksMax=24
+MemoryMax=144M
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -94,11 +94,15 @@ export function ruling(root,s,submit,close,paused,friend,control){
       if(s.can_claim)choice(group(root),'确认本局获胜',()=>submit({decision:'claim'}));
       if(s.in_hand)placement(root,s,submit);
       if(s.on==='color'||s.free_ball){
-        const select=node(node(root,'label',s.free_ball?'指定自由球':'指定彩球'),'select');
-        select.add(new Option(s.free_ball?'不用自由球':'按首碰判断',''));
+        const en=location.pathname.startsWith('/en/');
+        const select=node(node(root,'label',s.free_ball?(en?'Free ball (optional)':'自由球（可手动指定）'):'指定彩球'),'select');
+        select.add(new Option(s.free_ball?(en?'Auto · first contact':'自动 · 按实际首碰'):'按首碰判断',''));
         for(const k of nominations(s))select.add(new Option(nameOf(k),k));
         select.value=s.nomination||'';
         select.onchange=()=>submit({decision:'nominate',ball:select.value||null});
+        if(s.free_ball)node(root,'p',en?
+          'Auto uses the first colour hit as the free ball. If you choose a ball, hit it first. It scores the value of the ball on.':
+          '默认按首碰认定自由球。手动指定后须先碰指定球。自由球按原目标球分值计分。');
       }
       if(s.touching?.length)node(root,'p','贴球 · '+s.touching.map(nameOf).join('、')+'，请打离。');
     }
