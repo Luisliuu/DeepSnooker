@@ -1,6 +1,6 @@
 # 瞄准预测精度与香港个人桌容量
 
-本次仅更新本地预测模块和测试工具。香港站的版本与桌数保持不变。完整数据见 [results-v2.json](results-v2.json)，第一版数据见 [results.json](results.json)。
+预测误差来自合成球形，负载测试使用隔离副本。后续部署见[计算优化与容量评估](AI-CAPACITY.md)。完整数据见 [results-v2.json](results-v2.json)，第一版数据见 [results.json](results.json)。
 
 ## 预测和正式出杆的一致性
 
