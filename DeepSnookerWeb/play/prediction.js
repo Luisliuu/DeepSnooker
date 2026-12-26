@@ -28,15 +28,27 @@ export function aimingEngine(remote){
       worker.postMessage({kind:'prepare',table});
     }catch{stop()}
   }
+  // A long WebGL frame can stall the page while a worker reply is already
+  // queued. Require several turns of the event loop before disabling WASM.
+  // A responsive page still times out after 4 s cold or 1 s warm.
+  function watch(){
+    const interval=warm?250:1000;
+    let remaining=4,timer=setTimeout(tick,interval);
+    function tick(){
+      if(--remaining)timer=setTimeout(tick,interval);
+      else stop();
+    }
+    return ()=>clearTimeout(timer);
+  }
   function local(kind,state,action,table,signal){
     return new Promise(resolve=>{
       const id=++serial,initial=!worker;
       try{
         if(initial)start();
-        const timeout=setTimeout(stop,warm?1000:4000);
+        const unwatch=watch();
         const cancel=()=>jobs.get(id)?.(null);
         jobs.set(id,result=>{
-          clearTimeout(timeout);
+          unwatch();
           signal?.removeEventListener('abort',cancel);
           jobs.delete(id);
           resolve(result);

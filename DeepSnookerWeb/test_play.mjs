@@ -318,6 +318,41 @@ assert.equal(simulated({...trial,truncated:true},table).rings.length,0);
     early.onmessage({data:{id:early.packet.id,result:{allowed:true}}});
     assert.deepEqual(await firstPose,{allowed:true});
     assert.equal(reads,0);
+    // A blocked first frame can deliver an overdue timer ahead of a reply.
+    // A genuinely stalled worker still falls back once, on the original budget.
+    const {setTimeout,clearTimeout}=globalThis;
+    const timers=new Map();
+    const tick=()=>{
+      assert.equal(timers.size,1);
+      const [[callback,ms]]=timers;
+      timers.delete(callback);
+      callback();
+      return ms;
+    };
+    try{
+      globalThis.setTimeout=(callback,ms)=>{timers.set(callback,ms);return callback};
+      globalThis.clearTimeout=callback=>timers.delete(callback);
+      let fallbacks=0;
+      for(const warmed of [false,true]){
+        const slow=aimingEngine(()=>++fallbacks);
+        if(warmed){
+          const pose=slow.request('clearance',body,state,table);
+          tick();
+          worker.onmessage({data:{id:worker.packet.id,result:{allowed:true}}});
+          assert.deepEqual(await pose,{allowed:true});
+          assert.equal(timers.size,0);
+          assert.equal(slow.local,true);
+        }
+        const stuck=slow.request('preview',body,state,table);
+        let elapsed=0;
+        while(timers.size&&elapsed<5000)elapsed+=tick();
+        assert.equal(elapsed,warmed?1000:4000);
+        assert.equal(slow.local,false);
+        assert.equal(await stuck,warmed?2:1);
+      }
+    }finally{
+      Object.assign(globalThis,{setTimeout,clearTimeout});
+    }
     const failed=aimingEngine(()=>++reads);
     failed.prepare(table);
     worker.onmessage({data:{failed:true}});
