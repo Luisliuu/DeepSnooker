@@ -6,4 +6,4 @@
 - Windows 便携版使用固定的 x64 CPython 和 NumPy。另有 [macOS 工程测试版](MACOS.md)，支持 Apple 芯片与 Intel，尚未公证。公开源码不携带整套开发环境。
 - 静态依赖测试覆盖核心包的 import 语句。动态导入、插件和第三方扩展需另行检查。旧模块名称仍可导入，类的 __module__ 现在指向包路径。通过对象序列化跨版本传递球局时优先使用 Room 的 JSON 接口。
 - 36 项行为对比覆盖固定杆例和策略，不穷举所有球形、机器和浮点环境。
-- 本项目采用[非商业源码公开许可](../LICENSE)。分享修改版源码时请移除编译产物和[模型权重](../DeepSnooker/weights/MODEL_LICENSE.md)。商业使用须[另行授权](../COMMERCIAL.md)。
+- 本版适用[主许可 1.2](../LICENSE)和[模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md)。除明示例外，传播修改版、移植、机构使用、训练和商业用途等须[事先书面授权](../COMMERCIAL.md)。

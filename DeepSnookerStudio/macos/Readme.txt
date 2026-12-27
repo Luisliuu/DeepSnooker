@@ -19,4 +19,4 @@ https://support.apple.com/zh-cn/102445
 开发者可在应用目录的 Contents/MacOS 下运行 ./DeepSnookerStudio --check 进行离线自检。
 本机接口以控制窗口显示的地址为准，支持 /api/state、/api/versions 和 /api/director。
 许可与素材声明位于应用内 Contents/Resources 及 licenses，模型条款见 app/weights/MODEL_LICENSE.md。
-仅供非商业使用，请勿转发程序包或模型权重。
+仅供个人非商业使用，机构使用须事先书面授权，请勿转发程序包或模型权重。

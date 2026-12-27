@@ -43,4 +43,4 @@ python3.12 DeepSnookerStudio/macos/build.py
 
 工作流将程序解压到含空格和中文的目录后运行，检查应用签名、启动窗口、离线接口和两套模型，并用 Chrome 测试 3D 操作、AI 选杆和 2D 联动。检查成功后保存 ZIP 与 SHA-256，工作流没有发布权限。
 
-应用内 `Contents/Resources` 目录保存项目许可和第三方组件说明。模型许可位于其下的 `app/weights/MODEL_LICENSE.md`。请遵守[非商业使用条款](../LICENSE)，勿转发程序包或模型权重。
+应用内 `Contents/Resources` 目录保存项目许可和第三方组件说明。模型许可位于其下的 `app/weights/MODEL_LICENSE.md`。请遵守[个人非商业使用条款](../LICENSE)，机构使用须事先书面授权，勿转发程序包或模型权重。

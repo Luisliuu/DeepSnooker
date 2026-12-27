@@ -1,6 +1,6 @@
 # DeepSnooker Studio 0.8.1　|　三维教学球房
 
-随附本许可的便携包供非商业使用。请分享官方下载链接，勿转发便携包或模型权重。详见包内的 LICENSE、COMMERCIAL.md 和 app/weights/MODEL_LICENSE.md。
+随附本许可的便携包供个人非商业使用，机构使用须事先书面授权。请分享官方下载链接，勿转发便携包或模型权重。详见包内的 LICENSE、COMMERCIAL.md 和 app/weights/MODEL_LICENSE.md。
 官方下载 https://github.com/Luisliuu/DeepSnooker/releases
 
 ## 开机与保存

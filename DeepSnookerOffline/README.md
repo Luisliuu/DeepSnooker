@@ -4,6 +4,8 @@ Windows x64 和 Android 共用 [Web 游戏](../DeepSnookerWeb/README.md) 的物�
 
 首页提供四节跟练、操作手册和中英文切换。自由练习和五套固定球形都能手动摆球。只有进袋或飞出台面的彩球自动回点。Windows 和 Intel Mac 的 Studio 启动器也能进入独立的离线游戏桌。
 
+随附[许可 1.2](../LICENSE)的版本供个人非商业使用。机构使用或分发安装包须[事先书面授权](../COMMERCIAL.md)。旧版按各自随附条款处理。
+
 ## 安装
 
 Windows 和 Android 的独立游戏安装包现通过邮件申请。请发信至 [luis.liu1830@gmail.com](mailto:luis.liu1830@gmail.com?subject=DeepSnooker%200.8.1%20Offline) 并注明平台和系统版本。[Studio](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.1) 仍可公开下载。
