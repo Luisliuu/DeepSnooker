@@ -88,7 +88,9 @@ async function run(){
    assert.equal(steps.length,0);await shot(tag+'-clear');await press('#cancel');
    await view('choose');await press('#forecast');await view('fire');
    assert.equal(await el('#powerLabel').innerText(),'20%');assert.equal(steps.length,0);
-   await press('#strike');await view('review');assert.equal(steps.length,1);
+   // Reduced motion still shows the shot. Only the player skips to the final lie.
+   await press('#strike');await press('body.inStroke #skip');
+   await view('review');assert.equal(steps.length,1);
    assert.equal((await snap()).scores[0],1);await press('#replay');await el('#leave').waitFor();
    await press('#help');await press('#mapTable');await el('[data-part=seek]').waitFor();
    await press('#atlas [data-end]');await press('#leave');await view('undo');await press('#undo');
@@ -106,7 +108,8 @@ async function run(){
     }
    };
    await drag(true);await view('pull');assert.equal(steps.length,1);await shot(tag+'-pull');
-   await drag(false);await view('finish');assert.equal(steps.length,2);await press('#coach [data-next]');
+   await drag(false);await press('body.inStroke #skip');
+   await view('finish');assert.equal(steps.length,2);await press('#coach [data-next]');
    const before=await snap(),writes=actions.length;
    await press('#help');await el('#topics input').waitFor();await shot(tag+'-help');await press('#mapTable');
    await press('[data-part=power]');await shot(tag+'-inspect');
