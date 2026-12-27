@@ -43,7 +43,6 @@ def documents(root=ROOT):
     }
     if (root.parent/'DeepSnookerStudio/studio').is_dir():
         rules.update({
-            '../README.md': [(r'(。Studio )', STUDIO), (r'( 和 2D 球房 )', CORE)],
             '../DeepSnookerStudio/README.md': [(r'(^# DeepSnooker Studio　)', STUDIO),
                                               (r'(当前对应核心版本 )', CORE)],
             '../DeepSnookerStudio/studio/README.md': [(r'(^# DeepSnooker Studio )', STUDIO)]

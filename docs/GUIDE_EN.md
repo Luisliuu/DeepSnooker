@@ -153,7 +153,7 @@ These are synthetic tests on [Core 0.14.0 at 813d780](https://github.com/Luisliu
 
 ## Downloads and source
 
-**[Mac 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose the [Apple silicon or Intel build](README_EN.md#offline-downloads). The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
+**[Mac 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)** includes Studio, the shared 2D room and AI. Check About This Mac to choose the [Apple silicon or Intel build](MACOS.md#下载与安装). The app has an ad hoc signature and has not been notarized by Apple. [SHA-256 checksums](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/SHA256SUMS.txt) · [Installation guide](MACOS.md)
 
 | Release notes | Windows x64 | Source | SHA-256 |
 | --- | --- | --- | --- |

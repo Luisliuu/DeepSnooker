@@ -154,7 +154,7 @@ for power in (1.0, 1.5, 2.5):
 
 ## 安装和开发
 
-**[Mac 预发布版 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)**　从苹果菜单打开「关于本机」，根据芯片或处理器在[下载表](../README.md#下载离线版)选择安装包。应用含 3D、同局 2D 和 AI，采用临时签名，未经 Apple 公证。[SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/SHA256SUMS.txt) · [安装说明](MACOS.md)
+**[Mac 预发布版 0.8.0 Beta 1](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.0-macos-beta.1)**　从苹果菜单打开「关于本机」，根据芯片或处理器在[下载表](MACOS.md#下载与安装)选择安装包。应用含 3D、同局 2D 和 AI，采用临时签名，未经 Apple 公证。[SHA-256 校验表](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.0-macos-beta.1/SHA256SUMS.txt) · [安装说明](MACOS.md)
 
 Windows 10 / 11 x64 可直接使用便携包。三维画面需要支持 WebGL 2 的 Chrome 或 Edge，视频导出还需 H.264 编码支持。导出带声音的 MP4 时优先使用 AAC，其次使用 Opus。
 
