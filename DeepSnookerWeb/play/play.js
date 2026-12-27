@@ -584,7 +584,7 @@ function playback(result,replay,u,advance=0,latest=null){
   }
   music.focusShot(true);
   audio.reset(result);
-  if(document.hidden||(!replay&&matchMedia('(prefers-reduced-motion: reduce)').matches)){finish(true);return}
+  if(document.hidden){finish(true);return}
   buttons();say(replay?'上一杆回放':'击球中','quiet');
   function tick(now){
     if(film!==f||f.paused)return;

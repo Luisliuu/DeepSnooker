@@ -4,13 +4,14 @@ import re
 
 def guest_note(raw):
     anchor = b'<!-- current notice -->'
-    if b'id="guest-access"' in raw or anchor not in raw:
-        return raw
     note = '''<style>
 #guest-access{margin:0 0 10px;color:#dfc89e;font-size:14px;line-height:1.55}
 #guest-access [lang=en],html:lang(en) #guest-access [lang=zh]{display:none}
 html:lang(en) #guest-access [lang=en]{display:inline}
-</style><div id="guest-access"><span lang="zh">练习、跟练和好友约战无需登录。游客练习保存在本机，好友对战请用原浏览器返回。首次设密或忘记密码需要邮箱验证码，以后可用密码登录。</span><span lang="en">Guests can practise, take lessons and play friends. Practice saves stay on this device. Rejoin a friend match in the same browser. Verify your email to set or reset a password, then sign in with it.</span></div>'''
+</style><div id="guest-access"><span lang="zh">新手跟练和练习无需登录，进度仅保存在当前浏览器。好友约战需双方登录。首次设密或忘记密码需要邮箱验证码，以后可用密码登录。</span><span lang="en">Guests can take lessons and practise. Progress stays in this browser. Both players must sign in for a friend match. Verify your email to set or reset a password, then sign in with it.</span></div>'''
+    if b'id="guest-access"' in raw:
+        content = note.split('</style>',1)[1].encode()
+        return re.sub(rb'<div id="guest-access">.*?</div>',lambda _:content,raw,count=1,flags=re.S)
     return raw.replace(anchor,anchor+note.encode(),1)
 
 

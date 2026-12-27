@@ -1,6 +1,7 @@
 """Verify guest practice against an isolated real table. No emails or public requests."""
 from io import BytesIO
 import json
+import http.client
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ from wsgiref.util import setup_testing_defaults
 
 from waitress import create_server
 from gate import Accounts, Gateway, HOST, COOKIE
+from cloud import FRIEND
 from guest import GUEST, PREFIX, PERSONAL
 from bridge import Bridge, table_cookies, table_response
 
@@ -168,23 +170,56 @@ def main():
             assert restored['state']['balls']==q['state']['balls']
             assert restored['state']['mode']=='practice'
             for path in ('/match','/en/match'):
-                call('/allow',status=204,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET')
-                page=call(path).decode()
-                assert 'data-guest-duel' in page and page.count('class="guest-note"')==1
-                src=re.search(r'src="(/account/friends/client/[^"]+)"',page)[1]
-                assert b'/account/friends' in call(src)
+                for method in ('GET','HEAD'):
+                    call('/allow',jar=a,status=302,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD=method)
+                call(path,jar=a,status=401)
             base='/account/friends/'
             f=base+'api/friend/'
-            call(f+'watch',{},jar=a,status=403)
-            call(f+'create',{},jar=a,HTTP_ORIGIN='https://invalid.example',status=403)
+            def blocked(jar):
+                for cmd in ('create','join','watch','ready','again'):
+                    call(f+cmd,{},jar=jar,status=403)
+            blocked(a)
+            assert gateway.duel.ticket_name not in a
             call(base+'api/enter',{},jar=a,status=403)
-            first=call(f+'create',dict(guide='simple',seconds=0,watch=True),jar=a)
-            other=call(f+'join',dict(code=first['friend']['code']),jar=b)
+            # Seed already-playing rooms on the isolated upstream only. The guest
+            # gateway must neither create a seat nor accept a new match on it.
+            def upstream(jar,cmd,data,nonce='',*,signed=False):
+                sid=jar.get(FRIEND) if signed else gateway.duel.seat({'HTTP_COOKIE':
+                    gateway.duel.ticket_name+'='+jar.get(gateway.duel.ticket_name,'')})
+                client=http.client.HTTPConnection('127.0.0.1',server.effective_port,timeout=6)
+                try:
+                    client.request('POST','/api/friend/'+cmd,json.dumps(data),{
+                        'Host':HOST,'Origin':'https://'+HOST,'X-Real-IP':'192.0.2.17','Content-Type':'application/json',
+                        'X-DeepSnooker-Room':nonce,'Cookie':table_cookies(TAG+'='+jar.get(TAG,''),FRIEND,sid)})
+                    res=client.getresponse()
+                    assert res.status==200,res.status
+                    assigned,day=table_response(res.getheaders(),FRIEND)
+                    if day:
+                        jar[TAG]=day.split(';')[0].split('=',1)[1]
+                    if assigned:
+                        if signed:
+                            jar[FRIEND]=assigned
+                        else:
+                            jar[gateway.duel.ticket_name]=gateway.duel.seat({},assigned)
+                    return json.loads(res.read())
+                finally:
+                    client.close()
+            first=upstream(a,'create',dict(guide='simple',seconds=0,watch=True))
+            other=upstream(b,'join',dict(code=first['friend']['code']))
             one,two=first['nonce'],other['nonce']
             assert call(f+'status',jar=a)['nonce']==one!=two
             opts=dict(version=first['friend']['version'])
-            call(f+'ready',opts,jar=b,nonce=two)
-            assert call(f+'ready',opts,jar=a,nonce=one)['friend']['phase']=='playing'
+            upstream(b,'ready',opts,two)
+            assert upstream(a,'ready',opts,one)['friend']['phase']=='playing'
+            blocked(a)
+            gateway.previous_guests=True
+            try:
+                blocked({gateway.duel.ticket_name:'a'*43})
+            finally:
+                gateway.previous_guests=False
+            for path in ('/match','/en/match'):
+                call('/allow',jar=a,status=302,HTTP_X_DS_URI=path,HTTP_X_DS_METHOD='GET')
+            print('PASS guest lobby, invitations, creation, joining, ready and rematch require login')
             assert one.encode() in call('/duel',jar=a) and two.encode() in call('/en/duel',jar=b)
             assert a[TAG]==before and a[TAG]!=b[TAG]
             stats()
@@ -227,36 +262,22 @@ def main():
             call('/game',jar=signed)
             assert signed==prior
             call('/allow',jar=a,status=204,HTTP_X_DS_URI='/match',HTTP_X_DS_METHOD='GET')
-            # A signed-in player uses the normal game endpoint. Their guest
-            # opponent is routed to that same room without any account cookie.
-            from cloud import FRIEND
+            # A signed-in player can still finish a game against an existing guest.
             mixed={}
-            host=call(f+'create',dict(guide='simple',seconds=0,watch=False),jar=mixed)
-            def registered(cmd,data,nonce=''):
-                import http.client
-                client=http.client.HTTPConnection('127.0.0.1',server.effective_port,timeout=6)
-                try:
-                    client.request('POST','/api/friend/'+cmd,json.dumps(data),{
-                        'Host':HOST,'Origin':'https://'+HOST,'X-Real-IP':'192.0.2.17','Content-Type':'application/json',
-                        'X-DeepSnooker-Room':nonce,'Cookie':FRIEND+'='+a.get(FRIEND,'')})
-                    res=client.getresponse()
-                    assert res.status==200,res.status
-                    if cmd=='join':
-                        a[FRIEND]=res.getheader('Set-Cookie').split(';')[0].split('=')[1]
-                    return json.loads(res.read())
-                finally:
-                    client.close()
-            signed=registered('join',dict(code=host['friend']['code']))
+            host=upstream(mixed,'create',dict(guide='simple',seconds=0,watch=False))
+            for cmd in ('join','ready','create','again'):
+                call('/allow',jar=a,status=204,HTTP_X_DS_URI='/api/friend/'+cmd,HTTP_X_DS_METHOD='POST')
+            signed=upstream(a,'join',dict(code=host['friend']['code']),signed=True)
             ready=dict(version=host['friend']['version'])
-            registered('ready',ready,signed['nonce'])
-            call(f+'ready',ready,jar=mixed,nonce=host['nonce'])
+            upstream(a,'ready',ready,signed['nonce'],signed=True)
+            upstream(mixed,'ready',ready,host['nonce'])
             call(base+'chat',dict(nonce=host['nonce']),jar=mixed)
             signed_chat=dict(scope=p['scope'],nonce=signed['nonce'])
             assert call('/account/chat',signed_chat,jar=a)['ready']
             call(base+'chat',dict(nonce=host['nonce'],text='欢迎',id='x'*24),jar=mixed)
             assert '欢迎' in str(call('/account/chat',signed_chat,jar=a))
             print('PASS signed-in player and guest can share a room and exchange messages')
-            print('PASS practice, tutorial, restore, guest friends, seat isolation, chat, cloud blocked')
+            print('PASS practice, tutorial, restore, legacy matches, seat isolation, chat, cloud blocked')
         finally:
             server.close()
             ledger.sql.close()

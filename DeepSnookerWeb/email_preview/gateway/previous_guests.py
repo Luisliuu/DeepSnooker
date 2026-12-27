@@ -47,14 +47,13 @@ def forward(gateway,env,headers,token):
             return r.status,r.getheaders(),raw
         finally:
             conn.close()
-    if path in ('/account/guest/api/enter','/account/friends/api/friend/create','/account/friends/api/friend/join'):
+    if path=='/account/guest/api/enter':
         # An old cookie alone cannot start a fresh game on the previous gateway.
-        status='/account/friends/api/friend/status' if friend else '/account/guest/api/session'
-        code,_,raw=fetch('GET',status)
+        code,_,raw=fetch('GET','/account/guest/api/session')
         if code not in (200,410):
             raise AccountError('Previous table unavailable',503)
         live=json.loads(raw) if code==200 else None
-        if not live or (friend and not live.get('friend')):
+        if not live:
             return
     if method not in ('GET','HEAD','POST'):
         raise AccountError('Invalid method',405)

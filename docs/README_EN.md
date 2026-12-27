@@ -24,7 +24,7 @@ When awarded a free ball, you can nominate a substitute before shooting. In **Au
 
 ### Guest play and accounts
 
-- **Guests** can take lessons, practise and play friends. Guest practice saves stay in the current browser. Use the same browser to return to a friend match.
+- **Guests** can take lessons, practise freely and run preset drills. Progress stays in the current browser. Both players must sign in for a friend match. Signing in from an invitation returns you to that invitation.
 - **[Sign in by email](https://direct.deepsnookerstudio.com/account?lang=en)** to restore up to 12 recent practice, AI and local two-player saves across devices. Friend matches and spectator seats stay in their room. Returning players can set a first password with their original email to keep their profile and saves.
 - Registration, first-time setup and recovery show the requirements before you request a code. New passwords take **8–128 characters**, with at least 4 distinct characters when ignoring case. Spaces and Chinese characters are welcome. No particular mix of letters, numbers or symbols is required. Subsequent sign-ins use your password.
 
