@@ -1,6 +1,6 @@
 # DeepSnooker Studio　0.8.1
 
-[非商业源码公开许可](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [商业授权申请](../COMMERCIAL.md)
+[限制性非商业源码公开许可 1.2](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [授权申请](../COMMERCIAL.md)
 
 [下载 Windows x64 完整版 0.8.1](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-win-x64.zip) · [完整源码](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/DeepSnookerStudio-0.8.1-source.zip) · [SHA-256](https://github.com/Luisliuu/DeepSnooker/releases/download/studio-v0.8.1/SHA256SUMS.txt) · [发布说明](https://github.com/Luisliuu/DeepSnooker/releases/tag/studio-v0.8.1)
 

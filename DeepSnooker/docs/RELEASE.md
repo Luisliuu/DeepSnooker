@@ -10,7 +10,7 @@
 
 新构建的源码和便携包根目录包含 `LICENSE`、`COMMERCIAL.md` 和 `THIRD_PARTY_LICENSES.md`。模型许可与权重同目录，源码包在 `weights/`，便携包在 `app/weights/`。便携包另保留 `licenses/` 中各依赖的原始声明。发布说明须标明非商业使用范围和独立商业授权入口。
 
-官方源码包也包含权重。非商业用户分享修改版源码时，请保留许可、注明来源及修改，排除权重、编译产物和便携包，改用[官方仓库](https://github.com/Luisliuu/DeepSnooker)和[发布页](https://github.com/Luisliuu/DeepSnooker/releases)链接。
+本版源码包包含权重。请分享[官方仓库](https://github.com/Luisliuu/DeepSnooker)和[发布页](https://github.com/Luisliuu/DeepSnooker/releases)链接。除主许可列明的例外，分发源码、修改版、成品或权重均须事先取得相应书面授权。官方发布前请核对第三方条款及外部贡献的[签署记录要求](https://github.com/Luisliuu/DeepSnooker/blob/main/CLA.md)。
 
 便携版使用本机的 .NET Framework 和默认浏览器。控制窗口持有一个独立 Python 子进程，只在 127.0.0.1 上监听。优先尝试 8765 至 8774，均不可用时由系统分配空闲端口。关闭窗口将结束对应服务。可用「工具 → 保存球形」导出当前球位。
 

@@ -1,5 +1,7 @@
 # DeepSnooker Web · 服务器部署
 
+按本版许可，个人非商业自用时请限制为仅本人可访问。机构使用或允许他人连接前须取得书面授权，即使免费或仅限局域网。详见[授权指南](https://github.com/Luisliuu/DeepSnooker/blob/main/COMMERCIAL.md)。
+
 目标域名 https://play.example.com/　服务器 192.168.1.23　Windows 10 / 11 x64
 
 ## 先在家里试打

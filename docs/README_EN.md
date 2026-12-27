@@ -1,1 +1,1 @@
-# [DeepSnooker Noncommercial Source-Available License 1.1](../LICENSE)
+# [DeepSnooker Restricted Noncommercial Source-Available License 1.2](../LICENSE)

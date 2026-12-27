@@ -30,4 +30,4 @@
 
 - [版本清单](../versions.toml)对应当前源码。[项目更新记录](CHANGELOG.md)与 [Studio 更新记录](../DeepSnookerStudio/CHANGELOG.md)按版本列出变化。
 - [项目路线图](ROADMAP.md) · [网页操作改造计划](PLAY.md) · [构建与验收](../DeepSnooker/docs/RELEASE.md)
-- [非商业源码公开许可 1.1](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [授权范围与申请](../COMMERCIAL.md) · [第三方声明](../THIRD_PARTY_LICENSES.md)
+- [限制性非商业源码公开许可 1.2](../LICENSE) · [模型权重许可](../DeepSnooker/weights/MODEL_LICENSE.md) · [授权范围与申请](../COMMERCIAL.md) · [贡献者许可协议](../CLA.md) · [第三方声明](../THIRD_PARTY_LICENSES.md)

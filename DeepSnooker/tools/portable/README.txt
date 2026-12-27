@@ -1,7 +1,7 @@
 DeepSnooker 0.15.0 · Windows x64 便携版
 =======================================
 
-本包仅供非商业使用。请分享官方下载链接，勿转发便携包或模型权重。
+本包仅供个人非商业使用，机构使用须事先书面授权。请分享官方下载链接，勿转发便携包或模型权重。
 许可见根目录 LICENSE、COMMERCIAL.md 和 app/weights/MODEL_LICENSE.md。
 官方下载 https://github.com/Luisliuu/DeepSnooker/releases
 

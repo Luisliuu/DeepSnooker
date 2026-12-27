@@ -17,4 +17,4 @@ DeepSnooker 0.8.1  |  Windows x64 离线版 1
 不要同时启动多个窗口。偏好和单文件解包缓存存放在 %LOCALAPPDATA%\DeepSnookerOffline。
 Windows 程序没有商业代码签名，请从可信渠道取得，并核对发布方提供的 SHA-256。
 
-第三方许可和非商业使用条款见 resources\app\licenses。
+本版供个人非商业使用。机构使用或分发须事先书面授权。第三方许可和个人使用条款见 resources\app\licenses。
