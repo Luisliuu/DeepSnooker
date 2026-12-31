@@ -64,6 +64,6 @@ flowchart TD
 
 [架构测试](../DeepSnooker/tests/test_architecture.py)解析静态导入，包含方法和函数内部的导入，检查依赖方向、循环、导入副作用和打包文件。动态拼接模块名不在静态检查范围内。
 
-[行为对比工具](../DeepSnooker/tools/compare_behavior.py)使用同一 Python、NumPy 和单线程设置分进程执行两个源码版本。CI 的参考版本是 [Phase 1 的 813d780](https://github.com/Luisliuu/DeepSnooker/commit/813d780f92325f08bd08ac636dd6db5ed6548bfc)。比较 13 套球形在两种求解器下的完整出杆结果、6 档 AI 实际出杆、3 个战术决策和 1 个带波动的试算，逐项核对规范化 JSON 的 SHA-256。
+[行为对比工具](../DeepSnooker/tools/compare_behavior.py)使用同一 Python、NumPy 和单线程设置分进程执行两个源码版本。CI 的参考版本是 [Phase 1 的 813d780](https://github.com/Luisliuu/DeepSnooker/commit/813d780f92325f08bd08ac636dd6db5ed6548bfc)。比较 13 套球形在两种求解器下的完整出杆结果、6 档 AI 实际出杆、3 个战术决策和 1 个带波动的试算，逐项核对规范化 JSON 的 SHA-256。 对照和 README 的历史示例显式使用原始挤压量的 `standard` 球杆。Phase 1 未输出的台面分与追分上限由旧局面独立推导，保留全部原字段。游戏默认 `auto` 的挤压减半由 `test_squirt.py` 另行检验。
 
 现阶段预期 36 项完全一致。后续有意改变物理或策略时，应先说明具体差异，提供新的专项回归和[配对结果](../DeepSnooker/docs/BENCHMARKS.md)，经审阅后更新 CI 参考提交。保留历史报告与标签。
