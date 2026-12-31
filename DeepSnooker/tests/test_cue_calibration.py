@@ -22,7 +22,7 @@ class CalibrationTests(unittest.TestCase):
 
     def test_standard_matches_live_engine_at_same_initial_speed(self):
         for x, y, el, q in [(6., 0., 0., 1.5), (-5., 4., 10., 2.), (0., -5., 7., 1.)]:
-            hit = cue_response(q, x, y, 32., el, cloth=Cloth())
+            hit = cue_response(q, x, y, 32., el, cloth=Cloth(), cue_profile='standard')
             speed = math.hypot(*hit['velocity_m_s'][:2])
             angle, spin = cal.response((x, y), el, speed, .04)
             self.assertAlmostEqual(angle, hit['cue_deflection_deg'])

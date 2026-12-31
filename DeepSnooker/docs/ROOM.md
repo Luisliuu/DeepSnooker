@@ -124,7 +124,11 @@ rail_min_deg、rail、part 和 at_mm 描述库边限制与后向水平距离。b
 
 选择自己打后，游戏默认按实际首碰自动认定。先碰原应击球照常处理，先碰一颗合法替代彩球时，该球成为这一杆的自由球。后续碰球、进球都不会更改认定。也可以手动指定，此时必须先碰指定球，允许与原应击球同时首碰。自由球入袋按原应击球分值计分后复位。两球同进时红球阶段各计 1 分，清彩阶段只计实际应击球一次。只打进代打彩球时原顺序彩球仍待打。无得分时用指定球直接做成斯诺克会受罚，末两彩的规则例外另计。自动认定是游戏提供的便利操作，正式比赛的指定与计分规则见 [3.12](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=32)。
 
-**Miss 与连续解球**　未先碰到应击球时，程序检查直线球路。若有直线可碰，且出杆前后双方都无需依靠罚分追平，默认判 Miss。完全被挡或需要罚分时，由双方结合是否尽力、是否故意在裁判栏复核。能打到全球时，要求在原位重解后再次未先碰应击球，即使分差变大也判 Miss。再次选择原位重解会发出警告，警告后第三次失败直接判负。现位续打会中断连续判罚。只能薄碰或完全被挡的球位没有这项自动判负。详见 [3.14](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=33)。
+**Miss 与连续解球**　系统按 [WPBSA 第 3 节第 14 条](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=33) 自动作出判罚。双方只选择下一杆如何继续。超时或合法首碰后母球落袋等犯规不判 Miss。
+
+- **比较分差与可追分。** 分别检查出杆前和本杆罚分、落袋、回点处理后的球局。任一时点落后方已需要对方犯规才能追平，普通漏击只罚分，不可复位。例如剩 20 分，落后 16 分再罚 4 分仍能追平，落后 17 分再罚 4 分就超分了。若领先方获得自由球，这杆额外的得分机会不计入落后方可追分。同理，红球后的额外彩球机会只归当前击球方。
+- **直线与绕库。** 在无需靠罚分追平时，只要有直线可先碰应击球，漏击就判 Miss，薄边也算。有障碍时仍需尝试解球。日常解球失败默认判 Miss，系统能确认球路封死时另查本杆方向和力度。
+- **原位连续漏击。** 原位可以正面击中整颗应击球，首次判 Miss 并复位后，第二次原位漏击即使超分也判 Miss。再次选择复位会发出警告，警告后第三次原位漏击判负。接受现位、要求现位续打或移动手中球会中断这条连续判罚。只能薄碰或完全被挡的球位不累计三次判负。
 
 **指定彩球和争黑**　打进红球后可指定彩球，未指定时默认按首碰彩球推断。若需打离相贴的彩球，先明确指定。只剩黑球且领先超过 7 分，领先的击球方可确认获胜，非击球方领先超过 7 分则直接获胜。末黑首次进球或犯规后若平分，黑球复位，由程序抽签选出有权决定开球方的人，再从 D 区开球。争黑首次进球或犯规结束本局。详见 [2.1](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=14) 和 [3.4](https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=24)。
 
@@ -133,7 +137,7 @@ rail_min_deg、rail、part 和 at_mm 描述库边限制与后向水平距离。b
 1. 选 **自由球练习**，用默认 0.1 q 轻打，B 得 4 分。选择 **B 自己打 → 指定自由球 → 蓝球**，再点 **工具 → 推荐一杆** 并按空格。标准台呢、精确出杆时，蓝球进上中袋并复位，比分为 0 比 5，B 单杆 1 分，接下来可指定彩球。
 2. 选 **标准球局**，把力度设为 0.1 q，保持默认球位和角度。连续两次击球后分别选 **复位重解**，确认比分为 0 比 8 且出现警告。原位再漏击，B 获胜。
 
-**判定边界**　D 区按弧线、直径和内部网格采样，极窄空隙可能漏检。过薄的贴球、推杆和复杂腾空接触只按模拟器可识别的事件处理。程序不能判断主观尽力程度，双方可在选择下一杆前复核 Miss 和自由球。这里实现本机单局对战，未模拟现场裁判的全部行为判罚、僵局协商和多局赛制。
+**判定边界**　程序不能判断主观故意，超分时按非故意处理。模拟器只在母球被围死或所有应击球的接触位置被完全封住时，移除障碍球，用相同的实际仰角、打点、方向和力度另算一杆。能碰到目标球就视为已尽力，保留实际犯规罚分，不准复位。试算不改变原球局。复杂袋角、远处障碍形成的封锁等仍可能漏判。只提供首碰和终态的简化接口与旧存档缺乏完整击球数据，不能追溯这项试算。D 区按弧线、直径和内部网格采样，极窄空隙可能漏检。自由球仍可单独复核。
 
 ### 用 Python 控制判罚
 
@@ -150,7 +154,7 @@ assert shot["points"] == 1 and shot["state"]["scores"] == [0, 5]
 ~~~
 
 - 先看 `state.pending`、`in_hand`、`free_ball`、`nomination`、`miss_count` 和 `tie_choice`。前端要求先完成判罚选择。无界面训练直接提交下一杆默认接受现位，未指定时按首碰自动认定自由球，争黑默认由抽签选中的一方开球。
-- 有待处理犯规时调用 `room.decide("accept")`、`room.decide("play_again")` 或 `room.decide("replace")`。裁判复核可先用 `room.decide("miss", value=True)` 或 `room.decide("free", value=False)`。只有允许复核的情形才接受改判。
+- 有待处理犯规时调用 `room.decide("accept")` 或 `room.decide("play_again")`。仅当 `pending.miss` 为真才可调用 `room.decide("replace")`。`pending.miss_reason` 说明漏击判罚，超分时 `pending.score_check` 给出当时的分差和可追分。手动改判 Miss 的请求会被拒绝。允许复核自由球时仍可用 `room.decide("free", value=False)`。
 - 手中球用 `room.decide("place", position=[.8, .56])`。指定自由球或彩球用 `room.decide("nominate", ball="blue")`，传入 `None` 取消指定。争黑选手用 `room.decide("choose_break", value=1)` 选择 B 开球。仅余黑球且满足条件时用 `room.decide("claim")` 确认胜局。
 - `state.winner` 是胜方编号，A 为 0，B 为 1。发生判负时以此为准。球形 JSON 只用于重新摆球，不保存裁判决定和比分。
 
@@ -261,7 +265,7 @@ for r in reports:
 - balls 是球号到 [x, y] 坐标的映射，单位为米。球台左下角为原点，x 朝屏幕上方，范围 0 到 1.778，y 朝右，范围 0 到 3.569。球心需要留出半径，球与球可相切，禁止重叠。球号为 cue、red1 至 red15、yellow、green、brown、blue、pink、black。计分模式可用 on 指定 red、color 或具体彩球。
 - 左上、上中、右上袋对应 RB、RM、RT。左下、下中、右下袋对应 LB、LM、LT。
 - action 必填 drive 和 azimuth_deg。drive 是模型的力度参数 q，取值大于 0 且不超过 8，界面下限 0.05。方位角以度计，向上 0°、向右 90°。elevation_deg 为 0 至 85°，默认 1.5°。left_mm 左正右负，up_mm 高正低负，默认居中。两轴合成偏移不能超过 state.tip_radius_mm（13 mm）。deflection_deg 默认为 null，按球杆计算。传入 ±10° 以内的数值会直接指定出杆偏角，0 可复现旧版表现。
-- Room、reset、POST /api/reset、POST /api/cloth 和 set_cloth 支持 cue_profile，可选 auto、off、low、standard、high。auto 在标准和快速台呢选择 standard，回放台呢选择 off。保存的球形含球杆配置。训练时可指定 --cue-profile。
+- Room、reset、POST /api/reset、POST /api/cloth 和 set_cloth 支持 cue_profile，可选 auto、off、low、standard、high。auto 在标准和快速台呢使用 standard 的一半初始挤压偏角，保持侧旋，回放台呢选择 off。保存的球形含球杆配置。训练时可指定 --cue-profile。
 - state 中的 max_drive 与 max_elevation_deg 给出上限。扎杆和跳球球形尚未击球时，practice_shot 提供可直接使用的动作。自由击球时，推荐一杆会先验证这组参数能否首碰红球。
 - flight 给出母球首段腾空的 peak_mm、peak_ms、end_ms、end_height_mm、landing_ms，以及 over 列表中的球号、经过时间和当时高度。没有腾空时为 null，首次落台前有碰撞或飞出时 landing_ms 为 null。off_table 列出飞出球号，对应事件 kind 为 out，不计入 pots。母球落袋或飞出时 scratch 为 true。
 - action 可选 tip_crown_mm，省略或 0 沿用点接触，9.6 使用弧面皮头。启用时 left_mm 和 up_mm 仍是杆轴偏移，strike.contact_left_mm 和 strike.contact_up_mm 给出沿实打杆向看的初触点。回放直接用 action，避免再次换算接触坐标。前端手位和支点只影响提交前的方位角与画面，不随 action 保存。

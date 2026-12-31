@@ -262,7 +262,7 @@ def cue_response(drive, left_mm, up_mm, azimuth_deg, elevation_deg, *, deflectio
     """Separate cue impulse, immediate cloth response and sliding curvature."""
     s,info = cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,deflection_deg=deflection_deg,
                         extended_tip=extended_tip,endmass_fraction=endmass_for(cue_profile,cloth),
-                        tip_crown_mm=tip_crown_mm)
+                        tip_crown_mm=tip_crown_mm,half_squirt=cue_profile=='auto')
     deflection_deg = info['deflection_deg']
     v = s['velocity']
     b = RADIUS*s['angular'][[1,0,2]]*[1.,-1.,1.]
@@ -311,7 +311,7 @@ def recorded_trace(cue,drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflectio
     fraction = endmass_for(cue_profile,options.get('cloth'))
     vectors,info = cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,
                               deflection_deg=deflection_deg,extended_tip=extended_tip,
-                              endmass_fraction=fraction,tip_crown_mm=tip_crown_mm)
+                              endmass_fraction=fraction,tip_crown_mm=tip_crown_mm,half_squirt=cue_profile=='auto')
     result = propagate(cue,**vectors,**options)
     result.strike = info
     return result

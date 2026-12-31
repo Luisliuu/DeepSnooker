@@ -8,7 +8,7 @@ from deepsnooker.common.geometry import direct_routes, segment_dist
 from deepsnooker.physics.cue import MAX_DRIVE, MAX_ELEVATION, ROOM_TIP_MM
 from deepsnooker.physics.rails import LIMITS, near_pocket
 from deepsnooker.rules.state import CX, CY, D, VALUES, legal, remaining
-from deepsnooker.rules.referee import decide
+from deepsnooker.rules.referee import decide, can_replace
 from deepsnooker.rules.visibility import sightlines, snookered, touching
 from deepsnooker.common.stroke import POCKET, Stroke, Player
 from deepsnooker.ai.planning.breaks import search
@@ -163,7 +163,7 @@ def plan(state,simulate,*,level='standard',seed=8021):
             options = [original.apply('choose_break',value=1-side)]
         else:
             options = [original.apply('play_again')]
-            if state['pending']['miss']:
+            if can_replace(state):
                 options.append(original.apply('replace'))
         values = [_leave_to_opponent(o,ctx) for o in options]
         result['elections'] = {'play':own if ranked else None}

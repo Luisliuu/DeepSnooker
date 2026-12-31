@@ -213,6 +213,8 @@ class RoomTests(unittest.TestCase):
         env = Room('line',mode='match')
         s = env.reset(balls={'cue':[.4,1.],'red1':[.3,.4],'yellow':SPOTS['yellow'],'black':SPOTS['black']})
         for k,expected in [('red1','color'),('black','yellow'),('yellow','black'),('black','red')]:
+            if s['on']=='color':
+                s = dict(s,nomination=k)
             s,_ = rules(s,{name:p for name,p in s['balls'].items() if name!=k},k,{k:'LM'})
             self.assertEqual(s['on'],expected)
         self.assertTrue(s['done'])

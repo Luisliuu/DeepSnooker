@@ -78,8 +78,14 @@ class TacticsTests(unittest.TestCase):
 
     def test_return_a_snooker_without_taking_a_stroke(self):
         r = Room('freeball',mode='match')
-        r.step(LIGHT)
-        before = r.decide('free',value=False)
+        # 35 points on the table, 36 behind after the foul. The incoming
+        # leader's free ball cannot reopen the option to replace the balls.
+        r._state['scores'] = [0,32]
+        # This lie offers a free ball but returning the shot ranks higher.
+        r.step(dict(LIGHT,drive=.3))
+        self.assertTrue(r.observe()['free_ball'])
+        before = r.observe()
+        self.assertTrue(before['pending']['needs_snookers'])
         result = r.player_step()
         self.assertEqual(result['plan']['strategy'],'play_again')
         self.assertNotIn('replace',result['plan']['elections'])
@@ -92,11 +98,11 @@ class TacticsTests(unittest.TestCase):
             self.assertEqual(after[key],before[key])
 
     def test_original_snooker_can_merit_replacement_or_acceptance(self):
-        before = Room('freeball',mode='match').observe()
+        before = Room('freeball',mode='match',cue_profile='standard').observe()
         for point,expected in (([.07,.35],'replace'),([.12,.35],'attack'),([.27,2.5],'attack')):
             lie,_ = rules(before,{**before['balls'],'cue':point},None,{})
-            reviewed = decide(lie,'miss',value=True)
-            p = sp_player.plan(reviewed,calculate)
+            self.assertTrue(lie['pending']['miss'])
+            p = sp_player.plan(lie,calculate)
             self.assertEqual(p['strategy'],expected)
             self.assertIn('replace',p['elections'])
             if expected=='attack':
@@ -104,7 +110,15 @@ class TacticsTests(unittest.TestCase):
                 self.assertGreater(p['elections']['play'],p['elections']['replace'])
             if expected=='replace':
                 self.assertIsNone(p['action'])
-                self.assertEqual(decide(reviewed,**p['decisions'][0])['balls'],before['balls'])
+                self.assertEqual(decide(lie,**p['decisions'][0])['balls'],before['balls'])
+
+    def test_auto_squirt_is_used_to_evaluate_an_offered_shot(self):
+        before = Room('freeball',mode='match',cue_profile='auto').observe()
+        for point,expected in (([.12,.35],'replace'),([.27,2.5],'attack')):
+            lie,_ = rules(before,{**before['balls'],'cue':point},None,{})
+            p = sp_player.plan(lie,calculate)
+            self.assertEqual(p['strategy'],expected)
+            self.assertEqual(p['elections']['play']>p['elections']['replace'],expected=='attack')
 
     def test_claim_and_deciding_black(self):
         s = Room().reset(mode='match',balls={'cue':[.36,CY],'black':[1.03,CY]})

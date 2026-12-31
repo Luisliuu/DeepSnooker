@@ -216,7 +216,7 @@ def crown_radius(tip_crown_mm):
 
 
 def cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=None,
-               extended_tip=False,endmass_fraction=0.,tip_crown_mm=0.):
+               extended_tip=False,endmass_fraction=0.,tip_crown_mm=0.,half_squirt=False):
     """Launch vectors and separate pre-cloth diagnostics. A numeric override
     preserves the old direction-only correction, including an explicit zero.
     """
@@ -243,6 +243,9 @@ def cue_impact(drive,left_mm,up_mm,azimuth_deg,elevation_deg,*,deflection_deg=No
     pitch -= math.radians(y*((.48990 if y >= 0 else .27441)-.000057*y*y))
     if deflection_deg is None:
         delta,lever = lateral_impulse(x,y,pitch,endmass_fraction)
+        # Gameplay tuning is applied after projection. Keep the original spin arm.
+        if half_squirt:
+            delta *= .5
         mode = 'endmass' if endmass_fraction else 'off'
     else:
         delta,lever,mode = math.radians(deflection_deg),x,'manual'

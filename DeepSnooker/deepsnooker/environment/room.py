@@ -74,13 +74,18 @@ def _pocket_motion(path, event):
     return result
 
 
+def _trace(s,shot,ids,frames,strict_clearance):
+    xy = [(s['balls'][k][0]-CX,s['balls'][k][1]-CY) for k in ids]
+    return trace(cue=xy[0], strict_clearance=strict_clearance, targets=xy[1:], target_names=ids[1:], **asdict(shot), cloth=CLOTHS[s['cloth']],
+              cue_profile=s['cue_profile'],solver=s.get('solver','hybrid'),weave=s['cloth']=='replay', duration_ms=30000, endpoint=not frames, extended_tip=True)
+
+
 def calculate(s, shot, *, frames=False, strict_clearance=False):
     if s['done']:
         raise ValueError('本局已结束，请重新开局。')
+    s = sp_rules.prepare_stroke(s,shot.azimuth_deg)
     ids = list(s['balls'])
-    xy = [(x-CX,y-CY) for x,y in s['balls'].values()]
-    t = trace(cue=xy[0], strict_clearance=strict_clearance, targets=xy[1:], target_names=ids[1:], **asdict(shot), cloth=CLOTHS[s['cloth']],
-              cue_profile=s['cue_profile'],solver=s.get('solver','hybrid'),weave=s['cloth']=='replay', duration_ms=30000, endpoint=not frames, extended_tip=True)
+    t = _trace(s,shot,ids,frames,strict_clearance)
     if t.stop not in ('rest','potted'):
         raise ValueError(FAIL.get(t.stop,'当前接触超出模型范围。'))
     labels = dict(zip(['cue','red']+[f'ball_{j}' for j in range(2,len(ids))],ids))
@@ -126,9 +131,19 @@ def calculate(s, shot, *, frames=False, strict_clearance=False):
     touching = sp_rules.touching(s)
     pushed = bool(touching and any(0 in c['balls'] and c['time_ms']<=.001 and
                                  any(ids[j] in touching for j in c['balls']) for c in t.contacts))
-    after,score = rules(s,final,first,pots,hits=hits,over=flight and flight['over'],
-                        off_table=off_table,pushed=pushed)
     actual=replace(shot,elevation_deg=t.clearance['effective_deg'])
+    def unblocked_hit():
+        # Exceptional, enclosed lies only. Keep the actual cue elevation,
+        # power, spin and cushions, with just the obstructing balls removed.
+        targets = ['cue']+[k for k in ids[1:] if legal(k,s['nomination'] or s['on'])]
+        try:
+            probe = _trace(s,actual,targets,False,False)
+        except ValueError:
+            return False
+        return bool(first_contacts(probe.contacts,targets))
+
+    after,score = rules(s,final,first,pots,hits=hits,over=flight and flight['over'],
+                        off_table=off_table,pushed=pushed,unblocked_hit=unblocked_hit)
     out = dict(action=asdict(actual),clearance=t.clearance,strike=t.strike,pots=pots,off_table=off_table,flight=flight,
                first=first,first_contacts=hits,events=events,stop=t.stop,
                done=after['done'],state=after,**score)
@@ -204,9 +219,14 @@ class Room:
 
     def observe(self):
         demo = PRACTICE_SHOTS.get(self._state['preset']) if not self._state['shots'] else None
-        return dict(**deepcopy(self._state),version=self.version,
+        s = deepcopy(self._state)
+        if s.get('pending'):
+            sp_rules.upgrade_pending(s)
+        return dict(**s,version=self.version,
                     touching=sp_rules.touching(self._state),tip_radius_mm=ROOM_TIP_MM,
-                    remaining=sp_rules.remaining(self._state) if self._state['mode']=='match' else None,
+                    remaining=sp_rules.remaining(s) if s['mode']=='match' else None,
+                    table_points=sp_rules.remaining(s,include_turn=False) if s['mode']=='match' else None,
+                    chase_points=sp_rules.chase_points(s)[1] if s['mode']=='match' else None,
                     max_drive=MAX_DRIVE,max_elevation_deg=MAX_ELEVATION,
                     practice_shot=asdict(demo) if demo else None,can_undo=bool(self._past),
                     can_redo=bool(self._future))
@@ -368,6 +388,8 @@ class Room:
         if type(noise) not in (int,float) or not 0<=noise<=5:
             raise ValueError('出杆波动倍数须在 0 至 5 之间。')
         intended = shot = action(values)
+        # An execution error must never change the intended ball.
+        prepared = sp_rules.prepare_stroke(prepared,intended.azimuth_deg)
         if noise:
             launch(**asdict(intended),extended_tip=True)
             delta = [self._rng.gauss(0,noise) for _ in range(5)]
