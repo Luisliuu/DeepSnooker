@@ -8,6 +8,8 @@ const main={updated:now,used:3,free:29,capacity:32,cached:7,inactive:180,absent:
  tables:['practice','local','ai'].map((mode,i)=>({...table,mode,slot:i+3})),
  events:[{slot:4,kind:'opened',ago:23}]};
 const other={...main,capacity:8,free:5,cached:0,events:[{slot:2,kind:'opened',ago:2}],
+ matchmaking:{day,queued:3,confirming:2,longest_ms:72000,waiting_ms:96000,
+   days:[[day-7,2,40000],[day-1,3,60000],[day,1,200000]]},
  tables:['playing','waiting','finished'].map((phase,i)=>({...table,slot:i+1,phase,mode:'friend',
   players:i===1?1:2,connected:i===0?2:1,viewers:i===0?3:0,shots:i===1?0:4,
   frame:i===1?0:1,elapsed:i===1?0:190}))};
@@ -55,10 +57,25 @@ async function run(){
    await p.waitForSelector('#friendRows tr');
    assert.equal(await p.innerText('#watchNow'),'3');
    assert.equal(await p.innerText('#playingNow'),'2');
+   assert.equal(await p.innerText('#mqPeople'),'3 人');
+   assert.equal(await p.innerText('#mqConfirm'),'含 2 人确认中');
+   assert.equal(await p.innerText('#mqLongest'),'00:01:12');
+   assert.equal(await p.innerText('#mqMean'),'平均 32.0 秒');
+   assert.equal(await p.innerText('#mqPairs'),'1 次');
+   assert.equal(await p.innerText('#mqAverage'),'1 分 40 秒');
+   await p.selectOption('#matchPeriod','7');
+   assert.equal(await p.innerText('#mqPairs'),'4 次');
+   assert.equal(await p.innerText('#mqAverage'),'32.5 秒');
+   await p.selectOption('#matchPeriod','30');
+   assert.equal(await p.innerText('#mqAverage'),'25.0 秒');
+   await p.selectOption('#matchPeriod','1');
    assert.equal(await p.locator('#friendMap span').count(),8);
    assert.equal(await p.locator('#map span').count(),32);
    assert.equal(await p.locator('#friendRows tr').nth(1).locator('td').nth(6).innerText(),'—');
    await shot('live');
+   if(process.env.DASHBOARD_SHOTS)await p.locator('#matching').screenshot({
+     path:path.join(process.env.DASHBOARD_SHOTS,'queue-'+width+'.png')
+   });
    await p.click('#histBtn');await p.waitForSelector('#primaryBtn');
    assert.equal(await p.innerText('#people'),'58');
    await p.selectOption('#dayPick',String(day-1));
@@ -108,6 +125,8 @@ async function run(){
    assert.ok(await p.isHidden('#matchStats'));
    await p.click('#liveBtn');state='bad';await p.click('#retry');
    await p.waitForSelector('#friendEmpty.warn');
+   assert.equal(await p.innerText('#mqPeople'),'—');
+   assert.equal(await p.innerText('#mqPairs'),'—');
    assert.equal(await p.locator('#rows tr').count(),3);
    state='logout';await p.click('#retry');
    await p.waitForSelector('#entry');

@@ -1,6 +1,6 @@
 """HTTP entry point for the browser edition. Run one process per listening port."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from dataclasses import dataclass
 import gzip
 from http import HTTPStatus
@@ -12,6 +12,8 @@ import os
 from pathlib import Path
 import re
 import socket
+import secrets
+import sqlite3
 import sys
 from urllib.parse import parse_qs, quote, urlsplit
 
@@ -24,6 +26,7 @@ from studio.serve import STATIC, STUDIO
 from web_assets import PORTAL, TABLE_PAGES, build_assets, preload, version_static
 from room_server import Conflict, TABLE, VERSIONS, WEB, STATIC as FLAT
 from rooms import Rooms, Reject
+import records
 from friends import Friends
 from saves import BrowserSaves
 from table_watch import ROOT, TableWatch
@@ -110,12 +113,23 @@ def cookie_value(header, name):
 
 
 class WebApp:
-    def __init__(self, site, rooms=None, *, usage=False, save_key=None):
+    def __init__(self, site, rooms=None, *, usage=False, save_key=None, record_path=None):
         self.site = site
         self.saves = BrowserSaves(site.origin, save_key)
         self.rooms = rooms or Rooms()
         self.friends = Friends(self.rooms)
+        if record_path is not None:
+            try:
+                self.rooms.records = records.Records(record_path)
+            except (OSError, sqlite3.Error):
+                logging.exception('Replay database unavailable')
         self.assets = read_assets(usage=usage)
+        if not self.rooms.records:
+            # Embedded launchers have no private archive directory.
+            for url in (*PORTAL, '/game'):
+                mime, page, _, etag = self.assets[url]
+                page = re.sub(rb'<a [^>]*href="/replays"[^>]*>[^<]*</a>', b'', page)
+                self.assets[url] = mime, page, None, etag
         self.layouts = encoded({name: preset(name) for name in TRAINING})
 
     def enter(self, key, source, *, existing_only=False):
@@ -169,14 +183,31 @@ class WebApp:
         key = cookie_value(env.get('HTTP_COOKIE', ''), site.cookie)
         friend_cookie = site.cookie + 'Friend'
         member = cookie_value(env.get('HTTP_COOKIE', ''), friend_cookie)
+        archive = self.rooms.records
+        reader = None
+        if archive and (path in TABLE_PAGES or path.startswith('/api/')) and (
+                method == 'POST' or path in TABLE_PAGES):
+            name = site.cookie + 'Records'
+            token = cookie_value(env.get('HTTP_COOKIE', ''), name)
+            if not records.valid(token,64):
+                token = secrets.token_hex(32) if (path in TABLE_PAGES or path in (
+                    '/api/enter','/api/friend/queue','/api/friend/create','/api/friend/join')) else None
+            if token:
+                env['ds.reader'] = (f'{name}={token}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax'
+                                    + ('; Secure' if site.secure else ''))
+                reader = records.fingerprint(token)
+        if get and path == '/replays':
+            return 200, 'text/html', self.assets['/replays'][1], []
         if get and path == '/duel':
             access = self.friends.page_access(member)
             if not access:
                 return 303, 'text/html', b'', [('Location', '/match#friends')]
-            seat_nonce, viewer = access
+            seat_nonce, viewer, listed = access
             env['ds.viewer'] = viewer
             raw = self.assets['/game'][1].replace(b'ROOM_NONCE', seat_nonce.encode(), 1)
             tag = b'<html data-friend="watch" ' if viewer else b'<html data-friend="1" '
+            if listed and not viewer:
+                tag = b'<html data-friend="public" '
             return 200, 'text/html', raw.replace(b'<html ', tag, 1), []
         if get and path in self.assets:
             mime, raw, compressed, etag = self.assets[path]
@@ -214,6 +245,8 @@ class WebApp:
         friend = path.startswith('/api/friend/')
         cmd = path[len('/api/friend/'):] if friend else path[5:]
         nonce = env.get('HTTP_X_DEEPSNOOKER_ROOM')
+        if get and friend and cmd == 'lobby':
+            return 200, JSON, encoded(self.friends.lobby(env.get('QUERY_STRING') == 'counts=1')), []
         if get and friend and cmd in ('status','state'):
             query = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4)
             result = self.friends.handle(cmd, member, nonce, since=query.get('since', [None])[0],
@@ -223,7 +256,7 @@ class WebApp:
         if get and path == '/api/state':
             cmd = 'state'
             since = parse_qs(env.get('QUERY_STRING', ''), max_num_fields=4).get('since', [None])[0]
-        elif method == 'POST' and path.startswith('/api/') and (friend or cmd in ALLOWED or cmd in ('enter','activity')):
+        elif method == 'POST' and path.startswith('/api/') and (friend or cmd in ALLOWED or cmd in ('enter','activity','park','records')):
             if origin != site.origin:
                 raise Reject(403, '不接受缺少本站来源的写操作。')
             if env.get('CONTENT_TYPE', '').split(';')[0].strip().lower() != JSON:
@@ -232,19 +265,34 @@ class WebApp:
             if not 0 < length <= 16384:
                 raise Reject(413, '请求大小无效。')
             data = json.loads(env['wsgi.input'].read(length).decode('utf8'))
+            if cmd == 'records' and not friend:
+                if not archive:
+                    raise Reject(503,'本机未启用比赛记录。')
+                return 200, JSON, encoded(archive.request(reader,data)), []
             if friend:
                 if not isinstance(data, dict):
                     raise Reject(400, '需要房间参数。')
-                if cmd in ('create','join','watch'):
-                    token, result = self.friends.enter(cmd, member, source, data)
+                if cmd in ('create','join','watch','queue'):
+                    if cmd == 'queue':
+                        token, result = self.friends.matchmaking(
+                            member, source, data, env.get('HTTP_X_DS_PLAYER', ''), reader=reader)
+                        if token is None:
+                            return 200, JSON, encoded(result), []
+                    else:
+                        token, result = self.friends.enter(cmd, member, source, data, reader=reader)
                     cookie = f'{friend_cookie}={token}; Path=/; HttpOnly; SameSite=Lax'
                     if site.secure:
                         cookie += '; Secure'
                     return 200, JSON, encoded(result), [('Set-Cookie', cookie)]
-                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity','aim'):
+                if cmd not in ('ready','leave','step','decision','again','concede','preview','clearance','activity','aim','reaction'):
                     raise Reject(403, '好友赛不允许此操作。')
                 result = self.friends.handle(cmd, member, nonce, data)
                 return (204, JSON, b'', []) if result is None else (200, JSON, encoded(result), [])
+            if cmd == 'park':
+                if not isinstance(data, dict) or type(data.get('version')) is not int:
+                    raise Reject(400, '缺少个人球局版本。')
+                self.rooms.park(key, nonce, data['version'])
+                return 204, JSON, b'', []
             if cmd == 'enter':
                 # A deliberate start obtains the same credentials as entering
                 # a table page. Only /api/reset can replace the observed lie.
@@ -264,7 +312,7 @@ class WebApp:
             result = self.rooms.replace_frame(key,nonce,data,env['ds.replace'],self.saves if wants_save else None)
             return 200, JSON, encoded(result), []
         result = self.rooms.handle(key, env.get('HTTP_X_DEEPSNOOKER_ROOM'), cmd, data, since,
-                                   saves=self.saves if wants_save else None)
+                                   saves=self.saves if wants_save else None, owner=reader)
         if result is None:
             return 204, JSON, b'', []
         return 200, JSON, encoded(result), []
@@ -284,6 +332,9 @@ class WebApp:
         except Exception:
             logging.exception('Web request failed')
             code, mime, raw, headers = 500, JSON, encoded(dict(error='处理失败，请刷新重试。')), []
+        if code == 200 and env.get('ds.reader') and (
+                any(k == 'Set-Cookie' for k,_ in headers) or env['PATH_INFO'] == '/duel'):
+            headers.insert(0, ('Set-Cookie', env['ds.reader']))
         if code in (429, 503) and env['PATH_INFO'] in TABLE_PAGES:
             raw = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>DeepSnooker</title>'
                    '<body><h1>DeepSnooker</h1><p>' + json.loads(raw)['error'] + '</p>'
@@ -352,7 +403,9 @@ def main():
         p.error('--usage-dir 需要使用 --origin 指定 HTTPS 站点。')
     app = WebApp(site, Rooms(args.tables, args.idle_minutes * 60, args.jobs,
                              inactive=args.inactive_seconds, absent=args.absent_seconds),
-                 usage=args.usage_dir is not None, save_key=args.save_key)
+                 usage=args.usage_dir is not None, save_key=args.save_key,
+                 record_path=None if site.secure or site.bind != '127.0.0.1' else
+                 ROOT / 'runs' / 'private' / f'records-{site.port}.sqlite3')
     collector = None
     if args.usage_dir is not None:
         from usage import Usage
@@ -383,6 +436,18 @@ def main():
         webbrowser.open(site.origin + ('/practice' if args.open_play else '/'))
     try:
         with ExitStack() as stack:
+            # Queue analytics contain only daily aggregates, separate from private replays.
+            from round_store import init_matches
+            try:
+                directory = ROOT / 'runs'
+                directory.mkdir(parents=True, exist_ok=True)
+                totals = stack.enter_context(closing(sqlite3.connect(
+                    directory / f'match-days-{site.port}.sqlite3', timeout=.1, check_same_thread=False)))
+                init_matches(totals)
+                app.friends.stats_db = totals
+            except (OSError, sqlite3.Error):
+                app.friends.totals = None
+                logging.exception('Historical matchmaking unavailable. Live counts only.')
             if args.parallel:
                 from compute import Scheduler
                 app.rooms.scheduler = stack.enter_context(Scheduler(args.jobs, backlog))

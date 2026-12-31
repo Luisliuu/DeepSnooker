@@ -78,7 +78,7 @@ export async function createPredictor(bytes,table){
       rail_min_deg:floor<=850?floor/10:null,ball:block?ids[block]:null
     };
     if(kind!=='preview'||!next)return null;
-    const count=wasm.trace(n,az,effective,drive,left,up,crown,mass[cue_profile],roll[cloth]);
+    const count=wasm.trace(n,az,effective,drive,left,up,crown,mass[cue_profile],roll[cloth],cue_profile==='auto');
     if(!count)return null;
     const ticks=Array.from(times.subarray(0,count)),paths={},events=[],pots={},off_table=[];
     for(let j=0;j<n;j++){

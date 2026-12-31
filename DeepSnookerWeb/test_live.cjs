@@ -24,6 +24,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   }
   await pc.addInitScript(()=>localStorage.setItem('ds.play.guide','full'));
   await pc.goto(url+'/match#friends');
+  await pc.click('[data-path=private]');
   await pc.waitForSelector('#createRoom:visible');
   assert.equal(await pc.locator('#seconds').inputValue(),'60');
   // Exercise the entire rehearsal even when software rendering takes over
@@ -150,6 +151,7 @@ module.exports=async function({until,pc,phone,viewer,url,shot,armed,call,byName,
   assert.equal(await viewer.locator('#ruling button').count(),2);
   await byName(viewer,'退出观战').tap();
   await viewer.waitForURL(url+'/match#friends');
+  await viewer.tap('[data-path=private]');
   await until(actor,()=>document.querySelector('#audience').textContent==='观战 0');
   await viewer.locator('#code').fill(watch);await viewer.locator('#watchRoom').tap();
   await viewer.waitForURL(url+'/duel');

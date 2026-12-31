@@ -1,0 +1,68 @@
+.archive body{background:#0b1514}
+.archive header,.archive main>.status,.archive body:not(.watching) main{display:none}
+.archive body.spatial #stage .surface{inset:0}
+.archive body:not(.spatial) .surface{inset:136px 4px 104px}
+#library{position:absolute;inset:0;overflow:auto;background:radial-gradient(ellipse at 90% 8%,#18382e,transparent 60%),#0b1514;padding:5vh 6vw}
+.shelf{max-width:880px;margin:auto}
+.insignia{font:23px Georgia,serif;gap:12px}
+.insignia img{width:34px}
+.shelf h1{display:block;margin-top:7vh;font-size:clamp(26px,3vw,36px);font-weight:500;letter-spacing:.04em}
+.shelf p,#links p{color:#a3b6ad;font-size:14px;margin:10px 0 24px;line-height:1.8}
+#filters{display:flex;gap:24px}
+#filters button{min-width:44px;color:#a3b6ad;border-radius:0}
+#filters [aria-pressed=true]{color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+#catalog{border-top:1px solid var(--line);padding-top:10px;color:#a3b6ad}
+.entry{display:grid;grid-template-columns:1.35fr 1.35fr 1fr .8fr .8fr 24px;gap:10px;
+ padding:18px 10px;border-bottom:1px solid #ffffff12;border-radius:0;font-size:14px}
+.entry span:first-child{font-size:16px;color:var(--ink)}
+.entry span:nth-child(3){font:500 20px Georgia,serif;color:var(--gold)}
+.entry span:last-child{font-size:24px;color:var(--gold);text-align:right}
+.return{margin:32px 0;color:var(--gold)}
+#strip{position:absolute;z-index:5;inset:0 0 auto;padding:var(--top) var(--left) 14px;
+ background:linear-gradient(#07100fec 25%,#07100f94 65%,transparent);text-shadow:0 1px 4px #0009;pointer-events:none}
+#strip .rail{display:flex;gap:10px;align-items:center;justify-content:center;font-size:14px}
+#strip :is(button,a,select){pointer-events:auto;padding:0 12px;min-height:39px}
+#strip .rail:first-child{justify-content:space-between}
+#frameName{font-weight:400;color:#c4cdc8}
+#scoreLine{flex:1;text-align:center;font:23px Georgia,serif;color:#ffe0aa}
+#strip :is(#retryLie,#continuous[aria-pressed=true]){color:var(--gold)}
+#strip :is(#retryLie,#chapters button){border:1px solid #ffffff26;background:#0d1d1bc9}
+#strip #chapters{margin-top:5px;gap:6px}
+#strip #chapter{width:min(310px,36vw);min-width:0;text-overflow:ellipsis}
+#strip :is(#prevShot,#nextShot){font-size:22px;min-width:40px}
+#caption{text-align:center;color:#eee5d0;font-size:13px;margin-top:6px}
+.archive #footer{margin:0 auto;width:min(860px,calc(100% - 2 * var(--edge)));border-radius:14px;background:#0e1918db;padding:4px 12px 10px}
+.archive #transport{background:transparent;box-shadow:none;border:0;padding:0}
+#links{color:var(--ink);max-width:min(430px,94vw);border:1px solid var(--line);background:#12221f;border-radius:16px;padding:24px}
+#links::backdrop{background:#0009}
+#links h2{font-size:20px;font-weight:500}
+#links input{width:100%;padding:10px;background:#0a1413;color:white;border:1px solid var(--line);user-select:text}
+#links div{display:flex;flex-wrap:wrap;gap:10px}
+#links button{padding:0 10px;border:1px solid var(--line);font-size:14px}
+#links :is(#makeLink,#copyLink){color:var(--gold)}
+@media(max-width:710px){
+ #frameName,.archive #leave{display:none}
+ #strip .rail{font-size:12px;gap:3px}
+ #strip :is(button,a,select){padding:0 6px}
+ #strip #chapters{gap:3px}
+ #strip #chapter{flex:1}
+ #strip :is(#prevShot,#nextShot){min-width:30px}
+ #strip #mode:before{display:none}
+ #strip #pinView{display:none}
+ #scoreLine{font-size:17px}
+ .archive #footer{padding:2px 4px 6px}
+ .entry{grid-template-columns:1.55fr 1fr .8fr 14px;gap:4px;font-size:12px;padding:14px 0}
+ .entry span:first-child{font-size:14px}
+ .entry span:nth-child(2){grid-row:2;grid-column:1/3}
+ .entry span:nth-child(3){grid-column:2;grid-row:1;font-size:17px}
+ .entry span:nth-child(5){grid-row:2;grid-column:3}
+ .entry span:last-child{grid-row:1/3;grid-column:4}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #strip{padding-top:2px}
+ #strip :is(button,a,select){min-height:30px}
+ #strip #chapters{margin:0}
+ #caption{margin:0;font-size:11px}
+ .archive body:not(.spatial) .surface{inset:74px 4px 80px}
+ .archive #footer{padding:0 4px 3px}
+}

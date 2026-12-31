@@ -21,6 +21,15 @@ class ChatTests(unittest.TestCase):
     def send(self,n,**kw):
         return self.read(id=str(n).zfill(24),text='hello '+str(n),**kw)
 
+    def test_no_text_or_history_for_open_tables(self):
+        seat = dict(code='123456',me=0,peer='online',phase='playing',viewer=False)
+        for flags in (dict(listed=True,host=True), dict(role='owner'), dict(listed=True,role='guest')):
+            for payload in ({},dict(id='f'*24,text='hello')):
+                with self.assertRaises(AccountError) as fault:
+                    self.chat.exchange(100,'0',dict(seat,**flags),payload)
+                self.assertEqual(fault.exception.status,403)
+        self.assertEqual(self.read(1)['messages'],[])
+
     def test_idle_does_not_extend_lifetime(self):
         self.send(1)
         self.now+=1799

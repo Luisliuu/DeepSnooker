@@ -129,3 +129,4 @@ body.spatial:not(.walking) #panel:has(#cueDepth:active) .rigDistance{
   #options #cueBuilder{gap:4px}
   #options #cueBuilder select{font-size:12px}
 }
+.recordsLink{display:flex;color:var(--gold);font-size:14px;border-top:1px solid var(--line)}

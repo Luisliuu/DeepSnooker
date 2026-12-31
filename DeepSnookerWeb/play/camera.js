@@ -14,19 +14,29 @@ export function blend(a,b,t){
 
 // Signed centimetres from neutral. Positive is towards the cue ball.
 export const cueTravel={min:-50,max:40};
+// Gesture units. At address, 85 mm from the axis leaves about 75 mm above
+// the shaft. The extra low setting is for sighting, not an anatomical limit.
+export const cueLevel={min:0,normal:5,max:54};
 export function rear(origin,sight,height,aspect,depth=0){
   const portrait=clamp((1.38-aspect)/.9,0,1);
   const {elevation_deg:e,azimuth_deg,dx=0,dy=0,dz=0}=sight;
-  // Keep the eye above the shaft. Near-vertical strokes are seen slightly
-  // from the side instead of putting the camera inside the butt.
-  const tilt=clamp(Math.max(height,e+7),6,72);
+  const level=clamp(height,cueLevel.min,cueLevel.max);
+  const gap=mix(.050,.085,Math.min(1,level/cueLevel.normal));
+  const u=Math.max(0,level-cueLevel.normal)/(cueLevel.max-cueLevel.normal);
+  const rise=u*(.5+.5*u);
+  const survey=mix(e+7,Math.max(54,e+7),rise);
+  const d=.84+.05*portrait+.27*ease((survey-17)/46)-clamp(depth,cueTravel.min,cueTravel.max)*.01;
+  // In the vertical cue plane, d * sin(tilt - elevation) is the
+  // eye-to-axis distance. Pulling back should not lift the player's chin.
+  const low=e+Math.asin(gap/d)/rad;
+  const raised=mix(low,Math.max(54,e+13),rise);
+  // Blend back to the elevated side view for steep masse strokes.
+  const tilt=Math.min(72,mix(raised,e+7,ease((e-36)/19)));
   const yaw=wrap(azimuth_deg+(45-21*portrait)*ease((e-55)/24));
   const fov=32+13*portrait+11*ease((tilt-16)/38);
   const offset=Math.min(tilt*.46,fov*(.184+.064*ease((tilt-11)/20)));
-  // Dolly along the viewing ray. Its anchor is either the centre of
-  // the white or the point where the cue axis crosses the ball plane.
+  // Keep the sight anchor on the white (or on the offset shaft axis).
   const pitch=tilt-offset;
-  const d=.84+.05*portrait+.27*ease((tilt-17)/46)-clamp(depth,cueTravel.min,cueTravel.max)*.01;
   const forward=d*Math.sin(offset*rad)/Math.sin(pitch*rad);
   return {x:origin[0]+dx+forward*Math.cos(yaw*rad),y:origin[1]+dy+forward*Math.sin(yaw*rad),z:dz,
     yaw,pitch,fov,dist:d*Math.sin(tilt*rad)/Math.sin(pitch*rad)};
@@ -45,7 +55,7 @@ export function position(r,id,ms){
 }
 
 export function inspect(frame,dx,dy,factor=1){
-  const pitch=clamp(frame.pitch+dy,5,89.85);
+  const pitch=clamp(frame.pitch+dy,Math.min(5,frame.pitch),89.85);
   const dist=clamp(frame.dist*factor,.24,5.8);
   return {...frame,pitch,dist,yaw:wrap(frame.yaw+dx)};
 }
@@ -86,57 +96,108 @@ export function fixedView(mode,table,r,aspect){
   return {...centre,yaw:aspect<1?90:0,pitch:43,dist:aspect<1?3.7:3.36,fov:aspect<1?65:52};
 }
 
-// Keep one continuous tracking path on the replay clock. A symmetric filter
-// looks just ahead of turns and spreads changes of direction over several
-// frames. Seeking to the same time yields exactly the same composition.
-export function planCamera(r,from,aspect){
-  const event=r.events.find(e=>!e.support&&['contact','rail','pot','out'].includes(e.kind));
-  const hold=event?event.time_ms+16:150;
-  const duration=clamp((r.duration-hold)*.51,490,1020);
-  const finish=id=>r.events.find(e=>e.ball===id&&['pot','out'].includes(e.kind))?.ms??r.duration;
-  const cueEnd=finish('cue'),otherEnd=finish(r.first);
-  const yaw=from.yaw,c=Math.cos(yaw*rad),s=Math.sin(yaw*rad);
-  const travel=Math.hypot(r.start.cue[0]-r.paths.cue.at(-1)[0],r.start.cue[1]-r.paths.cue.at(-1)[1]);
-  const weight=event?1:ease((travel-.08)/.65);
-  function target(t){
-    const [a,b]=position(r,'cue',Math.min(cueEnd,t));
-    const [u,v]=r.first?position(r,r.first,Math.min(otherEnd,t)):[a,b];
-    const dx=u-a,dy=v-b;
-    const forward=dx*c+dy*s,cross=dy*c-dx*s;
-    // Rise like a standing player, favouring the white as the other ball drops.
-    const share=.48-.22*ease((t-otherEnd-100)/530);
-    const x=a+share*dx,y=b+share*dy;
-    const pitch=clamp(Math.max(22,from.pitch*.89)+4*Math.abs(forward)+7*Math.abs(cross),22,60);
-    const fov=clamp(42+(1.3-aspect)*10,40,56);
-    const span=Math.max((Math.abs(cross)*.6+.17)/aspect,(Math.abs(forward)*.57+.22)*Math.sin(pitch*rad));
-    const dist=clamp(span/Math.tan(fov*rad/2)+Math.abs(forward)*.51+.2,1.24,
-      Math.min(4.15,2.44/Math.sin(pitch*rad)));
-    return {x,y,pitch,fov,dist,yaw};
-  }
-  const frames=[],step=60;
-  for(let t=0;t<=r.duration+step;t+=step){
-    const f={x:0,y:0,dist:0,fov:0,pitch:0,yaw};
-    for(let j=-6;j<=6;j++){
-      const p=target(t+step*j+80);
-      for(const k of ['x','y','dist','pitch','fov'])f[k]+=p[k]*(7-Math.abs(j))/49;
+// Frame the bed once per shot. Resolve the four corners in the player's
+// coordinate system, keeping the original azimuth even for a diagonal pot.
+function standingView(table,from,aspect,peak){
+  const {width,length,radius}=table,radYaw=from.yaw*rad;
+  const c=Math.cos(radYaw),s=Math.sin(radYaw),h=.90-radius;
+  const margin=.095,halfW=width/2+margin,halfL=length/2+margin;
+  const corners=[];
+  for(const x of [-halfW,halfW])for(const y of [-halfL,halfL])
+    corners.push({forward:x*c+y*s,cross:y*c-x*s});
+  const reach=halfW*Math.abs(c)+halfL*Math.abs(s);
+  const fov=Math.max(from.fov+3,clamp(2*Math.atan(.91/aspect)/rad,42,103));
+  const ty=Math.tan(.5*fov*rad),tx=ty*aspect;
+  // Aim between the near and far edges in angular space. Leave enough
+  // headroom for a jump and the small sideways/fore-aft tracking movement.
+  const pitch=d=>(Math.atan2(h+radius,d-reach)+Math.atan2(h-peak,d+reach))*.5;
+  function centreRange(d){
+    const a=pitch(d),cs=Math.cos(a),sn=Math.sin(a);
+    let left=-.46,right=.46;
+    for(const {forward,cross} of corners)for(const down of [h+radius,h-peak]){
+      const depth=(d+forward)*cs+down*sn;
+      if(Math.abs((d+forward)*sn-down*cs)>depth*ty*.86)return null;
+      const half=depth*tx*.94-.09;
+      left=Math.max(left,cross-half);right=Math.min(right,cross+half);
+      if(left>right)return null;
     }
-    frames.push(f);
+    return (left+right)/2;
   }
-  const plan={from,hold,duration,frames,step,weight,length:r.duration};
+  let low=reach+.14,high=14;
+  for(let k=0;k<18;k++){
+    const mid=(low+high)/2;
+    if(centreRange(mid)!==null)high=mid;else low=mid;
+  }
+  const arm=h/Math.tan(pitch(high)),offset=centreRange(high)??0;
+  const x=width/2+(arm-high)*c-offset*s,y=length/2+(arm-high)*s+offset*c;
+  return (dx,dy)=>{
+    const d=arm+dx*c+dy*s;
+    return {x:x+dx,y:y+dy,z:0,yaw:from.yaw,pitch:Math.atan2(h,d)/rad,
+      fov,dist:Math.hypot(h,d)};
+  };
+}
+
+// The recording is the clock. Smooth the subject before composing the view
+// so impacts, pots and a change of fastest ball cannot whip the camera around.
+export function planCamera(r,from,aspect,table={width:1.778,length:3.569,radius:.02619375}){
+  const step=60,frames=[],ends=new Map();
+  for(const e of r.events)if(e.kind==='pot'||e.kind==='out')ends.set(e.ball,e.ms??e.time_ms);
+  const ids=Object.keys(r.paths);
+  let peak=0;
+  for(const path of Object.values(r.paths))for(const p of path)peak=Math.max(peak,p[2]||0);
+  const frame=standingView(table,from,aspect,Math.min(.40,peak)+table.radius);
+  function subject(t){
+    let sum=0,x=0,y=0;
+    for(const id of ids){
+      const end=ends.get(id)??Infinity;
+      if(t>=end)continue;
+      const a=position(r,id,t),b=position(r,id,Math.min(t+80,end));
+      const speed=Math.hypot(b[0]-a[0],b[1]-a[1])/.08;
+      const priority=id==='cue' ? 1 : id===r.first ? .8 : 0;
+      const w=(priority+Math.min(6,Math.pow(speed/1.1,3)))*ease((end-t)/210);
+      x+=w*(a[0]-table.width/2);y+=w*(a[1]-table.length/2);sum+=w;
+    }
+    // Include the table centre at low speed so the last pot fades to neutral.
+    const k=.09/Math.hypot(x,y,.78*(sum+.45));
+    return [x*k,y*k];
+  }
+  const samples=[];
+  for(let t=-360;t<=r.duration+420;t+=step)samples.push(subject(clamp(t+50,0,r.duration)));
+  for(let i=6;i<samples.length-6;i++){
+    let x=0,y=0;
+    for(let j=-6;j<=6;j++){
+      const w=(7-Math.abs(j))/49;
+      x+=w*samples[i+j][0];y+=w*samples[i+j][1];
+    }
+    frames.push(frame(x,y));
+  }
+  // Hold the sight line through the cue's follow-through. On a short shot
+  // reduce the travel instead of rushing the full move before the balls stop.
+  const hold=360,rise=1740;
+  const duration=clamp(r.duration-hold,0,rise),fraction=duration/rise;
+  // Smoothstep the travel per second so very brief strokes barely move.
+  const travel=fraction*fraction*fraction*(3-2*fraction);
+  const plan={from,hold,duration,travel,frames,step,length:r.duration};
   plan.end=during(plan,r.duration);
   return plan;
 }
 export function during(plan,ms){
-  if(ms<=plan.hold||!plan.weight)return plan.from;
+  if(ms<=plan.hold||!plan.duration)return plan.from;
   if(ms>=plan.length&&plan.end)return plan.end;
   const index=clamp(ms/plan.step,0,plan.frames.length-1),i=Math.floor(index);
-  const focus=blend(plan.frames[i],plan.frames[i+1]||plan.frames[i],index-i);
+  const left=plan.frames[i],right=plan.frames[i+1]||left;
+  const focus=blend(left,right,index-i);
+  const boom=f=>f.dist*Math.cos(f.pitch*rad);
+  const reach=mix(boom(left),boom(right),index-i);
+  const standing=left.dist*Math.sin(left.pitch*rad);
   const u=clamp((ms-plan.hold)/plan.duration,0,1);
-  // Advance the sight line sooner than the eye rises to avoid a crane-like zoom.
-  const w=plan.weight*ease(u);
-  const at=blend(plan.from,focus,w);
-  const lead=plan.weight*ease(1.21*u);
-  return {...at,x:mix(plan.from.x,focus.x,lead),y:mix(plan.from.y,focus.y,lead)};
+  // Interpolate actual eye height and horizontal reach. Blending pitch and
+  // distance independently can overshoot standing height after a masse.
+  // A shared curve keeps the eye, the pullback and the lens in phase.
+  const a=plan.from,w=plan.travel*ease(u),at=blend(a,focus,w);
+  const arm=mix(boom(a),reach,w);
+  const height=mix(a.dist*Math.sin(a.pitch*rad),standing,w);
+  return {...at,dist:Math.hypot(arm,height),pitch:Math.atan2(height,arm)/rad};
 }
 
 // Signed longitudinal gap in metres. Stop at the first interaction and

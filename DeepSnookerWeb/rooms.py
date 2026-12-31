@@ -61,7 +61,9 @@ class Rooms:
         self.sources = OrderedDict()
         self.admissions = Bucket(3, 12, clock())
         self.scheduler = None
+        self.records = None
         self.record_frame = None
+        self.match_report = None
         self.work = BoundedSemaphore(jobs)
         self.ledger = ledger
         if ledger:
@@ -146,7 +148,8 @@ class Rooms:
                                  remaining=max(0, int(remaining))))
                 if seat.friend is not None:
                     rows[-1].update(seat.friend.occupancy(now))
-            return dict(capacity=self.capacity, used=len(rows), free=self.capacity-len(rows),
+            return dict(matchmaking=self.match_report(now) if self.match_report else None,
+                        capacity=self.capacity, used=len(rows), free=self.capacity-len(rows),
                         cached=len(self.seats)-len(rows), uptime=int(now-self.started),
                         inactive=self.inactive, absent=self.absent, idle=self.idle,
                         tables=sorted(rows, key=lambda row: row['slot']), counts=self.counts.copy(),
@@ -194,6 +197,21 @@ class Rooms:
         self.seats[key] = seat
         self._event('opened', seat.slot, now)
         return seat
+
+    def park(self, key, nonce, version):
+        """Return a personal slot without destroying a checkpoint or an active shot."""
+        with self.lock:
+            key = self.identity(key)
+            seat = self.seats.get(key)
+            if not seat or seat.friend or seat.nonce != nonce:
+                raise Reject(410, '原球桌已过期。')
+            if seat.users or seat.game.room.version != version:
+                raise Reject(409, '原球局正在使用或已变化。')
+            if seat.slot:
+                if self.ledger:
+                    self.ledger.occupancy(key, self.capacity, False)
+                self._event('idle', seat.slot, self.clock())
+                seat.slot = 0
 
     def summary(self, key):
         """Read the lobby scoreboard without reserving a seat or renewing it."""
@@ -269,7 +287,7 @@ class Rooms:
             self._event('opened',seat.slot,seat.touched)
             return result
 
-    def handle(self, key, nonce, cmd, data, since, *, saves=None):
+    def handle(self, key, nonce, cmd, data, since, *, saves=None, owner=None):
         key = self.identity(key)
         with self.lease(key, nonce, cmd, cmd not in ('state', 'clearance', 'preview')) as game:
             if cmd == 'activity':
@@ -292,6 +310,9 @@ class Rooms:
                 raise Reject(409, '球桌正在处理上一杆，请稍后再试。')
             try:
                 version = game.room.version
+                record = self.records and owner and cmd not in ('preview','clearance','suggest','tactics')
+                if record:
+                    before = game.room.observe()
                 if cmd == 'restore' and saves:
                     result = saves.restore(game, data)
                 elif self.scheduler is not None:
@@ -312,6 +333,9 @@ class Rooms:
                         seat.mode = 'practice' if state['mode'] != 'match' else (
                             'local' if state['cpu'] is None else 'ai')
                         seat.shots = state['shots']
+                    if record:
+                        players = [None, owner] if state['cpu'] == 0 else [owner]
+                        self.records.capture(game, cmd, before, result, data, players, seat.mode)
                     if saves:
                         result = saves.attach(game, result)
                     if self.ledger:

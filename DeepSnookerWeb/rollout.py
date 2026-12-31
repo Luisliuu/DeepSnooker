@@ -324,19 +324,25 @@ class Gateway:
     def _sweep(self):
         with self.lock:
             workers = list(self.workers.values())
+            active = self.active
         if not workers:
             raise RuntimeError('Restarting workers')
         rows,events,counts = [],[],{}
         cached = 0
+        matchmaking = None
         for w in workers:
             report = w.call('sweep',timeout=6)
+            # Only the active build accepts new tickets. Daily totals share one ledger.
+            if w.build == active:
+                matchmaking = report.get('matchmaking')
             cached += report['cached']
             for t in report['tables']:
                 rows.append(dict(t,slot=len(rows)+1,build=w.build))
             events.extend(report['events'])
             for key,count in report['counts'].items():
                 counts[key] = counts.get(key,0)+count
-        return dict(report,tables=rows,used=len(rows),cached=cached,capacity=self.limit,
+        return dict(report,matchmaking=matchmaking if self.active == active else None,
+                    tables=rows,used=len(rows),cached=cached,capacity=self.limit,
                     free=self.limit-len(rows),counts=counts,events=sorted(events,key=lambda e:e['ago'])[:16],
                     uptime=int(time.monotonic()-self.started),active=self.active,
                     workers={w.build:dict(pid=w.meta['pid'],requests=w.inflight) for w in workers},

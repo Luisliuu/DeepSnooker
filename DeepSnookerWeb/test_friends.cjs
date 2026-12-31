@@ -72,7 +72,8 @@ async function run(){
         return kind==='webgl2'?null:get.call(this,kind,...args);
       };
     });
-    if(process.argv.includes('--clock')||process.argv.includes('--live'))
+    if(process.argv.includes('--clock')||process.argv.includes('--live')||
+       (process.argv.includes('--lobby')&&!process.argv.includes('--spatial')))
       await Promise.all([pc,phone].map(flat));
     const shot=async(page,name)=>{
       const dir=process.env.FRIEND_SHOTS;
@@ -98,9 +99,73 @@ async function run(){
     };
     const call=(page,cmd)=>page.evaluate(cmd=>SnookerClient.request('friend/'+cmd),cmd);
     const byName=(page,name)=>page.getByRole('button',{name,exact:true});
+    if(process.argv.includes('--lobby')){
+      for(const p of [pc,phone]){
+        await p.goto(url+'/match#friends');
+        await p.waitForSelector('[data-path=private]');
+        assert.ok(await p.isHidden('#createRoom')&&await p.isHidden('#openHall'));
+        await p.click('[data-path=private]');
+        assert.ok(await p.isVisible('#joinForm')&&await p.isHidden('#openHall'));
+        assert.equal(await p.isChecked('#listRoom'),false);
+      }
+      await pc.click('#createRoom');
+      await pc.waitForSelector('#roomNumber:not(:empty)');
+      assert.equal((await call(phone,'lobby')).tables.length,0);
+      await pc.click('#leaveRoom');
+      await pc.click('[data-path=public]');
+      await phone.tap('[data-path=public]');
+      await phone.waitForSelector('#roomCount:not(:empty)');
+      assert.ok(await pc.isChecked('#listRoom')&&await phone.isHidden('#joinForm'));
+      assert.match(await pc.innerText('#visibilityNote'),/快捷短语和表情/);
+      await pc.selectOption('#seconds','30');
+      await pc.click('#createRoom');
+      await pc.waitForSelector('#roomNumber:not(:empty)');
+      const code=await pc.innerText('#roomNumber');
+      await phone.tap('#reloadHall');
+      await phone.waitForSelector('.openSeat');
+      assert.equal(await phone.locator('.openSeat').count(),1);
+      assert.ok(!(await phone.innerText('#openSeats')).includes(code));
+      await shot(phone,'lobby-mobile');
+      for(const viewport of [landscape,{width:320,height:655},portrait]){
+        await phone.setViewportSize(viewport);
+        assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      await phone.tap('.openSeat');
+      await phone.waitForSelector('#readyRoom:visible');
+      assert.equal(await phone.innerText('#roomNumber'),code);
+      assert.match(await phone.innerText('#roomRules'),/仅限快捷回应/);
+      assert.equal((await call(phone,'lobby')).tables.length,0);
+      await phone.tap('#readyRoom');await pc.click('#readyRoom');
+      await Promise.all([pc,phone].map(p=>p.waitForURL(url+'/duel')));
+      for(const p of [pc,phone]){
+        if(process.argv.includes('--spatial'))await p.waitForSelector('body.spatial #turnStatus:visible');
+        await p.waitForSelector('#quickReactions>button');
+        await p.waitForSelector('#shotClock:visible');
+        assert.deepEqual(await p.locator('#reactionTray button').allTextContents(),
+                         ['你好','好球','谢谢','抱歉','打得精彩','👏','👍','🙂']);
+        assert.equal(await p.locator('#quickReactions input,#quickReactions textarea').count(),0);
+      }
+      await pc.click('#quickReactions>button');
+      await pc.locator('#reactionTray button').nth(1).click();
+      assert.ok(await pc.isDisabled('#quickReactions>button'));
+      const bubble='#quickReactions output:not([hidden])';
+      await phone.waitForSelector(bubble);
+      assert.match(await phone.innerText(bubble),/好球/);
+      await phone.tap('#quickReactions>button');
+      await shot(phone,'public-reply');
+      await phone.locator('#reactionTray button').nth(6).tap();
+      await until(pc,()=>document.querySelector('#quickReactions output').textContent.includes('👍'));
+      await shot(pc,'public-reply-pc');
+      await until(pc,()=>document.querySelector('#quickReactions output').hidden);
+      assert.equal(await pc.locator('#quickReactions output').textContent(),'');
+      assert.deepEqual(errors,[]);
+      console.log('OK private, listed, touch join, seat removal, two players ready, two-way preset reactions');
+      return
+    }
     if(process.argv.includes('--clock')){
       for(const p of [pc,phone]){
         await p.goto(url+'/match#friends');
+        await p.click('[data-path=private]');
         await p.waitForSelector('#createRoom:visible');
       }
       await pc.selectOption('#seconds','30');await pc.uncheck('#allowWatch');
@@ -133,6 +198,7 @@ async function run(){
       const [host,guest,viewer]=seats;
       await Promise.all(seats.map(flat));
       await host.goto(url+'/match#friends');
+      await host.click('[data-path=private]');
       await host.selectOption('#seconds','90');
       await host.click('#createRoom');
       await host.waitForSelector('#watchNumber:not(:empty)');
@@ -190,6 +256,7 @@ async function run(){
     }));
     await pc.goto(url+'/match');
     await pc.locator('#friendMode').check();
+    await pc.click('[data-path=private]');
     await pc.selectOption('#seconds','0');
     await pc.locator('#createRoom').click();
     await pc.waitForSelector('#roomNumber:not(:empty)');
@@ -273,6 +340,9 @@ async function run(){
     await first.context().setOffline(true);
     await first.waitForSelector('#recover:visible');
     await second.locator('#resolve').click();
+    assert.match(await second.innerText('#ruling'),/有直线可先碰应击球，判 Miss/);
+    assert.equal(await second.locator('#ruling label',{hasText:/Miss/}).count(),0);
+    assert.equal(await byName(second,'复位重解').count(),1);
     await byName(second,'自己打').click();await armed(second);
     await first.context().setOffline(false);
     await until(first,()=>document.querySelector('#recover').hidden&&
@@ -303,6 +373,7 @@ async function run(){
       await byName(p,'退出房间').click();
       await p.waitForURL(url+'/match#friends');
     }
+    for(const p of [pc,phone])await p.click('[data-path=private]');
     await phone.locator('#createRoom').tap();
     await phone.waitForSelector('#roomNumber:not(:empty)');
     const number=await phone.innerText('#roomNumber');

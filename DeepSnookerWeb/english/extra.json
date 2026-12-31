@@ -26,5 +26,18 @@
   "认输": "Conceded",
   "认负": "Conceded",
   "断线超时": "Connection timed out",
-  "母球落袋": "In-off"
+  "母球落袋": "In-off",
+  "联机大厅": "Online lobby",
+  "好友对战": "Play a friend",
+  "大厅匹配": "Find a match",
+  "进入联机大厅": "Open online lobby",
+  "在「联机大厅」选择「好友对战」创建私密房间，或选择「大厅匹配」加入公开桌、等待对手。将邀请链接或六位房间号发给好友。两端需访问同一服务器，在不同浏览器或设备上加入。双方准备后随机开球。": "In the online lobby, choose Play a friend for a private invitation, or Find a match to join or host an open table. Share your link or six-digit room code to invite a friend. Use different browsers or devices on the same server. The opening player is chosen at random when both are ready.",
+  "选择联机方式": "Choose how to play online",
+  "邀请链接或房间号": "Invite link or room code",
+  "加入公开桌，或等待对手": "Join an open table or host one",
+  "登录，随时接着练": "Pick up where you left off",
+  "登录后，练习进度会自动保存到云端，换设备也能继续。你还可以进入联机大厅，邀请好友、匹配对手，查看比赛战绩。": "Sign in to save practice progress across devices, invite friends, find opponents and view match results.",
+  "目前仍可使用游客模式练习，进度仅保存在本浏览器。后续将逐步收紧游客权限。": "You can still practise as a guest. Progress stays in this browser. Guest access will be limited gradually.",
+  "登录": "Sign in",
+  "继续游客练习": "Continue as guest"
 }

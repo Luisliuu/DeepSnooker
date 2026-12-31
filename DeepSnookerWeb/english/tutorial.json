@@ -132,7 +132,7 @@
   "未碰应击球、首碰错误、误进球、母球落袋或球飞出台面都可能犯规。通常对方得 4 至 7 分。点「处理判罚」读清分数和选择。": "Missing the ball on, hitting the wrong ball first, an illegal pot, an in-off or a ball leaving the table can be a foul. The opponent usually receives four to seven points. Tap Referee to see the penalty and choices.",
   "自己打或让杆": "Play on or pass back",
   "自己打」接手当前球形。觉得局面难接，可点「让杆」，由刚才犯规的对手从当前球位继续打。两种选择都会保留已经判给你的分数。": "Play on” accepts the position. Select Play again to make the opponent who fouled play from the current position. You keep the penalty points in either case.",
-  "出现无意识救球（Miss）判罚时，可选「复位重解」恢复犯规前球位，由对方重打。部分局面提供 Miss 复核。出现判负警告后应优先合法碰球。": "After a foul and a miss, choose Replace balls to restore the position and have your opponent replay the shot. A review may be available. If you receive a frame warning, make legal contact your priority.",
+  "系统自动判定 Miss。只有判了 Miss 才可恢复原球位让对方重打，罚分保留。出杆前或罚分后已超分，通常只能自己打或让对方从现位打。若原位可正面击中，复位后再漏击仍判 Miss。收到警告后原位再次漏击将输掉本局。": "Miss decisions are automatic. Only a miss allows you to replace the balls. Penalty points stand. If snookers were needed before the shot or after the penalty, normally either player may play from here only. If full-ball contact was possible, a second failure from the original position is still a miss. Another failure after a warning loses the frame.",
   "什么是自由球": "What is a free ball?",
   "对方犯规后若你被做成斯诺克，裁判可能判自由球。选择自己打，再从「球局」指定一颗可选球代替应击球。也可以不用。自由球与 D 区摆母球是两件事。": "If a foul leaves you snookered, the referee may award a free ball. Choose Play on, then nominate an eligible substitute in Match. You can decline. A free ball is separate from placing the white in the D.",
   "一分的黑球": "When the black scores one",

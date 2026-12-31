@@ -37,6 +37,18 @@ export function titleOf(s){
   return drills[s.preset]?.name||'自由练习';
 }
 export const nameOf=id=>names[id]||({red:'红球',color:'彩球',cue:'母球'})[id]||'目标球';
+// Mirror rules.visibility.direct_target for the HUD. The server decides independently.
+export function nominationAt(s,angle,table){
+  if(s.mode!=='match'||s.done||s.pending||s.tie_choice||(!s.free_ball&&s.on!=='color'))return;
+  if(s.nomination)return s.nomination;
+  if(s.play_original)return s.on;
+  if(angle==null||(!s.free_ball&&s.touching?.length))return null;
+  const hit=a=>guide(s.balls,a,table,.0005).hit;
+  const id=hit(angle);
+  if(!id||hit(angle-.12)!==id||hit(angle+.12)!==id)return null;
+  if(id.startsWith('red'))return s.free_ball&&s.on==='red'?'red':null;
+  return id;
+}
 export function nominations(s){
   if(!s.free_ball&&s.on!=='color')return [];
   return Object.keys(s.balls).filter(id=>{

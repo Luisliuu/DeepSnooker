@@ -26,6 +26,24 @@ def connect(path):
     return db
 
 
+def init_matches(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS match_days (
+        day INTEGER PRIMARY KEY, pairs INTEGER NOT NULL, player_ms INTEGER NOT NULL)""")
+
+
+def add_match(db, day, player_ms):
+    # One row per Beijing day, no player identifiers or ticket details.
+    db.execute("""INSERT INTO match_days VALUES (?,1,?)
+                  ON CONFLICT(day) DO UPDATE SET pairs=pairs+1,
+                  player_ms=player_ms+excluded.player_ms""", (day, player_ms))
+    db.execute('DELETE FROM match_days WHERE day < ?', (day-29,))
+
+
+def match_days(db, day):
+    return db.execute('SELECT day,pairs,player_ms FROM match_days WHERE day BETWEEN ? AND ? ORDER BY day',
+                      (day-29, day)).fetchall()
+
+
 def initialise(path, origin):
     db = connect(path)
     try:
@@ -47,6 +65,7 @@ def initialise(path, origin):
                 DELETE FROM watches WHERE room=OLD.id;
             END;
         """)
+        init_matches(db)
         db.execute('INSERT INTO metadata SELECT ?,1 WHERE NOT EXISTS (SELECT 1 FROM metadata)',(origin,))
         if db.execute('SELECT * FROM metadata').fetchall() != [(origin, 1)]:
             raise ValueError('Unexpected origin or unsupported recovery database')
@@ -81,6 +100,15 @@ class Ledger:
                 if not isinstance(exc, Reject):
                     self.failed = True
                 raise
+
+    def match_days(self, day):
+        with self.lock:
+            return match_days(self.db, day)
+
+    def occupied(self):
+        # Capacity spans both active and draining builds.
+        with self.lock:
+            return self.db.execute('SELECT count(*) FROM tables WHERE active=1').fetchone()[0]
 
     def owns(self, key):
         with self.lock:
@@ -131,7 +159,7 @@ class Ledger:
         db.executemany('INSERT INTO viewers VALUES(?,?,?,?)',
             ((v.token,name(key),v.nonce,v.seen+offset) for v in match.viewers.values() if not v.left))
 
-    def save(self, pool, key, seat, *, new=False, victim=None, replace=None, spectator=False):
+    def save(self, pool, key, seat, *, new=False, victim=None, replace=None, spectator=False, matched=None):
         from rooms import Reject
         game, match = seat.game, seat.friend
         room = game.room
@@ -143,7 +171,7 @@ class Ledger:
                 self.sync_viewers(db,key,match,offset)
             return
         if match:
-            info = dict(code=match.code, guide=match.guide, phase=match.phase,
+            info = dict(code=match.code, guide=match.guide, phase=match.phase, listed=bool(match.listing),
                         opener=match.opener, frame=match.frame, players=[],
                         seconds=match.seconds,watch=match.watch,
                         start=None if match.began is None else match.began+offset,
@@ -187,6 +215,9 @@ class Ledger:
                                 'finished=?,payload=? WHERE id=? AND build=?', (*row,self.build)).rowcount:
                 self.failed = True
                 raise Reject(409,'球局已迁移，请重新进入。')
+            if matched is not None:
+                # Commit with the opening frame, never with a reservation or rematch.
+                add_match(db, *matched)
 
     def load(self, pool):
         from rooms import Seat
@@ -227,6 +258,12 @@ class Ledger:
                                            m.get('watch'),record=pool.record_frame)
                 match.phase,match.opener,match.frame = m['phase'],m['opener'],m['frame']
                 match.players = [Player(now,*p) for p in m['players']]
+                if m.get('listed') is True:
+                    import secrets
+                    match.listing = secrets.token_urlsafe(18)
+                    # Wait for a fresh host heartbeat after recovery before advertising.
+                    if match.phase == 'waiting':
+                        match.players[0].seen = now - 12
                 if match.frame:
                     match.began = now+m.get('start',touched)-wall
                     if match.phase=='finished':

@@ -577,8 +577,8 @@ async function run(){
     await player.mouse.up();
     assert.equal(await dial(),aim);
     assert.ok(await el('power').isVisible());
-    await player.mouse.move(mx,my);await player.mouse.down();
-    await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.mouse.up();
+    await player.mouse.move(mx,my);await player.keyboard.down('w');
+    await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.keyboard.up('w');
     assert.equal(await dial(),aim);
     await el('orbit').click();
     await el('stickView').click();

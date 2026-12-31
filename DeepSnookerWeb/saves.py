@@ -14,6 +14,7 @@ import zlib
 from room_server import Conflict, VERSIONS
 from rooms import Reject
 from studio.serve import StudioSession
+from deepsnooker.rules.referee import upgrade_pending
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_KEY = (HERE.parent if HERE.name == 'app' else HERE) / 'runs' / 'private' / 'resume.key'
@@ -68,6 +69,8 @@ class BrowserSaves:
                 rng = [r.getstate() for r in (room._rng, room._lots)]
                 payload = [room.version, room._state, game.caught,
                            [x if x != seed else None for x, seed in zip(rng, INITIAL)]]
+                if getattr(game, 'journal', None):
+                    payload.append(game.journal)
                 raw = json.dumps(payload, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()
                 blob = zlib.compress(raw, 3)
                 token = base64.urlsafe_b64encode(self.sign(blob) + blob).decode('ascii')
@@ -97,12 +100,13 @@ class BrowserSaves:
                     not hmac.compare_digest(signed[:32], self.sign(blob))):
                 raise ValueError()
             # Authenticate the version and origin before decompressing any browser input.
-            version, state, caught, rng = json.loads(zlib.decompress(blob))
+            version, state, caught, rng, *journal = json.loads(zlib.decompress(blob))
             if state['done'] or version <= 1:
                 raise ValueError()
             # Stage the whole game before touching the destination, including pending.before.
             restored = StudioSession()
             room = restored.room
+            upgrade_pending(state)
             room._state = state
             room.version = version + 1
             restored.caught = caught
@@ -115,6 +119,7 @@ class BrowserSaves:
             raise Reject(400, '存档损坏或与当前服务器不兼容，本机存档仍保留。') from None
         game.room, game.caught = restored.room, restored.caught
         game.last = game._prediction = None
+        game.journal = journal[0] if journal else None
         game._bag_past.clear()
         game._bag_future.clear()
         game.director = dict(revision=0, version=room.version, settings={})

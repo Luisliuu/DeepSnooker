@@ -210,10 +210,13 @@ class DualTest(unittest.TestCase):
         data=get()
         self.assertEqual((data['used'],data['friend']['used']),(1,1))
         self.assertEqual(data['friend']['tables'][0]['players'],2)
+        self.assertEqual(data['friend']['matchmaking']['queued'],0)
+        self.assertEqual(data['friend']['matchmaking']['days'],[])
         h=self.call(new,'/monitor/history',3)
         self.assertEqual(h['friend']['audience'][0][-1],1)
         raw=json.loads(self.feed.read_text().strip()[21:-2])
         raw['tables'][0]['token']='NEVER SEND'
+        raw['matchmaking']['owner']='NEVER SEND'
         self.feed.write_text('window.tableSnapshot('+json.dumps(raw)+');')
         self.assertNotIn('NEVER SEND',json.dumps(get()))
         raw['tables'][0]['viewers']=9

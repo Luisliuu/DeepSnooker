@@ -63,6 +63,28 @@ class WebTest(unittest.TestCase):
         self.app = WebApp(site_for(8791), Rooms(4, 60, 1, lambda: self.now), save_key=self.key_path)
         self.app.rooms.scheduler = scheduler
 
+    def test_legacy_manual_miss_cannot_reopen_replacement_after_restore(self):
+        from studio.serve import StudioSession
+        game = StudioSession()
+        game.room.reset(mode='match',balls=dict(cue=[.5,.8],red1=[.5,1.8],black=[1.,3.]))
+        game.room._state['scores'] = [0,12]
+        game.room.step(dict(azimuth_deg=90,drive=.1))
+        pending = game.room._state['pending']
+        for key in ('miss_reason','needed_before','impossible_attempt'):
+            del pending[key]
+        pending['miss'] = True  # The previous client let players toggle this.
+        token = self.app.saves.attach(game,{})['checkpoint']['token']
+        self.restart()
+        seat = self.join('/flat')
+        state = self.call('/api/restore',seat=seat,data=dict(version=1,token=token))[0]['state']
+        self.assertEqual(state['scores'],[0,16])
+        self.assertFalse(state['pending']['miss'])
+        self.assertIn('罚分后超分',state['pending']['miss_reason'])
+        for command in (dict(decision='miss',value=True),dict(decision='replace')):
+            self.call('/api/decision',400,seat,dict(version=state['version'],**command))
+        again = self.call('/api/decision',seat=seat,data=dict(version=state['version'],decision='play_again'))[0]['state']
+        self.assertEqual((again['turn'],again['balls'],again['scores']),(0,state['balls'],[0,16]))
+
     def test_resume_after_restart(self):
         opts = dict(HTTP_X_DEEPSNOOKER_SAVE='1')
         a = self.join()
@@ -371,9 +393,9 @@ class WebTest(unittest.TestCase):
         seat = self.join('/studio')
         version = 1
 
-        def stroke(balls, angle=0, drive=1, left=0, up=0, elevation=0):
+        def stroke(balls, angle=0, drive=1, left=0, up=0, elevation=0, profile='auto'):
             nonlocal version
-            data = dict(version=version, mode='practice', balls=balls)
+            data = dict(version=version, mode='practice', balls=balls, cue_profile=profile)
             initial = self.call('/api/reset', seat=seat, data=data)[0]['state']
             action = dict(azimuth_deg=angle, drive=drive, left_mm=left,
                           up_mm=up, elevation_deg=elevation)
@@ -406,7 +428,14 @@ class WebTest(unittest.TestCase):
         self.assertLess(draw['state']['balls']['cue'][0], line['cue'][0])
         left, right = (stroke(line, angle, 1.2, left=x, up=3) for x in (8, -8))
         self.assertLess(left['omega']['cue'][0][2]*right['omega']['cue'][0][2], 0)
-        self.assertGreater(math.dist(left['state']['balls']['cue'], right['state']['balls']['cue']), .1)
+        # Keep the original full-squirt stopping-distance check. The default
+        # changes the approach to the red without reducing the spin transfer.
+        full = [stroke(line, angle, 1.2, left=x, up=3, profile='standard') for x in (8, -8)]
+        self.assertGreater(math.dist(*(s['state']['balls']['cue'] for s in full)), .1)
+        for auto, standard in zip((left, right), full):
+            self.assertAlmostEqual(auto['strike']['deflection_deg']*2, standard['strike']['deflection_deg'])
+            self.assertEqual(auto['strike']['side_rad_s'], standard['strike']['side_rad_s'])
+        self.assertAlmostEqual(math.dist(left['state']['balls']['cue'], right['state']['balls']['cue']), .022, places=3)
         self.assertEqual(stroke(line, angle, 1.5, left=5, up=-10, elevation=85)['action']['elevation_deg'], 85)
         self.assertGreater(max(p[2] for p in stroke(line, angle, 8, up=2)['paths']['cue']), .001)
         rail = stroke(dict(cue=[.032, 1.2], red1=[.7, 1.2]), up=-11)

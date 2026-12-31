@@ -1,0 +1,55 @@
+#queueToggle,#queueSheet,#queueToast {
+  font: 14px/1.5 "Microsoft YaHei UI",system-ui,sans-serif;
+  color:#f7f5ec; font-variant-numeric:tabular-nums; box-sizing:border-box;
+}
+#queueToggle {
+  background:#0c1b18de; border:1px solid #fff2; border-radius:22px;
+  display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+  padding:6px 13px; min-height:36px; font-size:13px; white-space:nowrap;
+}
+#queueToggle::before {content:'';background:#9bbaa6;border-radius:50%;width:6px;height:6px}
+#queueToggle[data-active=true] {color:#ffe0a8;border-color:#dcb17780}
+#queueToggle[data-active=true]::before {background:#f3bd76;box-shadow:0 0 7px #faba78a0}
+body>#queueToggle {position:fixed;z-index:5;top:calc(var(--top) + var(--head) + 6px);right:var(--right)}
+#setup #queueToggle {min-height:42px;width:100%;margin:10px 0;border-radius:8px;background:#ffffff08}
+#queueSheet {
+  position:fixed; inset:0 0 0 auto; padding: max(21px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) 20px;
+  background:linear-gradient(145deg,#192b26,#0d1716 62%);margin:0;width:min(100%,378px);
+  height:100dvh;max-height:100dvh;max-width:100%; border:0;
+  border-left:1px solid #fff2;border-radius:0;box-shadow:-15px 0 50px #0003;overflow:auto;overscroll-behavior:contain;
+}
+#queueSheet::backdrop {background:#06120f60}
+#queueSheet [hidden],#queueToast[hidden],#queueToggle[hidden] {display:none!important}
+#queueSheet :is(button,a) {
+  display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:8px 13px;
+  border:1px solid #ffffff28;border-radius:8px;color:inherit;text-decoration:none;
+  font:inherit;cursor:pointer;background:#ffffff05; width:auto; margin:0;
+}
+#queueSheet :is(button,a):hover {border-color:#e9c48d}
+#queueSheet button:disabled {opacity:.55}
+#queueSheet .qLine {display:flex;align-items:center;gap:12px;justify-content:space-between}
+#queueSheet h2 {font-size:21px;font-weight:550;margin:0;letter-spacing:normal}
+#queueSheet h3 {font-size:15px;margin:26px 0 10px;font-weight:550}
+#queueSheet small {color:#bdc9c4;display:block;font-size:13px;margin:8px 0 18px}
+#queueSheet #queueState {font-size:17px;margin:24px 0 6px;color:#e8c998}
+#queueSheet #queueAction {width:100%;background:#ebca97;color:#14221d;font-weight:650}
+#queueSheet #queueLinks {margin-top:10px}
+#queueSheet #queueLinks a {flex:1}
+#queueSheet .qRoom {border-top:1px solid #fff2;padding:11px 0;font-size:13px}
+#queueSheet #queueError {color:#ffb39a;margin:12px 0}
+#queueToast {position:fixed;z-index:20;top:25%;left:50%;transform:translateX(-50%);text-align:center;background:#0b1b18ef;border:1px solid #d9ba8780;border-radius:12px;padding:12px 20px;width:max-content;max-width:82vw;pointer-events:none}
+@media(max-width:640px),(max-height:520px){
+  body>#queueToggle {font-size:11px;min-height:32px;padding:5px 9px;top:calc(var(--top) + var(--head) + 4px)}
+  #queueSheet {font-size:13px}
+  #queueSheet #queueState {margin-top:10px}
+}
+@media(max-width:520px) and (orientation:portrait){
+  body>#queueToggle {top:calc(var(--top) + var(--bar) + 40px)}
+}
+
+@media(max-width:550px){
+  body:has(#matchBulletin)>#queueToggle {translate:0 var(--bulletin-space,32px)}
+  body:has(>#queueToggle) .status {max-width:calc(100vw - 120px);left:calc(50% - 46px)}
+}
+#setup.friends #queueToggle {grid-column:1}
+#setup.friends:has(#entrance[hidden]) #queueToggle {display:none}

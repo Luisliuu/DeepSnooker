@@ -1,8 +1,10 @@
+import {mountQueue,returnToGame,recoveryPage} from './queue.js';
+let matchmaking;
 import {pose,centered,power,travel,backswing,wrap,clamp,bearing,distance,feedback} from './stroke.js';
-import {aimingDrag,isAimTap,powerDrag,holdToNudge} from './input.js';
+import {aimingDrag,isAimTap,powerDrag,slideStroke,spinDrag,spinPreset,holdToNudge} from './input.js';
 import {previewQueue,spread} from './guides.js';
 import {aimingEngine} from './prediction.js';
-import {computer,playing,nameOf,matchPrompt,practicePrompt,initialAim,retryRequest} from './game.js';
+import {computer,playing,nameOf,matchPrompt,practicePrompt,initialAim,retryRequest,nominationAt} from './game.js';
 import {ballEditor} from './editor.js';
 import {ruling} from './ruling.js';
 import {musicPlayer} from './music.js';
@@ -23,13 +25,59 @@ let geometry,cpuTimer,coach,match=false;
 const online=!!document.documentElement.dataset.friend;
 const watching=document.documentElement.dataset.friend==='watch';
 let friend=null,retryTimer;
+const reactions=document.documentElement.dataset.friend==='public'?quickReactions():null;
+function quickReactions(){
+  const texts=new Map([['hello','你好'],['nice','好球'],['thanks','谢谢'],['sorry','抱歉'],['gg','打得精彩'],
+    ['clap','👏'],['thumb','👍'],['smile','🙂']]);
+  const add=(parent,tag,text)=>{
+    const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+  };
+  const root=add(document.body,'aside','');root.id='quickReactions';
+  const toggle=add(root,'button','☺');toggle.setAttribute('aria-label','快捷回应');
+  toggle.setAttribute('aria-expanded','false');
+  const tray=add(root,'div','');tray.hidden=true;tray.id='reactionTray';
+  toggle.setAttribute('aria-controls',tray.id);
+  const bubble=add(root,'output','');bubble.hidden=true;
+  bubble.setAttribute('aria-live','polite');
+  let latest=0,timer=0;
+  function show(text){
+    clearTimeout(timer);bubble.textContent=text;bubble.hidden=false;
+    timer=setTimeout(()=>{bubble.hidden=true;bubble.textContent=''},3300);
+  }
+  function open(value){
+    tray.hidden=!value;toggle.setAttribute('aria-expanded',String(value));
+  }
+  toggle.onclick=()=>open(tray.hidden);
+  for(const [signal,label] of texts){
+    const button=add(tray,'button',label);
+    button.onclick=async()=>{
+      if(toggle.disabled||!friend)return;
+      open(false);toggle.disabled=true;
+      try{
+        await api('reaction',{frame:friend.frame,signal});
+        show('我'+' · '+label);
+      }catch(e){show(e.status===429?'请稍后再发送。':'回应未发送')}
+      finally{setTimeout(()=>{toggle.disabled=false},4000)}
+    };
+  }
+  for(const name of ['pointerdown','pointerup','pointermove','touchstart','touchmove','wheel','keyup','click'])
+    root.addEventListener(name,e=>e.stopPropagation());
+  root.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){open(false);toggle.focus()}};
+  document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))open(false)},true);
+  return {receive(info){
+    if(!info.listed||!Number.isSafeInteger(info.signal_id)||info.signal_id<=latest)return;
+    latest=info.signal_id;
+    if(texts.has(info.signal))show('对手'+' · '+texts.get(info.signal));
+  }};
+}
 const owns=()=>!online||!watching&&!!state&&state.me===state.turn;
 const canAim=()=>playing(state)&&owns();
 const editable=()=>!online&&state?.mode==='practice';
 const hasChoice=()=>match&&!watching&&!computer(state)&&(state.done||owns()&&(state.pending||state.tie_choice));
 
 const setupOptions=new URLSearchParams(location.hash.slice(1));
-const {prefs,preference,openEquipment,closeEquipment}=playerOptions({
+const inLesson=setupOptions.has('lesson');
+const {prefs,preference,openEquipment,closeEquipment,cycleMeter}=playerOptions({
   $,setupOptions,online,paint,mix:()=>audio.mix()
 });
 const music=musicPlayer([$('music'),$('musicSettings')]);
@@ -59,7 +107,7 @@ const percent=u=>strength(u)+'%';
 const reference=()=>travel(.05+defaultStrength*(state.max_drive-.05),state.max_drive,prefs.linear);
 function aimMarks(){
   const aiming=phase==='ready'&&canAim()&&!view.walking&&!document.hidden;
-  if(!aiming||prefs.guide!=='full'||!clearance?.allowed){
+  if(!aiming||prefs.guide!=='full'||!clearance?.allowed||nominationAt(state,angle,geometry)===null){
     hideForecast();
     return aiming&&prefs.guide==='simple'?spread(state.balls,angle,geometry):null;
   }
@@ -103,10 +151,10 @@ const review=reviewControls({view:()=>view,film:()=>film,render:paint,close:()=>
 const orbit=lookAround(canvas,{view:()=>view,enabled:()=>observing()&&!panel.open,
   changed:()=>{if(film?.replay)review.select()}});
 const canStrike=()=>ready()&&canAim()&&clearance?.allowed&&!view.moving&&!tools.open;
-const held=()=>['pull','set'].includes(gesture?.kind)||amount>0;
+const held=()=>['pull','set','slide','preset'].includes(gesture?.kind)||amount>0;
 const pivot=CuePivot.mount(changeTip),strokePivots=new WeakMap();
-function changeTip(mutate){
-  if(!ready()||gesture||!canAim())return;
+function changeTip(mutate,owner=null){
+  if(!ready()||gesture!==owner||!canAim())return;
   const next={...tip};
   const shift=pivot.adjust(next,mutate);
   if(Math.abs(next.elevation_deg-tip.elevation_deg)>6&&!view.moving)view.glide(205);
@@ -224,17 +272,32 @@ function paint(){
   const point=pivot.paint(shot,state.tip_radius_mm,pivot.frame(shot),preview?.allowed!==false);
   tools.paint(clearance||preview&&{...preview,requested_deg:tip.elevation_deg,
     effective_deg:shot.elevation_deg,raised:shot.elevation_deg>tip.elevation_deg},tip,point);
-  const offset=backswing(amount,shot.elevation_deg)-preStroke;
+  const sliding=gesture?.kind==='slide';
+  const offset=backswing(sliding?gesture.pull:amount,shot.elevation_deg)-preStroke;
   if(online&&canAim()&&phase==='ready'&&!document.hidden)live.offer(shot,offset);
   view.draw({balls,shot,scores:state.scores,turn:state.turn,rest:last,offset,showCue:canAim(),
     pivot:pivot.frame(shot),
-    showGuide:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
+    showGuide:sliding?false:aimMarks(),focus:prefs.guide==='off'?null:clearance?.ball,caught:state.caught});
+}
+// Centreline of the 40-unit quadratic bow. The input axis stays vertical.
+const arcPosition=t=>(80*t*(1-t)-10)+'px';
+function showTravel(u){
+  bar.style.setProperty('--amount',u*100+'%');
+  bar.style.setProperty('--bow-x',arcPosition(u));
 }
 function setAmount(value,redraw=true){
   hideLens();
   amount=clamp(value,0,1);
-  bar.style.setProperty('--amount',amount*100+'%');
-  $('powerLabel').textContent=amount?percent(amount):'';
+  showTravel(amount);
+  const readout=$('powerLabel');
+  if(!amount)readout.replaceChildren();
+  else{
+    const value=String(strength(amount));
+    if(!readout.firstChild){
+      const unit=document.createElement('span');unit.textContent='%';
+      readout.append(value,unit);
+    }else readout.firstChild.nodeValue=value;
+  }
   bar.setAttribute('aria-description',amount?'预设力度 '+percent(amount):'尚未预设力度');
   buttons();if(redraw)paint();
 }
@@ -245,6 +308,7 @@ function turn(a,fine=false){
   if(!ready()||!canAim())return;
   hideLens();
   angle=wrap(a);
+  if(match)board.target(state,nominationAt(state,angle,geometry));
   $('wheel').style.setProperty('--dial',(-angle*100)%40+'px');
   say(hint(),state.balls.red1?'target':'info');
   checkPose();paint();
@@ -266,6 +330,7 @@ async function api(path,data){
       // Snapshot timestamps are taken before serialization and shader startup.
       // A stalled render must not extend the visible clock by several seconds.
       response.friend.received=data?now:requested+Math.min(100,(now-requested)/2);
+      reactions?.receive(response.friend);
     }
     return response;
   }
@@ -302,18 +367,27 @@ async function resolvePose(){
   }
 }
 
-function drawRuling(paused=false){
-  ruling($('ruling'),state,decide,()=>panel.close(),paused,friend,roomAction);
+function drawRuling(paused=false,required=false){
+  ruling($('ruling'),state,decide,()=>panel.close(),paused,friend,roomAction,required);
 }
-function showRuling(paused=false){
+function showRuling(paused=false,required=false){
   if(!ready()||!match||gesture)return;
-  drawRuling(paused);
+  drawRuling(paused,required);
   dialog('ruling',state.done?'本局结果':watching?'观战席':paused?'比赛暂停':state.pending?'犯规判罚':'球局');
 }
 async function roomAction(cmd){
   if(!online||!panel.open||phase!=='ready'||watching&&cmd!=='leave')return;
   panel.close();phase='saving';buttons();
   try{
+    if(cmd==='resume'){
+      await api('leave',{version:state.version});
+      try{await returnToGame()}
+      catch(e){
+        window.alert(e.message);
+        location.replace(recoveryPage());
+      }
+      return;
+    }
     const data=await api(cmd,{version:state.version});
     if(cmd==='leave')return location.replace('/match#friends');
     if(cmd==='again'&&data.friend.phase==='playing')return sync('双方已准备，开始新一局');
@@ -328,9 +402,14 @@ async function decide(choice){
   panel.close();phase='saving';buttons();
   try{
     const data=await api('decision',{version,...choice});
-    view.stop();view.glide(300);
-    adopt(data);
-    if(choice.decision==='miss'||choice.decision==='free')showRuling();
+    if(choice.decision==='nominate'){
+      const strength=amount;
+      adopt(data,angle,undefined,tip);
+      setAmount(strength);
+    }else{
+      view.stop();view.glide(300);
+      adopt(data);
+    }
   }catch(e){recover(e)}
 }
 $('resolve').onclick=$('manage').onclick=()=>showRuling();
@@ -366,6 +445,7 @@ function showPrevious(){
   previous=previousDrive?travel(previousDrive,state.max_drive,prefs.linear):0;
   $('previous').hidden=!previous;
   $('previous').style.top=(previous*100)+'%';
+  $('previous').style.setProperty('--bow-x',arcPosition(previous));
 }
 function address(s){
   // The unassisted camera starts along the table, never on a selected ball.
@@ -387,6 +467,20 @@ function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_cro
     prefs.guide=$('aid').value=friend.guide;
   }
   match=state.mode==='match';
+  if(!online&&document.documentElement.dataset.web&&!inLesson&&
+     (!match||state.cpu!==null)){
+    matchmaking??=mountQueue({
+      freeze(){
+        if(phase!=='ready'||gesture||editor.open||tools.dragging)return null;
+        clearTimeout(cpuTimer);cpuTimer=null;
+        phase='saving';buttons();
+        return state;
+      },
+      release(){
+        if(phase==='saving'){phase='ready';buttons();checkPose(true)}
+      }
+    });
+  }
   const stroke=data.last??(online&&state.shots?last:null);
   last=stroke?.action&&(online||stroke.state?.version===state.version)?stroke:null;
   board.update(state,friend);
@@ -399,6 +493,7 @@ function adopt(data,preferred,text,saved={...centered(),tip_crown_mm:tip.tip_cro
   if(last)previousDrive=last.action.drive;
   phase='ready';
   angle=preferred??address(state);
+  if(match&&!computer(state))board.target(state,nominationAt(state,owns()?angle:data.motion?.[1]?.[0],geometry));
   if(online&&data.motion&&!owns())live.accept(data.motion,null);
   if(!state.shots){firstAngle=angle;firstTip=saved}
   if(match&&!last)previousDrive=0;
@@ -488,6 +583,7 @@ async function recover(error){
 }
 let lastPoll=0,refreshed=0;
 function receive([seq,values]){
+  if(!owns()&&playing(state)&&values)board.target(state,nominationAt(state,values[0],geometry));
   if(!owns()&&playing(state))live.accept([seq,values],{shot:pose(angle,tip),offset:0});
 }
 async function poll(){
@@ -497,7 +593,8 @@ async function poll(){
   try{
     lastPoll=performance.now();
     const marker=online&&lastPoll-refreshed<3500?
-      friend.peer+Number(friend.ready)+Number(friend.peerReady)+'.'+friend.viewers:'sync';
+      friend.peer+Number(friend.ready)+Number(friend.peerReady)+'.'+friend.viewers+
+        (reactions?'.'+(friend.signal_id||0):''):'sync';
     const peer=online?'&peer='+marker+'&cue='+live.cursor:'';
     const data=await api('state?since='+version+peer);
     if(data&&state.version===version&&phase==='ready'&&!editor.open){
@@ -570,6 +667,9 @@ function playback(result,replay,u,advance=0,latest=null){
   const from=latest&&live.pose;
   live?.stop();
   phase='playing';
+  if(!replay&&(result.nominated_ball||result.free_ball_used)){
+    board.target(state,result.nominated_ball||result.free_ball_used,true);
+  }
   const send=95+55*u;
   const preroll=from?105:latest?230:(replay||match&&computer(state))&&view.spatial?390:0;
   if(preroll&&!from&&!view.walking)view.glide(Math.min(preroll,320));
@@ -608,8 +708,9 @@ function playback(result,replay,u,advance=0,latest=null){
   }
   f.frame=requestAnimationFrame(tick);
 }
-async function shoot(){
+async function shoot(swing=null){
   if(!canStrike()||!amount||gesture)return;
+  if(nominationAt(state,angle,geometry)===null){showRuling(false,true);return}
   const u=amount,action={...pose(angle,tip),drive:driveAt(u)};
   const version=state.version;
   phase='saving';buttons();
@@ -617,6 +718,12 @@ async function shoot(){
   // Take up a few millimetres of the stroke while the server is working.
   // Never reach contact, play sound or move a ball until step is confirmed.
   const released=performance.now();
+  // In slide mode the rod has already reached the cue ball. Wait here for
+  // the authoritative result instead of animating a second backswing.
+  if(swing){
+    preStroke=backswing(u,clearance.effective_deg);
+    paint();
+  }
   let frame;
   function takeUp(now){
     const t=(now-released)/155;
@@ -624,17 +731,17 @@ async function shoot(){
     paint();
     if(t<1)frame=requestAnimationFrame(takeUp);
   }
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(takeUp);
+  if(!swing&&!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(takeUp);
   const wait=setTimeout(()=>say('正在确认这一杆…'),300);
   try{
     live?.stop();
     const payload={version,action};
-    if(online)payload.pull=backswing(u,clearance.effective_deg);
+    if(online)payload.pull=backswing(swing?swing.peak:u,clearance.effective_deg);
     await trials.beforeShot();
     const result=await api('step',payload);
     strokePivots.set(result,pivot.frame(result.action));
     if(!state.shots){firstAngle=angle;firstTip=tip}
-    playback(result,false,u,preStroke);
+    playback(result,false,u,swing?(result.pull??preStroke):preStroke);
   }catch(e){preStroke=0;recover(e)}
   finally{clearTimeout(wait);cancelAnimationFrame(frame);preStroke=0}
 }
@@ -644,8 +751,9 @@ function release(){
   const g=gesture;gesture=null;
   clearTimeout(g?.sightTimer);
   document.body.classList.remove('sighting');
+  if(g?.key)delete document.body.dataset.mouseAction;
   if(g?.second!==undefined&&canvas.hasPointerCapture(g.second))canvas.releasePointerCapture(g.second);
-  if(g&&g.element.hasPointerCapture(g.id))g.element.releasePointerCapture(g.id);
+  if(g?.element?.hasPointerCapture(g.id))g.element.releasePointerCapture(g.id);
 }
 // Interruption rolls back the gesture. Only a deliberate cancel clears a
 // settled preset, so inspecting a shot or changing settings is reversible.
@@ -656,11 +764,13 @@ function cancelInput(){
   release();
   if(g.kind==='pinch'){moveEye(g.depth);buttons();return}
   if(g.moved){
-    if(g.kind==='aim')view.height=g.height;
-    if(angle!==g.base)turn(g.base);
+    if(g.kind==='aim'||g.kind==='eye')view.height=g.height;
+    if(g.kind==='spin')tip=g.tip;
+    if(angle!==g.base||g.kind==='spin')turn(g.base);
   }
   setAmount(g.prepared);
-  if(g.meter)say(g.prepared?'已恢复预设力度':'已收杆，未击球');
+  if(g.key)say(hint());
+  else if(g.meter)say(g.prepared?'已恢复预设力度':'已收杆，未击球');
 }
 function clearPower(){
   if(gesture){cancelInput();return}
@@ -685,7 +795,7 @@ function begin(e,kind){
   const el=e.currentTarget;
   gesture={kind,element:el,id:e.pointerId,x:e.clientX,y:e.clientY,base:angle,height:view.height,version:state.version,
     touch,moved:false,prepared:amount,meter,started:e.timeStamp,
-    drag:meter?null:aimingDrag({spatial:view.spatial,touch,dial:kind==='wheel',width:canvas.clientWidth})};
+    drag:meter?null:aimingDrag({spatial:view.spatial,touch,allowPitch:touch||prefs.mousePitch,dial:kind==='wheel',width:canvas.clientWidth})};
   el.setPointerCapture(e.pointerId);
   if(kind==='aim'&&view.spatial){
     const active=gesture;
@@ -767,6 +877,13 @@ for(const [el,kind] of [[bar,'pull'],[canvas,'aim'],[$('wheel'),'wheel']]){
 document.addEventListener('pointerdown',e=>{
   const g=gesture;
   if(!g||g.id===e.pointerId)return;
+  if(g.key){
+    cancelInput();
+    if(e.target===canvas||e.target.closest('#powerArea')){
+      e.preventDefault();e.stopPropagation();
+    }
+    return;
+  }
   if(g.kind==='aim'&&g.touch&&e.pointerType==='touch'&&e.target===canvas&&view.spatial&&prefs.depthEnabled){
     e.preventDefault();
     clearTimeout(g.sightTimer);
@@ -845,7 +962,142 @@ function nudge(dx){
   if(!ready()||!canAim()||gesture||tools.dragging)return;
   tools.close();turn(angle-dx,true);
 }
+// Keyboard clutch: these gestures never share pointer capture with aiming,
+// the power rail, camera orbit or the touch controls.
+let mouseX=null,mouseY=null;
+function applySpin(point,g=null){
+  if(g)g.moved=true;
+  if(tip.left_mm===point.left_mm&&tip.up_mm===point.up_mm)return;
+  changeTip(next=>Object.assign(next,point),g);
+}
+function selectSpin(e,g=null){
+  if(!ready()||!canAim()||tools.open||tools.dragging||document.hidden||document.querySelector('dialog[open]')||e.isComposing||
+    e.target.closest('input,textarea,select,[contenteditable=true],dialog'))return false;
+  const point=spinPreset(e.code,state.tip_radius_mm,e.shiftKey);
+  if(!point)return false;
+  e.preventDefault();
+  if(!e.repeat){
+    canvas.focus({preventScroll:true});
+    applySpin(point,g);
+    if(g){
+      g.tipOrigin=tip;g.x=mouseX;g.y=mouseY;
+    }
+    say($('spin').textContent);
+  }
+  return true;
+}
+function startMouseAction(e,key){
+  if(e.repeat||gesture||tools.open||tools.dragging||!ready()||!canAim()||
+     document.hidden||document.querySelector('dialog[open]')||e.isComposing||
+     e.target.closest('input,textarea,[contenteditable=true]'))return;
+  if(key==='w'&&!view.spatial||key==='s'&&!canStrike())return;
+  e.preventDefault();
+  const focused=document.activeElement===$('face');
+  tools.close();hideLens();canvas.focus({preventScroll:true});
+  const kind=key==='e'?'spin':key==='w'?'eye':prefs.slideStroke?'slide':'preset';
+  const span=clamp(canvas.clientHeight*.29,125,265);
+  gesture={kind,key,x:mouseX,y:mouseY,base:angle,height:view.height,prepared:amount,
+    version:state.version,span,moved:false,pull:0};
+  document.body.dataset.mouseAction=kind;
+  if(kind==='spin'){
+    Object.assign(gesture,{tip,tipOrigin:tip,focused});
+    say('移动鼠标调打点 · 松开 E 保留 · Esc 还原');
+  }else if(kind==='slide'){
+    gesture.sample=slideStroke(span,Number(prefs.slideSpeed));
+    gesture.sample(0,e.timeStamp);
+    hideForecast();
+    if(prefs.sound)audio.unlock();
+    say('向下回拉 · 上送过起点击球 · 松开 S 取消');
+    showTravel(0);
+    $('powerLabel').textContent='';
+  }else if(kind==='preset')say('上下移动调力度 · 松开 S 保留 · 空格击球');
+  else say('上下移动调视高 · 松开 W 保留');
+  clearTimeout(noticeTimer);
+  buttons();paint();
+}
+function followMouse(g,e){
+  if(g.y==null)g.y=e.clientY;
+  const dy=e.clientY-g.y;
+  if(g.kind==='spin'){
+    if(g.x==null)g.x=e.clientX;
+    const dx=e.clientX-g.x;
+    if(!g.moved&&Math.max(Math.abs(dx),Math.abs(dy))<=3)return;
+    applySpin(spinDrag(g.tipOrigin,dx,dy,state.tip_radius_mm,g.span*.68),g);
+    return;
+  }
+  if(g.kind==='slide'){
+    const sample=g.sample(dy,e.timeStamp);
+    if(!sample)return;
+    if(sample.strength){
+      if(!canStrike()){cancelInput();return}
+      release();
+      // Mouse speed selects a physical strength, independent of the rail curve.
+      const drive=.05+sample.strength*(state.max_drive-.05);
+      setAmount(travel(drive,state.max_drive,prefs.linear),false);
+      shoot(sample);
+      return;
+    }
+    if(sample.armed!==g.armed){
+      g.armed=sample.armed;
+      say(g.armed?'向上送过起点击球 · 松开 S 取消':'向下回拉 · 上送过起点击球 · 松开 S 取消');
+      clearTimeout(noticeTimer);
+    }
+    g.pull=sample.pull;
+    return;
+  }
+  if(!g.moved&&Math.abs(dy)<=3)return;
+  g.moved=true;
+  if(g.kind==='eye')view.height=g.height-dy*.12;
+  else setAmount(g.prepared+dy/g.span);
+}
+document.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;
+  mouseX=e.clientX;mouseY=e.clientY;
+  const g=gesture;
+  if(!g?.key)return;
+  if(g.version!==state.version||!ready()||!canAim()||e.buttons||e.ctrlKey||e.altKey||e.metaKey||
+     document.hidden||document.querySelector('dialog[open]')){cancelInput();return}
+  const samples=g.sample&&e.getCoalescedEvents?.();
+  for(const point of samples?.length?samples:[e]){
+    if(gesture!==g)break;
+    followMouse(g,point);
+  }
+  if(g.sample&&gesture===g){
+    showTravel(g.pull);
+    paint();
+  }
+},true);
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'){mouseX=e.clientX;mouseY=e.clientY}
+},true);
+function leaveTable(){
+  mouseX=mouseY=null;
+  if(gesture?.key)cancelInput();
+}
+document.documentElement.addEventListener('pointerleave',leaveTable);
+window.addEventListener('blur',leaveTable);
+window.addEventListener('keyup',e=>{
+  const g=gesture;
+  if(!g?.key||g.key!==e.key.toLowerCase())return;
+  if(g.kind==='slide'||!ready()||g.version!==state.version||document.hidden){cancelInput();return}
+  release();buttons();
+  if(g.kind==='spin'){
+    if(!g.moved&&!g.focused)$('face').focus({preventScroll:true});
+    if(clearance&&!clearance.allowed)say('球杆受阻 · 请提高打点或换方向','bad');
+    else if(g.moved)say($('spin').textContent);
+    else say(hint());
+    return;
+  }
+  if(g.kind==='preset'&&amount)say('已预设力度 · 空格击球 · Esc 取消');
+  else say(hint());
+},true);
 document.addEventListener('keydown',e=>{
+  if(gesture?.key){
+    if(['Escape','Tab','Alt','Control','Meta'].includes(e.key))cancelInput();
+    else if(gesture.kind==='spin'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)selectSpin(e,gesture);
+    if(e.key!=='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();
+    return;
+  }
   if(panel.open||editor.open||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('#coach'))return;
   if(e.key.toLowerCase()==='f'){if(!e.repeat)toggleScreen();return}
   if(e.target.closest('select')||e.key!=='Escape'&&e.target.closest('#pivotPanel,#pivotToggle'))return;
@@ -858,7 +1110,16 @@ document.addEventListener('keydown',e=>{
     else clearPower();
     return;
   }
-  if(e.key.toLowerCase()==='o'&&!e.repeat){walk(!view?.walking);return}
+  const key=e.key.toLowerCase();
+  if(key==='w'||key==='s'||key==='e'&&!tools.open){startMouseAction(e,key);return}
+  if(key==='q'&&!gesture&&!tools.open&&!tools.dragging&&ready()&&canAim()&&!e.isComposing&&
+    !e.target.closest('input,textarea,[contenteditable=true],dialog')&&!document.querySelector('dialog[open]')){
+    e.preventDefault();
+    if(!e.repeat)say(cycleMeter(e.shiftKey?-1:1));
+    return;
+  }
+  if(!gesture&&selectSpin(e))return;
+  if(key==='o'&&!e.repeat){walk(!view?.walking);return}
   if(gesture||tools.dragging)return;
   const k=e.key;
   if(k.toLowerCase()==='v'){if(!e.repeat)switchView();return}
@@ -957,7 +1218,10 @@ function curve(linear){
 }
 $('linear').onchange=e=>curve(e.target.checked);
 $('curve').onclick=()=>curve(!prefs.linear);
-$('strike').onclick=shoot;
+$('strike').onclick=()=>shoot();
+for(const key of ['slideStroke','mousePitch']){
+  $(key).onchange=e=>preference(key,e.target.checked);
+}
 $('follow').onchange=e=>preference('follow',e.target.checked);
 $('followCue').onchange=$('pivotFollowCue').onchange=e=>preference('followCue',e.target.checked);
 $('cancel').onclick=clearPower;

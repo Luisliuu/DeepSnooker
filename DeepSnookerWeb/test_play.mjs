@@ -4,16 +4,58 @@ import {impacts,sample} from '../DeepSnookerStudio/studio/play/sound.js';
 import {cueColour} from '../DeepSnookerStudio/studio/resin.js';
 import {designs,shafts,butts,cloths,cueParts,configureCue} from '../DeepSnookerStudio/studio/catalogue.js';
 
-import {blend,delta,rear,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
+import {blend,delta,rear,cueLevel,planCamera,during,followThrough,inspect,walk,pocketView,fixedView,position} from './play/camera.js';
 import {aim,pose,tipAt,angleAt,backswing,bearing,guide,power,travel,pullDistance,feedback,drawDistance} from './play/stroke.js';
 
 import {drills,practiceRequest,retryRequest,nominations,computer,playing,matchPrompt,initialAim} from './play/game.js';
 import {available,fits} from './play/editor.js';
-import {aimingDrag,isAimTap,powerDrag} from './play/input.js';
+import {aimingDrag,isAimTap,powerDrag,slideStroke,spinDrag,spinPreset} from './play/input.js';
+
 import {spread,simulated,previewQueue} from './play/guides.js';
 import {aimingEngine} from './play/prediction.js';
 import {mixCue,liveCue} from './play/live.js';
 import {parseBulletin} from './play/bulletin.js';
+
+// Check the keypad convention, sign of side spin and the physical tip limit.
+{
+  for(let n=1;n<=9;n++){
+    const p=spinPreset('Digit'+n,10);
+    assert.deepEqual(p,spinPreset('Numpad'+n,10));
+    assert.equal(Math.sign(p.left_mm),1-(n-1)%3);
+    assert.equal(Math.sign(p.up_mm),Math.floor((n-1)/3)-1);
+    const strong=spinPreset('Digit'+n,10,true);
+    assert.ok(Math.abs(Math.hypot(strong.left_mm,strong.up_mm)-(n===5?0:8.2))<1e-7);
+    assert.ok(Math.abs(Math.hypot(p.left_mm,p.up_mm)-(n===5?0:5.5))<1e-7);
+  }
+  assert.equal(spinPreset('Digit0',10),null);
+  const t={left_mm:2,up_mm:-1};
+  assert.deepEqual(spinDrag(t,2,3,10,100),t);
+  const edge=spinDrag(t,250,-100,10,100);
+  assert.ok(edge.left_mm<0&&edge.up_mm>0&&Math.hypot(edge.left_mm,edge.up_mm)<=10);
+}
+
+// With the free pitch gesture disabled, even a steep diagonal turns the cue.
+{
+  const drag=aimingDrag({spatial:true,touch:false,allowPitch:false,width:1280});
+  assert.equal(Math.abs(drag(0,52).degrees),0);
+  assert.ok(drag(40,58).degrees<0);
+  const stroke=points=>{
+    const move=slideStroke(200,1500);
+    return points.map(([y,t])=>move(y,t)).at(-1);
+  };
+  const slow=stroke([[0,0],[90,120],[50,200],[0,300]]);
+  const fast=stroke([[0,0],[90,120],[50,160],[-30,240]]);
+  assert.equal(slow.strength,1/3);
+  assert.equal(fast.strength,2/3);
+  assert.equal(fast.peak,.45);
+  assert.equal(stroke([[80,0],[40,40],[-5,85]]).strength,fast.strength);
+  assert.equal(stroke([[90,0],[-20,40]]).strength,1);
+  assert.equal(stroke([[80,0],[80,120],[40,160],[40,162],[0,202]]).strength,63/65/1.5);
+  assert.equal(stroke([[90,0],[90,90],[-10,190]]).strength,2/3);
+  assert.equal(stroke([[14,3],[-30,34]]).strength,undefined);
+  assert.equal(stroke([[40,3],[-30,344]]).strength,undefined);
+  assert.equal(stroke([[80,0],[-20,70],[-50,80]]),null);
+}
 
 {
   const item={id:'n1',zh:'约球',en:'Match',until:9000};
@@ -425,6 +467,32 @@ const result={action,start:layout,initial_speed_m_s:1.3,first:'red1',ticks:[0,54
   events:[{ms:1,time_ms:1,kind:'contact',support:true},{ms:546,time_ms:545.7,kind:'contact',balls:['cue','red1']},
     {ms:2499,time_ms:2499,kind:'pot',ball:'red1'}]};
 for(const aspect of [.4,.7,1,1.9,3.2]){
+  // Rebuild the eye from the renderer's focus and boom. Measure perpendicular
+  // to the shaft, including a shifted aim line, independently of its pitch.
+  const rad=Math.PI/180;
+  for(const elevation_deg of [0,1.5,4.2,9,18,36]){
+    const sight={...action,elevation_deg,dx:.004,dy:-.006,dz:.008};
+    const yaw=sight.azimuth_deg*rad;
+    for(const depth of [-50,0,40]){
+      let lastPitch=-1;
+      for(const level of [cueLevel.min,2,cueLevel.normal,8,12,30,cueLevel.max]){
+        const v=rear(layout.cue,sight,level,aspect,depth);
+        const back=v.dist*Math.cos(v.pitch*rad)-
+          (v.x-layout.cue[0]-sight.dx)*Math.cos(yaw)-(v.y-layout.cue[1]-sight.dy)*Math.sin(yaw);
+        const up=v.z-sight.dz+v.dist*Math.sin(v.pitch*rad);
+        const gap=up*Math.cos(elevation_deg*rad)-back*Math.sin(elevation_deg*rad);
+        assert.ok(v.pitch>lastPitch&&gap>=.05-1e-9);
+        lastPitch=v.pitch;
+        assert.equal(inspect(v,15,0).pitch,v.pitch);
+        if(level===cueLevel.min)assert.ok(Math.abs(gap-.05)<1e-9);
+        if(level===cueLevel.normal)assert.ok(Math.abs(gap-.085)<1e-9);
+        if(level<=cueLevel.normal&&elevation_deg<=9){
+          const lowerEdge=Math.atan2(up,back)+Math.asin(table.radius/Math.hypot(up,back));
+          assert.ok(lowerEdge<(v.pitch+.45*v.fov)*rad,'cue ball clipped');
+        }
+      }
+    }
+  }
   for(const elevation_deg of [1.5,4.4,26,55,69,85]){
     const view=rear(layout.cue,{...action,elevation_deg},12,aspect);
     const near=rear(layout.cue,{...action,elevation_deg},12,aspect,40);
@@ -442,21 +510,54 @@ for(const aspect of [.4,.7,1,1.9,3.2]){
     assert.ok(far.dist>rear(layout.cue,{...action,elevation_deg},12,aspect,-16).dist);
     assert.ok(near.dist<view.dist&&view.dist<far.dist);
     for(const camera of [near,far]){
-      assert.equal(camera.yaw,view.yaw);assert.equal(camera.fov,view.fov);assert.equal(camera.pitch,view.pitch);
-      const anchor=v=>Math.hypot(v.x-layout.cue[0],v.y-layout.cue[1])/v.dist;
-      assert.ok(Math.abs(anchor(camera)-anchor(view))<1e-10);
+      assert.equal(camera.yaw,view.yaw);
+      if(elevation_deg>=55){
+        assert.equal(camera.fov,view.fov);assert.equal(camera.pitch,view.pitch);
+        const anchor=v=>Math.hypot(v.x-layout.cue[0],v.y-layout.cue[1])/v.dist;
+        assert.ok(Math.abs(anchor(camera)-anchor(view))<1e-10);
+      }else assert.ok(near.pitch>view.pitch&&view.pitch>far.pitch);
     }
     const plan=planCamera(result,view,aspect);
-    assert.deepEqual(during(plan,545.7),view);
+    assert.deepEqual(during(plan,360),view);
+    const zoom=t=>(during(plan,t).fov-view.fov)/(plan.end.fov-view.fov);
+    assert.ok(zoom(545.7)>0&&zoom(545.7)<.02);
+    assert.ok(Math.abs(zoom(1230)-.5)<1e-9);
+    assert.ok(Math.abs(zoom(2100)-1)<1e-9);
+    assert.ok(zoom(376)<.00001&&1-zoom(2084)<.00001);
     assert.deepEqual(during(plan,-90),view);
     assert.deepEqual(during(plan,2500),plan.end);
     assert.equal(plan.end.yaw,view.yaw);
     assert.ok(Object.values(plan.end).every(Number.isFinite));
-    assert.ok(plan.end.dist*Math.sin(plan.end.pitch*Math.PI/180)<=2.440001);
+    assert.ok(Math.abs(plan.end.dist*Math.sin(plan.end.pitch*rad)+table.radius-.90)<1e-8);
     if(elevation_deg<55)assert.equal(view.yaw,action.azimuth_deg);
   }
   const tiny={...result,events:[],first:null,paths:{cue:[layout.cue,layout.cue,[.43,1.45]]}};
-  assert.deepEqual(during(planCamera(tiny,from,aspect),750),from);
+  assert.ok(during(planCamera(tiny,from,aspect),750).fov>from.fov);
+  for(const duration of [180,360,500,950,1450,2099]){
+    const short=planCamera({...tiny,duration,ticks:[0,duration/2,duration]},from,aspect);
+    assert.deepEqual(during(short,0),from);
+    assert.deepEqual(during(short,duration+200),short.end);
+    if(duration<=360)assert.deepEqual(short.end,from);
+    else{
+      const span=short.frames[0].fov-from.fov;
+      assert.ok(short.end.fov>from.fov&&short.end.fov<short.frames[0].fov);
+      assert.ok((short.end.fov-during(short,duration-16).fov)/span<.0001);
+    }
+  }
+  for(let yaw=0;yaw<360;yaw+=15){
+    const p=planCamera(result,{...from,yaw},aspect,table);
+    for(const f of p.frames){
+      const s=Math.sin(f.pitch*rad),c=Math.cos(f.pitch*rad),tan=Math.tan(f.fov*rad/2);
+      for(const x of [0,table.width])for(const y of [0,table.length]){
+        const forward=(x-f.x)*Math.cos(yaw*rad)+(y-f.y)*Math.sin(yaw*rad);
+        const cross=(y-f.y)*Math.cos(yaw*rad)-(x-f.x)*Math.sin(yaw*rad);
+        const depth=f.dist+forward*c;
+        assert.ok(Math.abs(cross)+table.radius<depth*tan*aspect);
+        assert.ok(Math.abs(forward*s)+table.radius<depth*tan);
+        assert.ok(depth>Math.max(.027,f.dist-2.55));
+      }
+    }
+  }
 }
 const gap=(time,p)=>followThrough({playing:result,time,shot:action},{cue:p},result.events[1]);
 assert.equal(gap(0,layout.cue),0);

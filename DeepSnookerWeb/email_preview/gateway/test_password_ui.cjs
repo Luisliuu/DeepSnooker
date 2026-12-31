@@ -91,9 +91,45 @@ async function exercise(browser,en,width){
   await p.close();
   console.log('PASS',en?'English reset':'Chinese setup',width);
 }
+async function guestPractice(browser,en){
+  const p=await browser.newPage({viewport:{width:320,height:650},hasTouch:true});
+  p.setDefaultTimeout(5000);
+  let guest=true;
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',r=>{
+    const pathname=new URL(r.request().url()).pathname;
+    if(pathname==='/online.js'||pathname==='/online.css')
+      return r.fulfill({path:path.join(__dirname,'../../home',pathname.slice(1))});
+    return r.fulfill({contentType:'text/html',body:'<!doctype html><html data-page="practice" '+
+      (guest?'data-guest="1"':'data-owner="example"')+
+      '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/online.css">'+
+      '<script src="/online.js" defer></script></head><body><button id="start">Start</button></body></html>'});
+  });
+  const practice=(en?'/en':'')+'/practice';
+  const url='https://account.test'+practice;
+  await p.goto(url);
+  await p.waitForSelector('#guestPrompt[open]');
+  assert.equal(await p.getAttribute('#guestSignIn','href'),'/account?next='+encodeURIComponent(practice));
+  assert.match(await p.innerText('#guestPolicy'),en?/gradually/:/逐步收紧/);
+  await p.tap('#guestContinue');
+  await p.tap('#start');
+  assert.ok(await p.isHidden('#guestPrompt'));
+  await p.reload();
+  assert.ok(await p.isVisible('#guestPrompt'));
+  await p.goto(url+'?mode=tutorial');
+  assert.equal(await p.locator('#guestPrompt').count(),0);
+  guest=false;
+  await p.goto(url);
+  assert.equal(await p.locator('#guestPrompt').count(),0);
+  assert.deepEqual(errors,[]);
+  await p.close();
+  console.log('PASS guest practice reminder, member and tutorial exemption',en?'en':'zh');
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.STUDIO_BROWSER||'chrome',headless:true});
   try{
+    for(const en of [false,true])await guestPractice(browser,en);
     for(const width of [320,390,1280])for(const en of [false,true])await exercise(browser,en,width);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

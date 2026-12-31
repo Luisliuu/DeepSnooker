@@ -3,7 +3,7 @@ function displayMessages(result) {
   const labels = /*CATALOG*/{};
   function translate(record) {
     if (!record) return;
-    for (const key of ['ending', 'reason', 'foul', 'error']) {
+    for (const key of ['ending', 'reason', 'miss_reason', 'foul', 'error']) {
       const value = record[key];
       if (typeof value === 'string' && Object.hasOwn(labels, value)) record[key] = labels[value];
     }
