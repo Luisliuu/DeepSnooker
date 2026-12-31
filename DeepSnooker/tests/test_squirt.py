@@ -77,6 +77,22 @@ class SquirtTests(unittest.TestCase):
             self.assertAlmostEqual(np.linalg.norm(vectors['velocity']),np.linalg.norm(base['velocity']))
             self.assertLess(abs(vectors['angular'][2]),abs(base['angular'][2]))
 
+    def test_auto_halves_only_projected_squirt(self):
+        for side in (-9.,0.,9.):
+            for up in (-6.,0.,6.):
+                for tilt in (0.,10.,55.,85.):
+                    for crown in (0.,9.6):
+                        args = dict(MOVE,left_mm=side,up_mm=up,elevation_deg=tilt,
+                                    cloth=Cloth(),extended_tip=True,tip_crown_mm=crown)
+                        auto = cue_response(**args)
+                        full = cue_response(**args,cue_profile='standard')
+                        self.assertAlmostEqual(auto['cue_deflection_deg']*2,full['cue_deflection_deg'])
+                        self.assertEqual(auto['angular_rad_s'],full['angular_rad_s'])
+                        self.assertEqual(auto['velocity_m_s'][2],full['velocity_m_s'][2])
+                        vx,vy,_ = auto['velocity_m_s']
+                        self.assertAlmostEqual(math.degrees(math.atan2(-vx,vy)),full['cue_deflection_deg']/2)
+                        self.assertAlmostEqual(math.hypot(vx,vy),math.hypot(*full['velocity_m_s'][:2]))
+
     def test_mirror_aim_and_strength(self):
         for tilt in (0.,10.,30.):
             for up in (-4.,4.):
@@ -107,7 +123,8 @@ class SquirtTests(unittest.TestCase):
                     self.assertAlmostEqual(a['cue_deflection_deg'],override or 0.)
                     self.assertEqual(t.strike['effective_left_mm'],6.)
                 else:
-                    self.assertLess(a['cue_deflection_deg'],-1.)
+                    full = cue_response(**args,cue_profile='standard')
+                    self.assertAlmostEqual(2*a['cue_deflection_deg'],full['cue_deflection_deg'])
                 dx,dy = t.path[1,0,:2]
                 self.assertAlmostEqual(a['first_ms_deg'],math.degrees(math.atan2(-dx,dy)))
                 self.assertEqual(a['strike'],t.strike)
@@ -117,7 +134,9 @@ class SquirtTests(unittest.TestCase):
         self.assertEqual(len({t.strike['deflection_deg'] for t in trials}),1)
         offsets = [t.station(550,90.)['left_mm'] for t in trials]
         self.assertTrue(offsets[0]>offsets[1]>offsets[2])
-        self.assertAlmostEqual(offsets[1],-3.063,places=2)
+        self.assertAlmostEqual(offsets[1],2.373,places=2)
+        standard = trace(**MOVE,cloth=Cloth(),cue_profile='standard')
+        self.assertAlmostEqual(standard.station(550,90.)['left_mm'],-3.063,places=2)
         self.assertGreater(trace(**MOVE,cloth=Cloth(),cue_profile='off').station(550,90.)['left_mm'],8.)
 
     def test_unreachable_distance_and_rotated_shot(self):
@@ -126,7 +145,7 @@ class SquirtTests(unittest.TestCase):
         self.assertIsNone(short['left_at_550_mm'])
         for aim in (0.,65.,179.9,359.9):
             t = trace(**dict(MOVE,azimuth_deg=aim),cloth=Cloth(),duration_ms=500)
-            self.assertAlmostEqual(t.station(550,aim)['left_mm'],-3.063,places=2)
+            self.assertAlmostEqual(t.station(550,aim)['left_mm'],2.373,places=2)
             self.assertTrue(0<=t.strike['heading_deg']<360)
 
     def test_profiles_validation_and_undo(self):
@@ -151,7 +170,7 @@ class SquirtTests(unittest.TestCase):
         app = Session()
         s = app.command('reset',dict(version=1,preset='spin'))['state']
         p = app.command('preview',dict(version=s['version'],action=MOVE))
-        self.assertLess(p['left_at_550_mm'],0.)
+        self.assertAlmostEqual(p['left_at_550_mm'],2.373,places=2)
         r = app.command('step',dict(version=s['version'],action=p['action']))
         self.assertEqual(p['strike'],r['strike'])
         self.assertEqual(p['paths'],r['paths'])

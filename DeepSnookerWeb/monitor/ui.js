@@ -69,6 +69,28 @@ function friendRows(pool){
   }
   $('friendMap').replaceChildren(...map);$('friendRows').replaceChildren(...rows);
 }
+let queueData;
+const waitTime=ms=>ms<60000?(ms/1000).toFixed(1)+' 秒':span(Math.floor(ms/1000));
+function showQueue(q){
+  queueData=q;
+  const range=$('matchPeriod'),days=Number(range.value);
+  range.disabled=!q?.days;
+  const period=range.selectedOptions[0].textContent;
+  text('mqPeople',q?q.queued+' 人':'—');
+  text('mqConfirm',q?'含 '+q.confirming+' 人确认中':'暂无实时数据');
+  if(!q?.queued)text('mqLongest','—');
+  text('mqMean',q?.queued?'平均 '+waitTime(q.waiting_ms/q.queued):q?'当前无人排队':'');
+  let count=0,sum=0;
+  for(const [day,pairs,ms] of q?.days||[]){
+    if(day>q.day-days){count+=pairs;sum+=ms}
+  }
+  text('mqPairs',q?.days?count+' 次':'—');
+  text('mqTotal',q?.days?period+' · '+2*count+' 人次':'暂无统计数据');
+  text('mqAverage',count?waitTime(sum/(count*2)):'—');
+  text('mqSamples',count?'按成功入场人次计算':q?.days?'期间暂无成功匹配':'');
+  text('mqHelp',q?'排队与等待为实时快照。按北京时间统计，双方确认开局计一次。耗时从各自入队算到开局，含倒计时。手动入座、再战和取消不计。':'未收到有效匹配快照，请等待下次更新。');
+}
+$('matchPeriod').onchange=()=>showQueue(queueData);
 function render(d){
   ticking=[];
   const linked=Object.hasOwn(d,'friend');
@@ -79,6 +101,9 @@ function render(d){
   seats.primary=mixed?2*d.capacity:d.capacity;
   seats.friend=pool?pool.capacity*2:0;
   friendRows(pool);
+  const queue=(linked?d.friend:d)?.matchmaking;
+  showQueue(queue);
+  if(queue?.queued)$('mqLongest').replaceChildren(timerCell(Math.floor(queue.longest_ms/1000),true));
   text('mainTitle',mixed?'共用桌位':'个人球桌');
   text('usedLabel',mixed?'共用桌占用':'个人桌占用');
   const c=d.counts;
@@ -124,6 +149,7 @@ function render(d){
 }
 let timer,serial=0,polling=true,logged=false;
 function conceal(){
+  showQueue(null);
   trends.reset();playerAnalytics.clear();ticking=[];
   visible('report',false);
   for(const id of ['map','rows','history','friendRows','friendMap'])$(id).replaceChildren();

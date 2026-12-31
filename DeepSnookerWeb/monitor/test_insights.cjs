@@ -144,7 +144,9 @@ async function verify(browser,width){
   const advance=async()=>{
     const response=p.waitForResponse(r=>r.url().endsWith('/monitor/data'));
     await p.clock.runFor(5000);await response;
-    await p.waitForFunction(()=>!document.getElementById('retry').disabled,null,{polling:50});
+    // Use the selector engine under the real CSP. The page clock is paused
+    // and the final 401 hides the button, but refresh still re-enables it.
+    await p.locator('#retry:enabled').waitFor({state:'attached'});
   };
   await advance();await advance();
   assert.equal(calls.members,1);await advance();

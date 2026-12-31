@@ -9,6 +9,7 @@
 <meta name="description" content="DeepSnooker 斯诺克物理仿真与人机对战。使用 3D 杆后视角或 2D 俯视球桌进行对战、球形训练和仿真分析。">
 <title>DeepSnooker · 斯诺克物理仿真与人机对战</title>
 <!--SETUP_SCRIPTS-->
+<link rel="stylesheet" href="/play/queue.css">
 </head>
 <body>
 <picture>
@@ -20,6 +21,7 @@
   <nav aria-label="项目资料">
     <a href="/" class="back">返回首页</a>
     <a href="/docs#guide" class="learnLink">操作手册</a>
+    <a href="/replays">比赛记录</a>
     <a href="/docs" class="guide">项目文档</a>
     <a href="https://github.com/Luisliuu/DeepSnooker" rel="noopener noreferrer" target="_blank">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
   </nav>
@@ -30,7 +32,8 @@
     <h2>斯诺克物理仿真与人机对战</h2>
     <p>2D 与 3D 球桌共用物理引擎和比赛规则。引擎模拟旋转、碰撞、库边反弹与落袋，AI 根据球形和比分规划进攻、防守与解球。</p>
     <nav class="links" aria-label="项目功能">
-      <a class="primary" href="/match">对战模式</a>
+      <a class="primary" href="/match#friends">联机大厅</a>
+      <a href="/match">人机对战</a>
       <a href="/practice">训练模式</a>
       <a href="/tutorial" class="firstLesson">新手教程</a>
       <a href="/studio">仿真分析</a>
@@ -52,7 +55,7 @@
         <div class="split">
           <label><input type="radio" name="opponent" value="human" checked><span>人机对战</span></label>
           <label><input type="radio" name="opponent" value="local"><span>同桌双人</span></label>
-          <label><input type="radio" name="opponent" value="friend" id="friendMode"><span>好友约战</span></label>
+          <label><input type="radio" name="opponent" value="friend" id="friendMode"><span>联机大厅</span></label>
         </div>
       </fieldset>
       <label class="setting" id="levelBox">AI 水平
@@ -86,8 +89,18 @@
       </div>
       <p id="aidNote" aria-live="polite"></p>
     </fieldset>
-    <section id="friends" hidden aria-label="好友约战">
+    <section id="friends" hidden aria-label="联机大厅">
       <div id="entrance">
+        <section id="openHall" hidden aria-labelledby="hallTitle">
+          <div class="hallHead"><h2 id="hallTitle">公开约战</h2><span id="roomCount"></span>
+            <button type="button" id="reloadHall">刷新</button></div>
+          <div id="openSeats"></div>
+          <p id="hallNote" role="status"></p>
+        </section>
+        <div id="visibility">
+          <label><input id="listRoom" type="checkbox">公开招募对手</label>
+          <small id="visibilityNote">仅凭邀请链接或房间号加入</small>
+        </div>
         <div id="friendSettings">
           <label for="seconds">每杆限时</label>
           <select id="seconds">

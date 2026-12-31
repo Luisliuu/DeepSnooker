@@ -38,6 +38,10 @@ td:nth-child(1):after{content:" 号桌"}td:nth-child(3):after{content:" 杆"}
 td:nth-child(n+4):before{display:block;color:#63726d;font-size:11px}
 td:nth-child(4):before{content:"距上次操作"}td:nth-child(5):before{content:"距上次请求"}td:nth-child(6):before{content:"预计释放"}
 }
+#queueMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:14px 0}
+#queueMetrics strong{display:block;color:#104e3f;font-size:clamp(18px,2.5vw,27px);line-height:1.45;font-weight:600}
+#queueRange{border:1px solid #c5d4cb;border-radius:5px;background:#fffefa;padding:6px 10px;color:inherit;font:inherit}
+@media(max-width:800px){#queueMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -53,6 +57,17 @@ td:nth-child(4):before{content:"距上次操作"}td:nth-child(5):before{content:
 <div><span>已暂存球局</span><strong id="cached"></strong><small>不占球桌名额</small></div>
 <div><span>自动腾桌次数</span><strong id="released"></strong><small id="split"></small></div>
 </div>
+<section id="queueSummary" hidden>
+<div class="line"><h2>后台匹配</h2>
+<select id="queueRange" aria-label="匹配统计周期"><option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option></select></div>
+<div id="queueMetrics">
+<div>当前排队<strong id="qPeople"></strong><small id="qConfirm"></small></div>
+<div>最长等待<strong id="qLongest"></strong><small id="qMean"></small></div>
+<div>匹配成功<strong id="qSuccess"></strong><small id="qSamples"></small></div>
+<div>平均匹配时间<strong id="qTime"></strong><small>按成功入场人次计算</small></div>
+</div>
+<p class="muted">排队与等待为实时快照。按北京时间统计，双方确认开局计一次。耗时从各自入队算到开局，含倒计时。手动入座、再战和取消不计。</p>
+</section>
 <section><div class="line"><h2>桌位分布</h2><div class="legend"><span class="empty">可用</span><span class="active">使用中</span><span class="busy">处理中</span><span class="due">即将释放</span></div></div>
 <div id="map"></div><p id="policy" class="muted"></p></section>
 <div class="bottom">
@@ -80,6 +95,25 @@ const modes={ai:'人机',local:'同桌双人',friend:'好友约战',practice:'�
 const labels={opened:'入桌',idle:'无操作腾桌',absent:'失联腾桌',resumed:'恢复球局',full:'满桌请求',reused:'替换最早空闲的暂存局',expired:'球局到期'};
 const cell=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n};
 let latest;
+function queueReport(){
+  const q=latest?.matchmaking,range=el('queueRange');
+  el('queueSummary').hidden=!q||!!latest.degraded;
+  if(!q||latest.degraded)return;
+  const elapsed=ms=>ms<60000?(ms/1000).toFixed(1)+' 秒':duration(Math.floor(ms/1000));
+  range.disabled=!q.days;
+  put('qPeople',q.queued+' 人');
+  put('qConfirm','含 '+q.confirming+' 人确认中');
+  put('qLongest',q.queued?elapsed(q.longest_ms):'—');
+  put('qMean',q.queued?'平均 '+elapsed(q.waiting_ms/q.queued):'当前无人排队');
+  let pairs=0,total=0;
+  for(const [day,n,ms] of q.days||[]){
+    if(day>q.day-Number(range.value)){pairs+=n;total+=ms}
+  }
+  put('qSuccess',q.days?pairs+' 次':'—');
+  put('qSamples',q.days?range.selectedOptions[0].textContent+' · '+(2*pairs)+' 人次':'暂无统计数据');
+  put('qTime',pairs?elapsed(total/(2*pairs)):'—');
+}
+el('queueRange').onchange=queueReport;
 function freshness(){
   const stale=!latest||Math.abs(Date.now()/1000-latest.updated)>16;
   const live=latest?.running&&!stale;
@@ -92,6 +126,7 @@ function freshness(){
 window.tableSnapshot = data=>{
   if(data.port!==port)return;
   latest=data;
+  queueReport();
   const c=data.counts;
   el('report').hidden=false;
   put('updated',clock(data.updated)+' 更新 · 每 5 秒');

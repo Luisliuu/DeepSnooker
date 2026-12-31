@@ -2,7 +2,7 @@ import {tableFit} from './view.js';
 
 const $=id=>document.getElementById(id);
 const parts=[
- ['table','球桌画面','轻点目标球瞄准，横拖调方向。杆后竖拖调高度。绕台或回放时拖动会移动镜头。'],
+ ['table','球桌画面','轻点目标球瞄准，横拖调方向。按住 W 上下移动鼠标调视高，触屏可竖拖。绕台或回放时拖动会移动镜头。'],
  ['roomHome','首页','点左上角标志回到首页。个人局可从原浏览器继续，离开好友赛不会暂停比赛。'],
  ['mode','全台 / 杆后','切换俯视和三维瞄准。按钮写的是下一种视角。电脑按 V。'],
  ['orbit','绕台观察','拖动画面只移动镜头，点台面换中心。再点杆后回到原瞄准方向。'],
@@ -16,18 +16,18 @@ const parts=[
  ['help','操作说明','从这里打开控件介绍、按关键词查操作，或在练习桌重看出杆教程。'],
  ['settings','球桌设置','换台呢、球杆和场景，调镜头、击球音量和左手模式。改外观前可以看预览。'],
  ['fullscreen','全屏','扩大球桌显示区域。再点一次或按 F 退出。某些手机浏览器会保留系统栏。'],
- ['face','母球打点盘','点按或拖动。上高杆、下低杆，左右加塞。红点是所选打点，青圈是皮头初触位置。'],
+ ['face','母球打点盘','点按或拖动打点盘。电脑也可按住 E 移动鼠标，或按数字键选点，5 回中。红点是所选打点，青圈是皮头初触位置。'],
  ['centerTip','打点回中','清除高低杆与侧塞，回到中杆。抬杆角度需要在旁边的角度面板中调整。'],
  ['lift','杆尾仰角','点角度数字，拖杆尾抬高或放低。绿弧表示能通过的范围，点「完成」收起。'],
  ['pivotToggle','加塞方式','选择平移、固定手架或固定后手。刚开始用平移，改变打点时能保持原杆向。'],
  ['curve','力度曲线','点一下在线性和轻推之间切换。轻推档让小力度更容易控制。切换不会立刻击球。'],
  ['forecast','预演力度','完整模拟先用 20% 预演。等计算完成，点这个数字采用预演力度，再点「击球」出杆。'],
- ['powerLabel','当前力度','这是实际选取的力度百分比。点刻度、拖动杆把或滚动力度尺可以更改。'],
+ ['powerLabel','当前力度','这是实际选取的力度百分比。点刻度、拖动游标或滚动力度尺可以更改。'],
  ['power','力度尺 · 点按预设','点普通刻度只设力度，越靠下越重。完整模拟会更新球路。看好线路，再点「击球」。'],
  ['routeMap','俯视小图','完整模拟下从上方看走位和停点。可以在球桌设置中关闭。'],
- ['grip','金色杆把 · 松手出杆','未预设时从顶端按住往下拉，松手直接打。推回顶部或横移取消。已有预设时拖杆把只改力度。'],
+ ['grip','游标 · 松手出杆','未预设时从顶端按住往下拉，松手直接打。推回顶部或横移取消。已有预设时拖游标只改力度。'],
  ['strike','击球','确认方向、打点和预设力度后点一次。提交后等球停稳，练习中可以撤回。'],
- ['cancel','清空力度','取消预设，金色杆把复位。现在可以回拉出杆，也能重新摆球。'],
+ ['cancel','清空力度','取消预设，游标复位。现在可以回拉出杆，也能重新摆球。'],
  ['arrange','手动摆球','清空预设后打开俯视编辑器，拖球或添加球。「应用球形」会清分并替换起始球形。'],
  ['manage','球局与判罚','查看当前应击球、D 区选位、指定彩球、处理犯规或查看结果。观战时从这里退出。'],
  ['pauseGame','暂停','暂停个人对战并查看局面。在线比赛不会提供这个暂停按钮。'],
@@ -179,7 +179,7 @@ export function tableCoach(read){
         const hint=step==='cancelPull'?
           (s.amount?'保持按住，推回顶部。现在松手会出杆。':'已推回顶部，可以松手。'):
           (s.amount?'松手将直接出杆。想取消就推回顶部。':'继续向下拉到约 20%。');
-        display('grip',s.amount?'当前力度 '+s.percent:'已握住杆把',hint);
+        display('grip',s.amount?'当前力度 '+s.percent:'已按住游标',hint);
       }
       return;
     }
@@ -198,10 +198,10 @@ export function tableCoach(read){
       if(moved&&index<path.indexOf('review'))index=path.indexOf('review');
       if(moved&&['cancelPull','pull'].includes(step)){
         if(step==='pull'&&wasPull){next();return}
-        return display('undo','已提交这一杆','点「撤回」后再试。从顶部杆把起拉，推回原处再松手可取消。');
+        return display('undo','已提交这一杆','点「撤回」后再试。从顶部游标起拉，推回原处再松手可取消。');
       }
       if(s.amount&&['undo','cancelPull','pull'].includes(steps[index])){
-        return display('cancel','先清空预设','点 × 让金色杆把回到顶部。有预设时，拖动杆把只会调整力度。');
+        return display('cancel','先清空预设','点 × 让游标回到顶部。有预设时，拖动游标只会调整力度。');
       }
     }
     switch(steps[index]){
@@ -233,7 +233,7 @@ export function tableCoach(read){
       case 'preset':{
         if(s.amount)return next();
         const r=$('track').getBoundingClientRect();
-        return display('track','点刻度，只预设','点高亮处的普通刻度。松手不会击球。完整模拟会按新力度预览球路。',new DOMRect(r.left,r.top+r.height*.32-14,r.width,28));
+        return display('track','点刻度，只预设','点高亮处的普通刻度。松手不会击球。完整模拟会按新力度预览球路。',new DOMRect(r.left+r.width/2-20,r.top+r.height*.32-14,40,28));
       }
       case 'clear':
         if(!s.amount)return next();
@@ -253,9 +253,9 @@ export function tableCoach(read){
         return display('undo','撤回上一杆','点左下角「撤回」，恢复刚才的球位和分数，再试另一种出杆。');
       case 'cancelPull':
         if(pulled){pulled=false;return next()}
-        return display('grip','先练收杆','按住顶端金色杆把下拉一点，保持按住，推回顶部再松手。直接松手会击球。');
+        return display('grip','先练收杆','按住顶端游标下拉一点，保持按住，推回顶部再松手。直接松手会击球。');
       case 'pull':
-        return display('grip','回拉，松手直接打','从金色杆把向下拉到约 20%，松手就打。无需再点「击球」。');
+        return display('grip','回拉，松手直接打','从游标向下拉到约 20%，松手就打。无需再点「击球」。');
       case 'tip':
         if(s.x!==initial.x||s.y!==initial.y)return next();
         return display('face','拖动打点盘','在白色圆盘上轻点或拖动，试一下偏下的位置。上高杆，下低杆，左右加塞。');
@@ -276,7 +276,7 @@ export function tableCoach(read){
         if(!s.lift)return next();
         return display('done','收起面板','点「完成」，回到瞄准。');
       case 'graduate':return display('pivotToggle','继续试加塞','点这里可以换加塞方式。先用平移，观察偏离中心后的球路。');
-      case 'finish':return display($('help').offsetWidth?'help':'settings','两种出杆方式','点刻度后确认，拉顶部杆把后松手。问号和球桌设置中还能跟练打点或查看按钮用途。');
+      case 'finish':return display($('help').offsetWidth?'help':'settings','两种出杆方式','点刻度后确认，拉顶部游标后松手。问号和球桌设置中还能跟练打点或查看按钮用途。');
     }
   }
   $('mapTable').onclick=mapControls;

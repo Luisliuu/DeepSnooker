@@ -250,7 +250,7 @@ function ruling(lock){
     else items.push('<strong>'+player(playing.player)+' 出杆</strong>')
   }else if(computerTurn()){
     items.push('<strong>'+(cpuPaused?'AI 已暂停':busy?'AI 正在试算…':'轮到 AI')+'</strong>');
-    if(p)items.push(p.reason+'，AI 得 '+p.penalty+' 分，正在选择如何继续');
+    if(p)items.push(p.reason+'，AI 得 '+p.penalty+' 分，正在选择如何继续',p.miss_reason||'');
     else if(s.tie_choice)items.push('平分争黑 · AI 选择开球方');
     else if(s.miss_count>=2)items.push('已警告 · 再次未先碰应击球将判负');
     else items.push('应击'+nameOf(s.on))
@@ -260,12 +260,10 @@ function ruling(lock){
     items.push('<strong>平分争黑</strong>抽签由 '+who+' 选择开球方',button('A',player(0)+' 开球','从 D 区开球'),button('B',player(1)+' 开球','从 D 区开球'))
   }else if(p){
     items.push('<strong>'+player(p.offender)+' 犯规</strong><span>'+p.reason+'，'+who+' 得 '+p.penalty+' 分</span>');
-    if((!p.count&&p.failed)||p.free_review)items.push('<small>裁判复核</small>');
-    if(p.count)items.push('<strong>再次 Miss</strong>');
-    else if(p.failed)items.push(review('miss','判 Miss',p.miss,'裁判可根据是否尽力解球、是否需要罚分调整判罚'));
+    if(p.miss_reason)items.push('<strong>'+p.miss_reason+'</strong>');
+    if(p.score_check)items.push((p.needed_before?'出杆前分差':'罚分后分差')+' '+p.score_check.gap+' · 落后方可追 '+p.score_check.available+' 分');
     if(p.free_review)items.push(review('free','自由球',s.free_ball,'裁判复核犯规后是否形成斯诺克。母球在手时考虑整个 D 区'));
-    const why=p.failed&&!p.count?(p.needs_snookers?'已需要罚分，非故意漏击通常不判 Miss':!p.visible?'直线被挡，请裁定是否已尽力解球':''):'';
-    let prompt=p.count?'再选复位重解将发出判负警告':why;
+    let prompt=p.count?'再选复位重解将发出判负警告':'';
     if(s.in_hand)prompt+=(prompt?' · ':'')+'母球在手';
     items.push('<div class="options">'+button('accept',who+' 自己打','接受现位，有自由球可在下一步指定',true)+
       button('play_again','让杆 · 现位续打','让 '+player(p.offender)+' 从现位继续打，取消自由球')+
@@ -830,8 +828,8 @@ $('help').onclick=()=>show('球房指南','<p><strong>瞄准</strong>　点击�
   '<p><strong>扎杆与跳球</strong>　力度最高 8 q，仰角最高 85°。选择练习球形即可试打。扎杆用高仰角配合偏心打点，跳球用高仰角靠近中心击打。金线是首段飞行，圆圈标出落台点。选择 0.1× 慢放可看清越球过程。双人计分会判罚首段腾空直接越球。</p>'+
   '<p><strong>人机对战</strong>　左上角选择我先或 AI 先。AI 会选位、出杆、处理对手犯规，得分后继续击球。可切换入门、标准、高手、大师、连杆和精控连杆。连杆档会预演最多三杆，再用走位网络估算后续机会。高手、大师和连杆的出杆误差相同。精控连杆把误差倍数从 0.55 降到 0.25。点「暂停 AI」或按 Esc，已提交的杆会完成。撤销到 AI 回合时点击「继续 AI」。在「工具 → AI 决策」查看选择依据。</p>'+
   '<p><strong>比赛</strong>　自由击球允许任意进球。标准球局开球、母球落袋或飞出台面时，可直接拖母球在高亮 D 区内选位。进红球后可指定彩球。平分争黑时由抽签方选择开球人。</p>'+
-  '<p><strong>判罚</strong>　犯规后先复核 Miss 和自由球，再选自己打、让犯规方在现位续打或判 Miss 后复位重解。复位保留罚分。若能打到全球，连续两次失误后再次复位会警告，再次未先碰应击球判负。</p>'+
-  '<p><strong>自由球</strong>　犯规留下斯诺克时，选择自己打，默认按实际首碰认定自由球，也可手动指定。自由球按原目标计分。让杆或复位会取消自由球。D 区遮挡用多点检查，是否尽力由双方裁定。自动连打遇到判罚会暂停。</p>'+
+  '<p><strong>判罚</strong>　系统自动判定 Miss。只有判了 Miss 才可恢复原球位让对方重打，罚分保留。出杆前或罚分后已超分，通常只能自己打或让对方从现位打。若原位可正面击中，复位后再漏击仍判 Miss。收到警告后原位再次漏击将输掉本局。</p>'+
+  '<p><strong>自由球</strong>　犯规留下斯诺克时，选择自己打，默认按实际首碰认定自由球，也可手动指定。自由球按原目标计分。让杆或复位会取消自由球。D 区遮挡用多点检查。自动连打遇到判罚会暂停。</p>'+
   '<p><strong>工具</strong>　「推荐一杆」会填入 AI 试算的杆法。开启出杆波动时，下方的试杆得分次数只供参考，悬停可查看停点分布。「自动连打」让 AI 代替双方出杆，按 Esc 停止。球形可以保存为 JSON 文件。</p>');
 window.addEventListener('keydown',e=>{
   if($('dialog').open)return;

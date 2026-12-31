@@ -9,6 +9,7 @@ TABLE_PAGES = ('/studio', '/flat', '/game')
 
 # Routes are explicit. Adding a file to home/ or play/ alone never exposes it.
 HOME = {
+    'online.js': 'text/javascript', 'online.css': 'text/css',
     'site.css': 'text/css', 'site.js': 'text/javascript',
     'arena.jpg': 'image/jpeg', 'arena-1920.webp': 'image/webp', 'mark.svg': 'image/svg+xml',
 }
@@ -16,8 +17,8 @@ PLAY = (
     'tutorial.css', 'tutorial.js', 'lesson-data.js', 'coach.js', 'review.css', 'review.js',
     'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js', 'spatial.js', 'views.js',
     'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css',
-    'live.js', 'bulletin.js', 'options.js', 'scoreboard.js', 'play.js',
-    'prediction.js', 'predict-worker.js', 'predictor.js',
+    'queue.js', 'queue.css', 'live.js', 'bulletin.js', 'options.js', 'scoreboard.js', 'play.js',
+    'archive.js', 'archive.css', 'career.js', 'progress.js', 'prediction.js', 'predict-worker.js', 'predictor.js',
 )
 
 
@@ -84,6 +85,9 @@ def build_assets(paths, root, table_json, *, usage=False, portal=None):
                     '当日去重记录于跨日后清除，汇总数据保留 90 天。</p>'
                 ).encode())
             scripts = b''
+            if url in ('/match','/practice'):
+                scripts += (b'<link rel="stylesheet" href="/home/online.css">'
+                            b'<script defer id="block-online" src="/home/online.js"></script>')
             if url == '/practice':
                 scripts += b'<script defer src="/board.js"></script>'
             if url in ('/practice', '/tutorial'):
@@ -117,4 +121,10 @@ def build_assets(paths, root, table_json, *, usage=False, portal=None):
         assets[url] = (mime, raw, compressed, etag)
         if mime != 'text/html':
             assets[prefix + url] = assets[url]
+    # Seatless playback shares the table markup, renderer and transport only.
+    page = assets['/game'][1].replace(b' data-web="ROOM_NONCE"', b' class="archive"')
+    page = page.replace(b'/play/play.js"', b'/play/archive.js"')
+    page = page.replace(b'</head>', b'<link rel="stylesheet" href="' + prefix.encode() + b'/play/archive.css"></head>')
+    page = page.replace(b'<script defer src="' + prefix.encode() + b'/table-use.js"></script>', b'')
+    assets['/replays'] = ('text/html', page, None, None)
     return assets

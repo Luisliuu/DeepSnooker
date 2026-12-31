@@ -18,6 +18,21 @@ class Monitor(unittest.TestCase):
                     tables=[dict(slot=4,quiet=2,seen=2,age=12,shots=1,busy=False,mode='practice',remaining=88)],
                     events=[dict(kind='opened',slot=4,ago=12)])
         self.publish()
+    def test_legacy_or_bad_queue_never_breaks_tables(self):
+        report=lambda:m.project(self.d,time.time(),8794)
+        self.assertNotIn('matchmaking',report())
+        today=(self.d['updated']+28800)//86400
+        q=dict(day=today,queued=2,confirming=2,longest_ms=5000,waiting_ms=9000,days=[[today,1,12000]])
+        self.d['matchmaking']=q
+        self.assertEqual(report()['matchmaking'],q)
+        for bad in (dict(confirming=1),dict(queued=True),dict(waiting_ms=12000),
+                    dict(days=[[today,1,1,'hidden']]),dict(days=[[today-30,1,1000]])):
+            self.d['matchmaking']=dict(q,**bad)
+            self.assertNotIn('matchmaking',report())
+            self.assertEqual(report()['used'],1)
+        self.d.update(matchmaking=q,degraded=True)
+        self.assertNotIn('matchmaking',report())
+
     def publish(self):
         self.feed.write_text('window.tableSnapshot('+json.dumps(self.d)+');\n')
     def call(self,path='data',code=200,body=None,sid='',**overrides):

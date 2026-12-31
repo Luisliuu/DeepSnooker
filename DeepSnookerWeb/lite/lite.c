@@ -217,7 +217,7 @@ static void advance(Ball *p,double time,double roll){
     p->rx=p->u*=k; p->ry=p->v*=k;
     if(!k)p->active=0;
 }
-static void launch(Ball *p,double az,double elev,double drive,double left,double up,double crown,double mass){
+static void launch(Ball *p,double az,double elev,double drive,double left,double up,double crown,double mass,int half_squirt){
     double c=cosine(az*DEG),s=sine(az*DEG),ce=cosine(elev*DEG),se=sine(elev*DEG);
     double radius=R*1000;
     double x=left*radius/(radius+crown),y=up*radius/(radius+crown);
@@ -228,6 +228,9 @@ static void launch(Ball *p,double az,double elev,double drive,double left,double
     double along=v*(ce*cosine(pitch)-.6*se*sine(pitch));
     double yaw=-2.5*mass*x*lever/(radius*(1+mass*(1+2.5*sq(lever))));
     double side=v*yaw*norm(ce,.6*se);
+    // Half the projected yaw, not the end mass or the spin arm. The sum of
+    // the unturned and turned unit vectors points along their angle bisector.
+    if(half_squirt && side)side*=along/(along+norm(along,side));
     double k=along/max(norm(along,side),1e-12);
     p->u=k*(c*along-s*side);
     p->v=k*(s*along+c*side);
@@ -661,13 +664,13 @@ static void record(int n,double ms){
     }
     frame_count++;
 }
-API(trace) int trace(int n,double az,double elev,double drive,double left,double up,double crown,double mass,double roll){
+API(trace) int trace(int n,double az,double elev,double drive,double left,double up,double crown,double mass,double roll,int half_squirt){
     if(n<1||n>MAX_BALLS||!(drive>0&&drive<=8)||!(roll>0))return 0;
     for(int i=0;i<n;i++){
         balls[i]=(Ball){.x=positions[i].x,.y=positions[i].y};
         removed[i]=0;
     }
-    launch(&balls[0],az,elev,drive,left,up,crown,mass);
+    launch(&balls[0],az,elev,drive,left,up,crown,mass,half_squirt);
     frame_count=0;
     record(n,0);
     double first_ms=0;

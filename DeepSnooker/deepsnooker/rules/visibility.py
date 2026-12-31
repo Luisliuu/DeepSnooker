@@ -1,8 +1,43 @@
 """Obstruction, full-ball visibility and touching-ball tests."""
 import math
 from deepsnooker.physics.multiball import SKIN
-from deepsnooker.rules.state import D, legal
+from deepsnooker.physics.rails import LIMITS, near_pocket
+from deepsnooker.rules.state import CX, CY, D, legal
 from deepsnooker.rules.placement import hand_positions
+
+
+def direct_target(balls, azimuth_deg):
+    """First ball on the intended line, before execution noise or cue impact.
+
+    A narrow cone guards against grazing another ball or a near-double hit.
+    Keep the same tolerances in DeepSnookerWeb/play/game.js. Distances in m.
+    """
+    x,y = balls['cue']
+    def ray(angle):
+        theta = math.radians(angle)
+        dx,dy = math.cos(theta),math.sin(theta)
+        rail = min((math.copysign(limit,axis)-offset)/axis
+                   for axis,limit,offset in ((dx,CX-D/2,x-CX),(dy,CY-D/2,y-CY))
+                   if abs(axis)>1.e-9)
+        first,second,hit = rail,math.inf,None
+        for k,(u,v) in balls.items():
+            if k=='cue':
+                continue
+            u,v = u-x,v-y
+            forward,side = u*dx+v*dy,u*dy-v*dx
+            if forward<=0 or abs(side)>=D:
+                continue
+            t = forward-math.sqrt(D*D-side*side)
+            if t<first:
+                first,second,hit = t,first,k
+            else:
+                second = min(second,t)
+        return hit if second-first>.0005 else None
+
+    hit = ray(azimuth_deg)
+    if hit and ray(azimuth_deg-.12)==hit and ray(azimuth_deg+.12)==hit:
+        return hit
+    return None
 
 
 def _obstacles(cue,target,others):
@@ -86,6 +121,50 @@ def sightlines(balls,on):
                 visible = True
                 break
     return visible,False
+
+
+def _sealed(centre,blockers):
+    """Prove that the entire circle one diameter away is inaccessible on the bed.
+
+    Merge blocked arcs, not a fixed ray sample. Leave tangencies and pocket
+    jaws open so a very narrow possible escape is not called impossible.
+    """
+    arcs = []
+    def add(angle,half):
+        start = (angle-half)%math.tau
+        end = start+2*half
+        arcs.append((start,end))
+        if end>math.tau:
+            arcs.append((0.,end-math.tau))
+
+    for q in blockers:
+        r = math.dist(centre,q)
+        if r<2*D-SKIN:
+            cosine = (r*r+D*D-(D-SKIN)**2)/(2*r*D)
+            add(math.atan2(q[1]-centre[1],q[0]-centre[0]),math.acos(min(1.,cosine)))
+    xy = centre[0]-CX,centre[1]-CY
+    for axis,offset in enumerate(xy):
+        gap = LIMITS[axis]-abs(offset)
+        along = xy[1-axis]
+        if 0<=gap<D and not any(near_pocket(axis,along+t) for t in (-D,0.,D)):
+            add(axis*math.pi/2+(math.pi if offset<0 else 0),math.acos(gap/D))
+    end = 0.
+    for a,b in sorted(arcs):
+        if a>end:
+            return False
+        end = max(end,b)
+    return end>=math.tau
+
+
+def enclosed(balls,on):
+    """Sufficient, not necessary, evidence of an impossible escape (3.14a.ii)."""
+    targets = [p for k,p in balls.items() if legal(k,on)]
+    blockers = [p for k,p in balls.items() if k!='cue' and not legal(k,on)]
+    if not targets or len(blockers)<2:
+        return False
+    cue = balls['cue']
+    return (all(_sealed(p,blockers) for p in targets) or
+            (all(math.dist(cue,p)>2*D for p in targets) and _sealed(cue,blockers)))
 
 
 def touching(s):

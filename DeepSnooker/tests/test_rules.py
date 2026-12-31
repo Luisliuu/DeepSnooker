@@ -4,6 +4,7 @@ import math
 import unittest
 from copy import deepcopy
 
+from deepsnooker.rules.referee import prepare_stroke
 from room_server import Session, Conflict
 from snooker_room import Room, rules, CX, CY, D, SPOTS
 from sp_rules import ARC, BAULK, decide, in_d, place, sightlines, snookered
@@ -189,17 +190,97 @@ class MatchOptions(unittest.TestCase):
         self.assertEqual(end['winner'],1)
         self.assertTrue(end['done'])
 
-    def test_snookered_miss_referee_and_no_three_strike(self):
+    def test_snookered_misses_stop_at_score_limit_without_three_strike(self):
         s = layout()
-        for _ in range(4):
+        for _ in range(5):
             p,_ = play(s)
-            self.assertFalse(p['pending']['miss'])
+            self.assertTrue(p['pending']['miss'])
+            self.assertFalse(p['pending']['visible'])
             self.assertFalse(p['done'])
+            s = decide(p,'replace')
+            self.assertEqual(s['miss_count'],0)
+        self.assertEqual(s['scores'],[0,20])
+        p,_ = play(s,moves={'cue':[.49,CY]})
+        self.assertEqual(p['scores'],[0,24])
+        self.assertTrue(p['free_ball'])
+        self.assertFalse(p['pending']['miss'])
+        self.assertIn('罚分后超分',p['pending']['miss_reason'])
+        self.assertEqual(p['pending']['score_check'],dict(gap=24,available=20))
+        for value in (True,False):
+            with self.assertRaises(ValueError):
+                decide(p,'miss',value=value)
+        with self.assertRaises(ValueError):
+            decide(p,'free',value=False)
+        with self.assertRaises(ValueError):
+            decide(p,'replace')
+        for action,turn in (('accept',1),('play_again',0)):
+            result = decide(p,action)
+            self.assertEqual(result['turn'],turn)
+            self.assertEqual(result['balls'],p['balls'])
+            self.assertEqual(result['scores'],[0,24])
+            self.assertFalse(result['miss_count'])
+
+    def test_thin_contact_and_new_free_ball_do_not_give_trailer_extra_points(self):
+        s = layout(cue=[.5,.8],red1=[.5,1.8],blue=[.54,1.3],black=SPOTS['black'])
+        for side in (0,1):
+            s['turn'] = side
+            s['scores'] = [17*side,17*(1-side)]
+            p,_ = play(s)
+            self.assertTrue(p['free_ball'] and p['pending']['visible'])
+            self.assertFalse(p['pending']['miss'])
             with self.assertRaises(ValueError):
                 decide(p,'replace')
-            s = decide(decide(p,'miss',value=True),'replace')
-            self.assertEqual(s['miss_count'],0)
-        self.assertEqual(s['scores'],[0,16])
+            # Previously saved manual approvals must not unlock replacement.
+            p['pending']['miss'] = True
+            with self.assertRaises(ValueError):
+                decide(p,'replace')
+            for key in ('miss_reason','impossible_attempt','needed_before'):
+                del p['pending'][key]
+            p['pending']['needs_snookers'] = False
+            with self.assertRaises(ValueError):
+                decide(p,'replace')
+            self.assertEqual(decide(p,'accept')['turn'],1-side)
+
+    def test_extra_shots_are_only_available_to_the_striker(self):
+        s = layout()
+        s.update(free_ball=True,scores=[0,22])
+        p,_ = play(s)
+        self.assertFalse(p['pending']['needed_before'])
+        self.assertTrue(p['pending']['needs_snookers'])
+        s['scores'] = [22,0]
+        p,_ = play(s)
+        self.assertTrue(p['pending']['needed_before'])
+        self.assertFalse(p['pending']['miss'])
+        self.assertIn('出杆前已超分',p['pending']['miss_reason'])
+        self.assertEqual(p['pending']['score_check'],dict(gap=22,available=20))
+
+    def test_removing_a_red_on_the_foul_changes_the_score_limit(self):
+        s = layout(cue=[.5,.8],red1=[.5,1.8],pink=[.8,1.1],black=SPOTS['black'])
+        s['scores'] = [0,10]
+        p,_ = play(s,'pink',['red1'])
+        self.assertEqual((p['on'],p['scores']),('pink',[0,16]))
+        self.assertFalse(p['pending']['miss'])
+        self.assertTrue(p['pending']['needs_snookers'])
+
+    def test_impossible_escape_replays_direction_and_strength_only_for_sealed_lie(self):
+        from deepsnooker.rules.visibility import enclosed
+        for centre in ('cue','red1'):
+            balls = {'cue':[.48,CY],'red1':[1.2,CY]}
+            x,y = balls[centre]
+            for j,k in enumerate(('green','blue','black','pink')):
+                a = math.pi*j/2
+                balls[k] = [x+math.cos(a)*D*1.1,y+math.sin(a)*D*1.1]
+            self.assertTrue(enclosed(balls,'red'))
+            room = Room()
+            before = room.reset(mode='match',balls=balls)
+            for drive,angle,miss in ((.1,0,True),(1,0,False),(1,90,True)):
+                for frames in (False,True):
+                    pending = room.preview(dict(drive=drive,azimuth_deg=angle),frames=frames)['state']['pending']
+                    self.assertEqual(pending['miss'],miss)
+                    self.assertEqual(pending['impossible_attempt'],not miss)
+            self.assertEqual(room.observe(),before)
+            del balls['green']
+            self.assertFalse(enclosed(balls,'red'))
 
     def test_snookers_required_before_or_after(self):
         s = layout(cue=[.5,.8],red1=[.5,1.8],black=[1.,3.])
@@ -211,8 +292,15 @@ class MatchOptions(unittest.TestCase):
         s['scores'] = [0,11]
         p,_ = play(s)
         self.assertTrue(p['pending']['miss'])
+        self.assertFalse(p['pending']['needs_snookers'])
         back = decide(p,'replace')
-        self.assertTrue(play(back)[0]['pending']['miss'])
+        repeat,_ = play(back)
+        self.assertTrue(repeat['pending']['needs_snookers'])
+        self.assertTrue(repeat['pending']['miss'])
+        self.assertIn('不受分差限制',repeat['pending']['miss_reason'])
+        self.assertEqual(decide(repeat,'replace')['miss_count'],2)
+        current = decide(repeat,'play_again')
+        self.assertFalse(play(current)[0]['pending']['miss'])
 
     def test_pending_state_is_transactional_and_shared(self):
         session = Session()
@@ -226,9 +314,14 @@ class MatchOptions(unittest.TestCase):
             session.command('decision',dict(version=s['version'],decision='play_again'))
         with self.assertRaises(ValueError):
             issue('decision',decision='nominate',ball='blue')
+        for value in (False,True):
+            with self.assertRaises(ValueError):
+                issue('decision',decision='miss',value=value)
         self.assertEqual(shot,session.room.observe())
-        self.assertFalse(issue('decision',decision='free',value=False)['free_ball'])
-        issue('decision',decision='free',value=True)
+        for value in (False,True):
+            with self.assertRaises(ValueError):
+                issue('decision',decision='free',value=value)
+        self.assertEqual(shot,session.room.observe())
         issue('decision',decision='accept')
         s = issue('decision',decision='nominate',ball='blue')
         self.assertEqual(session.room.suggest()['target'],'blue')
@@ -274,7 +367,7 @@ class Scoring(unittest.TestCase):
                 manual = decide(s,'nominate',ball=colour)
                 cleared = decide(manual,'nominate',ball=None)
                 for start in (s,manual,cleared):
-                    after,shot = play(start,colour,[colour])
+                    after,shot = play(prepare_stroke(start,0),colour,[colour])
                     self.assertEqual((shot['free_ball_used'],shot['free_ball_on']),(colour,'red'))
                     self.assertEqual((shot['points'],shot['penalty']),(1,0))
                     self.assertEqual(after['balls'][colour],SPOTS[colour])
@@ -283,22 +376,24 @@ class Scoring(unittest.TestCase):
                     self.assertFalse(after['free_ball'])
 
     def test_auto_free_ball_is_one_stroke_only(self):
-        s = free_position()
+        s = prepare_stroke(free_position(),0)
         self.assertEqual(play(s,'blue',['blue','red1'],hits=['blue','red1'])[1]['points'],2)
         self.assertTrue(play(s,'blue',hits=['blue','black'])[1]['foul'])
         self.assertTrue(play(s,'red1',['blue'])[1]['foul'])
         self.assertTrue(play(s,None,['blue'])[1]['foul'])
         self.assertTrue(play(s,'blue')[1]['foul'])  # snooker with the nominated ball
-        self.assertFalse(play(s,'red1',['red1'])[1]['foul'])
-        self.assertTrue(play(dict(s,free_ball=False),'blue',['blue'])[1]['foul'])
+        self.assertFalse(play(decide(s,'nominate',ball='original'),'red1',['red1'])[1]['foul'])
+        self.assertTrue(play(dict(s,free_ball=False,nomination=None),'blue',['blue'])[1]['foul'])
         s = free_position(cue=[.45,CY],yellow=[1.25,CY],black=[.85,CY],blue=[.8,1.])
+        original = decide(s,'nominate',ball='original')
+        s = prepare_stroke(s,0)
         for pots in (['black'],['yellow'],['black','yellow']):
             after,result = play(s,'black',pots)
             self.assertEqual((result['points'],result['penalty']),(2,0))
             self.assertIn('black',after['balls'])
             self.assertFalse(after['free_ball'])
         self.assertEqual(play(s,'black',['cue'])[1]['penalty'],4)
-        self.assertEqual(play(s,'yellow',['yellow'])[1]['points'],2)
+        self.assertEqual(play(original,'yellow',['yellow'])[1]['points'],2)
 
     def test_tutorial_foul_nomination_and_real_pot(self):
         room = Room('freeball',mode='match')
@@ -308,7 +403,7 @@ class Scoring(unittest.TestCase):
         self.assertFalse(s['pending']['visible'])
         self.assertEqual(s['remaining'],43)
         self.assertFalse(decide(s,'play_again')['free_ball'])
-        self.assertFalse(decide(decide(s,'miss',value=True),'replace')['free_ball'])
+        self.assertFalse(decide(s,'replace')['free_ball'])
         room.decide('accept')
         room.decide('nominate',ball='blue')
         shot = room.ai_step(frames=True)
@@ -356,12 +451,14 @@ class Scoring(unittest.TestCase):
     def test_declaring_a_colour_after_red(self):
         s = layout()
         s['on']='color'
-        self.assertEqual(play(s)[1]['penalty'],7)
+        with self.assertRaisesRegex(ValueError,'指定彩球'):
+            play(s)
+        self.assertEqual(prepare_stroke(s,0)['nomination'],'blue')
         chosen = decide(s,'nominate',ball='blue')
         self.assertEqual(play(chosen)[1]['penalty'],5)
         self.assertEqual(play(chosen,'black')[1]['penalty'],7)
         self.assertEqual(play(chosen,'blue',['blue'])[1]['points'],5)
-        self.assertEqual(play(s,'blue',['black'])[1]['penalty'],7)
+        self.assertEqual(play(prepare_stroke(s,0),'blue',['black'])[1]['penalty'],7)
 
     def test_last_black_scratch_tie_and_re_spot(self):
         for pot in (True,False):

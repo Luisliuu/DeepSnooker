@@ -47,12 +47,24 @@ def in_d(p):
     return p[1] <= BAULK+1.e-12 and math.dist(p,SPOTS['brown']) <= ARC+1.e-12
 
 
-def remaining(s):
+def remaining(s, *, include_turn=True):
     reds = sum(k.startswith('red') for k in s['balls'])
     colors = [VALUES[k] for k in s['balls'] if k in COLORS]
     high = max(colors,default=0)
-    bonus = (1+high if s['on']=='red' else VALUES.get(s['on'],0)) if s.get('free_ball') else 0
-    return sum(colors)+reds*(1+high)+(high if s['on']=='color' else 0)+bonus
+    left = sum(colors)+reds*(1+high)
+    if include_turn:
+        if s['on']=='color':
+            left += high
+        if s.get('free_ball'):
+            left += 1+high if s['on']=='red' else VALUES.get(s['on'],0)
+    return left
+
+
+def chase_points(s):
+    """A tie is enough. Only the striker can use this visit's extra colour/free ball."""
+    turn = s['turn']
+    lead = s['scores'][turn]-s['scores'][1-turn]
+    return abs(lead),remaining(s,include_turn=lead<0)
 
 
 def initial(in_hand=False):

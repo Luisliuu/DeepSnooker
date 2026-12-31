@@ -44,11 +44,11 @@ def _lies(lie):
     """A target choice applies before the stroke, also on noisy misses."""
     for pos in _positions(lie):
         s = pos.state
-        if s['nomination']:
+        if s['nomination'] or s.get('play_original'):
             yield pos
             continue
         if s['on']!='color':
-            yield pos
+            yield pos.apply('nominate',ball='original') if s['free_ball'] else pos
         if s['free_ball'] or s['on']=='color':
             for k in VALUES:
                 if k in s['balls'] and (s['on']=='color' or not legal(k,s['on'])):

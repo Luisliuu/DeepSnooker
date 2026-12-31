@@ -34,6 +34,8 @@ class TableChat:
         Thread(target=cleanup, name='chat-expiry', daemon=True).start()
 
     def exchange(self, player, seat, info, data):
+        if info.get('listed') or info.get('role') is not None:
+            raise AccountError('公开对局不开放文字聊天。',403)
         if (info.get('viewer') is not False or info.get('me') not in (0,1) or
                 type(info.get('host')) is not bool or info.get('phase') not in ('playing','finished') or
                 info.get('peer') not in ('online','away')):

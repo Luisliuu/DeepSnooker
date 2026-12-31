@@ -17,9 +17,23 @@
 <script defer src="/board.js"></script>
 <script type="module" src="/play/play.js"></script>
 <link rel="stylesheet" href="/equipment.css">
+<link rel="stylesheet" href="/play/queue.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="icons"><defs>
+<linearGradient id="ashTone"><stop stop-color="#75421e"/><stop offset=".22" stop-color="#dbab6f"/><stop offset=".4" stop-color="#f9e2b3"/><stop offset=".72" stop-color="#e0b780"/><stop offset="1" stop-color="#73471f"/></linearGradient>
+<linearGradient id="brassTone"><stop stop-color="#7d4b16"/><stop offset=".28" stop-color="#f4bb5c"/><stop offset=".45" stop-color="#fff9cc"/><stop offset=".67" stop-color="#dca251"/><stop offset="1" stop-color="#73451e"/></linearGradient>
+<linearGradient id="blackTone"><stop stop-color="#100e0a"/><stop offset=".26" stop-color="#342619"/><stop offset=".35" stop-color="#755c49"/><stop offset=".5" stop-color="#271d19"/><stop offset="1" stop-color="#090807"/></linearGradient>
+<g id="meterStick" stroke="none">
+  <path fill="#78b2c3" d="M6 5V2Q10 -1 14 2V5Z"/>
+  <path fill="url(#brassTone)" d="M6 5h8v9H6Z"/>
+  <path fill="url(#ashTone)" d="M6 14H14L19 314H1Z"/>
+  <path stroke="#6c3818" stroke-opacity=".48" stroke-width=".8" d="M6 58Q10 17 14 58M6 87Q10 40 14 87M5 123Q10 64 15 123M4 158Q10 97 16 158M4 199Q10 123 16 199"/>
+  <path fill="#b16c36" d="M2 249Q4 211 10 176Q16 211 18 249L19 313H1Z"/>
+  <path fill="url(#blackTone)" d="M2 250Q3 233 10 186Q17 233 18 250L19 316H1Z"/>
+  <path fill="url(#brassTone)" d="M2 244H18V247H2ZM1 306H19V310H1Z"/>
+  <path fill="#111311" d="M1 314H19V318Q10 321 1 318Z"/>
+</g>
   <symbol id="logo" viewBox="0 0 40 40"><path stroke-width="3" d="M5 30V5h12a15 15 0 1 1 0 30H9"/><path d="m3 37 15-15" stroke-width="2.6"/><circle cx="22" cy="18" r="5.5" fill="currentColor" stroke="none"/><circle cx="23.5" cy="16.5" r="1.5" fill="#fff" stroke="none"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h11m5 0h2M3 12h9m5 0h4"/><circle cx="9.5" cy="6" r="2.2"/><circle cx="14.5" cy="12" r="2.2"/><circle cx="16.5" cy="18" r="2.2"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17h.01"/></symbol>
@@ -105,12 +119,18 @@
       <button id="curve" title="切换力度曲线" aria-label="切换力度曲线"><svg><use href="#i-linear"/></svg><span>线性</span></button>
       <div class="reading">
         <button id="forecast" hidden disabled></button>
-        <output id="powerLabel" for="power"></output>
       </div>
-      <button id="power" title="拖动杆把松手击球，或点刻度预设力度" disabled aria-label="点刻度预设力度。从杆把向下回拉，松手出杆。回推到顶或横移取消。键盘上下调节，回车出杆。">
+      <button id="power" data-meter="scale" aria-keyshortcuts="Q" title="拖动游标松手击球，或点刻度预设力度" disabled aria-label="点刻度预设力度。从游标向下回拉，松手出杆。回推到顶或横移取消。键盘上下调节，回车出杆。">
         <span class="ruler" id="track">
-          <span id="fill"></span><span id="previous" hidden></span>
-          <span id="grip"></span>
+          <svg class="meterCue" viewBox="0 0 20 320" preserveAspectRatio="none" aria-hidden="true"><use href="#meterStick"/></svg>
+          <svg class="meterArc" viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M10 0Q50 150 10 300" stroke="#120e09" stroke-opacity=".5" stroke-width="6"/>
+            <path d="M10 0Q50 150 10 300" stroke="#fff6df" stroke-opacity=".48" stroke-width="2"/>
+            <path d="M15 0h9M18.8 15h2M22.2 30h5M25.2 45h2M27.8 60h5M30 75h9M31.8 90h5M33.2 105h2M34.2 120h5M34.8 135h2M35 150h9M34.8 165h2M34.2 180h5M33.2 195h2M31.8 210h5M30 225h9M27.8 240h5M25.2 255h2M22.2 270h5M18.8 285h2M15 300h9" stroke="#fff4cd" stroke-width="1.2" opacity=".8"/>
+            <path class="arcActive" d="M10 0Q50 150 10 300" stroke="#ffcb75" stroke-width="4"/>
+          </svg>
+          <span class="meterFill" id="fill"></span><span id="previous" hidden></span>
+          <span id="grip" class="meterGrip"><output id="powerLabel" for="power"></output></span>
         </span>
       </button>
       <div class="commit">
@@ -162,12 +182,13 @@
         <button id="reset" aria-label="重新开始" title="重新开始，恢复初始球形并清零"><svg><use href="#i-retry"/></svg><span>重新开始</span><span class="short">重开</span></button>
       </div>
       <div id="fine">
+        <div id="mouseKeys" aria-hidden="true"><span><span class="heightKey"><kbd>W</kbd> 视高</span><span class="spinKey"><kbd>E</kbd> 打点</span></span><span><kbd>S</kbd> <span id="keyPower">预设力度</span></span></div>
         <button id="left" title="向左微调，按住连续调整" aria-label="向左微调"><svg><use href="#i-left"/></svg></button>
         <button id="wheel" title="左右拖动微调方向" aria-label="左右拖动微调方向"><span></span><i></i></button>
         <button id="right" title="向右微调，按住连续调整" aria-label="向右微调"><svg><use href="#i-left"/></svg></button>
       </div>
       <div id="contact">
-        <div id="face" role="group" tabindex="0" aria-label="母球打点，点按、拖动或用方向键调节高低杆和左右塞">
+        <div id="face" aria-keyshortcuts="E" role="group" tabindex="0" aria-label="母球打点，点按、拖动或用方向键调节高低杆和左右塞">
           <div id="disc"><i></i><b></b><span id="spot"></span><span id="hitRing" hidden></span></div>
         </div>
         <output id="spin"></output>
@@ -203,15 +224,17 @@
     <div id="topics"></div>
     <div id="plainHelp">
     <p><strong>全屏</strong>　按 F 或点右上角全屏图标进入或退出全屏。按住台面可临时隐去两侧操作，松手恢复。</p>
-    <p><strong>瞄准</strong>　横拖调方向，短拖更细。竖拖或滚动台面上的滚轮调视线。双指张合或按住 Shift 滚动可前后移动。右上角「球桌设置」可调节、锁定或复位杆后距离。有辅助时点球可对准球心，拖底部刻度或按住两侧箭头微调。点「全台」切换俯视，点「杆后」返回。</p>
+    <p><strong>瞄准</strong>　横拖调方向，短拖更细。按住 W 上下移动鼠标或用滚轮调视高，触屏可竖拖。双指张合或按住 Shift 滚动可前后移动。右上角「球桌设置」可调节、锁定或复位杆后距离。有辅助时点球可对准球心，拖底部刻度或按住两侧箭头微调。点「全台」切换俯视，点「杆后」返回。</p>
     <p><strong>辅助</strong>　简易扩散显示首碰方向。完整模拟按当前杆法和力度预估球路。白线表示母球，金线表示首碰球，浅蓝表示其他球，圆圈标记预计停点。大力击球、连续碰库和球堆碰撞后，实际走位可能明显不同。未选力度时以 20% 试算，点百分比采用试算力度。设置中可开启俯视小图。零辅助关闭球路、球心吸附和放大镜。</p>
     <p><strong>绕台</strong>　点「绕台」或按 O，横拖环绕，竖拖升降，滚轮或双指缩放，轻点切换观察中心。点「角袋」或「中袋」看近景，再按一次换到下一个袋口。点「返回杆后」保留瞄准、杆法和预设力度。</p>
     <p><strong>回放</strong>　击球后点「回放」。可暂停、拖动进度、慢放、切换机位。直接拖动进入自由镜头，点球跟随它。「保存机位」把当前角度存到本杆的机位菜单，再选中它后可删除。时间轴上短线为碰撞，金点为落袋。空格暂停，方向键逐步查看，Esc 退出。</p>
     <p><strong>打点</strong>　直接点按或拖动打点盘，上为高杆，下为低杆，左右为加塞。点下方的准星回中，角度图标调整仰角。抬杆时拖动球杆尾部，绿色弧段为可用角度。白线表示手动设定，球杆会自动避开库边和障碍球。</p>
+    <p><strong>打点预设</strong>　按住 E 移动鼠标调整打点，松键保留，按 Esc 还原。数字键按小键盘方位选点，4 左塞、6 右塞、8 高杆、2 低杆、5 回中，四角为组合杆法。按住 Shift 再按数字可加大偏移。</p>
     <p><strong>加塞方式</strong>　先用中杆瞄准，再点打点盘下的加塞方式。平移保持杆向。固定手架时向右摆后手得到左塞，固定后手时向左移手架得到左塞。可以拖动滑条或直接选打点。支点距离按台面投影计算，回中撤销这次转角。</p>
     <p><strong>视角随杆</strong>　在杆后视角打开加塞面板，勾选「视角随杆」让镜头随杆轴移动和转向。关闭后沿原瞄准线观察。球桌设置中也能切换，击球后的跟随球路可单独设置。</p>
     <p><strong>击点</strong>　红点是杆轴偏移，青色圈是沿原瞄准方向、按实际仰角看到的球面初触位置。勾选弧面皮头后，按 9.6 mm 曲率半径估算接触点并计算速度、侧旋和挤压。</p>
-    <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从金色杆把下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
+    <p><strong>键鼠出杆</strong>　按住 S 下拉鼠标预设力度，松键后按空格击球。在球桌设置开启「滑动出杆」后，按住 S 后拉，再向上送过起点，送得越快力度越大。提前松开 S 取消。</p>
+    <p><strong>出杆</strong>　点力度尺预设力度，再点「击球」。也可从游标下拉，松手击球。点尺顶切换线性和轻推。点 × 清除预设。力度尺上滚轮每次调 1%，按住 Shift 调 5%。推回顶端或向台面横移可取消。侧边短线记录上一杆的行程。</p>
     <p><strong>键盘</strong>　← → 调方向，拖动时按 Shift 细调，↑ ↓ 调力度，回车或空格出杆，Esc 取消。E 调打点，R 调抬杆，V 切换视角。调杆时方向键细调，回车结束。</p>
     </div>
   </div>
@@ -237,9 +260,35 @@
       </div>
     </section>
     <section class="playPreferences" aria-label="操作与声音">
+    <a class="recordsLink" href="/replays" target="_blank" rel="noopener">比赛记录与回放　↗</a>
     <button id="settingsHelp">新手教程与操作说明　→</button>
     <p id="saveStatus" hidden></p>
     <p id="glError" hidden>本机无法使用 WebGL 2，已保留同一球局的 2D 视图。可刷新重试。</p>
+    <section class="meterSettings" aria-labelledby="meterTitle">
+      <div class="meterHeading"><strong id="meterTitle">力度尺样式</strong><span>瞄准时按 Q 切换</span></div>
+      <div id="meterChoices" role="group" aria-labelledby="meterTitle">
+        <button type="button" data-meter="scale" aria-pressed="false"><span class="meterCode">A</span><span class="meterMini" aria-hidden="true"></span><span>刻度</span></button>
+        <button type="button" data-meter="glow" aria-pressed="false"><span class="meterCode">B</span><span class="meterMini" aria-hidden="true"></span><span>光轨</span></button>
+        <button type="button" data-meter="cells" aria-pressed="false"><span class="meterCode">C</span><span class="meterMini" aria-hidden="true"></span><span>分段</span></button>
+        <button type="button" data-meter="shaft" aria-pressed="false"><span class="meterCode">D</span><span class="meterMini" aria-hidden="true"></span><span>球杆</span></button>
+        <button type="button" data-meter="bow" aria-pressed="false"><span class="meterCode">E</span><span class="meterMini" aria-hidden="true"></span><span>弧尺</span></button>
+        <button type="button" data-meter="classic" aria-pressed="false"><span class="meterCode">F</span><span class="meterMini" aria-hidden="true"></span><span>经典</span></button>
+        <button type="button" data-meter="quiet" aria-pressed="false"><span class="meterCode">G</span><span class="meterMini" aria-hidden="true"></span><span>留白</span></button>
+      </div>
+    </section>
+    <section id="mouseOptions" aria-label="键鼠操作">
+      <div class="spinGuide">
+        <div class="keyGrid" aria-hidden="true"><kbd>7</kbd><kbd>8</kbd><kbd>9</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></div>
+        <div><strong>打点预设</strong><p>按住 E 移动鼠标，松键保留。数字键按小键盘方位选点，5 回中。按住 Shift 再按数字可加大偏移。</p></div>
+      </div>
+      <label>滑动出杆<input id="slideStroke" type="checkbox" aria-describedby="strokeNote"></label>
+      <p id="strokeNote"></p>
+      <label id="slideRate" hidden>出杆灵敏度<select id="slideSpeed">
+        <option value="2100">低灵敏度</option><option value="1500" selected>标准</option><option value="1000">高灵敏度</option>
+      </select></label>
+      <label>允许左键竖拖调高度<input id="mousePitch" type="checkbox"></label>
+      <p>按住 W 上下移动鼠标或滚动滚轮可升降视角。触屏仍可竖拖。</p>
+    </section>
     <label>瞄准时视角随杆<input id="followCue" type="checkbox"></label>
     <div class="rigDistance">
       <label for="depthEnabled">杆后距离调节

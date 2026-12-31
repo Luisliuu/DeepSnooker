@@ -1,3 +1,5 @@
+import {mountQueue} from '../play/queue.js';
+let matchmaking;
 const page=document.documentElement.dataset.page;
 // The bilingual lobby can serve the shared practice shell without its query.
 // Select the lesson before setup. No seat is opened until the player confirms.
@@ -86,6 +88,10 @@ async function setup(match){
     canvas.setAttribute('aria-label',drills[key].name+'初始球形俯视图');
     $('preview').hidden=false;
   }
+  if(!lesson)matchmaking=mountQueue({setup:true,freeze(){
+    if(busy||dialog.open)return null;
+    lock(true);return {};
+  },release(){lock(false)}});
   const friends=match?friendLobby($,pick):null;
   function options(){
     $('aidNote').textContent={
@@ -214,6 +220,60 @@ function friendLobby($,pick){
   let active=false,room=null,nonce=null,writing=false,checking=false,revision=0;
   const url=()=>location.origin+'/match#room='+room.code;
   const request=(cmd,body)=>SnookerClient.request('friend/'+cmd,body,AbortSignal.timeout?.(10000),nonce);
+  let hallBusy=false,lastHall=-Infinity,full=false;
+  const browsing=()=>active&&!room&&!invite();
+  function visibility(){
+    const listed=$('listRoom').checked;
+    $('visibilityNote').textContent=listed?'登录玩家可入座，仅限快捷短语和表情':'仅凭邀请链接或房间号加入';
+    $('createRoom').textContent=full?'暂无空桌':listed?'创建公开球桌':'创建私密房间';
+    $('createRoom').disabled=writing||full;
+  }
+  function showTables({capacity,free,tables}){
+    full=free===0;
+    $('roomCount').textContent='空桌 '+free+' / '+capacity;
+    const list=$('openSeats'),previous=new Map([...list.children].map(b=>[b.dataset.key,b]));
+    for(const t of tables){
+      let button=previous.get(t.listing);
+      if(!button){
+        button=document.createElement('button');
+        button.type='button';button.className='openSeat';button.dataset.key=t.listing;
+        const summary=document.createElement('span'),action=document.createElement('b');
+        action.textContent='入座';
+        button.append(summary,action);
+        button.onclick=()=>send('join',{listing:t.listing});
+        list.append(button);
+      }
+      previous.delete(t.listing);
+      const label=guide[t.guide]+' · '+(t.seconds?t.seconds+' s':'不限时');
+      const status=t.ready?'房主已准备':'等待对手';
+      if(button.title!==label+status){
+        const detail=document.createElement('small');detail.textContent=status;
+        button.firstChild.replaceChildren(label,detail);
+        button.title=label+status;
+      }
+      button.disabled=writing;
+    }
+    for(const b of previous.values())b.remove();
+    $('hallNote').textContent=tables.length?(full?'满桌时仍可加入已有房间。':'') :
+      full?'暂无空桌，可凭邀请加入已有房间。':'暂无公开约战，可在下方公开招募对手。';
+    visibility();
+  }
+  async function loadHall(force=false){
+    if(!browsing()||hallBusy||writing||document.hidden||(!force&&performance.now()-lastHall<4500))return;
+    hallBusy=true;lastHall=performance.now();$('reloadHall').disabled=true;
+    const current=revision;
+    try{
+      const data=await request('lobby');
+      if(current===revision&&browsing())showTables(data);
+    }catch{
+      if(current===revision&&browsing()){
+        full=false;visibility();$('openSeats').replaceChildren();$('roomCount').textContent='';
+        $('hallNote').textContent='大厅暂时不可用，仍可使用邀请链接。';
+      }
+    }finally{hallBusy=false;$('reloadHall').disabled=false}
+  }
+  $('listRoom').onchange=visibility;
+  $('reloadHall').onclick=()=>loadHall(true);
   function render(){
     const invited=!!invite();
     $('setup').classList.toggle('friends',active);
@@ -222,6 +282,8 @@ function friendLobby($,pick){
     $('guidance').hidden=active&&(!!room||invited);
     if(!active)return;
     $('entrance').hidden=!!room;
+    $('openHall').hidden=$('visibility').hidden=invited;
+    for(const b of $('openSeats').children)b.disabled=writing;
     $('lobby').hidden=!room;
     $('friendSettings').hidden=$('createRoom').hidden=invited;$('cancelInvite').hidden=!invited;
     $('codeLabel').textContent=watching()?'好友邀请你观战':invited?'好友邀请你加入房间':'输入房间号参赛，或输入观战码观看比赛';
@@ -230,7 +292,7 @@ function friendLobby($,pick){
     $('watchRoom').classList.toggle('primary',watching());
     $('joinRoom').classList.toggle('primary',invited);
     for(const id of ['joinRoom','watchRoom','createRoom','readyRoom','leaveRoom'])$(id).disabled=writing;
-    if(!room)return;
+    if(!room){visibility();return}
     const waiting=room.phase==='waiting',joined=room.peer!=='empty';
     $('roomNumber').textContent=room.code;
     $('codeKind').textContent=room.viewer?'观战码':'房间号';
@@ -238,7 +300,7 @@ function friendLobby($,pick){
     $('shareInvite').hidden=joined||room.viewer||!navigator.share;
     $('watchInvite').hidden=!room.watch||room.viewer;
     $('watchNumber').textContent=room.watch||'';
-    $('roomRules').textContent=['随机开球',guide[room.guide],room.seconds?'每杆 '+room.seconds+' 秒':'不限时',
+    $('roomRules').textContent=[room.listed?'公开约战 · 仅限快捷回应':'私密房间','随机开球',guide[room.guide],room.seconds?'每杆 '+room.seconds+' 秒':'不限时',
       room.watch?'观战 '+room.viewers+' 人':'关闭观战'].join(' · ');
     $('leaveRoom').textContent=room.viewer?'退出观战':'退出房间';
     $('leaveRoom').hidden=!room.viewer&&room.phase==='playing';
@@ -250,7 +312,7 @@ function friendLobby($,pick){
       return;
     }
     $('seatMe').textContent=room.host?'你 · 房主':'你';
-    $('seatPeer').textContent=room.host?'好友':'好友 · 房主';
+    $('seatPeer').textContent=room.listed?(room.host?'对手':'房主'):(room.host?'好友':'好友 · 房主');
     $('myReady').textContent=waiting?(room.ready?'已准备':'未准备'):room.phase==='playing'?'比赛中':'本局已结束';
     $('theirReady').textContent=({empty:'等待加入',away:'暂时离线',left:'已离开'})[room.peer]||
       (waiting?(room.peerReady?'已准备':'未准备'):'在线');
@@ -265,6 +327,7 @@ function friendLobby($,pick){
     if(room?.peer==='online'&&data.friend?.peer==='empty')notice('好友已离开，可以重新邀请。');
     if(room?.peer==='empty'&&data.friend?.peer==='online')notice('');
     room=data.friend;
+    if(room?.role)room.host=room.role==='owner';
     nonce=data.nonce;
     if(room&&invite()&&room.code!==invite())notice('你仍在其他房间。请先结束原局再接受邀请。');
     if(active&&waiting&&room?.phase==='playing'){location.replace('/duel');return}
@@ -280,25 +343,26 @@ function friendLobby($,pick){
       if($('friendNotice').textContent==='连接中断，正在重连…')notice('');
       update(data);
     }catch(e){if(id===revision&&e.status!==503)notice('连接中断，正在重连…')}
-    finally{checking=false}
+    finally{checking=false;loadHall()}
   }
   async function send(cmd,body){
     if(!active||writing)return;
     writing=true;revision++;notice('');render();
     try{
+      if(['create','join','watch'].includes(cmd))await matchmaking?.beforeManual();
       const data=await request(cmd,body??{version:room.version});
-      if(cmd==='leave'){room=null;clearInvite()}
+      if(cmd==='leave'){room=null;$('listRoom').checked=false;clearInvite()}
       if(cmd==='watch'&&data.friend.phase!=='waiting'){location.replace('/duel');return}
       update(data);
-    }catch(e){notice(e.status?e.message:'连接中断，请确认房间状态后重试。')}
-    finally{writing=false;render()}
+    }catch(e){notice(e.status||e.name==='Error'?e.message:'连接中断，请确认房间状态后重试。')}
+    finally{writing=false;render();loadHall(true)}
   }
   function clearInvite(){
     history.replaceState(null,'','/match#friends');
     $('code').value='';$('inviteLink').hidden=true;notice('');render();
   }
   $('cancelInvite').onclick=clearInvite;
-  $('createRoom').onclick=()=>send('create',{guide:pick('guide'),seconds:Number($('seconds').value),watch:$('allowWatch').checked});
+  $('createRoom').onclick=()=>send('create',{guide:pick('guide'),seconds:Number($('seconds').value),watch:$('allowWatch').checked,listed:$('listRoom').checked});
   $('joinForm').onsubmit=e=>{
     e.preventDefault();
     send(watching()||e.submitter===$('watchRoom')?'watch':'join',{code:$('code').value.trim()});
@@ -319,7 +383,7 @@ function friendLobby($,pick){
     }
   };
   $('shareInvite').onclick=async()=>{
-    try{await navigator.share({title:'DeepSnooker 好友约战',text:'房间 '+room.code,url:url()})}
+    try{await navigator.share({title:'DeepSnooker 好友对战',text:'房间 '+room.code,url:url()})}
     catch(e){if(e.name!=='AbortError')$('copyInvite').click()}
   };
   function select(){

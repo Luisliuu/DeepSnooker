@@ -139,6 +139,19 @@
 <div><span>在赛选手</span><strong id="playingNow"></strong><small id="allSeats"></small></div>
 <div><span>观战人数</span><strong id="watchNow"></strong><small id="watchRooms"></small></div>
 </div>
+<section id="matching" aria-labelledby="matchingTitle">
+<div class="row"><h2 id="matchingTitle">后台匹配</h2>
+<select id="matchPeriod" aria-label="匹配成功与平均耗时统计周期">
+<option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option>
+</select></div>
+<div class="queueGrid">
+<div><span>当前排队</span><strong id="mqPeople">—</strong><small id="mqConfirm"></small></div>
+<div><span>最长等待</span><strong id="mqLongest">—</strong><small id="mqMean"></small></div>
+<div><span>匹配成功</span><strong id="mqPairs">—</strong><small id="mqTotal"></small></div>
+<div><span>平均匹配时间</span><strong id="mqAverage">—</strong><small id="mqSamples"></small></div>
+</div>
+<p class="sub" id="mqHelp"></p>
+</section>
 <section id="friends" class="floor">
 <div class="row"><h2>联机球桌</h2><div class="legend"><span class="waiting">等待中</span><span class="playing">比赛中</span><span class="finished">已结束</span></div></div>
 <div id="friendMap"></div>

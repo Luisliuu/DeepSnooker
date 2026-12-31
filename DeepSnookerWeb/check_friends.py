@@ -79,6 +79,75 @@ class FriendsTest(unittest.TestCase):
         self.assertEqual(start['me'] + self.request('status', guest)['friend']['me'], 1)
         return (guest, host) if start['me'] else (host, guest)
 
+    def test_public_lobby_visibility_and_revalidation(self):
+        self.request('create', data={'listed': 1}, expected=400)
+        private, secret = self.enter(watch=True)
+        self.assertEqual(self.request('lobby'), dict(free=3,capacity=4,tables=[]))
+        host, info = self.enter(listed=True, guide='off', seconds=30, watch=True)
+        row, = self.request('lobby')['tables']
+        token = row['listing']
+        self.assertEqual(row, dict(listing=token,guide='off',seconds=30,ready=False))
+        self.assertNotIn(token, (info['code'],info['watch'],secret['code'],host[1]))
+        self.request('join', data=dict(listing=token,code=secret['code']), expected=400)
+        self.request('watch', data=dict(listing=token), expected=400)
+        self.web.now = 13
+        self.assertFalse(self.request('lobby')['tables'])
+        self.request('join', data=dict(listing=token),expected=409)
+        self.request('status', host)
+        guest, second = self.enter('join', listing=token)
+        self.assertEqual(info['code'], second['code'])
+        self.assertFalse(self.request('lobby')['tables'])
+        self.request('join', data=dict(listing=token), expected=409)
+        self.request('leave',guest,dict(version=info['version']))
+        self.assertEqual(self.request('lobby')['tables'],[row])
+        self.web.now = 46
+        self.assertEqual(self.request('lobby'),dict(free=4,capacity=4,tables=[]))
+
+    def test_public_reactions_are_fixed_ephemeral_and_players_only(self):
+        a, b = self.pair(listed=True, watch=True)
+        info = self.request('status', a)['friend']
+        self.assertNotIn('host', info)  # no free-text chat claim for the old gateway
+        self.assertIn(info['role'], ('owner','guest'))
+        self.assertIn(b'data-friend="public"', self.web.call('/duel', seat=a)[0])
+        visitor, _ = self.enter('watch', code=info['watch'])
+        send = dict(frame=info['frame'], signal='nice')
+        self.request('reaction', visitor, send, 403)
+        for bad in (dict(send,text='hi'), dict(send,signal='hi'), dict(send,signal=[]),
+                    dict(send,frame=0),dict(send,frame=True),{}):
+            self.request('reaction', a, bad, 400)
+        path = 'state?since=%s&peer=online00.1.' % info['version']
+        self.request(path+'0&cue=0', b, expected=204)
+        self.request('reaction', a, send, 204)
+        self.request('reaction', a, send, 429)
+        update = self.request(path+'0&cue=0', b)
+        self.assertEqual(set(update), {'friend'})
+        self.assertEqual(update['friend']['signal'], 'nice')
+        self.assertEqual(update['friend']['signal_id'], 1)
+        self.assertNotIn('signal', self.request('state', visitor)['friend'])
+        self.request(path+'1&cue=0', b, expected=204)
+        self.web.now += 6
+        self.assertNotIn('signal', self.request('state', b)['friend'])
+        self.request('reaction', a, dict(send,signal='thumb'), 204)
+        self.assertEqual(self.request(path+'1&cue=0', b)['friend']['signal_id'], 2)
+        private, _ = self.pair()
+        self.request('reaction', private, send, 403)
+        self.assertIsInstance(self.request('status', private)['friend']['host'], bool)
+
+    def test_two_users_racing_for_last_public_seat(self):
+        self.rooms.capacity=1
+        self.enter(listed=True)
+        snap = self.request('lobby')
+        self.assertEqual(snap['free'],0)
+        def join(i):
+            try:
+                self.web.app.friends.enter('join',None,str(i),{'listing':snap['tables'][0]['listing']})
+                return 200
+            except friends.Reject as error:
+                return error.status
+        with ThreadPoolExecutor(max_workers=8) as workers:
+            self.assertEqual(sorted(workers.map(join,range(8))),[200]+[409]*7)
+        self.assertFalse(self.request('lobby')['tables'])
+
     def test_invite_is_not_a_seat(self):
         self.web.call('/duel', 303)
         self.request('create', data={'guide':'x'}, expected=400)
@@ -135,6 +204,10 @@ class FriendsTest(unittest.TestCase):
         self.request('step', a, args, 409)
         self.request('step', b, dict(args, version=v+2), 409)
         self.request('decision', a, dict(version=v+2,decision='accept'), 403)
+        self.assertTrue(hit['state']['pending']['miss'])
+        for value in (False, True):
+            self.request('decision', b, dict(version=v+2,decision='miss',value=value), 400)
+        self.assertEqual(self.request('state', b)['state'],hit['state'])
         latest = self.request('decision', b, dict(version=v+2,decision='play_again'))
         self.assertEqual(latest['state']['turn'], 0)
         snap = self.request('state?since=%d' % v, a)

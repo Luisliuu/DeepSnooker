@@ -467,7 +467,11 @@ export function cueRack(renderer,field,tableSample){
     const previous=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
     const clear=renderer.getClearColor(new T.Color());
     if(!target){
-      target=new T.WebGLRenderTarget(w,h,{samples:Math.min(4,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace});
+      // The inspection canvases already render at 1080px or wider and
+      // downsample in CSS. Read this target directly: resolving an MSAA
+      // buffer before readback can alias the read/draw FBOs on SwiftShader.
+      // The table renderer and the depth-of-field pass keep their own AA.
+      target=new T.WebGLRenderTarget(w,h,{samples:0,colorSpace:T.SRGBColorSpace});
       layer=document.createElement('canvas');
     }
     if(w>target.width||h>target.height)target.setSize(Math.max(w,target.width),Math.max(h,target.height));

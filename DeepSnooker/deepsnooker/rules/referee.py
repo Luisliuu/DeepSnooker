@@ -7,10 +7,10 @@ from deepsnooker.physics.cue import RADIUS
 from deepsnooker.physics.multiball import SKIN
 from deepsnooker.rules.state import (
     D, CX, CY, BAULK, ARC, SPOTS, IDS, VALUES, check_balls, next_on, legal, in_d, remaining,
-    initial
+    initial, chase_points
 )
 from deepsnooker.rules.placement import hand_positions, place
-from deepsnooker.rules.visibility import _obstacles, _blocked, snookered, sightlines, touching
+from deepsnooker.rules.visibility import _obstacles, _blocked, snookered, sightlines, touching, enclosed, direct_target
 
 
 def _award(s,winner,reason):
@@ -27,23 +27,77 @@ def concede(state, player, *, disconnected=False):
     return s
 
 
-def _after_foul(s,before,foul,penalty,failed):
+def _miss_verdict(p):
+    """Rule 3.14. Only a restored, full-ball sequence overrides the score."""
+    if not p['failed']:
+        return False,''
+    if p['count'] and p['full_ball']:
+        return True,'原位可正面击中，再次漏击仍判 Miss，不受分差限制。'
+    if p['needs_snookers']:
+        if p['needed_before']:
+            return False,'出杆前已超分，只罚分，不可复位。'
+        return False,'本杆罚分后超分，只罚分，不可复位。'
+    if p['visible']:
+        return True,'有直线可先碰应击球，判 Miss。'
+    if p['impossible_attempt']:
+        return False,'球路封死且已尽力解球，只罚分，不可复位。'
+    return True,'解球未先碰应击球，判 Miss。'
+
+
+def can_replace(state):
+    # The planner also accepts old headless snapshots. Never alter its input.
+    if not state['pending']:
+        return False
+    reviewed = dict(state,pending=state['pending'].copy())
+    upgrade_pending(reviewed)
+    return reviewed['pending']['miss']
+
+
+def _adjudicate(p,before,after,unblocked_hit=None):
+    p.pop('score_check',None)
+    gap,left = chase_points(before)
+    p['needed_before'] = gap>left
+    if not p['needed_before']:
+        gap,left = chase_points(after)
+    p['needs_snookers'] = gap>left
+    if p['failed'] and gap>left:
+        p['score_check'] = dict(gap=gap,available=left)
+    # A snooker by itself is not proof of impossibility. Only test strength
+    # in a sealed position, never by guessing intent from the shot's outcome.
+    if unblocked_hit is not None or 'impossible_attempt' not in p:
+        p['impossible_attempt'] = bool(
+            p['failed'] and not p['needs_snookers'] and not p['visible']
+            and unblocked_hit and enclosed(before['balls'],before['on']) and unblocked_hit())
+    p['miss'],p['miss_reason'] = _miss_verdict(p)
+
+
+def upgrade_pending(s):
+    """Revalidate the referee's award and both score limits without replaying."""
+    p = s.get('pending')
+    if p:
+        scores = s['scores'].copy()
+        scores[1-p['offender']] -= p['penalty']
+        before = dict(p['before'],turn=p['offender'],scores=scores)
+        p.pop('free_review',None)
+        s['free_ball'] = snookered(s['balls'],s['on'],hand=s['in_hand'])
+        _adjudicate(p,before,s)
+
+
+def _after_foul(s,before,foul,penalty,failed,unblocked_hit):
     offender = before['turn']
-    options = any(k!='cue' and not legal(k,s['on']) for k in s['balls'])
     s['free_ball'] = snookered(s['balls'],s['on'],hand=s['in_hand'])
-    count = before.get('miss_count',0) if failed else 0
     visible,full = sightlines(before['balls'],before['on']) if failed else (False,False)
-    needs = any(abs(t['scores'][0]-t['scores'][1])>remaining(t) for t in (before,s))
+    count = before.get('miss_count',0) if full else 0
     if count>=2:
         _award(s,1-offender,'连续三次未先碰到应击球，警告后判负')
         return
-    # A repeated failure after replacement with full ball available is mandatory.
-    miss = bool(count or (visible and not needs))
-    s['pending'] = dict(offender=offender,reason=foul,penalty=penalty,miss=miss,
-                        failed=failed,visible=visible,full_ball=full,needs_snookers=needs,
-                        count=count,free_review=options,
+    s['pending'] = dict(offender=offender,reason=foul,penalty=penalty,
+                        failed=failed,visible=visible,full_ball=full,
+                        count=count,
                         before=dict(balls=deepcopy(before['balls']),on=before['on'],
+                                    free_ball=before.get('free_ball',False),
                                     in_hand=before.get('in_hand',False)))
+    _adjudicate(s['pending'],before,s,unblocked_hit)
 
 
 def decide(state,decision,*,ball=None,position=None,value=None):
@@ -57,18 +111,11 @@ def decide(state,decision,*,ball=None,position=None,value=None):
             raise ValueError('请先选择争黑球的开球方。')
         s.update(turn=value,tie_choice=False)
     elif pending:
-        if decision in ('miss','free'):
-            if type(value) is not bool:
-                raise ValueError('判罚需要布尔值。')
-            if decision=='miss':
-                if not pending['failed'] or pending['count']:
-                    raise ValueError('当前情形不能改判 Miss。')
-                pending['miss'] = value
-            else:
-                if not pending['free_review']:
-                    raise ValueError('台上没有可指定的自由球。')
-                s['free_ball'] = value
-            return s
+        if decision=='miss':
+            raise ValueError('系统自动判定 Miss，不能手动改判。')
+        if decision=='free':
+            raise ValueError('自由球资格由系统判定，不能手动改判。')
+        upgrade_pending(s)
         if decision=='replace' and pending['miss']:
             s.update(pending['before'])
             s['can_claim'] = False
@@ -90,6 +137,10 @@ def decide(state,decision,*,ball=None,position=None,value=None):
             s['miss_count'] = 0
         s['balls'] = balls
     elif decision=='nominate' and (s['free_ball'] or s['on']=='color'):
+        s.pop('play_original',None)
+        if s['free_ball'] and ball=='original':
+            s.update(nomination=None,play_original=True)
+            return s
         if ball is not None:
             if not isinstance(ball,str) or ball=='cue' or ball not in s['balls']:
                 raise ValueError('请指定台上的目标球。')
@@ -105,6 +156,22 @@ def decide(state,decision,*,ball=None,position=None,value=None):
     return s
 
 
+def prepare_stroke(state,azimuth_deg):
+    """Bind the colour before tracing the shot. A manual election always wins."""
+    if (state['mode']!='match' or state.get('nomination') or state.get('play_original')
+            or (state['on']!='color' and not state.get('free_ball'))):
+        return state
+    target = direct_target(state['balls'],azimuth_deg)
+    if state.get('free_ball'):
+        if target and legal(target,state['on']):
+            return dict(state,play_original=True)
+        if target not in COLORS:
+            raise ValueError('请先指定自由球，或选择打原目标球。')
+    elif target not in COLORS or touching(state):
+        raise ValueError('请在出杆前指定彩球。')
+    return dict(state,nomination=target)
+
+
 def expire_clock(state):
     """Optional friend-room clock. A missed deadline never invents a stroke."""
     if state['mode'] != 'match' or state['done']:
@@ -118,7 +185,8 @@ def expire_clock(state):
     return result
 
 
-def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,timed_out=False):
+def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,timed_out=False,
+          unblocked_hit=None):
     """Resolve one actual stroke. Headless play without a decision takes the lie."""
     s = deepcopy(state)
     final = dict(final)
@@ -135,26 +203,19 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,tim
     penalty = 0
     gain = 0 if foul else sum(VALUES.get(k,1) for k in objects)
     s.update(initial(match and (scratch or timed_out and state['in_hand'])))
+    s.pop('play_original',None)
     if match:
-        # A declared colour is binding. With no explicit declaration an obvious
-        # first colour is inferred, preserving the direct training API.
         target = on
         if on=='color':
-            target = nominated or next((k for k in hits if k in COLORS),'color')
+            if not nominated and not timed_out:
+                raise ValueError('请在出杆前指定彩球。')
+            target = nominated or 'color'
         value = VALUES.get(target,1)
         def permitted(k):
             return k==free or legal(k,target)
         touching_on = touching(state)
-        if on=='color' and not nominated:
-            touching_on = []
         if touching_on:
             hits = [touching_on[0]]
-        # Casual play: only an unambiguous first contact can stand in for a
-        # declaration. Never infer from a subsequent collision or a pocket.
-        if state.get('free_ball') and not nominated and on!='color' and not timed_out:
-            options = {k for k in hits if k in COLORS and k in state['balls'] and not legal(k,on)}
-            if len(options)==1:
-                free = next(iter(options))
         failed = not hits or not any(k==free if free else legal(k,target) for k in hits)
         simultaneous = len(hits)>1 and not (
             (free and free in hits and all(permitted(k) for k in hits)) or
@@ -216,9 +277,11 @@ def rules(state,final,hit,pots,*,hits=None,over=(),off_table=(),pushed=False,tim
                 _award(s,1-s['turn'],'仅余黑球，领先超过 7 分')
     s['balls'] = check_balls(final)
     if match and foul and not s['done'] and not s['tie_choice']:
-        _after_foul(s,state,foul,penalty,failed)
+        _after_foul(s,state,foul,penalty,failed,unblocked_hit)
     result = dict(points=gain,penalty=penalty,foul=foul,reward=gain-penalty,
                   player=turn,scratch=scratch)
+    if match and on=='color' and nominated:
+        result['nominated_ball'] = nominated
     if match and free and not timed_out:
         result.update(free_ball_used=free, free_ball_on=on)
     return s,result

@@ -1,0 +1,44 @@
+#onlinePaths{display:none}
+#setup.friends #onlinePaths:not([hidden]){
+  grid-column:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 5px
+}
+#setup.friends #onlinePaths button{
+  min-width:0;display:grid;align-content:center;gap:5px;min-height:88px;line-height:1.4;
+  padding:13px 15px;text-align:left;background:#0a1a16dd;border:1px solid #bbd8c943;border-radius:6px;color:var(--ink)
+}
+#onlinePaths strong{font-size:17px;font-weight:550}
+#onlinePaths small{font-size:12px;color:#aec1b8}
+#setup.friends #onlinePaths button:is(:hover,[aria-pressed=true]){border-color:var(--gold);color:var(--gold);background:#29281dda}
+#setup.friends #visibility label,#setup.friends[data-online=public] #joinForm,
+#setup.friends:not([data-online=public]) #openHall,
+#setup.friends[data-online=""]:has(#entrance:not([hidden])) :is(#guidance,#entrance,#description,#friends:has(#friendNotice:empty)){
+  display:none!important
+}
+#setup.friends #visibilityNote{display:block;padding:2px 0 6px}
+#setup.friends:not([data-online=public]):has(#entrance:not([hidden])){display:block;width:min(100%,465px)}
+#setup.friends:not([data-online=public]) #friends:not([hidden]){display:block;margin-top:14px}
+#setup.friends:not([data-online=public]) #entrance:not([hidden]){display:block}
+@media(max-width:540px){
+  #setup.friends #onlinePaths:not([hidden]){margin-top:12px;gap:8px}
+  #setup.friends #onlinePaths button{padding:10px;min-height:73px}
+  #onlinePaths strong{font-size:15px}
+  #onlinePaths small{font-size:11px}
+}
+
+
+#guestPrompt{width:min(432px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:clamp(20px,5vw,30px);
+  color:#f6f2e9;background:#0e201b;border:1px solid #b0bba84d;border-radius:12px;box-shadow:0 16px 66px #0006}
+#guestPrompt::backdrop{background:#040c0bc2;backdrop-filter:blur(4px)}
+#guestPrompt h2{font-size:clamp(21px,5.8vw,25px);font-weight:550;letter-spacing:.01em;line-height:1.27}
+#guestPrompt p{font-size:15px;color:#e2e7df;line-height:1.7;margin:14px 0 0}
+#guestPrompt #guestPolicy{padding-top:14px;border-top:1px solid #c5d6b92a;font-size:13px;color:#b9c7be}
+#guestPrompt div{display:grid;grid-template-columns:1fr 1.35fr;gap:10px;margin-top:22px}
+#guestPrompt :is(a,button){display:flex;justify-content:center;align-items:center;min-height:46px;padding:6px 9px;font-size:14px;line-height:1.35;border-radius:6px}
+#guestSignIn{background:#edd09b;color:#10251f;font-weight:600}
+#guestSignIn:hover{background:#fce0ac}
+#guestContinue{border:1px solid #9eb5a75e;background:transparent;color:#e3e8e3}
+#guestContinue:hover{border-color:#ecd6ad}
+@media(max-width:359px){#guestPrompt div{grid-template-columns:1fr 1.65fr;gap:6px}#guestPrompt :is(a,button){font-size:13px;padding:6px}}
+
+#setup.friends #viewUpdate{display:none}
+#guestTitle:focus{outline:0}

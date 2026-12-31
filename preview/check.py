@@ -19,6 +19,11 @@ else:  # Historical reference revision before the package migration.
 DATA = json.loads((HERE / 'evaluation.json').read_text(encoding='utf8'))
 
 
+# These examples were recorded with the full end-mass response. Use that
+# named shaft explicitly now that the web game's auto setting halves squirt.
+SHOWCASE_CUE = 'standard'
+
+
 class ShowcaseTests(unittest.TestCase):
     def test_counts(self):
         digest = hashlib.sha256((CORE / 'weights/pot_v1.npz').read_bytes()).hexdigest()
@@ -43,7 +48,7 @@ class ShowcaseTests(unittest.TestCase):
 
     def test_endgame(self):
         case = DATA['endgame']
-        state = Room().reset(mode='match', balls=case['balls'])
+        state = Room(cue_profile=SHOWCASE_CUE).reset(mode='match', balls=case['balls'])
         for deficit, expected in case['by_deficit'].items():
             plan = sp_player.plan(dict(state, scores=[0, int(deficit)]), calculate,
                                   level=case['level'], seed=case['planning_seed'])
@@ -52,7 +57,7 @@ class ShowcaseTests(unittest.TestCase):
 
     def test_replanning(self):
         case = DATA['line']
-        room = Room('line', mode='match', cpu=0, level=case['level'], seed=case['seed'])
+        room = Room('line', cue_profile=SHOWCASE_CUE, mode='match', cpu=0, level=case['level'], seed=case['seed'])
         for i, actual in enumerate(case['actual']):
             result = room.player_step(frames=case['frames'], seed=case['planning_seed'])
             if not i:

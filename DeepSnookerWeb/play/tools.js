@@ -124,12 +124,12 @@ export function poseTools({read,state,change,enabled,refresh}){
   $('lift').onclick=toggle;
   pivotButton.onclick=()=>{
     if(!enabled()||drag)return;
-    if(!pivotPane.hidden){close();return}
+    if(!pivotPane.hidden){close();$('table').focus({preventScroll:true});return}
     close();
     pivotPane.hidden=false;
     pivotButton.setAttribute('aria-expanded','true');
     refresh();
   };
-  $('pivotDone').onclick=close;
+  $('pivotDone').onclick=()=>{close();$('table').focus({preventScroll:true})};
   return {paint,key,release,close,get open(){return !pane.hidden||!pivotPane.hidden},get dragging(){return !!drag}};
 }

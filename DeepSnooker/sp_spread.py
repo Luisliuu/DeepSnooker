@@ -91,7 +91,8 @@ def spread(scene,shot,route=None,*,player=Player(),cloth=Cloth(),n=256,seed=SEED
             limit=resolve(positions[0],stroke.azimuth_deg,stroke.left_mm,stroke.up_mm,stroke.elevation_deg,
                           obstacles=dict(zip(ids[1:],positions[1:])))
             args['elevation_deg']=limit['effective_deg']
-            state,info = cue_impact(**args,endmass_fraction=fraction,extended_tip=True)
+            state,info = cue_impact(**args,endmass_fraction=fraction,extended_tip=True,
+                                    half_squirt=cue_profile=='auto')
         except ValueError:
             if nominal:
                 raise

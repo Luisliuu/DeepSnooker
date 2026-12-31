@@ -36,9 +36,11 @@ if (en) {
 if (target && /^\/(?:en\/)?match\/?(?:\?|$)/.test(requested)) {
   const invite = /^#room=[1-9]\d{5}$/.test(location.hash);
   $('intro').textContent = invite
-    ? text('好友约战需要登录。登录后会自动返回邀请页面。','Sign in to play a friend. You’ll return to your invitation after signing in.')
-    : text('请先登录，再参加好友约战、人机对战、同屏双人或观战。','Sign in to play a friend, play the AI, share a screen or spectate.');
+    ? text('好友对战需要登录。登录后会自动返回邀请页面。','Sign in to play a friend. You’ll return to your invitation after signing in.')
+    : text('请先登录，再进入联机大厅、人机对战、同屏双人或观战。','Sign in to play a friend, play the AI, share a screen or spectate.');
 }
+if (target && location.hash==='#friends')
+  $('intro').textContent=text('登录后进入联机大厅，选择好友对战或大厅匹配。','Sign in to play a friend or find a match in the online lobby.');
 const welcome = $('intro').textContent, title = $('title').textContent;
 $('earlyRules').textContent=$('rules').textContent;
 const passwordMessages={

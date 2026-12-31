@@ -39,6 +39,27 @@ def numbers(obj, keys):
     need(all(type(v) is int and 0<=v<=2**53-1 for v in out.values()))
     return out
 
+def match_stats(data, updated):
+    """Allow only anonymous counts. A partial upgrade must not hide all tables."""
+    out = numbers(data, ('day','queued','confirming','longest_ms','waiting_ms'))
+    need(abs(out['day'] - (updated + 8*3600)//86400) <= 1)
+    need(out['confirming'] <= out['queued'] <= 256 and out['confirming'] % 2 == 0)
+    need(out['longest_ms'] <= out['waiting_ms'] <= out['longest_ms'] * out['queued'])
+    if 'days' in data:
+        days = data['days']
+        need(isinstance(days,list) and len(days)<=30)
+        last = out['day']-30
+        out['days'] = []
+        for row in days:
+            need(isinstance(row,(tuple,list)) and len(row)==3)
+            need(all(type(n) is int and 0<=n<=2**48-1 for n in row))
+            day, pairs, total = row
+            need(last < day <= out['day'] and pairs>0)
+            last = day
+            out['days'].append([day,pairs,total])
+    return out
+
+
 def project(d, now, port):
     # Only export these types and enumerations, even if the game adds fields.
     need(d['port']==port and d['running'] is True and -3<=now-d['updated']<=16)
@@ -53,6 +74,11 @@ def project(d, now, port):
     need(d['used']+d['cached'] <= n*(2 if overlap else 1))
     need(len(d['tables'])==d['used'] and len(d['events'])<=16)
     out['counts']=numbers(d['counts'],LABELS)
+    if d.get('matchmaking') is not None and not d.get('degraded'):
+        try:
+            out['matchmaking'] = match_stats(d['matchmaking'], out['updated'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            pass
     rows=[]; events=[]; seen=set()
     for t in d['tables']:
         row=numbers(t,'slot shots quiet seen remaining age'.split())

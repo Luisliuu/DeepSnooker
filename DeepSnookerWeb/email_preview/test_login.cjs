@@ -169,6 +169,7 @@ async function run() {
     assert.equal(await after.inputValue('#playerName'), '小林球友');
     await after.click('#signOut');
     await after.locator('#accountEntry').filter({hasText: '邮箱登录'}).waitFor();
+    await after.click('[data-path=private]');
     await after.waitForSelector('#createRoom:visible');
     await after.setViewportSize({width: 320, height: 640});
     await capture(after, 'small-lobby');

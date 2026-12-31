@@ -415,7 +415,17 @@ async function run(){
     assert.equal(await el('curve').innerText(),'轻推');
     // Changing the curve, inspecting settings, fine tuning or cancelling
     // a drag should not commit the shot or discard its prepared drive.
-    await el('settings').click();await el('close').click();await ready(player,armed);
+    await el('settings').click();
+    // Wait for the reopened equipment preview to finish its real GPU readback
+    // before leaving settings. A newly created blank canvas must not pass.
+    await ready(player,()=>{
+      const detail=document.querySelector('#panel[open] #cueDetail[data-view]');
+      const strip=document.getElementById('cueProfile');
+      if(!detail||!strip)return false;
+      const pixels=strip.getContext('2d').getImageData(0,strip.height/2,strip.width,1).data;
+      return pixels.some((v,i)=>i%4===3&&v>0);
+    });
+    await el('close').click();await ready(player,armed);
     assert.equal(await el('powerLabel').innerText(),'36%');
     await el('power').hover();await player.mouse.wheel(0,100);
     await ready(player,()=>document.getElementById('powerLabel').textContent==='37%');
@@ -577,8 +587,8 @@ async function run(){
     await player.mouse.up();
     assert.equal(await dial(),aim);
     assert.ok(await el('power').isVisible());
-    await player.mouse.move(mx,my);await player.mouse.down();
-    await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.mouse.up();
+    await player.mouse.move(mx,my);await player.keyboard.down('w');
+    await player.mouse.move(mx+2,my-23);await player.mouse.move(mx+65,my-29);await player.keyboard.up('w');
     assert.equal(await dial(),aim);
     await el('orbit').click();
     await el('stickView').click();

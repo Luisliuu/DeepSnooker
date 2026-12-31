@@ -1,5 +1,5 @@
 import {tableView} from './view.js';
-import {rear,blend,ease,delta,planCamera,during,inspect,walk,pocketView,fixedView,position} from './camera.js';
+import {rear,cueLevel,blend,ease,delta,planCamera,during,inspect,walk,pocketView,fixedView,position} from './camera.js';
 import {clamp} from './stroke.js';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +22,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
   // modes use the same stage whenever WebGL is available.
   let stage,spatial=false,last=null,shown=null,transition=null,track=null,tail=null;
   let rig=null,subject=null,preset='follow',walking=false;
-  let raf=0,height=12,failed=false;
+  let raf=0,height=cueLevel.normal,failed=false;
   const aspect=()=>Math.max(.25,gl.clientWidth/Math.max(1,gl.clientHeight));
   function resize(){
     if(stage)stage.resize();else flat.resize();
@@ -42,7 +42,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     document.body.classList.toggle('webgl',!!stage);
     $('mode').textContent=spatial?'全台':'杆后';
     $('mode').title=spatial?'切换到 3D 全台俯视图':'切换到 3D 杆后视角';
-    canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，竖拖改变观察高度。双指捏合或按住 Shift 滚动调整前后距离。':'全台俯视。点选目标或横拖瞄准。');
+    canvas.setAttribute('aria-label',spatial?'杆后视角。横拖瞄准，按住 W 上下移动鼠标或用滚轮调高度，触屏竖拖。双指或按住 Shift 滚动调远近。':'全台俯视。点选目标或横拖瞄准。');
     shown=transition=track=tail=rig=subject=null;walking=false;preset='follow';
     resize();
   }
@@ -86,7 +86,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     let goal=rear((r?.start||last.balls).cue,sight,height,aspect(),prefs.cueDepth);
     if(r){
       tail=null;
-      if(!track||track.clip!==r)track={clip:r,plan:planCamera(r,goal,aspect())};
+      if(!track||track.clip!==r)track={clip:r,plan:planCamera(r,goal,aspect(),geometry)};
       if(last.replay&&preset!=='follow'){
         if(!rig&&preset!=='rear')goal=fixedView(preset,geometry,r,aspect());
       }else if(last.replay||prefs.follow&&!reduced())goal=during(track.plan,time);
@@ -207,7 +207,7 @@ export async function playerViews(canvas,geometry,prefs,onChange){
     },
     get spatial(){return spatial},get failed(){return failed},get moving(){return !!transition},
     get height(){return height},
-    set height(value){height=clamp(value,6,54);request()},
+    set height(value){height=clamp(value,cueLevel.min,cueLevel.max);request()},
     stop:resetRig,
     point(e,balls){return stage?stage.point(e,balls):flat.point(e,balls,prefs.guide!=='off')},
     magnify(balls,angle){if(!spatial)flat.magnify(balls,angle)}

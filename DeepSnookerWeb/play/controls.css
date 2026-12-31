@@ -22,40 +22,53 @@
 #forecast{min-height:0;height:100%;width:100%;font-size:14px;color:var(--gold);gap:2px}
 #forecast:enabled:before{content:"";width:7px;height:9px;clip-path:polygon(0 0,100% 50%,0 100%);background:currentColor;margin-right:3px}
 #forecast:disabled{opacity:.72}
-.reading:has(#powerLabel:not(:empty)) #forecast:not([data-state=failed]),.reading:has([data-state=failed]) #powerLabel,#powerLabel:empty{display:none}
+#powerArea:has(#powerLabel:not(:empty)) #forecast:not([data-state=failed]),#powerLabel:empty{display:none}
 #power{
  min-height:0;width:100%;position:relative;touch-action:none;cursor:grab;
- -webkit-touch-callout:none;background:none;
+ -webkit-touch-callout:none;background:none;overflow:visible;
 }
-#power:disabled{opacity:.66}
+#power:disabled{opacity:.56}
 #power.busy{opacity:1;cursor:grabbing}
+/* Edge scale. Ticks face the bezel, the moving readout faces the table. */
 .ruler{
- position:absolute;inset:calc(var(--grip)/2) 0;width:32px;margin:auto;
- background:repeating-linear-gradient(#f9f7eec9 0 1px,transparent 1px 25%),
-  repeating-linear-gradient(#f9f7ee80 0 1px,transparent 1px 5%) center/19px 100% no-repeat;
- border-bottom:1px solid #f9f7eec9;filter:drop-shadow(0 1px 1px #0007);
+ position:absolute;inset:calc(var(--grip)/2) 0;width:2px;margin:auto;
+ background:#ffffff59;border-radius:2px;filter:drop-shadow(0 1px 2px #0009);
 }
-.ruler:before,#fill{
- position:absolute;content:"";left:50%;transform:translateX(-50%);top:0;
- height:100%;width:5px;background:#151b19;box-shadow:0 0 0 1px #ffffff33;border-radius:4px;
+.ruler:before{
+ content:"";position:absolute;top:0;bottom:0;left:5px;width:18px;
+ background:linear-gradient(#fff,#fff) left bottom/100% 1px no-repeat,
+  repeating-linear-gradient(to bottom,#fffc 0 1px,transparent 1px 50%),
+  repeating-linear-gradient(to bottom,#fffb 0 1px,transparent 1px 10%) left/60% 100% no-repeat,
+  repeating-linear-gradient(to bottom,#fff7 0 1px,transparent 1px 5%) left/26% 100% no-repeat;
 }
-#fill{height:var(--amount,0%);background:linear-gradient(#fff3d5,#e6b779);box-shadow:none}
-#grip{
+.southpaw .ruler:before{left:auto;right:5px;transform:scaleX(-1)}
+.meterFill{position:absolute;inset:0 0 auto;height:var(--amount,0%);background:#ffe1a5;border-radius:2px}
+.meterGrip{
  position:absolute;z-index:2;width:var(--meter);height:var(--grip);left:50%;
  top:var(--amount,0%);transform:translate(-50%,-50%);display:grid;place-items:center;
 }
-#grip:before{
- content:"";width:34px;height:11px;border-radius:3px;background:
- linear-gradient(90deg,#84512050,transparent 22%,#fffa 65%,#bc7d3d40),
- linear-gradient(#ffebc6,#dcb27a 48%,#b5834c 55%,#dfb47b);
- box-shadow:0 2px 5px #0008,inset 0 1px #fff9;transition:transform .12s;
+.meterGrip:before,.meterGrip:after{content:"";grid-area:1/1;background:#fffdf7}
+.meterGrip:before{width:38px;height:2px;border-radius:2px}
+.meterGrip:after{
+ width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px #15191366,0 1px 4px #0004;
+ transition:transform .14s;
 }
-#grip:after{position:absolute;content:"";width:18px;height:1px;background:#633f24;box-shadow:0 1px #fff8}
-#power:hover #grip:before,#power.busy #grip:before{transform:scale(1.1)}
-#previous{position:absolute;left:-6px;right:-6px;border-top:2px solid #ffdfa4d4}
+#previous{position:absolute;left:-12px;width:9px;height:2px;background:#ffdb98}
+.southpaw #previous{left:auto;right:-12px}
+#powerLabel{
+ position:absolute;top:50%;right:100%;transform:translateY(-50%);pointer-events:none;
+ color:#fffef7;font:500 clamp(15px,1.5vw,20px)/1 Arial,sans-serif;
+ font-variant-numeric:tabular-nums;letter-spacing:-.03em;text-shadow:0 1px 4px #0009;
+}
+.southpaw #powerLabel{right:auto;left:100%}
 .commit{width:100%;display:grid;grid-template-rows:1fr 1fr;justify-items:center}
 #strike,#cancel,#pullHint{width:100%;display:grid;place-items:center;min-height:0}
-#strike{font-size:14px;color:#1b1b18;letter-spacing:.08em;background:var(--gold);text-shadow:none;border-radius:5px;font-weight:600}
+#powerArea #strike{
+ font-size:14px;color:#fff3da;letter-spacing:.08em;font-weight:500;
+ border:1px solid #ffe2ab99;border-radius:8px;background:#0a1614b8;
+}
+#powerArea #strike:enabled:hover{color:#17201d;background:#f4e6cd;text-shadow:none}
+#cancel{color:#ffffffc9}
 #cancel svg{width:17px}
 #pullHint{opacity:.86}
 #pullHint svg{height:19px}
@@ -163,7 +176,184 @@
 }
 #aid option{color:var(--ink);background:#101c19}
 .aid:after{position:absolute;right:8px;top:43%;pointer-events:none}
-#fine{width:clamp(195px,29vw,408px);justify-self:center}
+/* The button, the full stroke length and the grab target are identical for
+   every skin. The grip stays on-axis even when the artwork curves away. */
+.meterArc,.meterCue{position:absolute;display:none;top:0;height:100%;pointer-events:none;overflow:visible}
+[data-meter]:not([data-meter=scale]) .ruler{background:none}
+[data-meter]:not([data-meter=scale]) .ruler:before{display:none}
+[data-meter] .meterGrip:after{pointer-events:none}
+#power:is(:hover,.busy) .meterGrip:after{scale:1.12}
+#power[data-meter] #powerLabel{text-shadow:0 1px 3px #000b,0 0 9px #0007}
+
+/* B. A translucent line and a hollow light ring. */
+[data-meter=glow] .ruler{box-shadow:inset 0 0 0 1px #fff7}
+[data-meter=glow] .meterFill{
+ background:linear-gradient(#f7fffc,#7dfdd8);width:3px;left:-.5px;
+ box-shadow:0 0 7px #7cffd4c2;
+}
+[data-meter=glow] .meterGrip:before{
+ width:27px;height:27px;border-radius:50%;background:#102a28ad;box-shadow:0 0 11px #a2ffe545;
+}
+[data-meter=glow] .meterGrip:after{
+ width:19px;height:19px;background:radial-gradient(circle,#eafff9 0 3px,transparent 4px);
+ border:2px solid #b4ffea;box-shadow:0 0 7px #a2ffe55c;
+}
+[data-meter=glow] #powerLabel{color:#cdfff1;font-weight:400;letter-spacing:.005em}
+
+/* C. Twenty lit bars, all printed on a fixed scale before clipping. */
+[data-meter=cells] .ruler:after,[data-meter=cells] .meterFill{
+ content:"";position:absolute;left:50%;top:0;width:19px;height:100%;transform:translateX(-50%);
+ mask-image:repeating-linear-gradient(transparent 0 1px,black 1px calc(5% - 1px),transparent calc(5% - 1px) 5%);
+}
+[data-meter=cells] .ruler:after{background:#e5ecdf50;z-index:-1}
+[data-meter=cells] .meterFill{
+ background:linear-gradient(#fff3cd 0%,#ffd581 45%,#f19844 78%,#ff624e 100%);
+ clip-path:inset(0 0 calc(100% - var(--amount,0%)) 0);
+}
+[data-meter=cells] .meterGrip:before{width:29px;height:3px;box-shadow:0 0 0 1px #121817ad}
+[data-meter=cells] .meterGrip:after{width:0;height:0;box-shadow:none}
+[data-meter=cells] #powerLabel{font:600 clamp(14px,1.45vw,19px)/1 Consolas,monospace;color:#ffe5ac}
+
+/* D. Tapered ash shaft with an ebony splice and brass collar. */
+[data-meter=shaft] .meterCue{display:block;left:-9px;width:20px}
+[data-meter=shaft] .meterFill{display:none}
+[data-meter=shaft] .meterGrip:before{
+ width:30px;height:9px;border-radius:3px;
+ background:linear-gradient(90deg,#965b2c,#f9d78d 22%,#fff9cf 36%,#d89e58 70%,#775123);
+ box-shadow:0 0 0 1px #341d0c,0 1px 4px #000a,inset 0 1px #fff8;
+}
+[data-meter=shaft] .meterGrip:after{
+ width:26px;height:1px;background:#79451399;border-radius:0;box-shadow:0 1px #ffeeb8;
+}
+[data-meter=shaft] #powerLabel{font-family:Georgia,serif;color:#ffebc5}
+[data-meter=shaft] #previous{margin-left:-7px}
+.southpaw [data-meter=shaft] #previous{margin-left:0;margin-right:-7px}
+
+/* E. The fill is clipped by height so the readout and tip agree at every DPI. */
+[data-meter=bow]{--side:1}
+.southpaw #power[data-meter=bow]{--side:-1}
+[data-meter=bow] .meterArc{display:block;left:-19px;width:40px;transform:scaleX(var(--side))}
+[data-meter=bow] .arcActive{clip-path:inset(0 -8px calc(100% - var(--amount,0%)) -8px)}
+[data-meter=bow] .meterFill{display:none}
+[data-meter=bow] .meterGrip:before,[data-meter=bow] .meterGrip:after,[data-meter=bow] #previous{
+ translate:calc(var(--bow-x,-10px) * var(--side)) 0;
+}
+[data-meter=bow] .meterGrip:before{
+ width:15px;height:15px;rotate:45deg;background:#291e10;border:1px solid #ffdea5;border-radius:2px;
+}
+[data-meter=bow] .meterGrip:after{width:8px;height:8px;rotate:45deg;background:#ffda94;border-radius:1px;box-shadow:none}
+[data-meter=bow] #powerLabel{color:#fff3d6}
+#power[data-meter=bow] #powerLabel{translate:calc(var(--bow-x,-10px) * var(--side)) 0}
+/* F. Original fixed readout and gold pull handle. Keep the same vertical
+   measurement as the other skins, including the last pixel at 100%. */
+[data-meter=classic] .ruler{
+ box-shadow:0 0 0 1.5px #151b19,0 0 0 2.5px #ffffff33;
+}
+[data-meter=classic]:not([data-meter=scale]) .ruler{background:#151b19}
+[data-meter=classic] .ruler:after{
+ content:"";position:absolute;left:50%;transform:translateX(-50%);top:0;bottom:0;width:32px;
+ background:repeating-linear-gradient(#f9f7eec9 0 1px,transparent 1px 25%),
+  repeating-linear-gradient(#f9f7ee80 0 1px,transparent 1px 5%) center/19px 100% no-repeat;
+ border-bottom:1px solid #f9f7eec9;
+ mask-image:linear-gradient(90deg,black calc(50% - 3px),transparent calc(50% - 3px) calc(50% + 3px),black calc(50% + 3px));
+}
+[data-meter=classic] .meterFill{left:-1.5px;width:5px;background:linear-gradient(#fff3d5,#e6b779)}
+[data-meter=classic] .meterGrip:before{
+ width:34px;height:11px;border-radius:3px;background:
+ linear-gradient(90deg,#84512050,transparent 22%,#fffa 65%,#bc7d3d40),
+ linear-gradient(#ffebc6,#dcb27a 48%,#b5834c 55%,#dfb47b);
+ box-shadow:0 2px 5px #0008,inset 0 1px #fff9;transition:transform .12s;
+}
+[data-meter=classic] .meterGrip:after{width:18px;height:1px;background:#633f24;box-shadow:0 1px #fff8;border-radius:0}
+#power[data-meter=classic]:is(:hover,.busy) .meterGrip:before{transform:scale(1.1)}
+#power[data-meter=classic] #previous{left:50%;width:42px;transform:translateX(-50%);background:#ffdfa4d4}
+#powerArea:has([data-meter=classic]) #strike{
+ color:#1b1b18;letter-spacing:.08em;background:var(--gold);text-shadow:none;border:none;border-radius:5px;font-weight:600;
+}
+.reading #powerLabel{position:static;transform:none;font:inherit;color:inherit}
+.reading:has([data-state=failed]) #powerLabel{display:none}
+
+/* G. A fine floating index. Four intervals, no track or filled column. */
+[data-meter=quiet] .ruler:after{
+ content:"";position:absolute;inset:0 -3px;
+ background:linear-gradient(#fffc,#fffc) center top/100% 1px no-repeat,
+  linear-gradient(#fffc,#fffc) center bottom/100% 1px no-repeat,
+  repeating-linear-gradient(transparent 0 calc(25% - 2px),#fff9 calc(25% - 2px) 25%) center/2px 100% no-repeat;
+}
+[data-meter=quiet] .meterFill,[data-meter=quiet] .meterGrip:after{display:none}
+[data-meter=quiet] .meterGrip:before{width:30px;height:2px;background:#fff8e9;border-radius:2px;box-shadow:0 1px 4px #0006}
+#power[data-meter=quiet] #powerLabel{
+ color:#fffaf0;font:400 clamp(19px,1.65vw,24px)/1 "Segoe UI",Arial,sans-serif;letter-spacing:-.04em;
+ font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+[data-meter=quiet] #powerLabel span{font-size:.57em;vertical-align:top;line-height:1.5;margin-left:2px;color:#fff7e8}
+#powerArea:has([data-meter=quiet]) #strike{
+ position:relative;border:0;background:none;font-size:14px;font-weight:500;letter-spacing:.12em;color:#fff9ee;text-shadow:0 1px 5px #0009;
+}
+#powerArea:has([data-meter=quiet]) #strike:after{content:"";position:absolute;width:26px;height:1px;margin-top:28px;background:#ffe6b6c9}
+#powerArea:has([data-meter=quiet]) #strike:hover{color:#ffe0a0}
+#powerArea:has([data-meter=quiet]) #curve svg{display:none}
+#powerArea:has([data-meter=quiet]) #curve{color:#fff9eacd;font-size:12px;letter-spacing:.12em}
+#powerArea:has([data-meter=quiet]) #pullHint{opacity:.52}
+.meterSettings{padding:12px 0;border-bottom:1px solid var(--line)}
+.meterHeading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:10px}
+.meterHeading strong{font-size:14px;font-weight:500}
+.meterHeading span{font-size:12px;color:var(--muted)}
+#meterChoices{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#meterChoices button{
+ display:flex;flex-direction:column;gap:0;min-width:0;padding:0 0 8px;position:relative;
+ font-size:12px;line-height:1.3;color:#c7d4cd;border:1px solid #ffffff1a;
+ border-radius:7px;background:linear-gradient(145deg,#203c34,#10241f 80%);
+}
+.meterCode{font:11px/1 Arial;opacity:.75;padding-top:8px}
+#meterChoices button:hover{border-color:#fff7}
+#meterChoices button[aria-pressed=true]{color:#ffe3b4;border-color:#eec68a;background:linear-gradient(145deg,#444333,#21312a)}
+.meterMini{
+ position:relative;display:block;width:100%;height:94px;pointer-events:none;
+ --amount:42%;--bow-x:9.488px;--grip:26px;--meter:42px;
+}
+.meterMini .ruler{scale:.68 1}
+.meterMini .meterGrip{scale:1 .68;transform-origin:0 0}
+.meterMini .meterArc{stroke-width:3px}
+#meterChoices button{font-size:11px}
+@container (max-width:300px){#meterChoices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.meterSettings{container-type:inline-size}
+@media(max-width:550px),(pointer:coarse){.meterHeading span{display:none}}
+@media(max-width:550px){
+ #meterChoices{gap:4px}
+ #meterChoices button{font-size:11px}
+ .meterMini{height:82px}
+}
+#mouseOptions{padding:4px 0 10px;border-bottom:1px solid var(--line)}
+#mouseOptions label{gap:10px;cursor:pointer;border:0;font-size:14px;min-height:38px}
+#panel #mouseOptions p{margin:0 0 6px;font-size:12px;color:var(--muted);line-height:1.6}
+.spinGuide{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.keyGrid{display:grid;grid-template-columns:repeat(3,22px);gap:3px;flex:none}
+.keyGrid kbd{background:#ffffff0b;border:1px solid #ffffff25;border-radius:4px;text-align:center;font:12px/20px Arial,sans-serif}
+.keyGrid kbd:nth-child(5){color:var(--gold);border-color:currentColor}
+.spinGuide strong{display:block;font-weight:500;margin-bottom:4px}
+[data-mouse-action="spin"] #face{filter:none}
+[data-mouse-action="spin"] #spin{opacity:1}
+#mouseKeys{display:none}
+@media (min-width:840px) and (min-height:520px) and (hover:hover) and (pointer:fine){
+ body:not(.walking,.reviewing) #mouseKeys{
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:1fr 1fr;gap:110px;white-space:nowrap;color:#ffffffc9;width:max-content;
+  pointer-events:none;font-size:11px;line-height:18px;
+ }
+ #mouseKeys>span:first-child{justify-self:end;display:flex;gap:14px}
+ #mouseKeys kbd{
+  display:inline-block;min-width:18px;border:1px solid #fff6;border-radius:4px;
+  text-align:center;font:500 11px/16px Arial,sans-serif;background:#09171659;
+ }
+ body:not(.spatial) #mouseKeys .heightKey{display:none}
+ [data-mouse-action="eye"] #mouseKeys .heightKey kbd,
+ [data-mouse-action="spin"] #mouseKeys .spinKey kbd,
+ :is([data-mouse-action="preset"],[data-mouse-action="slide"]) #mouseKeys>span:last-child kbd{
+  color:#111a18;background:#f4e6cd;text-shadow:none;
+ }
+}
+#fine{position:relative;width:clamp(195px,29vw,408px);justify-self:center}
 #fine button{height:var(--bar);width:var(--bar);flex:none;background:none}
 #fine #wheel{flex:1;position:relative;min-width:0;touch-action:none;cursor:ew-resize;overflow:hidden}
 #wheel span{
@@ -199,7 +389,7 @@
  #centerTip svg,#lift svg{width:15px}
  #centerTip{min-width:32px}
  #degrees{font-size:12px}
- .ruler{width:28px}
+ .ruler:before{width:15px}
 }
 @media(orientation:landscape) and (max-height:550px) and (min-width:551px){
  /* In a shallow viewport keep the readout and cancel next to the

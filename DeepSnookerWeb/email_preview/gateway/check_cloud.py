@@ -173,6 +173,22 @@ def main():
         assert users[audience['id']]['watch']==15 and users[audience['id']]['play']==0
         assert users[other['id']]['play']==15 and users[other['id']]['count']==0
         print('PASS real friend room, both seats, separate spectator time and no room export')
+        # Use fresh browser seats, the same two authenticated players and the real chat bridge.
+        x,y=({k:v for k,v in jar.items() if k!=FRIEND} for jar in (a,c))
+        pub=request(app,'/api/friend/create',x,dict(listed=True))
+        row,=request(app,'/api/friend/lobby',y)['tables']
+        opp=request(app,'/api/friend/join',y,dict(listing=row['listing']))
+        request(app,'/api/friend/ready',y,dict(version=opp['friend']['version']),opp['nonce'])
+        start=request(app,'/api/friend/ready',x,dict(version=pub['friend']['version']),pub['nonce'])
+        for jar,pid,seat in ((x,user,pub),(y,other,opp)):
+            html=request(gateway,'/duel',jar)
+            assert b'data-friend="public"' in html and b'table-chat.js' not in html
+            auth=dict(scope=pid['scope'],nonce=seat['nonce'])
+            request(gateway,endpoint,jar,auth,status=403)
+            request(gateway,endpoint,jar,dict(auth,text='not a preset',id='c'*24),status=403)
+        request(app,'/api/friend/reaction',x,dict(frame=start['friend']['frame'],signal='gg'),pub['nonce'],204)
+        assert request(app,'/api/friend/state',y,nonce=opp['nonce'])['friend']['signal']=='gg'
+        print('PASS public table reactions and denial of chat injection, history and free text on both seats')
         request(gateway,'/account/logout',a,{})
         assert not any(a.get(k) for k in (COOKIE,PERSONAL,FRIEND))
         mine('saves',status=401)

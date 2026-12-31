@@ -1,3 +1,4 @@
+import {previousGame} from './queue.js';
 import {computer,player,matchPrompt,nameOf,nominations} from './game.js';
 
 function node(root,tag,text){
@@ -55,12 +56,21 @@ function placement(root,s,submit){
   choice(group(root),'确认母球位置',()=>submit({decision:'place',position}));
 }
 
-export function ruling(root,s,submit,close,paused,friend,control){
+export function ruling(root,s,submit,close,paused,friend,control,required=false){
   root.replaceChildren();
   node(root,'strong',player(s,0)+'  '+s.scores[0]+'  ∶  '+s.scores[1]+'  '+player(s,1));
   node(root,'p',matchPrompt(s));
-  node(root,'p','当前单杆 '+s.break_score+'　最高单杆 '+s.best+'　台面剩余 '+s.remaining+' 分');
+  node(root,'p','当前单杆 '+s.break_score+'　最高单杆 '+s.best+'　台面剩余 '+(s.table_points??s.remaining)+' 分');
+  if(!s.done&&s.remaining!==s.table_points&&s.table_points!=null){
+    node(root,'p','本次上手最高可得 '+s.remaining+' 分'+(s.scores[0]!==s.scores[1]?' · 落后方可追 '+s.chase_points+' 分':''));
+  }
   const p=s.pending;
+  if(p?.miss_reason)node(root,'p',p.miss_reason);
+  if(p?.score_check){
+    const {gap,available}=p.score_check;
+    node(root,'p',(p.needed_before?'出杆前分差':'罚分后分差')+' '+gap+' · 落后方可追 '+available+' 分');
+  }
+  if(p?.count)node(root,'p','再次复位重解将触发判负警告。');
   if(friend){
     const peer={online:'对手在线',away:'对手离线',left:'对手已离开'}[friend.peer];
     const label=friend.viewer?'观战码 '+friend.watch:'房间 '+friend.code;
@@ -78,38 +88,49 @@ export function ruling(root,s,submit,close,paused,friend,control){
       const row=group(root);
       for(const i of [0,1])choice(row,player(s,i)+'开球',()=>submit({decision:'choose_break',value:i}));
     }else if(p){
-      function review(id,label,value){
-        const box=node(node(root,'label',label),'input');
-        box.type='checkbox';box.checked=value;
-        box.onchange=()=>submit({decision:id,value:box.checked});
-      }
-      if(!p.count&&p.failed)review('miss','判为无意识救球（Miss）',p.miss);
-      if(p.free_review)review('free','判自由球',s.free_ball);
-      if(p.count)node(root,'p','再次复位重解将触发判负警告。');
+      if(s.free_ball)node(root,'p','系统判定自由球。选择自己打后可指定替代球。');
       const row=group(root);
       choice(row,'自己打',()=>submit({decision:'accept'}),true);
-      choice(row,'让杆',()=>submit({decision:'play_again'}));
+      choice(row,'让杆 · 现位续打',()=>submit({decision:'play_again'}));
       if(p.miss)choice(row,'复位重解',()=>submit({decision:'replace'}));
     }else{
       if(s.can_claim)choice(group(root),'确认本局获胜',()=>submit({decision:'claim'}));
       if(s.in_hand)placement(root,s,submit);
       if(s.on==='color'||s.free_ball){
-        const en=location.pathname.startsWith('/en/');
-        const select=node(node(root,'label',s.free_ball?(en?'Free ball (optional)':'自由球（可手动指定）'):'指定彩球'),'select');
-        select.add(new Option(s.free_ball?(en?'Auto · first contact':'自动 · 按实际首碰'):'按首碰判断',''));
-        for(const k of nominations(s))select.add(new Option(nameOf(k),k));
-        select.value=s.nomination||'';
-        select.onchange=()=>submit({decision:'nominate',ball:select.value||null});
-        if(s.free_ball)node(root,'p',en?
-          'Auto uses the first colour hit as the free ball. If you choose a ball, hit it first. It scores the value of the ball on.':
-          '默认按首碰认定自由球。手动指定后须先碰指定球。自由球按原目标球分值计分。');
+        const picker=node(root,'div');picker.className='ballChoice';
+        const title=s.free_ball?'指定自由球':'指定彩球';
+        node(picker,'strong',title);
+        node(picker,'p',required?'无法确定目标。选球后请再次出杆。':'直线目标明确时自动选球。解球或贴球时请先指定。');
+        const list=node(picker,'div');list.setAttribute('role','group');list.setAttribute('aria-label',title);
+        function option(id,label){
+          const button=choice(list,label,()=>submit({decision:'nominate',ball:id}));
+          button.dataset.nominate=id||'auto';
+          button.setAttribute('aria-pressed',String((s.play_original?'original':s.nomination||null)===id));
+          if(id&&id!=='original'){
+            const dot=document.createElement('i');dot.dataset.ball=id;button.prepend(dot);
+          }else button.className='wide';
+        }
+        for(const k of nominations(s))option(k,nameOf(k));
+        if(s.free_ball)option('original','打原目标球');
+        if(!required)option(null,'自动指定');
+        if(required)root.prepend(picker);
       }
       if(s.touching?.length)node(root,'p','贴球 · '+s.touching.map(nameOf).join('、')+'，请打离。');
     }
   }
   const links=group(root);
+  if(s.done&&s.shots&&document.querySelector('.recordsLink')){
+    const history=node(links,'a','比赛回放');
+    history.href='/replays';history.target='_blank';history.rel='noopener';
+  }
   if(friend){
     if(s.done){
+      const save=previousGame();
+      if(save){
+        const en=location.pathname.startsWith('/en/');
+        const label=save.mode==='practice'?(en?'Resume practice':'继续之前的练习'):(en?'Resume AI match':'继续之前的人机对战');
+        choice(links,label,()=>control('resume'),true).id='resumeBeforeDuel';
+      }
       if(friend.peer!=='left'){
         if(friend.peerReady)node(root,'p','对手已邀请你再来一局。');
         const label=friend.ready?'等待对手同意':'再来一局';

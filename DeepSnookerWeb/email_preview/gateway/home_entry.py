@@ -8,7 +8,7 @@ def guest_note(raw):
 #guest-access{margin:0 0 10px;color:#dfc89e;font-size:14px;line-height:1.55}
 #guest-access [lang=en],html:lang(en) #guest-access [lang=zh]{display:none}
 html:lang(en) #guest-access [lang=en]{display:inline}
-</style><div id="guest-access"><span lang="zh">新手跟练和练习无需登录，进度仅保存在当前浏览器。好友约战需双方登录。首次设密或忘记密码需要邮箱验证码，以后可用密码登录。</span><span lang="en">Guests can take lessons and practise. Progress stays in this browser. Both players must sign in for a friend match. Verify your email to set or reset a password, then sign in with it.</span></div>'''
+</style><div id="guest-access"><span lang="zh">游客可体验新手教程和练习，进度仅保存在本浏览器。登录后可跨设备继续练习，进入联机大厅。</span><span lang="en">Guests can take lessons and practise in this browser. Sign in to continue across devices and enter the online lobby.</span></div>'''
     if b'id="guest-access"' in raw:
         content = note.split('</style>',1)[1].encode()
         return re.sub(rb'<div id="guest-access">.*?</div>',lambda _:content,raw,count=1,flags=re.S)

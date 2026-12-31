@@ -2,8 +2,11 @@
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 import math
+import logging
 import re
 import secrets
+import sqlite3
+import time
 from threading import Condition
 
 from rooms import Bucket, Reject
@@ -14,6 +17,7 @@ MAX_VIEWERS = 8
 VIEWER_TTL = 45
 TURN_WAIT = .20
 MAX_WAITERS = 3
+REACTIONS = frozenset(('hello','nice','thanks','sorry','gg','clap','thumb','smile'))
 
 
 def valid_cue(values):
@@ -37,6 +41,9 @@ class Player:
     def __post_init__(self):
         self.moves = Bucket(22, 40, self.seen)
         self.motion = Bucket(24, 16, self.seen)
+        self.signal = None
+        self.signal_at = float('-inf')
+        self.signal_id = 0
 
 
 class Match:
@@ -50,6 +57,8 @@ class Match:
         self.actor = None
         self.players = [Player(now)]
         self.phase = 'waiting'
+        # Public admission is opt-in. The listing is not a seat, invite or watch code.
+        self.listing = None
         self.opener = 0
         self.frame = 0
         self.record = record
@@ -107,18 +116,24 @@ class Match:
                     'away' if now-peer.seen >= 12 else 'online')
         if viewer:
             presence = 'online' if len(self.players) == 2 else 'empty'
-        return dict(code=self.watch if viewer else self.code, guide=self.guide, frame=self.frame,
+        info = dict(code=self.watch if viewer else self.code, guide=self.guide, frame=self.frame,
                     phase=self.phase, version=game.room.version, host=who == 0,
                     me=-1 if viewer else who ^ self.opener, hostIndex=self.opener,
                     ready=self.member(who).ready, peerReady=bool(peer and peer.ready),
                     peer=presence, viewer=viewer, viewers=len(self.viewers), watch=self.watch,
-                    seconds=self.seconds, seq=self.seq,
+                    seconds=self.seconds, seq=self.seq, listed=bool(self.listing),
                     remainingMs=None if self.deadline is None else max(0, round((self.deadline-now)*1000)))
+        if self.listing and peer and not peer.left:
+            info['signal_id'] = peer.signal_id
+            if now-peer.signal_at < 5 and peer.signal:
+                info['signal'] = peer.signal
+        return info
 
     def start(self, game, now):
         # The rules engine always opens with player 0. Map browser seats to
         # players once per frame so the initial D and score order stay intact.
         state = game.command('reset', dict(version=game.room.version, mode='match', preset='rack', cpu=None))['state']
+        game.journal = None
         self.opener = secrets.randbelow(2)
         self.frame += 1
         self.shot = None
@@ -129,6 +144,7 @@ class Match:
         self.advance(state, now, delay=4)  # initial scene setup
         for p in self.players:
             p.ready = False
+            p.signal = None
 
     def end(self, game, who, now, *, disconnected=False):
         state = game.room.concede(who ^ self.opener, disconnected=disconnected)
@@ -141,6 +157,8 @@ class Match:
             marker = info['peer'] + str(int(info['ready'])) + str(int(info['peerReady']))
             if cursor is not None:
                 marker += '.' + str(info['viewers'])
+                if 'signal_id' in info:
+                    marker += '.' + str(info['signal_id'])
             changed = self.cue and info['me'] != self.actor and cursor != str(self.seq)
             if marker == presence and not changed:
                 return None
@@ -161,10 +179,64 @@ class Match:
         return out
 
 
+@dataclass
+class Ticket:
+    owner: str
+    tab: str
+    seen: float
+    entered: float
+    peer: str = ''
+    offer: str = ''
+    due: float = 0
+    confirmed: bool = False
+
+
 class Friends:
     def __init__(self, rooms):
         self.rooms = rooms
         self.attempts = OrderedDict()
+        self.queue = OrderedDict()
+        self.wall = time.time
+        self.stats_db = None
+        self.totals = {}
+        rooms.match_report = self.match_report
+
+    def _day(self):
+        return int((self.wall() + 8*3600) // 86400)
+
+    def _record_local(self, day, ms):
+        if self.stats_db is not None:
+            from round_store import add_match
+            try:
+                with self.stats_db:
+                    add_match(self.stats_db, day, ms)
+            except sqlite3.Error:
+                logging.exception('Match totals unavailable')
+                self.totals = None
+        elif self.totals is not None:
+            pairs, total = self.totals.get(day, (0, 0))
+            self.totals[day] = pairs+1, total+ms
+            self.totals = {d:v for d,v in self.totals.items() if d >= day-29}
+
+    def match_report(self, now):
+        """Called with Rooms.lock held. Heartbeats do not reset entry time."""
+        self._prune_queue(now)
+        day = self._day()
+        waits = [max(0, round((now-t.entered)*1000)) for t in self.queue.values()]
+        result = dict(day=day, queued=len(waits), confirming=sum(bool(t.peer) for t in self.queue.values()),
+                      longest_ms=max(waits, default=0), waiting_ms=sum(waits))
+        try:
+            if self.rooms.ledger:
+                result['days'] = self.rooms.ledger.match_days(day)
+            elif self.totals is not None:
+                if self.stats_db is not None:
+                    from round_store import match_days
+                    result['days'] = match_days(self.stats_db, day)
+                else:
+                    result['days'] = [(d,*v) for d,v in sorted(self.totals.items()) if day-29 <= d <= day]
+        except sqlite3.Error:
+            logging.exception('Cannot read match totals')
+        return result
 
     def _lookup(self, token):
         # Called under Rooms.lock. A room number never grants a seat back.
@@ -206,6 +278,9 @@ class Friends:
     def _join_turn(self, seat, token, now):
         if seat.users or seat.friend.waiters:
             self._wait_for_turn(seat)
+            self._prune_queue(now)
+            if token and self.rooms.identity(token) in self.queue:
+                raise Reject(409, '请先取消后台匹配。')
             if self._lookup(token)[0]:
                 raise Reject(409, '你已在好友房间内，请先返回原房间。')
             return self.rooms.clock()
@@ -218,13 +293,161 @@ class Friends:
             self._expire(self.rooms.clock())
             seat, who = self._lookup(token)
             if seat and seat.friend.phase != 'waiting':
-                return seat.friend.member(who).nonce, isinstance(who, str)
+                return seat.friend.member(who).nonce, isinstance(who, str), bool(seat.friend.listing)
 
-    def enter(self, cmd, token, source, data):
+    @staticmethod
+    def _open(seat, now):
+        match = seat.friend
+        return (match and match.listing and match.phase == 'waiting' and
+                len(match.players) == 1 and not match.players[0].left and
+                now - match.players[0].seen < 12)
+
+    def _drop(self, key):
+        ticket = self.queue.pop(key, None)
+        if ticket and ticket.peer in self.queue:
+            peer = self.queue[ticket.peer]
+            peer.peer = peer.offer = ''
+            peer.confirmed = False
+
+    def _prune_queue(self, now):
+        for key, ticket in list(self.queue.items()):
+            if now - ticket.seen >= 18 or (ticket.peer and not ticket.confirmed and now - ticket.due >= 45):
+                self._drop(key)
+
+    def _pair(self, key, now):
+        t = self.queue[key]
+        for other, candidate in self.queue.items():
+            if other == key or candidate.peer or now - candidate.seen > 5:
+                continue
+            t.peer, candidate.peer = other, key
+            t.offer = candidate.offer = secrets.token_urlsafe(18)
+            t.due = candidate.due = now + 5
+            break
+
+    def _start_pair(self, key, peer, source, now):
+        # Only two fresh acknowledgements may consume a table. All operations
+        # here run under the same lock as manual admission and cancellation.
+        pool = self.rooms
+        code = self._number()
+        m = Match(code, 'simple', now, 60, None, record=pool.record_frame)
+        m.listing = secrets.token_urlsafe(18)
+        m.players[0].token = peer
+        m.players.append(Player(now, token=key))
+        for player in m.players:
+            player.queue_owner = self.queue[player.token].owner
+            player.queue_tab = self.queue[player.token].tab
+            player.reader = getattr(self.queue[player.token], "reader", None)
+        seat = pool.reserve(('friend', code), source, now, m)
+        try:
+            m.start(seat.game, now)
+            # Both confirmations received. Time includes the countdown and any retries.
+            elapsed = sum(max(0, round((now-self.queue[k].entered)*1000)) for k in (key, peer))
+            day = self._day()
+            if pool.ledger:
+                pool.ledger.save(pool, ('friend', code), seat, matched=(day, elapsed))
+            else:
+                self._record_local(day, elapsed)
+        except Exception:
+            pool.discard(('friend', code))
+            raise
+        self._drop(peer)
+        self._drop(key)
+
+    def matchmaking(self, token, source, data, owner='', *, reader=None):
+        action, tab = data.get('action'), data.get('tab')
+        if action not in ('start', 'poll', 'confirm', 'cancel') or not isinstance(tab, str) or not re.fullmatch('[a-f0-9]{32}', tab):
+            raise Reject(400, '无效的匹配请求。')
         pool = self.rooms
         with pool.lock:
             now = pool.clock()
             self._expire(now)
+            self._prune_queue(now)
+            def reply(phase, **extra):
+                return None, dict(phase=phase, waiting=len(self.queue), **extra)
+            seat, who = self._lookup(token)
+            if seat:
+                if (action != 'start' and isinstance(who, int) and
+                        getattr(seat.friend.players[who], 'queue_tab', None) == tab and
+                        seat.friend.players[who].queue_owner == owner):
+                    return reply('playing')
+                raise Reject(409, '请先退出已有房间。')
+            key = pool.identity(token) if token else None
+            t = self.queue.get(key)
+            if t and (t.owner != owner or t.tab != tab):
+                raise Reject(409, '另一个页面正在匹配。')
+            if action == 'cancel':
+                self._drop(key)
+                return reply('idle')
+            issued = None
+            if not t:
+                if action != 'start':
+                    return reply('idle')
+                if owner and any(getattr(p, 'queue_owner', None) == owner and not p.left
+                                 for s in pool.seats.values() if s.friend for p in s.friend.players):
+                    raise Reject(409, '此账号已有联机对局。')
+                if owner and any(q.owner == owner for q in self.queue.values()):
+                    raise Reject(409, '此账号已在其他设备排队。')
+                if len(self.queue) >= 256:
+                    raise Reject(503, '排队人数已满，请稍后再试。')
+                issued = secrets.token_urlsafe(32)
+                key = pool.identity(issued)
+                t = self.queue[key] = Ticket(owner, tab, now, now)
+                t.reader = reader
+            t.seen = now
+            if not t.peer:
+                used = pool.ledger.occupied() if pool.ledger else sum(bool(s.slot) for s in pool.seats.values())
+                if used < pool.capacity:
+                    self._pair(key, now)
+            if t.peer and action == 'confirm' and data.get('offer') == t.offer and now >= t.due:
+                t.confirmed = True
+                peer = self.queue[t.peer]
+                if peer.confirmed and now - peer.seen <= 5:
+                    try:
+                        self._start_pair(key, t.peer, source, now)
+                    except Reject:
+                        # Lost a race for the last slot. Reopen both searches.
+                        peer.peer = t.peer = peer.offer = t.offer = ''
+                        peer.confirmed = t.confirmed = False
+                        raise
+                    return reply('playing')
+            return issued, dict(phase='found' if t.peer else 'waiting', waiting=len(self.queue),
+                                offer=t.offer, waitMs=max(0, math.ceil((t.due-now)*1000)))
+
+    def _number(self, exclude=None):
+        taken = {v for s in self.rooms.seats.values() if s.friend for v in (s.friend.code, s.friend.watch)}
+        while True:
+            n = str(100000 + secrets.randbelow(900000))
+            if n != exclude and n not in taken:
+                return n
+
+    def lobby(self, counts=False):
+        """Only visible open seats. Browsing never claims or refreshes a table."""
+        pool = self.rooms
+        with pool.lock:
+            now = pool.clock()
+            self._expire(now)
+            used = (pool.ledger.occupied() if pool.ledger else
+                    sum(bool(s.slot) for s in pool.seats.values()))
+            entries = []
+            for seat in pool.seats.values():
+                if not seat.users and self._open(seat, now):
+                    m = seat.friend
+                    entries.append(dict(listing=m.listing, guide=m.guide,
+                                        seconds=m.seconds, ready=m.players[0].ready))
+            result = dict(capacity=pool.capacity, free=max(0, pool.capacity-used), tables=entries)
+            if counts:
+                self._prune_queue(now)
+                result['waiting'] = len(self.queue)
+            return result
+
+    def enter(self, cmd, token, source, data, *, reader=None):
+        pool = self.rooms
+        with pool.lock:
+            now = pool.clock()
+            self._expire(now)
+            self._prune_queue(now)
+            if token and pool.identity(token) in self.queue:
+                raise Reject(409, '请先取消后台匹配。')
             if self._lookup(token)[0]:
                 raise Reject(409, '你已在好友房间内，请先返回原房间。')
             if cmd == 'create':
@@ -233,18 +456,16 @@ class Friends:
                     raise Reject(400, '请选择瞄准辅助。')
                 seconds = data.get('seconds', 0)
                 watching = data.get('watch', False)
+                listed = data.get('listed', False)
+                if type(listed) is not bool:
+                    raise Reject(400, '请选择房间可见范围。')
                 if type(seconds) is not int or seconds not in (0, 30, 60, 90) or type(watching) is not bool:
                     raise Reject(400, '无效的计时或观战设置。')
-                taken = {v for s in pool.seats.values() if s.friend for v in (s.friend.code, s.friend.watch)}
-                def number():
-                    while True:
-                        n = str(100000 + secrets.randbelow(900000))
-                        if n not in taken:
-                            taken.add(n)
-                            return n
-                code = number()
-                match = Match(code, guide, now, seconds, number() if watching else None,
+                code = self._number()
+                match = Match(code, guide, now, seconds, self._number(code) if watching else None,
                               record=pool.record_frame)
+                if listed:
+                    match.listing = secrets.token_urlsafe(18)
                 token = match.players[0].token
                 match.players[0].token = pool.identity(token)
                 seat = pool.reserve(('friend', code), source, now, match)
@@ -256,6 +477,15 @@ class Friends:
                 self.attempts.move_to_end(source)
                 self.attempts[source].spend(now)
                 code = data.get('code')
+                listing = data.get('listing')
+                if 'listing' in data:
+                    if (cmd != 'join' or 'code' in data or not isinstance(listing, str)
+                            or not re.fullmatch('[A-Za-z0-9_-]{24}', listing)):
+                        raise Reject(400, '无效的公开球桌。')
+                    code = next((s.friend.code for s in pool.seats.values()
+                                 if s.friend and s.friend.listing == listing), None)
+                    if not code:
+                        raise Reject(409, '该球桌已不可加入，请选择其他球桌。')
                 if not isinstance(code, str) or not re.fullmatch('[1-9][0-9]{5}', code):
                     raise Reject(400, '请输入六位房间号。')
                 if cmd == 'watch':
@@ -277,6 +507,8 @@ class Friends:
                 if not seat:
                     raise Reject(404, '房间不存在或已经关闭。')
                 now = self._join_turn(seat, token, now)
+                if listing is not None and (seat.friend.listing != listing or not self._open(seat, now)):
+                    raise Reject(409, '该球桌已不可加入，请选择其他球桌。')
                 if seat.friend.phase != 'waiting' or len(seat.friend.players) == 2:
                     raise Reject(409, '该房间已有两位选手。')
                 guest = Player(now)
@@ -288,6 +520,7 @@ class Friends:
                     pool.ledger.save(pool,('friend',code),seat)
             m = seat.friend
             member = m.players[-1]
+            member.reader = reader
             return token, dict(nonce=member.nonce, friend=m.describe(len(m.players)-1, seat.game, now))
 
     def handle(self, cmd, token, nonce, data=None, since=None, presence=None, cursor=None):
@@ -347,8 +580,29 @@ class Friends:
         # Never hold the global registry lock while a worker is computing.
         ok = False
         try:
+            def record(kind, prior, response):
+                readers = [getattr(m.players[i ^ m.opener], 'reader', None) for i in (0,1)]
+                mode = 'queue' if hasattr(m.players[0], 'queue_tab') else 'public' if m.listing else 'friend'
+                pool.records.capture(game, kind, prior, response, dict(data or {}, _guide=m.guide), readers, mode)
+
+            absent = pool.records and m.phase == 'playing' and any(
+                now-p.seen >= pool.absent for p in m.players)
+            due = pool.records and m.phase == 'playing' and (
+                absent or m.deadline is not None and now >= m.deadline)
+            if due:
+                prior = game.room.observe()
             m.tick(game, now, pool.absent)
+            if due and game.room.version != before:
+                event = game.read(None)
+                if absent:
+                    event['player'] = 1 - event['state']['winner']
+                record('disconnect' if absent else 'clock', prior, event)
+            capture = pool.records and cmd in ('decision','step','concede')
+            if capture:
+                prior = game.room.observe()
             result = self._dispatch(m, game, who, cmd, data, now, since, presence, cursor)
+            if capture and game.room.version != prior['version']:
+                record(cmd, prior, dict(result, player=who ^ m.opener) if cmd == 'concede' else result)
             ok = True
             return result
         finally:
@@ -360,7 +614,7 @@ class Friends:
                     elif ok:
                         stamp = pool.clock()
                         p.seen = seat.seen = stamp
-                        if cmd not in ('state', 'status', 'preview', 'clearance', 'aim'):
+                        if cmd not in ('state', 'status', 'preview', 'clearance', 'aim', 'reaction'):
                             pool._touch(seat, stamp)
                         if cmd in ('ready', 'again', 'step'):
                             seat.shots = result['state']['shots'] if cmd == 'step' else 0
@@ -381,7 +635,24 @@ class Friends:
     def _dispatch(self, m, game, who, cmd, data, now, since, presence, cursor):
         p = m.member(who)
         if cmd == 'status':
-            return dict(nonce=p.nonce, friend=m.describe(who, game, now))
+            info = m.describe(who, game, now)
+            if m.listing:
+                # Only private rooms issue the boolean host claim required by
+                # the legacy free-text chat service. Older gateways fail closed.
+                info['role'] = 'viewer' if info['viewer'] else ('owner' if info['host'] else 'guest')
+                del info['host']
+            return dict(nonce=p.nonce, friend=info)
+        if cmd == 'reaction':
+            if not m.listing or m.phase not in ('playing','finished') or any(x.left for x in m.players):
+                raise Reject(403, '仅公开对局双方可发送快捷回应。')
+            if (set(data) != {'frame','signal'} or type(data['frame']) is not int or
+                    data['frame'] != m.frame or type(data['signal']) is not str or data['signal'] not in REACTIONS):
+                raise Reject(400, '请选择本局的预设回应。')
+            if now-p.signal_at < 4:
+                raise Reject(429, '请稍后再发送。')
+            p.signal, p.signal_at = data['signal'], now
+            p.signal_id += 1
+            return None
         if cmd == 'state':
             if m.phase == 'waiting':
                 raise Reject(409, '请先等待双方准备。')
@@ -463,7 +734,7 @@ class Friends:
             m.shot = result
             m.advance(result['state'], stamp, delay=result['duration']/1000 + .32)
         else:
-            # Placement, nomination and review toggles never buy extra time.
+            # Placement and nomination never buy extra time.
             reset = request['decision'] in ('accept','play_again','replace','choose_break')
             m.advance(result['state'], stamp, reset=reset)
         return dict(result, friend=m.describe(who, game, stamp))

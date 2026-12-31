@@ -22,13 +22,15 @@ header{justify-content:space-between;gap:12px;padding:clamp(18px,4vh,46px) 0 8px
 .brand{font:bold 24px Georgia,serif;letter-spacing:-.03em;gap:12px}
 header nav{gap:clamp(20px,2.4vw,42px);font-size:14px}
 .learnLink,#openBook{color:var(--gold)}
-#home .links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:clamp(428px,39vw,574px)}
+#home .links{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:clamp(510px,44vw,650px)}
 #home .links a{padding-inline:5px}
 @media(max-width:850px),(orientation:portrait){
  #home .links{width:100%;grid-template-columns:1fr 1fr}
+ #home .links .primary{grid-column:1/-1}
 }
 @media(max-height:530px) and (orientation:landscape) and (min-width:621px){
- #home .links{width:400px;grid-template-columns:repeat(4,1fr)}
+ #home .links{width:min(495px,100%);grid-template-columns:repeat(5,1fr)}
+ #home .links .primary{grid-column:auto}
 }
 .learnLink:before{content:"?";display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:16px;height:16px;margin-right:6px;font:14px Georgia,serif}
 @media(max-width:505px){html:not([data-page=home]) header nav a[target="_blank"]{display:none}}
@@ -186,6 +188,52 @@ html:not([data-page=practice]) #description{display:none}
 #match .split span{white-space:nowrap}
 .friends :is(#notice,#resume),#friendNotice:empty{display:none!important}
 #friends{margin-top:22px;min-width:0}
+#openHall{padding-block:6px 16px;border-block:1px solid var(--line);margin-bottom:16px}
+.hallHead,#visibility,#visibility label{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.hallHead h2{font-size:16px;font-weight:600;letter-spacing:.04em}
+#roomCount{margin-left:auto;color:var(--dim);font:13px/1.5 system-ui;font-variant-numeric:tabular-nums}
+#friends #reloadHall{background:none;border:0;font-size:13px;color:var(--gold);min-height:44px;padding:0 5px}
+#openSeats{max-height:clamp(125px,25vh,268px);overflow:auto;scrollbar-color:var(--line) transparent}
+#friends .openSeat{display:grid;grid-template-columns:32px minmax(0,1fr) auto;width:100%;gap:12px;
+  text-align:left;align-items:center;padding:10px 9px;border:1px solid var(--line);min-height:58px;
+  white-space:normal;line-height:1.5;font-size:14px;letter-spacing:0;background:#0c211ad9}
+#friends .openSeat+.openSeat{margin-top:6px}
+#friends .openSeat:enabled:is(:hover,:focus-visible){border-color:var(--gold);outline-offset:-3px}
+.openSeat:before{content:"";height:17px;border:2px solid #996b42;border-radius:4px;
+  background:radial-gradient(circle at 72% 53%,#ffe7ad 1px,transparent 2px),radial-gradient(circle at 31% 53%,#fff 1px,transparent 2px),#145334;
+  box-shadow:inset 0 0 4px #08110d}
+.openSeat b{color:var(--gold);font-weight:500}
+.openSeat small{display:block;color:var(--dim);font-size:12px}
+#setup #hallNote{font-size:13px;color:var(--dim);margin-top:4px;line-height:1.5}
+#hallNote:empty{display:none}
+#visibility{margin-bottom:8px;gap:0 14px;font-size:14px}
+#visibility label{min-height:40px;cursor:pointer}
+#friends #listRoom{height:17px;width:17px;padding:0;margin:0;flex:none;accent-color:var(--gold)}
+#visibilityNote{color:var(--dim);font-size:12px}
+#friends #createRoom:disabled{cursor:default}
+@media(min-width:980px) and (min-height:551px){
+  [data-page=match] main:has(#setup.friends #openHall:not([hidden])){padding-block:18px max(25px,6vh)}
+  #setup.friends:has(#entrance:not([hidden]) #openHall:not([hidden])){
+    display:grid;width:min(100%,940px);grid-template-columns:minmax(355px,440px) minmax(335px,390px);
+    column-gap:clamp(44px,6vw,98px);grid-auto-flow:row;align-content:center
+  }
+  #setup.friends:has(#openHall:not([hidden])) :is(#friends,#entrance){display:contents}
+  #setup.friends:has(#openHall:not([hidden])) :is(h1,#match,#guidance,#friendSettings,#createRoom,#visibility,#joinForm,#friendNotice,#description){grid-column:1}
+  #setup.friends #openHall{grid-column:2;grid-row:1/span 9;align-self:start;margin-top:55px;
+    background:linear-gradient(150deg,#0b1a17fa,#08110ff0);padding:11px 20px 20px;
+    border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 48px #0003}
+  #openHall .hallHead{margin-bottom:8px}
+  #openHall #openSeats{max-height:min(40vh,395px)}
+  #openHall #openSeats:not(:empty)+#hallNote{margin-top:12px}
+  #setup.friends #visibility{margin-top:12px}
+}
+@media(max-width:550px){
+  [data-page=match] main:has(#setup.friends){padding-block:14px 22px}
+  #setup.friends fieldset{margin-block:12px 0}
+  #setup.friends #friends{margin-top:14px}
+  #setup.friends #openHall{padding-block:0 11px;margin-bottom:10px}
+  #setup.friends #joinForm{margin-top:12px;padding-top:10px}
+}
 #friendSettings,#watchInvite,.watchOpt{display:flex;align-items:center;gap:10px}
 #friendSettings,#watchInvite{color:var(--dim);font-size:14px}
 #friendSettings{margin-bottom:12px}
@@ -281,3 +329,4 @@ html:not([data-page=practice]) #description{display:none}
   [data-page=practice] #setup .guides span{padding:4px 0;gap:0}
   [data-page=practice] #start{margin-top:9px}
 }
+@media(max-width:580px){header nav{gap:12px;font-size:12px}header .guide{display:none}}

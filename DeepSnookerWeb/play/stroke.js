@@ -56,21 +56,23 @@ export function angleAt(x,y,limit){
 
 // A local centre-line construction for aiming only. It never decides a hit,
 // pot, final position, score or the actual motion of either ball.
-export function guide(balls,angle,table){
+export function guide(balls,angle,table,minGap=0){
   const [x,y]=balls.cue,rad=angle*Math.PI/180;
   const dx=Math.cos(rad),dy=Math.sin(rad),r=table.radius;
   const end=(v,a,max)=>Math.abs(a)<1e-9?Infinity:((a>0?max:0)-v)/a;
   const rail=(v,a,max)=>end(v-r,a,max-2*r);
   let along=Math.max(0,Math.min(rail(x,dx,table.width),rail(y,dy,table.length))),hit;
+  let second=Infinity;
   for(const [k,[u,v]] of Object.entries(balls)){
     if(k==='cue')continue;
     const forward=(u-x)*dx+(v-y)*dy,side=(u-x)*dy-(v-y)*dx;
-    if(forward<=0||Math.abs(side)>2*r)continue;
+    if(forward<=0||Math.abs(side)>2*r||(minGap&&Math.abs(side)===2*r))continue;
     const t=Math.max(0,forward-Math.sqrt(Math.max(0,4*r*r-side*side)));
-    if(t<along){along=t;hit=k}
+    if(t<along){second=along;along=t;hit=k}
+    else second=Math.min(second,t);
   }
   const contact=[x+along*dx,y+along*dy];
-  if(!hit)return {contact};
+  if(!hit||(minGap&&second-along<=minGap))return {contact};
   const [a,b]=balls[hit],vx=(a-contact[0])/(2*r),vy=(b-contact[1])/(2*r);
   const len=Math.max(0,Math.min(.92,end(a,vx,table.width),end(b,vy,table.length)));
   return {contact,hit,exit:[a+vx*len,b+vy*len]};

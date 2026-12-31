@@ -12,9 +12,9 @@ words = {}
 for name in ('home', 'player', 'studio', 'portal', 'live', 'server', 'extra', 'tutorial'):
     words.update(json.loads(read(name + '.json')))
 TOKEN = re.compile(r'[\u4e00-\u9fff][\u4e00-\u9fff\u3001-\u301f\uff01-\uff5e…“”\w .%·+×/°—:：±−↓↑→←()⁄-]*')
-PAGES = ('/', '/docs', '/practice', '/match', '/game', '/duel', '/studio', '/flat')
+PAGES = ('/', '/docs', '/practice', '/match', '/game', '/duel', '/studio', '/flat', '/replays')
 LOBBIES = PAGES[:4]
-NAV = re.compile(r"""(["'])(/(?:game|duel|practice|match|docs|flat|studio|tutorial))(?=[#?"'])""")
+NAV = re.compile(r"""(["'])(/(?:game|duel|replays|practice|match|docs|flat|studio|tutorial))(?=[#?"'])""")
 ASSET = re.compile(r'(/static/[0-9a-f]{24}/(?:[\w-]+/)*[\w.-]+\.(?:js|css))\b')
 STYLE = read('english.css')
 SWITCH = read('switch.js')
@@ -96,6 +96,8 @@ def document(path, text, en, *, offline=False):
         text = text.replace('<span class="offline">', link + '<span class="offline">', 1)
     elif path in LOBBIES:
         text = text.replace('<a href="https://github.com/', link + '\n    <a href="https://github.com/', 1)
+    elif path == '/replays':
+        text = text.replace('</body>', link + '</body>', 1)
     elif path in ('/duel', '/game'):
         text = text.replace('<div class="row"><a href=', '<div class="row">' + link + '<a href=', 1)
     else:

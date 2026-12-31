@@ -8,10 +8,40 @@
 | --- | --- | --- |
 | 球桌装配、击球与轮询 | [play.js](play/play.js) | `node DeepSnookerWeb/test_play.mjs` |
 | 球杆、台呢与设备偏好 | [options.js](play/options.js) | [浏览器测试](test_browser.cjs)与[教程测试](test_tutorial.cjs) |
+| 玩家杆后视角 | [机位几何](play/camera.js) 与 [输入及回放](play/views.js) | `node DeepSnookerWeb/test_play.mjs` |
 | 比分、回合与观战时钟 | [scoreboard.js](play/scoreboard.js) 调用 [live.js](play/live.js) | `node DeepSnookerWeb/test_friends.cjs`，再分别加 `--live` 与 `--clock` |
 | 页面、脚本与离线包 | [web_assets.py](web_assets.py) | `python DeepSnookerWeb/check_assets.py` 和 `python DeepSnookerWeb/english/test_english.py` |
 
 Web 自有文件通过 `routes()` 显式公开。增加对战脚本或样式时更新 `PLAY`，首页资源更新 `HOME`。服务、[打包器](pack_web.py) 和[滚动发布器](rollout.py)共享清单。升级独立发布器时带上同版 `web_assets.py`，工作进程仍读取自己的版本。私有 Python 模块只登记在打包器。Studio 与 2D 各自管理资源，离线裁剪在 [payload.py](../DeepSnookerOffline/tools/payload.py)。新增中文界面文案还要更新 [英文词典](english/README.md)。
+
+### 本机比赛记录与生涯
+
+默认启动器仅在绑定到 127.0.0.1 的本地 HTTP 模式启用比赛记录。进入 `/replays` 打开「个人生涯与专项练习」。列表由当前浏览器的 HttpOnly Cookie 标识，换浏览器或清理站点数据后无法取回原记录。共享电脑上的同一浏览器配置会共用记录。此入口不接入官网账号。
+
+- 回放记录保留 30 天，清理时一并删除统计摘要。分享链接含访问凭证，7 天内持有链接的人可查看分享时已有的杆次，可提前撤销。请勿把数据库、分享链接或日志提交到仓库。
+- 人机和联机分别统计。只计算有完整开局记录、已决胜负且本人有出杆的比赛。同屏、练习、未完赛和续局片段不计入战绩。辅助线切换和缺少设置的旧局分别标记为混合和未记录。
+- 走位和直接进攻机会是从仿真轨迹估算的，防守、组合球和幸运球会影响判断。专项练习只保留关键球。打开档案不会申请新桌，进入练习会占用个人桌。
+- 数据链路为 [记录](records.py) → [生涯聚合](career.py) → [走位与练习球形](coach.py)。既有中八统计格式可用于回放分析，本次公开分支的球桌仍采用原仓库的斯诺克引擎。
+
+在仓库根目录运行下列回归。浏览器用例依赖本机 Chrome 和 playwright-core，触控由浏览器模拟。
+
+```powershell
+python DeepSnookerWeb/check_records.py
+python DeepSnookerWeb/check_full_replay.py
+python DeepSnookerWeb/check_career.py
+python DeepSnookerWeb/check_queue.py
+node DeepSnookerWeb/test_archive.cjs --flat
+node DeepSnookerWeb/test_controls.cjs --flat
+node DeepSnookerWeb/test_meter_styles.cjs
+node DeepSnookerWeb/test_queue.cjs
+```
+
+
+### 杆后视角
+
+练习、对战与杆后回放共用同一机位。用鼠标滚轮或在台面上竖拖调整高低，向下拖可压低眼位。按住 Shift 滚动或双指张合调节远近。低位范围按视线所在竖直平面内眼睛至瞄准轴的垂直距离计算。中杆时默认 85 毫米，最低 50 毫米，均为取景参数。普通姿势下，镜头前移 40 厘米或后移 50 厘米时保持选定的离杆高度。启用随杆视角后，瞄准轴随打点偏移。球杆仰角超过 36° 后平滑过渡到高杆位观察，55° 起沿用原陡杆避让。Studio 独立导演机位及导出设定保持原样。
+
+开启「击球后跟随球路」时，击球后前 360 毫秒保持杆后视线，再用 1.74 秒平滑起身、后退并扩大视野。镜头站稳后距台面约 90 厘米，随母球、首碰球和移动较快的球小幅跟随。球提前停下时相应缩短镜头行程。跟随回放使用同一条时间曲线，拖动进度条可复查同一时刻的构图。
 
 ## 源码试运行
 
@@ -74,6 +104,14 @@ Windows 下如需再次启动时免输入，可先运行 `python -B DeepSnookerW
 页面上的三杆力度示范来自固定长台直线球形的本地仿真。运行 `python DeepSnookerWeb/make_lesson.py --check` 核对轨迹。更新模型后须先核对三杆结果，再用不带参数的命令重新生成 `play/lesson-data.js`。演示不请求正式击球接口。实际跟练仍由玩家控制出杆，教学层只观察当前操作和服务器确认的球局。
 
 ## 好友房间
+
+进入「对战模式」的「联机大厅」。默认创建私密房间。仅在主动勾选「公开招募对手」时，创建请求附带布尔值 `listed=true`。房主可以先准备。其他已登录玩家看到房主在线、尚缺一人的公开桌，点击「入座」后双方照常准备。满桌只禁止创建，仍允许入座、凭码加入和受邀观战。
+
+`GET /api/friend/lobby` 在公开部署时和普通约战共用登录网关，旧游客兼容路径不可访问。它返回容量、空桌数和公开席位，每项只有临时标识、辅助线、限时与准备状态。不会返回登录信息、邀请码、观战码或席位凭据。独立运行的本机开发版不含账号网关，不能用作公网入口。列表只包含当前版本可入座的房间，容量按所有在用版本合计。房主离线 12 秒后暂停展示，浏览列表不会延长房间占用。
+
+带 `listing` 的加入和带 `code` 的邀请互斥，服务端在同一把锁内重查在场和席位。刷新页面沿用当前席位。恢复工作进程后，重新生成公开标识，并等待房主首次心跳。旧存档缺省为私密。用 `node DeepSnookerWeb/test_friends.cjs --lobby` 验证双端公开约战、隐私与抢座，用 `python DeepSnookerWeb/check_friends.py` 验证并发冲突。
+
+公开桌只提供五条固定短语和三个表情。凭房间号加入公开桌也遵守同一限制。对局双方通过 `POST /api/friend/reaction` 提交本局 `frame` 和白名单中的 `signal`，每人每四秒至多一次。对方通过现有状态轮询接收最近五秒内的一条回应。观众不能发送或接收，信号不写进球局存档、回放或聊天记录。私密好友桌仍使用原文字聊天。公开桌的 `/duel` 标记为 `data-friend="public"`，`status` 使用 `role`，不签发文字聊天所需的布尔 `host`。用 `email_preview/gateway/check_cloud.py` 联测账号、双席及原文字接口。
 
 在 /match#friends 创建房间。/match#room=123456 仅预填号码，用户确认后提交加入请求。房间共用一张受容量和空闲策略约束的桌子，邀请中只带房间号。独立的 HttpOnly Cookie 与页面标识绑定席位，个人球局的自动保存与恢复不参与。
 
