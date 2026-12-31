@@ -310,6 +310,7 @@ class Rooms:
                 raise Reject(409, '球桌正在处理上一杆，请稍后再试。')
             try:
                 version = game.room.version
+                guide = data.pop("_guide", None) if cmd == "step" else None
                 record = self.records and owner and cmd not in ('preview','clearance','suggest','tactics')
                 if record:
                     before = game.room.observe()
@@ -335,7 +336,7 @@ class Rooms:
                         seat.shots = state['shots']
                     if record:
                         players = [None, owner] if state['cpu'] == 0 else [owner]
-                        self.records.capture(game, cmd, before, result, data, players, seat.mode)
+                        self.records.capture(game, cmd, before, result, dict(data, _guide=guide), players, seat.mode)
                     if saves:
                         result = saves.attach(game, result)
                     if self.ledger:

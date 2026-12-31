@@ -14,6 +14,29 @@
 
 Web 自有文件通过 `routes()` 显式公开。增加对战脚本或样式时更新 `PLAY`，首页资源更新 `HOME`。服务、[打包器](pack_web.py) 和[滚动发布器](rollout.py)共享清单。升级独立发布器时带上同版 `web_assets.py`，工作进程仍读取自己的版本。私有 Python 模块只登记在打包器。Studio 与 2D 各自管理资源，离线裁剪在 [payload.py](../DeepSnookerOffline/tools/payload.py)。新增中文界面文案还要更新 [英文词典](english/README.md)。
 
+### 本机比赛记录与生涯
+
+默认启动器仅在绑定到 127.0.0.1 的本地 HTTP 模式启用比赛记录。进入 `/replays` 打开「个人生涯与专项练习」。列表由当前浏览器的 HttpOnly Cookie 标识，换浏览器或清理站点数据后无法取回原记录。共享电脑上的同一浏览器配置会共用记录。此入口不接入官网账号。
+
+- 回放记录保留 30 天，清理时一并删除统计摘要。分享链接含访问凭证，7 天内持有链接的人可查看分享时已有的杆次，可提前撤销。请勿把数据库、分享链接或日志提交到仓库。
+- 人机和联机分别统计。只计算有完整开局记录、已决胜负且本人有出杆的比赛。同屏、练习、未完赛和续局片段不计入战绩。辅助线切换和缺少设置的旧局分别标记为混合和未记录。
+- 走位和直接进攻机会是从仿真轨迹估算的，防守、组合球和幸运球会影响判断。专项练习只保留关键球。打开档案不会申请新桌，进入练习会占用个人桌。
+- 数据链路为 [记录](records.py) → [生涯聚合](career.py) → [走位与练习球形](coach.py)。既有中八统计格式可用于回放分析，本次公开分支的球桌仍采用原仓库的斯诺克引擎。
+
+在仓库根目录运行下列回归。浏览器用例依赖本机 Chrome 和 playwright-core，触控由浏览器模拟。
+
+```powershell
+python DeepSnookerWeb/check_records.py
+python DeepSnookerWeb/check_full_replay.py
+python DeepSnookerWeb/check_career.py
+python DeepSnookerWeb/check_queue.py
+node DeepSnookerWeb/test_archive.cjs --flat
+node DeepSnookerWeb/test_controls.cjs --flat
+node DeepSnookerWeb/test_meter_styles.cjs
+node DeepSnookerWeb/test_queue.cjs
+```
+
+
 ### 杆后视角
 
 练习、对战与杆后回放共用同一机位。用鼠标滚轮或在台面上竖拖调整高低，向下拖可压低眼位。按住 Shift 滚动或双指张合调节远近。低位范围按视线所在竖直平面内眼睛至瞄准轴的垂直距离计算。中杆时默认 85 毫米，最低 50 毫米，均为取景参数。普通姿势下，镜头前移 40 厘米或后移 50 厘米时保持选定的离杆高度。启用随杆视角后，瞄准轴随打点偏移。球杆仰角超过 36° 后平滑过渡到高杆位观察，55° 起沿用原陡杆避让。Studio 独立导演机位及导出设定保持原样。

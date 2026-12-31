@@ -18,7 +18,7 @@ PLAY = (
     'play.css', 'controls.css', 'stroke.js', 'view.js', 'camera.js', 'spatial.js', 'views.js',
     'tools.js', 'game.js', 'input.js', 'guides.js', 'ruling.js', 'editor.js', 'match.css',
     'queue.js', 'queue.css', 'live.js', 'bulletin.js', 'options.js', 'scoreboard.js', 'play.js',
-    'archive.js', 'archive.css', 'prediction.js', 'predict-worker.js', 'predictor.js',
+    'archive.js', 'archive.css', 'career.js', 'progress.js', 'prediction.js', 'predict-worker.js', 'predictor.js',
 )
 
 

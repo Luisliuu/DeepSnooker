@@ -148,6 +148,21 @@ class JournalTests(unittest.TestCase):
         self.assertEqual([e['seq'] for e in frame['events'] if e['shot']],[1,3,5])
         self.assertEqual(self.api('shot',seq=5,**ref)['state']['ending'],frame['ending'])
 
+    def test_browser_career(self):
+        self.cmd('reset',mode='match',preset='rack',cpu=1)
+        self.cmd('step',action=SHOT,_guide='simple')
+        with self.db.connect() as db:
+            self.assertEqual(json.loads(db.execute('SELECT summary FROM events').fetchone()[0])['guide'],'simple')
+        # Finish a separate synthetic frame with the same owner. Local AI
+        # tables have no online concession endpoint.
+        from check_career import live_frame
+        from records import fingerprint
+        live_frame(self.db,fingerprint(A),'rack','ai','simple')
+        report = self.api('career',channel='ai')['groups']
+        self.assertEqual([(g['guide'],g['games']) for g in report],[('simple',1)])
+        self.assertEqual(self.api('career',channel='ai',owner=B)['groups'],[])
+        self.api('career',channel='ai',link='1'*48,status=400)
+
     def test_computer(self):
         self.cmd('reset',mode='match',preset='rack',cpu=0)
         shot = self.cmd('cpu')

@@ -583,7 +583,7 @@ class Friends:
             def record(kind, prior, response):
                 readers = [getattr(m.players[i ^ m.opener], 'reader', None) for i in (0,1)]
                 mode = 'queue' if hasattr(m.players[0], 'queue_tab') else 'public' if m.listing else 'friend'
-                pool.records.capture(game, kind, prior, response, data, readers, mode)
+                pool.records.capture(game, kind, prior, response, dict(data or {}, _guide=m.guide), readers, mode)
 
             absent = pool.records and m.phase == 'playing' and any(
                 now-p.seen >= pool.absent for p in m.players)

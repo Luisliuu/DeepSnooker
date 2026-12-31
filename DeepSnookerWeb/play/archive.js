@@ -1,4 +1,5 @@
 // Read-only playback. No gameplay polling, room reservation or prediction worker.
+import {createCareer} from './career.js';
 import {drills,nameOf} from './game.js';
 import {playerViews} from './views.js';
 import {reviewControls,lookAround} from './review.js';
@@ -37,6 +38,7 @@ document.body.insertAdjacentHTML('beforeend',`
   <section id="library">
     <div class="shelf"><a class="insignia" href="/"><img src="/home/mark.svg" alt="">DeepSnooker</a>
     <h1>比赛记录</h1><p>本浏览器最近 30 天的对局与练习 · 最多显示 100 局</p>
+    <details id="profile"><summary>个人生涯与专项练习</summary><div id="career"></div></details>
     <div id="filters" hidden><button aria-pressed="true">全部</button><button>对战</button><button>练习</button></div>
     <div id="catalog" aria-live="polite">正在读取记录…</div><a href="/" class="return">返回首页</a></div>
   </section>
@@ -83,6 +85,13 @@ async function library(){
     if(!$('catalog').childElementCount)$('catalog').textContent='暂无记录。完成一次击球后，回到这里即可观看。';
     Array.from($('filters').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
   }
+  const english=document.documentElement.lang.startsWith('en');
+  const profile=createCareer($('career'),(zh,en)=>english?en:zh,query,english,
+    (drill,active)=>practice(drill.balls,{cloth:drill.cloth},active));
+  $('profile').ontoggle=()=>{
+    if($('profile').open)profile.open();
+    else profile.clear();
+  };
   $('filters').hidden=false;
   Array.from($('filters').children).forEach((b,i)=>b.onclick=()=>list(i));
   list(0);
@@ -228,6 +237,21 @@ async function open(){
   await show(Number.isInteger(n)&&n>0&&n<=shots.length?n-1:0);
 }
 
+async function practice(balls,settings,active){
+    const api=SnookerClient.request;
+    const current=await api('session');
+    const saved=SnookerClient.saved();
+    const existing=current?.version>1?current:saved;
+    if(existing&&!existing.done&&!confirm('将替换当前个人球桌及其续局进度。原回放仍会保留。确定进入练习？'))return;
+    if(!active())return;
+    const {nonce,table}=await api('enter',{});
+    if(table.version>1&&table.version!==current?.version)throw Error('个人球桌已变化，请重新确认。');
+    document.documentElement.dataset.web=nonce;
+    await api('reset',{version:table.version,newFrame:true,mode:'practice',balls,
+      cloth:settings.cloth,cue_profile:settings.cue_profile});
+    location.assign('/game');
+}
+
 $('retryLie').onclick=async()=>{
   if(!film)return;
   review.pause();
@@ -235,18 +259,7 @@ $('retryLie').onclick=async()=>{
   const r=film.result;
   $('retryLie').disabled=true;
   try{
-    const api=SnookerClient.request;
-    const current=await api('session');
-    const saved=SnookerClient.saved();
-    const existing=current?.version>1?current:saved;
-    if(existing&&!existing.done&&!confirm('将替换当前个人球桌及其续局进度。原回放仍会保留。确定进入练习？'))return;
-    if(!film||film.result!==r)return;
-    const {nonce,table}=await api('enter',{});
-    if(table.version>1&&table.version!==current?.version)throw Error('个人球桌已变化，请重新确认。');
-    document.documentElement.dataset.web=nonce;
-    await api('reset',{version:table.version,newFrame:true,mode:'practice',balls:r.start,
-      cloth:r.before.cloth,cue_profile:r.before.cue_profile});
-    location.assign('/game');
+    await practice(r.start,r.before,()=>film?.result===r);
   }catch(e){$('caption').textContent=e.message}
   finally{$('retryLie').disabled=false}
 };

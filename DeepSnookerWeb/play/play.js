@@ -736,6 +736,7 @@ async function shoot(swing=null){
   try{
     live?.stop();
     const payload={version,action};
+    if(!online&&match&&document.documentElement.dataset.web)payload._guide=prefs.guide;
     if(online)payload.pull=backswing(swing?swing.peak:u,clearance.effective_deg);
     await trials.beforeShot();
     const result=await api('step',payload);

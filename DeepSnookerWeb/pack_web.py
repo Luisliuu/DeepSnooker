@@ -19,7 +19,7 @@ WHEEL = 'waitress-3.0.2-py3-none-any.whl'
 
 
 def stage_web(dst, *, private=False):
-    shared = ('web_server.py', 'web_assets.py', 'rooms.py', 'friends.py', 'records.py', 'saves.py', 'solver_pool.py')
+    shared = ('web_server.py', 'web_assets.py', 'rooms.py', 'friends.py', 'records.py', 'career.py', 'coach.py', 'saves.py', 'solver_pool.py')
     server = ('check_web.py', 'table_watch.py', 'compute.py', 'usage.py', 'round_store.py',
               'rollout.py', 'rollout_worker.py', 'check_rollout.py', 'check_friends.py')
     scripts = shared if private else shared + server

@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import time
 import zlib
+import career
 
 from room_server import VERSIONS
 from rooms import Reject
@@ -54,6 +55,8 @@ def journal_event(cmd, before, result, data, now):
                        on=before['on'], action=result['action'], nomination=result.get('nominated_ball'),
                        free_ball=result.get('free_ball_used'), scratch=result['scratch'],
                        initial_speed_m_s=result.get('initial_speed_m_s'))
+        summary['markers'] = career.markers(dict(result,before=before))
+        summary['guide'] = data.get('_guide') if data.get('_guide') in career.GUIDES else 'unknown'
         payload.update({k:result[k] for k in SHOT_FIELDS if k in result})
         # A CPU decision may move the cue ball or replace the previous position.
         # The actual pre-impact layout is always result.start, not before.balls.
@@ -83,6 +86,7 @@ class Records:
                 CREATE INDEX IF NOT EXISTS seat_frame ON participants(frame);
                 CREATE INDEX IF NOT EXISTS link_frame ON links(frame);
             """)
+            db.executescript(career.SCHEMA)
         self.cleanup_at = 0
         self.cleanup()
 
@@ -92,6 +96,7 @@ class Records:
             db.row_factory = sqlite3.Row
             db.execute('PRAGMA foreign_keys=ON')
             if write:
+                db.execute('PRAGMA max_page_count=786432')
                 db.execute('BEGIN IMMEDIATE')
             yield db
 
@@ -138,6 +143,8 @@ class Records:
                 info = dict(schema=SCHEMA, versions=VERSIONS, level=before['level'],
                             cpu=before['cpu'], preset=before['preset'], initial=before['scores'],
                             prior_shots=before['shots'])
+                if mode in career.ONLINE and data.get('_guide') in career.GUIDES:
+                    info['guide'] = data['_guide']
                 db.execute('INSERT INTO frames VALUES (?,?,?,?,?,0,NULL)', (fid,now,now,mode,dump(info)))
                 for seat, owner in enumerate(owners):
                     if owner:
@@ -156,12 +163,17 @@ class Records:
                 db.execute('INSERT INTO events VALUES (?,?,?,?)', (fid,seq,summary,blob))
             rev = secrets.token_hex(12)
             db.execute('UPDATE frames SET cursor=?, revision=?, updated=? WHERE id=?', (seq,rev,now,fid))
+            if move or result['state']['done']:
+                career.update(db, fid)
             return fid, rev
 
     def request(self, owner, args):
         if not isinstance(args, dict):
             raise Reject(400, '回放请求无效。')
         op, fid, token = (args.get(k) for k in ('op','id','link'))
+        if op == 'career':
+            self.cleanup()
+            return career.report(self,owner,args,int(self.clock())-30*DAY)
         if op not in ('list','read','shot','share','revoke'):
             raise Reject(400, '回放请求无效。')
         now = int(self.clock())
@@ -234,6 +246,8 @@ class Records:
             event = json.loads(raw)
             item['shots'] += int(event['shot'])
             if detailed:
+                event.pop('markers',None)
+                event.pop('guide',None)
                 item['events'].append(dict(seq=seq,**event))
             item.update({k:event[k] for k in ('scores','done','winner','ending')})
         return item
